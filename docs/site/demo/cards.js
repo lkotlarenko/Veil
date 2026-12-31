@@ -4,7 +4,7 @@
 // Packages, pictures, gaps and own options need the desktop app.
 
 import { VeilError } from '../kit/api.js';
-import { t } from '../kit/i18n.js';
+import { LANGUAGE, t } from '../kit/i18n.js';
 import { dayOf, daysText, plan, startOf, waits } from './schedule.js';
 import { keep, notHere } from './store.js';
 
@@ -15,7 +15,7 @@ import { keep, notHere } from './store.js';
  * @typedef {{ card: number, deck: number, at: number, rating: number, state: number, days: number, took: number, before: Card, buried: number[] }} Review
  */
 
-const KINDS = [{ id: 1, name: t('Basic') }, { id: 2, name: t('Basic and reversed') }, { id: 4, name: t('Type the answer') }].map(kind => ({ ...kind, gaps: false, fields: [t('Front'), t('Back side')], own: true }));
+const KINDS = [{ id: 1, name: t('Basic') }, { id: 2, name: t('Basic and reversed') }, { id: 4, name: t('Type the answer') }].map(kind => ({ ...kind, gaps: false, fields: [t('Front'), t('Back')], own: true }));
 const STATES = ['new', 'learning', 'review', 'learning'];
 const FRESH = { state: 0, due: 0, step: 0, days: 0, memory: null, last: null, reps: 0, lapses: 0, suspended: false, buried: 0 };
 const NEW_A_DAY = 20;
@@ -33,7 +33,7 @@ const seconds = () => Date.now() / 1000;
 const gone = () => new VeilError(t('This card no longer exists.'), 'gone');
 
 const kept = keep('cards', () => {
-  const start = { next: 1, decks: /** @type {{ id: number, name: string }[]} */ ([]), notes: /** @type {Note[]} */ ([]), cards: /** @type {Card[]} */ ([]), reviews: /** @type {Review[]} */ ([]) };
+  const start = { next: 1, decks: /** @type {{ id: number, name: string, pinned?: boolean }[]} */ ([]), notes: /** @type {Note[]} */ ([]), cards: /** @type {Card[]} */ ([]), reviews: /** @type {Review[]} */ ([]) };
   for (const [name, tags, kind, pairs] of SAMPLES) {
     const deck = start.next++;
     start.decks.push({ id: deck, name });
@@ -123,7 +123,7 @@ function take({ all, now, card }, { id, revision, rating, took }) {
 /** @param {ReturnType<typeof open>} desk */
 function undo({ all, card }) {
   const last = all.reviews.pop();
-  if (!last) throw new VeilError(t('There is no answer to take back.'), '');
+  if (!last) throw new VeilError(t('There is no answer to undo.'), '');
   const found = card(last.card);
   Object.assign(found, last.before, { revision: found.revision + 1 });
   all.cards.forEach(item => { if (last.buried.includes(item.id)) item.buried = 0; });
@@ -248,7 +248,10 @@ function deckName(decks, name) {
 /** @type {Record<string, (desk: ReturnType<typeof open>, id: number, data: any, query: URLSearchParams) => any>} */
 const ANSWERS = {
   overview: ({ all, today, counts }) => ({
-    decks: [...all.decks].sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => ({ id, name, short: name, depth: 0, inside: 0, ...counts(id) })),
+    decks: [...all.decks].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.name.localeCompare(b.name)).map(({ id, name, pinned }) => {
+      const last = Math.max(0, ...all.reviews.filter(item => item.deck === id).map(item => item.at));
+      return { id, name, short: name, depth: 0, inside: 0, pinned: !!pinned, cards: all.cards.filter(item => item.deck === id).length, studied: last ? dayOf(seconds()) - dayOf(last) : null, ...counts(id) };
+    }),
     today: { answers: today.length, seconds: Math.floor(today.reduce((sum, item) => sum + item.took, 0) / 1000) },
   }),
   next: (desk, id, _, query) => next(desk, id, Number(query.get('card'))),
@@ -256,6 +259,8 @@ const ANSWERS = {
   undo,
   check: ({ card, note }, _, { id, typed }) => compare(typed, note(card(id).note).fields[1]),
   deck: ({ all }, _, { name }) => { const id = all.next++; all.decks.push({ id, name: deckName(all.decks, name) }); return { id }; },
+  pin: ({ deck }, _, { id, pinned }) => { deck(id).pinned = pinned === true; return {}; },
+  'deck-tags': ({ all, note }) => ({ tags: Object.fromEntries(all.decks.map(({ id }) => [id, [...new Set(all.cards.filter(item => item.deck === id).flatMap(item => note(item.note).tags))]])) }),
   rename: ({ all, deck }, _, { id, name }) => { deck(id).name = deckName(all.decks.filter(item => item.id !== id), name); return {}; },
   delete: ({ all }, _, { id }) => {
     const cards = all.cards.filter(item => item.deck === id);
@@ -280,9 +285,29 @@ const ANSWERS = {
   stats: (desk, _, __, query) => stats(desk, Number(query.get('deck'))),
 };
 
+/** @typedef {{ id: string, name: string, text: string, icon: string, cards: [string, string][] }} Ready */
+/** The small decks that come with Veil. @type {Promise<Ready[]> | undefined} */
+let starters;
+
+/** @param {string} [wanted] the one to add */
+async function ready(wanted) {
+  /** @type {Ready[]} */
+  const list = await (starters ??= fetch(`demo/starters.${LANGUAGE}.json`).then(reply => reply.json()));
+  const { all } = open();
+  if (!wanted) return { items: list.map(({ cards: { length }, ...one }) => ({ ...one, cards: length, here: all.decks.some(item => item.name === one.name) })) };
+  const found = list.find(item => item.id === wanted);
+  if (!found) throw gone();
+  const deck = all.next++;
+  all.decks.push({ id: deck, name: found.name });
+  for (const pair of found.cards) insert(all, deck, 1, pair, []);
+  kept.write(all);
+  return { name: found.name, cards: found.cards.length };
+}
+
 /** @type {import('./api.js').Tool} */
 export function cards(path, query, data) {
   const [name, id] = path.split('/');
+  if (name === 'starters' || name === 'starter') return ready(data?.id);
   if (!Object.hasOwn(ANSWERS, name)) throw notHere();
   const desk = open();
   const reply = ANSWERS[name](desk, Number(id), data, query);

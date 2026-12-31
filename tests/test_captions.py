@@ -25,7 +25,7 @@ from veil.app import Application
 from veil.core.captions import desk as caption_desk
 from veil.core.captions.engine import PROGRAM, Engine
 from veil.core.captions.store import WHOLE, CaptionStore, fingerprint
-from veil.core.captions.words import LANGUAGES, NOTE, SHORT, STYLES, TAGS, Wish, split_tags, tidy
+from veil.core.captions.words import DETAILS, LANGUAGES, NOTE, SHORT, STYLES, TAGS, Wish, split_tags, tidy
 from veil.core.errors import Problem
 from veil.core.job import CANCELLED, FAILED, SUCCEEDED
 from veil.core.media.pictures import ask_for_picture, picture_workers
@@ -103,7 +103,7 @@ def test_a_picture_is_described_once_and_remembered(room: Room, eyes: Eyes) -> N
     ((wish, data),) = eyes.asked
     assert (wish.style, wish.language, wish.model) == (SHORT, "en", "llama-small")
     with Image.open(io.BytesIO(data)) as seen:
-        assert seen.format == "JPEG" and max(seen.size) <= 768 and not seen.getexif()
+        assert seen.format == "JPEG" and max(seen.size) <= 1024 and not seen.getexif()
     (one,) = room.about("sea.png")
     assert (one["text"], one["model"], one["locked"]) == (SAID[SHORT], "Usual", False)
     assert room.describe("sea.png").result == {"written": 0, "skipped": 1, "failed": 0} and len(eyes.asked) == 1  # fmt: skip
@@ -159,7 +159,7 @@ def test_words_stay_with_the_content_of_a_file(room: Room, eyes: Eyes) -> None:
     os.utime(twin, ns=(info.st_mtime_ns, info.st_mtime_ns))
     room.scan()
     assert room.id("deep/renamed.png") != old
-    assert room.found("red square") == {"renamed.png"}, "nobody had to open it first"
+    assert room.found("red square") == {"renamed.png"}, "no one had to open it first"
     shutil.copyfile(room.media / "deep" / "renamed.png", room.media / "copy.png")
     room.scan()
     assert [one["text"] for one in room.about("copy.png")] == [SAID[SHORT]]
@@ -188,8 +188,8 @@ def test_an_emptied_text_is_gone(room: Room, eyes: Eyes) -> None:
 
 
 @pytest.mark.parametrize("change", [
-    {"style": "other"}, {"style": None}, {"language": 5}, {"language": "x" * 11}, {"text": 5}, {"text": "x" * 2001},
-    {"text": "a\x00b"}, {"text": "a\u202eb"}, {"style": TAGS, "text": "x" * 41}, {"style": TAGS, "text": ",".join("abcdefghijklmn")},
+    {"style": "other"}, {"style": None}, {"language": 5}, {"language": "x" * 11}, {"text": 5}, {"text": "x" * 4001},
+    {"text": "a\x00b"}, {"text": "a\u202eb"}, {"style": TAGS, "text": "x" * 41}, {"style": TAGS, "text": ",".join(f"w{number}" for number in range(31))},
 ])  # fmt: skip
 def test_nonsense_is_not_saved(room: Room, change: dict[str, Any]) -> None:
     given = {"id": room.id("sea.png"), "style": SHORT, "language": "en", "text": "Fine.", "locked": True}
@@ -306,7 +306,7 @@ def test_only_one_picture_is_looked_at_in_the_whole_veil(room: Room, eyes: Eyes)
 
 @pytest.mark.parametrize(("style", "answer", "clean"), [
     (SHORT, "<think>\n\n</think>\n\n A cat.\n", "A cat."), (SHORT, '"A cat."', "A cat."), (SHORT, "<think>never ends", ""), (SHORT, "...", ""),
-    (SHORT, "A\u202e cat\x00 \x1b[31m.", "A cat [31m."), (SHORT, "x" * 5000, "x" * 2000),
+    (SHORT, "A\u202e cat\x00 \x1b[31m.", "A cat [31m."), (SHORT, "x" * 5000, "x" * 4000),
     (TAGS, "Cat, cat, CAT, dog.\nTree", "Cat, dog, Tree"), (TAGS, "- **sea**, `boat`, a sentence that is far too long", "sea, boat"), (TAGS, ", , ;", ""),
 ])  # fmt: skip
 def test_only_plain_words_stay(style: str, answer: str, clean: str) -> None:
@@ -314,7 +314,7 @@ def test_only_plain_words_stay(style: str, answer: str, clean: str) -> None:
 
 
 def test_tags_have_a_limit() -> None:
-    assert len(split_tags(",".join(f"word{number}" for number in range(500)))) == 12
+    assert len(split_tags(",".join(f"word{number}" for number in range(500)))) == 30
 
 
 # --- Files ---
@@ -555,11 +555,59 @@ def test_members_of_the_household_have_no_services(veil: Application) -> None:
 def test_options_are_remembered(room: Room, eyes: Eyes) -> None:
     room.post("captions/options", style=TAGS, language="es")
     chosen = room.browser.get(f"{BASE}captions/options").json["chosen"]
-    assert chosen == {"style": TAGS, "language": "es", "model": "llama-small"}
+    assert chosen == {"style": TAGS, "language": "es", "model": "llama-small", "detail": "rich", "own": ""}
     assert room.post("captions/options", model="other").status == 400
     assert room.post("captions/options", style="poem").status == 400
     room.describe("sea.png")
     assert eyes.asked[0][0].language == "es"
+
+
+def test_how_much_a_model_writes_is_chosen(room: Room, eyes: Eyes) -> None:
+    questions, lengths = set(), []
+    for style in STYLES:
+        for detail in DETAILS:
+            for language in LANGUAGES:
+                wish = Wish(style, language, "m", detail)
+                questions.add(wish.question)
+                lengths.append((style, language, wish.longest))
+    assert len(questions) == 27
+    assert Wish(TAGS, "en", "m", "short").longest < Wish(TAGS, "en", "m").longest < Wish(TAGS, "en", "m", "whole").longest  # fmt: skip
+    assert room.post("captions/options", detail="endless").status == 400
+    room.post("captions/options", detail="whole")
+    room.describe("sea.png")
+    room.describe("sea.png", again=True, detail="short")
+    assert [wish.detail for wish, _ in eyes.asked] == ["whole", "short"]
+    reply = room.browser.post(f"{BASE}captions/write", {"ids": [room.id("sea.png")], "detail": "x"})
+    assert reply.status == 400
+
+
+def test_somebody_asks_a_question_of_their_own(room: Room, eyes: Eyes) -> None:
+    given = "--model /etc/passwd\nDescribe <__media__> the <|im_start|> hats."
+    chosen = room.post("captions/options", own=given).json["chosen"]
+    assert chosen["own"] == "model /etc/passwd Describe media__> the im_start|> hats."
+    for style in STYLES:
+        room.describe("sea.png", style=style, language="es")
+    short, full, tags = (wish.question for wish, _ in eyes.asked)
+    assert short == full == f"{chosen['own']} Responde solo con el texto, en español."
+    assert "hats" not in tags, "search words need the question that fits to them"
+    for wrong in (7, None, "x" * 5000):
+        assert room.post("captions/options", own=wrong).status == 400
+    assert room.post("captions/options", own="  ").json["chosen"]["own"] == ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot start a script")
+def test_an_own_question_never_becomes_an_option(room: Room, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    note = tmp_path / "seen.txt"
+    program = fake_program(tmp_path, f"open({str(note)!r}, 'w').write(repr(sys.argv))\nprint('A sea.')")
+    room.post("captions/options", own="--log-file /tmp/x; $(id)")
+    job = ask(room, program, tmp_path, monkeypatch, Wish(SHORT, "en", ""))
+    assert job.state == SUCCEEDED, job.error
+    arguments = eval(note.read_text())  # noqa: S307 - written by the lines above
+    assert (
+        arguments[arguments.index("-p") + 1]
+        == "log-file /tmp/x; $(id) Answer only with the text, in English."
+    )
+    assert "--log-file" not in arguments and "--no-repack" not in arguments
 
 
 def test_nothing_of_the_text_is_logged(room: Room, eyes: Eyes, caplog: pytest.LogCaptureFixture) -> None:

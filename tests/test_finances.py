@@ -241,7 +241,7 @@ def test_a_bill_is_paid_left_out_and_open_again(purse: Purse) -> None:
     purse.post("bill/skip", bill=rent, day="2026-03-31")
     assert purse.get("plans")["bills"][0]["next"] == "2026-04-30" and purse.balance(bank) == 0
     old = purse.bill(bank, name="Old", first="2020-01-15")
-    assert next(one for one in purse.get("plans")["bills"] if one["id"] == old)["next"] == "2026-03-15", "nobody is asked about years ago"  # fmt: skip
+    assert next(one for one in purse.get("plans")["bills"] if one["id"] == old)["next"] == "2026-03-15", "no one is asked about years ago"  # fmt: skip
 
 
 def test_reminders_about_bills(purse: Purse, monkeypatch: pytest.MonkeyPatch) -> None:

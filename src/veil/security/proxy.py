@@ -42,9 +42,20 @@ class PublicProxy:
     """A proxy for one program. It needs a random password, so that no other program can use it."""
 
     def __init__(
-        self, outbound: OutboundClient, *, max_bytes: int, spend: Callable[[int], None] = lambda count: None
+        self,
+        outbound: OutboundClient,
+        *,
+        max_bytes: int,
+        spend: Callable[[int], None] = lambda count: None,
+        login: bool = True,
     ) -> None:
-        """``spend`` hears about received bytes."""
+        """``spend`` hears about received bytes.
+
+        Only a window that a person uses goes without a ``login``, because a browser would ask the person for the
+        password. The way still leads only to public addresses, and ends with the window.
+        """
+        self._needs_login = login
+        self.agent = ""  # How the program calls itself.
         self._outbound = outbound
         self._max_bytes = max_bytes
         self._spend = spend
@@ -169,8 +180,10 @@ class PublicProxy:
         """Check a request. Return the connection and what to send first, or nothing for a tunnel."""
         fields = [(name.strip(), value.strip()) for name, _, value in (h.partition(b":") for h in headers)]
         login = next((value for name, value in fields if name.lower() == b"proxy-authorization"), b"")
-        if not hmac.compare_digest(login, self._login):
+        if self._needs_login and not hmac.compare_digest(login, self._login):
             raise _StatusLine("407 Proxy Authentication Required")
+        agent = next((value for name, value in fields if name.lower() == b"user-agent"), b"")
+        self.agent = agent[:500].decode("ascii", "ignore") or self.agent
         with self._lock:
             self._requests += 1
             if self._requests > MAX_REQUESTS:

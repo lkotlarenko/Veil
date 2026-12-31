@@ -459,7 +459,7 @@ def test_days_in_a_row(kana: KanaAddon, monkeypatch: pytest.MonkeyPatch) -> None
     assert kana.progress.streak() == (0, False) and kana.reminder_due(asked) == asked
     for _ in range(6):
         kana.progress.answer(one)
-        assert kana.reminder_due(asked) is None, "nobody is asked twice on one day"
+        assert kana.reminder_due(asked) is None, "no one is asked twice on one day"
         days(1)
     assert kana.progress.streak() == (6, False), "today is not over yet"
     note = kana.reminder_due(asked)

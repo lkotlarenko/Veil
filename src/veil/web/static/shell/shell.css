@@ -25,7 +25,7 @@
   .more-item > span { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
   .more-item:hover { background: var(--surface-hover); }
   .more-item[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
-  .rail-end { flex: none; display: grid; gap: var(--space-1); padding-top: var(--space-1); border-top: var(--hairline) solid var(--line); }
+  .rail-end { flex: none; display: grid; gap: var(--space-1); padding-top: var(--space-1); border-top: var(--hairline) solid var(--line-soft); }
   .rail-row { display: flex; flex-wrap: wrap; justify-content: center; }
   .rail .phone { display: none; }
   .nav-item {
@@ -34,6 +34,7 @@
     font-size: var(--text-small); font-weight: var(--weight-medium); line-height: 1.2; text-align: center; text-decoration: none; position: relative;
   }
   .nav-item > .cut { max-width: 100%; }
+  .nav-item { transition: background var(--quick), color var(--quick); }
   .nav-item:hover { background: var(--surface-hover); color: var(--text); }
   .nav-item[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
   :root[data-rail="wide"] .nav-item { flex-direction: row; justify-content: flex-start; gap: var(--space-3); min-height: var(--tap); padding-inline: var(--space-3); font-size: var(--text-body); text-align: start; }
@@ -84,10 +85,11 @@
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-4); }
   .addon-card {
     display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: min(var(--space-4), 5vw); padding: min(var(--space-5), 6vw); min-height: calc(var(--space-7) * 3);
-    border: var(--hairline) solid var(--line); border-radius: var(--radius-3); background: var(--surface-raised); color: var(--text); text-decoration: none; box-shadow: var(--shadow);
-    transition: transform var(--quick), border-color var(--quick);
+    border: var(--hairline) solid var(--line); border-radius: var(--radius-3); background: var(--surface-raised); color: var(--text); text-decoration: none; box-shadow: var(--shadow-small);
+    transition: transform var(--quick), border-color var(--quick), box-shadow var(--quick);
   }
-  .addon-card:hover { border-color: var(--accent); transform: translateY(calc(var(--hairline) * -2)); }
+  .addon-card:hover { border-color: var(--accent); box-shadow: var(--shadow); transform: translateY(calc(var(--hairline) * -2)); }
+  .addon-card:active { transform: none; }
   .addon-card .mark { display: grid; place-items: center; width: calc(var(--space-7) + var(--space-4)); aspect-ratio: 1; border-radius: var(--radius-2); background: var(--accent-soft); color: var(--accent); }
   .addon-card .icon { width: var(--space-6); height: var(--space-6); stroke-width: 1.75; }
   .addon-text { min-width: 0; overflow-wrap: anywhere; }
@@ -150,6 +152,11 @@
   .settings[data-wide] .settings-body { grid-template-columns: 19rem minmax(0, 1fr); gap: var(--space-6); }
   .settings-rail { display: grid; gap: var(--space-3); }
   .settings[data-wide] .settings-rail { position: sticky; top: var(--space-4); max-height: calc(100dvh - 2 * var(--space-4)); margin: calc(var(--space-2) * -1); padding: var(--space-2); overflow-y: auto; }
+  .rail-groups { display: grid; gap: var(--space-4); }
+  .rail-title { padding-inline: var(--space-3); margin-block-end: var(--space-2); color: var(--text-soft); font-size: var(--text-small); font-weight: var(--weight-strong); }
+  .settings-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; max-width: 46rem; }
+  .settings-about { display: grid; gap: var(--space-1); }
+  .settings-about > h2 { font-size: var(--text-title); }
   .rail-parts { display: grid; gap: var(--space-2); }
   .settings[data-wide] .rail-parts { gap: var(--space-1); }
   .rail-line { display: flex; align-items: center; gap: var(--space-1); }
@@ -169,7 +176,13 @@
   .rail-line .button[aria-expanded="true"] > .icon { transform: rotate(180deg); }
   .settings-part > *, .settings > * { min-width: 0; }
   .settings-part > :empty { display: none; }
-  .settings .card { display: grid; gap: var(--space-4); }
+  /* The style of cards that somebody chose. High contrast always keeps their borders. */
+  :root[data-surfaces="raised"] :is(.card, .addon-card) { box-shadow: var(--shadow); }
+  :root:is([data-surfaces="raised"], [data-surfaces="flat"]):not([data-contrast="high"]) :is(.card, .addon-card) { border-color: transparent; }
+  :root:is([data-surfaces="bordered"], [data-surfaces="flat"]) :is(.card, .addon-card) { box-shadow: none; }
+  :root[data-surfaces="bordered"] :is(.card, .addon-card) { border-color: var(--line-strong); }
+  .settings .card { display: grid; gap: var(--space-4); container-type: inline-size; }
+  @container (max-width: 16em) { .settings .card :is(h2, h3).row > .icon { display: none; } } /* A long word needs the room. */
   .settings .card > * { max-width: 100%; min-width: 0; }
   .badge { display: inline-block; padding: 0 var(--space-2); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-round); color: var(--text-soft); font-size: var(--text-small); font-weight: var(--weight-medium); }
   .wants .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
@@ -235,7 +248,7 @@
   .fine-tune { width: 100%; }
   .colour-tag.none { --tint: var(--surface-sunken); color: var(--text); }
   .colour-tag.none > .icon { visibility: visible; }
-  .colour { width: 100%; border-top: var(--hairline) solid var(--line); }
+  .colour { width: 100%; border-top: var(--hairline) solid var(--line-soft); }
   .colour .row { flex-wrap: nowrap; }
   .colour summary > .row { flex: 1 1 0; min-width: 0; }
   .colour strong, .colour .soft { display: block; overflow-wrap: anywhere; }
@@ -258,7 +271,7 @@
   .credits-list, .credits-roles { margin: 0; padding: 0; list-style: none; }
   .credits-list { display: grid; width: 100%; }
   .credits-list > li { padding-block: var(--space-3); overflow-wrap: anywhere; }
-  .credits-list > li + li { border-top: var(--hairline) solid var(--line); }
+  .credits-list > li + li { border-top: var(--hairline) solid var(--line-soft); }
   .credits-role { gap: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-round); background: var(--accent-soft); }
   .credits-full { max-height: 20rem; overflow-y: auto; white-space: pre-wrap; }
 

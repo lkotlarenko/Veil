@@ -20,9 +20,12 @@
       "yt-dlp",
       "deno",
       "ffmpeg",
-      "ffprobe"
+      "ffprobe",
+      "whisper",
+      "llama-completion"
     ],
-    "input_files": true
+    "input_files": true,
+    "captions": true
   },
   "accepts_links": {
     "action": "Look for a video",
@@ -46,6 +49,7 @@
   "tips": [
     "It is off at first. Switch it on inside the tool.",
     "Choose sound to keep only the music or the talk of a video.",
-    "The address of a playlist or a channel shows all of its videos. Choose the ones that you want."
+    "The address of a playlist or a channel shows all of its videos. Choose the ones that you want.",
+    "Veil can write subtitles for what you save, and translate them. The Gallery, the Drop and every other player of Veil shows them."
   ]
 }

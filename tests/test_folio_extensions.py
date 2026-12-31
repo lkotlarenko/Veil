@@ -8,6 +8,7 @@ import io
 import json
 import struct
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,15 +27,19 @@ from tests.extensions import (
     source,
     two_halves,
 )
-from tests.helpers import Answer, Browser, FakeWeb, finish
+from tests.helpers import Answer, Browser, FakeWeb, finish, wait_for
+from tests.household import invite
 from tests.test_folio import send
 from tests.tools import needs_tools, use_tools
-from veil.addons.folio import packages, sites
+from veil.addons.folio import checks, packages, sites
 from veil.addons.folio.addon import FolioAddon
+from veil.addons.folio.extensions import _secret
 from veil.addons.folio.online import Page
 from veil.addons.folio.repositories import index_address, read_index
 from veil.app import Application
 from veil.core.errors import Problem
+from veil.core.routes import Call
+from veil.security import window
 
 
 @pytest.fixture
@@ -345,7 +350,7 @@ def test_settings_of_an_extension(
                        ("nothing", 1), ("account", "x")):  # fmt: skip
         assert change(key, wrong) in {400, 404}, key
     assert change("clean", None) == 200
-    assert folio.desk.extensions._state("en.shelf").saved["heard"] == ["text", "clean"]
+    assert folio.desk.extensions.state_of("en.shelf").saved["heard"] == ["text", "clean"]
     search(browser)
     assert site.asked[-1].path.endswith("&language=de")
     # Everything is still there after a restart, and nothing of it lies open in the database.
@@ -354,6 +359,156 @@ def test_settings_of_an_extension(
     assert "Ü".encode() not in b"".join(
         path.read_bytes() for path in folio.context.storage.parent.rglob("*.db*")
     )
+
+
+@needs_tools
+def test_the_session_of_a_browser_lets_an_extension_in(
+    folio: FolioAddon, veil: Application, browser: Browser, site: ComicSite
+) -> None:
+    added(veil, browser)
+    site.guarded = True
+    asked = {"id": "en.shelf", "words": "moon", "filters": []}
+    refused = browser.post(f"{API}browse", asked)
+    assert (refused.status, refused.json["code"]) == (502, "browser_check")
+    given = {"id": "en.shelf", "agent": "Mine/2", "cookies": "passed=yes; hush=verysecret"}
+    assert browser.post(f"{API}session", given).status == 200
+    assert browser.post(f"{API}browse", asked).status == 200
+    folio.desk.extensions._states.clear()  # As after a restart.
+    assert browser.post(f"{API}browse", asked).status == 200
+    assert site.asked[-1].headers["User-Agent"] == "Mine/2"
+    shown = browser.get(f"{API}options?id=en.shelf")
+    assert shown.json["session"] == {
+        "agent": "Mine/2",
+        "set": True,
+        "entered": True,
+        "hosts": [HOST],
+        "url": f"https://{HOST}",
+        "window": "",
+    }
+    assert b"verysecret" not in shown.body
+    assert b"verysecret" not in b"".join(
+        file.read_bytes() for file in folio.context.storage.parent.rglob("*") if file.is_file()
+    )
+    # Another person has their own library, extensions and cookies.
+    member = invite(veil, browser, "Mia")
+    assert member.browser.get(f"{API}options?id=en.shelf").status in {403, 404}
+    theirs = member.space.addons.addons["folio"]
+    assert isinstance(theirs, FolioAddon)
+    assert folio.context.has_secret(_secret("en.shelf")) and not theirs.context.has_secret(
+        _secret("en.shelf")
+    )
+    # Another name alone keeps the cookies, and an empty field removes them.
+    assert browser.post(f"{API}session", {"id": "en.shelf", "agent": ""}).status == 200
+    assert browser.get(f"{API}options?id=en.shelf").json["session"]["set"] is True
+    assert browser.post(f"{API}session", {"id": "en.shelf", "agent": "", "cookies": ""}).status == 200
+    assert browser.post(f"{API}browse", asked).json["code"] == "browser_check"
+    assert browser.post(f"{API}session", {**given, "cookies": "nothing"}).status == 400
+    assert browser.post(f"{API}session", {**given, "id": "en.other"}).status == 404
+
+
+class Window:
+    """Stands for the window of a browser. test_window.py opens real ones."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.asked: list[str] = []
+        self.answer: window.Passed | None = window.Passed("Window/1", "good")
+        self.belongs: Callable[[str], bool] = lambda host: False
+        self.hold = False
+        self.closed = False
+        found = window.InstalledBrowser("Firefox", "firefox", Path("/usr/bin/firefox"))
+        monkeypatch.setattr(window, "installed_browser", lambda: found)
+        monkeypatch.setattr(checks, "has_screen", lambda: True)
+        monkeypatch.setattr(window, "pass_check", self.open)
+
+    def open(
+        self, browser: Any, url: str, cookie: str, belongs: Callable[[str], bool], *, pause: Callable[[float], None], **more: Any
+    ) -> window.Passed | None:  # fmt: skip
+        assert cookie == "cf_clearance" and more["timeout"] <= 300
+        self.asked.append(url)
+        self.belongs = belongs
+        try:
+            while self.hold:
+                pause(0.02)
+        finally:
+            self.closed = True
+        return self.answer
+
+
+@pytest.fixture
+def opened_window(monkeypatch: pytest.MonkeyPatch) -> Window:
+    return Window(monkeypatch)
+
+
+@needs_tools
+def test_a_check_is_passed_in_a_window(
+    folio: FolioAddon, veil: Application, browser: Browser, site: ComicSite, opened_window: Window
+) -> None:
+    added(veil, browser)
+    site.guarded = True
+    site.token = "cf_clearance=good"
+    asked = {"id": "en.shelf", "words": "moon", "filters": []}
+    assert browser.post(f"{API}browse", asked).json["code"] == "browser_check"
+    assert browser.get(f"{API}options?id=en.shelf&only=session").json["session"]["window"] == "Firefox"
+    browser.post(f"{API}session", {"id": "en.shelf", "agent": "Mine/2", "cookies": "member=yes"})
+    job = finish(veil.jobs, browser.post(f"{API}window", {"id": "en.shelf"}).json["job"]["id"])
+    assert (job.state, job.result) == ("succeeded", {"passed": True})
+    assert opened_window.asked[0].startswith(f"https://{HOST}/search"), "the page that wanted the check"
+    assert opened_window.belongs(HOST) and opened_window.belongs(f"www.{HOST}")
+    assert not opened_window.belongs("other.example") and not opened_window.belongs(f"not{HOST}")
+    assert browser.post(f"{API}browse", asked).status == 200
+    seen = site.asked[-1].headers
+    assert seen["User-Agent"] == "Window/1"
+    assert {"cf_clearance=good", "member=yes"} <= set(seen["Cookie"].split("; ")), "a login stays"
+    shown = browser.get(f"{API}options?id=en.shelf&only=session")
+    assert b"cf_clearance" not in shown.body and b"good" not in shown.body
+    assert "good" not in json.dumps(veil.jobs.get(job.id).snapshot())  # type: ignore[union-attr]
+    # A site that does not accept it is asked once, and the sign of the check is forgotten.
+    site.token = "cf_clearance=another"
+    before = len(site.asked)
+    refused = browser.post(f"{API}browse", asked).json
+    assert refused["code"] == "browser_check" and "even after a passed check" in refused["error"]
+    assert len(site.asked) == before + 1 and len(opened_window.asked) == 1, "no window opens by itself"
+    browser.post(f"{API}browse", asked)
+    assert "cf_clearance" not in site.asked[-1].headers["Cookie"]
+    # Everything can be forgotten.
+    assert browser.post(f"{API}session", {"id": "en.shelf", "clear": True}).status == 200
+    assert browser.get(f"{API}options?id=en.shelf&only=session").json["session"]["set"] is False
+    browser.post(f"{API}browse", asked)
+    assert "Cookie" not in site.asked[-1].headers
+
+
+@needs_tools
+def test_a_window_that_is_closed_changes_nothing(
+    folio: FolioAddon, veil: Application, browser: Browser, site: ComicSite, opened_window: Window
+) -> None:
+    added(veil, browser)
+    opened_window.answer = None
+    job = finish(veil.jobs, browser.post(f"{API}window", {"id": "en.shelf"}).json["job"]["id"])
+    assert job.result == {"passed": False}
+    assert browser.get(f"{API}options?id=en.shelf&only=session").json["session"]["set"] is False
+    opened_window.hold, opened_window.closed = True, False
+    job_id = browser.post(f"{API}window", {"id": "en.shelf"}).json["job"]["id"]
+    wait_for(lambda: len(opened_window.asked) == 2)
+    veil.jobs.cancel(job_id)
+    assert finish(veil.jobs, job_id).state == "cancelled" and opened_window.closed
+
+
+@needs_tools
+def test_no_window_opens_for_another_device(
+    folio: FolioAddon, veil: Application, browser: Browser, site: ComicSite, opened_window: Window,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    added(veil, browser)
+    elsewhere = Call({"id": "en.shelf"}, here=False)
+    routes = {(route.method, route.path): route.handler for route in folio.routes}
+    with pytest.raises(Problem, match="on the computer where it runs"):
+        routes["POST", "window"](elsewhere)
+    assert folio.desk.checks.session("en.shelf", here=False)["window"] == ""
+    monkeypatch.setattr(checks, "has_screen", lambda: False)
+    monkeypatch.setattr(checks, "screen_environment", dict)
+    assert browser.post(f"{API}window", {"id": "en.shelf"}).status == 409, "no screen"
+    assert browser.post(f"{API}window", {"id": "en.other"}).status == 404
+    assert opened_window.asked == []
 
 
 @needs_tools
@@ -457,7 +612,7 @@ def test_a_site_with_a_browser_check(
     site.guarded = True
     reply = browser.post(f"{API}browse", {"id": "en.shelf", "words": "moon"})
     assert (reply.status, reply.json["code"]) == (502, "browser_check")
-    assert "does not get around such checks" in reply.json["error"]
+    assert "you can pass the check yourself" in reply.json["error"]
 
 
 @needs_tools

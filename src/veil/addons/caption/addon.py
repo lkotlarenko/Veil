@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Caption: words for pictures.
+"""Caption: words for pictures, and subtitles for videos.
 
-The work is done by ``core/captions``, which every addon with pictures can use. This page is for pictures from anywhere:
-of this device, of the Gallery or of another tool.
+The work is done by ``core/captions``, which every addon with pictures can use. This page is for files from anywhere: of
+this device, of the Gallery or of another tool.
 """
 
 from __future__ import annotations
@@ -17,15 +17,17 @@ from typing import Any
 
 from veil.addons.caption.about import AboutCaption
 from veil.addons.caption.store import CaptionPictures
+from veil.core.captions.center import PASSING
 from veil.core.captions.desk import MEMORY, CaptionDesk
-from veil.core.captions.store import stamp_of
+from veil.core.captions.speech_desk import SpeechDesk
+from veil.core.captions.store import fingerprint, stamp_of
 from veil.core.contract import Addon, AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Details, Figures, Number
 from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import number_text, t
-from veil.core.inputs import RESULTS, SHARED, UPLOADS, InputFile
+from veil.core.inputs import InputFile
 from veil.core.job import Job, JobHandler
 from veil.core.measures import by_day
 from veil.core.media.ffmpeg import FFmpeg
@@ -35,7 +37,6 @@ from veil.core.routes import Call, FileReply, Reply, Route
 PAGE = 60
 MAX_WORDS = 10
 SHORT_TEXT = 200
-_PASSING = {UPLOADS, RESULTS, SHARED}  # Files that are gone tomorrow.
 
 
 def _number(text: object) -> int:
@@ -54,6 +55,10 @@ class CaptionAddon(AboutCaption, Addon):
         self.texts = context.captions.store
         self.pictures = CaptionPictures(context.database, context.storage, context.tell_pages)
         self.desk = CaptionDesk(context, self._find, FFmpeg(context), whose=lambda item: ("caption", item))
+        self.speech = SpeechDesk(
+            context, self._film, lambda item: str(self.pictures.get(_number(item))["print"]),
+            lambda file, ending, data: context.inputs.add_beside(file.ref, ending, data),
+        )  # fmt: skip
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -66,16 +71,35 @@ class CaptionAddon(AboutCaption, Addon):
             Route("POST", "add", self.add),
             Route("POST", "remove", self.remove),
             *self.desk.routes,
+            *self.speech.routes,
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
-        return {"add": JobHandler(self._run_add, timeout=3600.0, keep=600.0), **self.desk.handlers}
+        return {
+            "add": JobHandler(self._run_add, timeout=3600.0, keep=600.0),
+            **self.desk.handlers,
+            **self.speech.handlers,
+        }
 
     def _find(self, item: str) -> InputFile:
         row = self.pictures.get(_number(item))
         path = self.pictures.file(row["id"])
         return InputFile(f"caption:{item}", row["name"], "image", path.stat().st_size, path)
+
+    def _film(self, item: str) -> InputFile:
+        """Open the video itself. Veil only keeps one picture of it, so it can be gone."""
+        row = self.pictures.get(_number(item))
+        if not row["film"]:
+            raise Problem("Only videos can have subtitles.")
+        try:
+            file = self.context.inputs.open(row["film"])
+            same = fingerprint(file.path) == row["print"]
+        except (Problem, OSError):
+            same = False
+        if not same:
+            raise Problem("Veil does not have this video any more. Choose it once more.", status=404, code="no_video")  # fmt: skip
+        return file
 
     # --- The page ---
 
@@ -84,7 +108,9 @@ class CaptionAddon(AboutCaption, Addon):
         first = next(
             (one["text"] for one in texts if one["style"] != "tags"), texts[0]["text"] if texts else ""
         )
-        return {"id": row["id"], "name": row["name"], "added": int(row["added"]), "text": first[:SHORT_TEXT],
+        spoken = self.context.captions.spoken.all(row["print"]) if row["film"] else []
+        return {"id": row["id"], "name": row["name"], "added": int(row["added"]), "text": first[:SHORT_TEXT], "film": row["film"],
+                "subtitles": any(one.said.segments for one in spoken),
                 "picture": f"/api/addons/{self.id}/picture/{row['id']}"}  # fmt: skip
 
     def list(self, call: Call) -> Reply:
@@ -122,15 +148,16 @@ class CaptionAddon(AboutCaption, Addon):
                     file = self.context.inputs.open(ref)
                     job.progress(done=number, current=file.name)
                     source, _, item = ref.partition(":")
-                    lasting = source not in _PASSING
+                    lasting = source not in PASSING
                     found = self.texts.print_of(source, item, file.path, keep=lasting)
                     here = self.pictures.known(found)
+                    film = ref if file.kind == "video" else ""
                     if here:
-                        self.pictures.again(here, file.name)
+                        self.pictures.again(here, file.name, film)
                     else:
                         small = self.desk.small_copy(job, workers, file)
                         try:
-                            here = self.pictures.add(found, file.name, small.read_bytes())
+                            here = self.pictures.add(found, file.name, small.read_bytes(), film)
                         finally:
                             small.unlink(missing_ok=True)
                         self._same(here, found)
@@ -157,21 +184,25 @@ class CaptionAddon(AboutCaption, Addon):
         return best_first([Found(row["name"], f"picture/{row['id']}", self._shown(row)["text"], "image") for row in rows], query)  # fmt: skip
 
     def figures(self) -> Figures | None:
-        found = self.texts.count()
-        if not found["texts"]:
-            return None
-        return Figures([Number(t("Pictures with a text"), number_text(found["pictures"])), Number(t("Texts in all"), number_text(found["texts"]))])  # fmt: skip
+        found, spoken = self.texts.count(), self.context.captions.spoken.count()
+        numbers = [Number(t("Pictures with a text"), number_text(found["pictures"])), Number(t("Total texts"), number_text(found["texts"]))] if found["texts"] else []  # fmt: skip
+        if spoken["heard"]:
+            numbers.append(Number(t("Videos with subtitles"), number_text(spoken["heard"])))
+        return Figures(numbers) if numbers else None
 
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
         begins = datetime.combine(first, datetime.min.time()).timestamp()
         ends = datetime.combine(last + timedelta(days=1), datetime.min.time()).timestamp()
-        return by_day(self.texts.written_on(begins, min(ends, time.time() + 1)))
+        source = self.context.captions.spoken if measure == "spoken" else self.texts
+        return by_day(source.written_on(begins, min(ends, time.time() + 1)))
 
     def insight(self, first: date, last: date) -> Details:
         """How much is written in all. The texts themselves stay out of the statistics."""
-        found = self.texts.count()
+        found, spoken = self.texts.count(), self.context.captions.spoken.count()
         return Details([
             Number(t("Pictures with a text"), number_text(found["pictures"])),
-            Number(t("Texts in all"), number_text(found["texts"])),
+            Number(t("Total texts"), number_text(found["texts"])),
             Number(t("Written or locked by you"), number_text(found["locked"])),
+            Number(t("Videos with subtitles"), number_text(spoken["heard"])),
+            Number(t("Translated subtitles"), number_text(spoken["translated"])),
         ])  # fmt: skip

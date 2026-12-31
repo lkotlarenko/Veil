@@ -64,7 +64,7 @@ def test_subtitles_next_to_a_video_are_shown(open_page: OpenPage, film: Path, si
     says(page, "Meer")
     panel.get_by_role("button", name="Yellow").click()
     panel.get_by_label("Size", exact=True).fill("200")
-    panel.get_by_label("Distance from the bottom", exact=True).fill("30")
+    panel.get_by_label("Position from the bottom", exact=True).fill("30")
     look = "getComputedStyle(document.querySelector('.subtitles p'))"
     assert page.evaluate(f"{look}.color") == "rgb(255, 228, 92)"
     assert page.evaluate(CHECK_DESIGN) == []

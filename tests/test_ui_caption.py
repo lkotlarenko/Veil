@@ -42,8 +42,8 @@ def test_a_picture_gets_its_words(open_page: OpenPage, eyes: Eyes, large: bool) 
     page = open_page("#/caption", viewport={"width": 390, "height": 844} if large else {"width": 1200, "height": 900})  # fmt: skip
     if large:
         page.evaluate("document.documentElement.style.fontSize = '150%'")
-    page.locator("input[type=file]").set_input_files({"name": "Holiday at the sea with everybody 2024.png", "mimeType": "image/png", "buffer": picture(3)})  # fmt: skip
-    page.get_by_role("button", name="Go on").click()
+    page.locator("input[type=file]").set_input_files({"name": "Holiday at the sea with everyone 2024.png", "mimeType": "image/png", "buffer": picture(3)})  # fmt: skip
+    page.get_by_role("button", name="Continue").click()
     expect(page.get_by_role("heading", name="Holiday at the sea")).to_be_visible()
     expect(page.get_by_text("There is no text yet.")).to_be_visible()
     check(page)
@@ -142,3 +142,24 @@ def test_the_set_up_is_offered_first(open_page: OpenPage, filled: GalleryAddon) 
     expect(page.locator(".stage-panel").get_by_text("nothing is sent anywhere")).to_be_visible()
     expect(page.locator(".stage-panel").get_by_role("link", name="Connect a service")).to_be_visible()
     check(page)
+
+
+@pytest.mark.parametrize("size", [{"width": 360, "height": 740}, {"width": 1200, "height": 900}], ids=["phone", "desktop"])  # fmt: skip
+def test_detail_and_an_own_question(open_page: OpenPage, filled: GalleryAddon, eyes: Eyes, size: Any) -> None:
+    page = open_page("#/caption", viewport=size)
+    page.locator("input[type=file]").set_input_files({"name": "cat.png", "mimeType": "image/png", "buffer": picture(3)})  # fmt: skip
+    page.get_by_role("button", name="Continue").click()
+    page.get_by_role("button", name="Language, model and detail").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_role("button", name="Rich")).to_have_attribute("aria-pressed", "true")
+    dialog.get_by_role("button", name="Exhaustive").click()
+    dialog.get_by_text("Custom prompt", exact=True).click()
+    dialog.get_by_role("textbox", name="Custom prompt").fill("Which hats are there?")
+    dialog.get_by_role("button", name="Use this prompt").click()
+    expect(page.get_by_text("Your prompt is used from now on.")).to_be_visible()
+    check(page)
+    dialog.get_by_role("button", name="Done").click()
+    page.get_by_role("button", name="Describe", exact=True).click()
+    expect(page.get_by_text(SAID[SHORT])).to_be_visible()
+    ((wish, _),) = eyes.asked
+    assert (wish.detail, wish.own) == ("whole", "Which hats are there?")

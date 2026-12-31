@@ -22,6 +22,7 @@ BETWEEN = "::"
 MAX_DECKS = 5000
 MAX_DEPTH = 10
 MAX_PART = 100
+MAX_DECK_TAGS = 200  # Of one deck, for searching.
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class Deck:
     id: int
     name: str
     options: str | None
+    pinned: bool = False
 
     @property
     def parents(self) -> list[str]:
@@ -58,8 +60,8 @@ class Decks:
 
     def all(self) -> list[Deck]:
         """Return all decks, each right behind the one it lies in."""
-        rows = self._database.read("SELECT id, name, options FROM cards_decks")
-        decks = [Deck(row["id"], row["name"], row["options"]) for row in rows]
+        rows = self._database.read("SELECT id, name, options, pinned FROM cards_decks")
+        decks = [Deck(row["id"], row["name"], row["options"], bool(row["pinned"])) for row in rows]
         return sorted(decks, key=lambda deck: key_of(deck.name).split(BETWEEN))
 
     def get(self, deck_id: int) -> Deck:
@@ -143,6 +145,21 @@ class Decks:
                 self._database.write("DELETE FROM cards_decks WHERE id = ?", deck.id)
             forget_unused(self._database)
         return count
+
+    def pin(self, deck_id: int, pinned: bool) -> None:
+        self.get(deck_id)
+        self._database.write("UPDATE cards_decks SET pinned = ? WHERE id = ?", int(pinned), deck_id)
+
+    def tags(self) -> dict[int, list[str]]:
+        """The tags in each deck, for whoever searches among many decks."""
+        found: dict[int, set[str]] = {}
+        for row in self._database.read(
+            "SELECT DISTINCT c.deck, n.tags FROM cards_cards c JOIN cards_notes n ON n.id = c.note WHERE n.tags != ''"
+        ):
+            own = found.setdefault(row["deck"], set())
+            if len(own) < MAX_DECK_TAGS:
+                own.update(row["tags"].split())
+        return {deck: sorted(tags, key=str.casefold)[:MAX_DECK_TAGS] for deck, tags in found.items()}
 
     # --- Options ---
 

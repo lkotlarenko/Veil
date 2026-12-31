@@ -17,7 +17,7 @@
     "action": "Add to Finances",
     "actions": {
       "image": "Use as a receipt",
-      "table": "Bring entries"
+      "table": "Import entries"
     },
     "kinds": [
       "image",
@@ -80,7 +80,7 @@
       "icon": "chart-column"
     },
     {
-      "title": "Bring entries from another program",
+      "title": "Import entries from another program",
       "path": "import",
       "text": "From your bank or a table, as CSV or Excel.",
       "words": "import csv xlsx excel spreadsheet bank statement",
@@ -90,6 +90,6 @@
   "tips": [
     "Finances can remind you of bills. Switch that on in the settings, under Notifications.",
     "One receipt with several things on it? Split the entry, and each part gets its own category.",
-    "Share a budget with somebody in your household, and both of you can write down what you spent."
+    "Share a budget with someone in your household, and both of you can write down what you spent."
   ]
 }

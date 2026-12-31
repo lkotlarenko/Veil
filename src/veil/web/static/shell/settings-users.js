@@ -48,7 +48,7 @@ function showInvitation({ profile, code, hours, address, link, qr }) {
 
 /** A name with a colour. @param {{ title: string, submit: string, name?: string, colour: string, save: (about: { name: string, colour: string }) => Promise<unknown> }} options */
 function openAbout({ title, submit, name = '', colour, save }) {
-  const field = textField({ label: t('Name'), value: name, maxLength: 40, autocomplete: 'off', first: true, help: t('Everybody who opens the page for logging in sees this name.') });
+  const field = textField({ label: t('Name'), value: name, maxLength: 40, autocomplete: 'off', first: true, help: t('Everyone who opens the page for logging in sees this name.') });
   const colours = colourField({ label: t('Colour'), value: colour });
   const problem = h('p', { class: 'problem', role: 'alert' });
   const dialog = openDialog({ title, content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
@@ -90,7 +90,7 @@ function openFolders(profile, change) {
 /** Who somebody is, and for the owner also everybody else. @param {import('./home-choices.js').Shell} shell @returns {import('./settings.js').Part} */
 export function usersPart(shell) {
   const you = youSection(shell);
-  const things = section(t('Shared things'), 'share-2', h('p', { class: 'soft' }, t('Show somebody a note, an album, a file in Drop, a deck of cards or an event. Everything else stays yours alone.')),
+  const things = section(t('Shared things'), 'share-2', h('p', { class: 'soft' }, t('Show someone a note, an album, a file in Drop, a deck of cards or an event. Everything else stays yours alone.')),
     h('div', {}, h('a', { class: 'button', href: '#/shared' }, icon('share-2'), t('Open shared things'))));
   if (!shell.list().person.owner) return { element: h('div', { class: 'settings-part' }, you.element, things), show: you.draw };
   const people = h('ul', { class: 'list' });
@@ -118,13 +118,13 @@ export function usersPart(shell) {
       active && button({ label: t('Folders'), icon: 'folder', onClick: then(() => openFolders(profile, change)) }),
       button({ label: t('Name and colour'), icon: 'pencil', onClick: then(() => openAbout({ title: t('Name and colour'), submit: t('Save'), name, colour: profile.colour, save: about => change('change', { id, ...about }) })) }),
       active && button({ label: waiting ? t('Show a new code') : t('New password'), icon: 'key-round', onClick: then(async () => {
-        if (waiting || await ask({ title: t`A new password for ${name}?`, text: t`The old password stops working at once, and all devices of ${name} are logged out. You get a code with which ${name} chooses a new one.`, confirm: t('Make a code') })) showInvitation((await change('invite', { id })).invitation);
+        if (waiting || await ask({ title: t`A new password for ${name}?`, text: t`The old password stops working immediately, and all devices of ${name} are logged out. You get a code with which ${name} chooses a new one.`, confirm: t('Make a code') })) showInvitation((await change('invite', { id })).invitation);
       }) }),
       button({ label: active ? t('Switch off') : t('Switch on again'), icon: 'power', onClick: then(async () => {
         if (!active || await ask({ title: t`Switch off ${name}?`, text: t`${name} is logged out everywhere and cannot log in until you switch this on again. Everything ${name} has in Veil stays.`, confirm: t('Switch off') })) await change('switch', { id, active: !active });
       }) }),
       button({ label: t('Delete'), icon: 'trash', kind: 'danger', onClick: then(async () => {
-        if (await ask({ title: t`Delete ${name}?`, text: t`Everything ${name} has in Veil is deleted for good, such as notes, cards and saved items. Files in your own folders stay.`, confirm: t('Delete for good') })) await change('delete', { id });
+        if (await ask({ title: t`Delete ${name}?`, text: t`Everything ${name} has in Veil is deleted permanently, such as notes, cards and saved items. Files in your own folders stay.`, confirm: t('Delete permanently') })) await change('delete', { id });
       }) }))] });
   };
 
@@ -164,9 +164,9 @@ export function usersPart(shell) {
   void attempt(load);
   const stops = ['users', 'missed'].map(kind => onNews(kind, () => { load().catch(() => {}); }));
   return { element: h('div', { class: 'settings-part' }, you.element,
-    section(t('People'), 'users', h('p', { class: 'soft' }, t('Everybody gets their own password, and their own notes, cards, books, look and everything else. Nobody sees what belongs to somebody else. The person who looks after this computer can always reach the files on it.')), people, h('div', {}, add, full)),
+    section(t('People'), 'users', h('p', { class: 'soft' }, t('Everyone gets their own password, and their own notes, cards, books, look and everything else. No one sees what belongs to someone else. The person who looks after this computer can always reach the files on it.')), people, h('div', {}, add, full)),
     things,
-    section(t('Shared by everybody'), 'inbox', shared)),
+    section(t('Shared with everyone'), 'inbox', shared)),
   show: you.draw,
   stop: () => stops.forEach(stop => stop()) };
 }

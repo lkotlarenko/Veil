@@ -56,7 +56,7 @@ export async function logIn(info, codes, before) {
   return { csrf: reply.csrf, profile: reply.profile, language: reply.language, close: () => {
     dialog.close();
     // Somebody else may have tried. Whoever just mistyped it a few times knows about it.
-    if (reply.wrong_before > 3) toast(many(reply.wrong_before, 'Somebody typed a wrong password {n} time since your last visit. The settings under “Privacy & Security” show when and where.', 'Somebody typed a wrong password {n} times since your last visit. The settings under “Privacy & Security” show when and where.'));
+    if (reply.wrong_before > 3) toast(many(reply.wrong_before, 'Somebody typed a wrong password {n} time since your last visit. The settings under “Privacy & Security” show when and where.', 'Someone typed a wrong password {n} times since your last visit. The settings under “Privacy & Security” show when and where.'));
   } };
 }
 
@@ -87,7 +87,7 @@ function choosePerson(door) {
   const first = door.people.find(person => person.id === last) || door.people[0];
   const list = h('ul', { class: 'people', 'aria-label': t('People who use this Veil') }, door.people.map(person => h('li', {},
     h('button', { type: 'button', class: 'person-card', data: person === first ? { first: '' } : {}, on: { click: () => enter(door, person) } }, avatar(person), h('span', { class: 'cut' }, person.name)))));
-  return { text: t('Everybody has their own password and their own things in Veil.'), fields: [{ element: list }],
+  return { text: t('Everyone has their own password and their own things in Veil.'), fields: [{ element: list }],
     extra: [{ label: t('Use a code from another device'), run: () => door.show(t('Connect with a code'), joinWithCode(door)) }] };
 }
 
@@ -101,7 +101,7 @@ function enter(door, person) {
 function join(door, profile, code, person) {
   const step = askNewPassword('/api/join', code, { profile });
   return { ...step, person, text: code ? t('Choose a password that only you know. You need it to open Veil.') : t('Choose a password that only you know. The owner of this Veil gives you the code for it.'),
-    extra: door.people.length ? [{ label: t('Somebody else'), run: () => begin(door) }] : [] };
+    extra: door.people.length ? [{ label: t('Someone else'), run: () => begin(door) }] : [] };
 }
 
 /**
@@ -144,7 +144,7 @@ function draw(card, title, step, done) {
 /** The first step of all: the look. The language is chosen below. @param {Door} door @param {string} code @returns {Step} */
 function chooseLook(door, code) {
   const looks = /** @type {const} */ (['light', 'dark', 'midnight', 'paper', 'lavender']);
-  const tiles = h('div', { class: 'theme-bases', role: 'group', 'aria-label': t('Theme') }, tile('system', t('Like this device'), [PRESETS.light, PRESETS.dark]), looks.map(key => tile(key, PRESETS[key].name, [PRESETS[key]])));
+  const tiles = h('div', { class: 'theme-bases', role: 'group', 'aria-label': t('Theme') }, tile('system', t('Match this device'), [PRESETS.light, PRESETS.dark]), looks.map(key => tile(key, PRESETS[key].name, [PRESETS[key]])));
   tiles.addEventListener('click', event => {
     const chosen = /** @type {HTMLElement} */ (event.target).closest('button');
     if (!chosen) return;
@@ -208,7 +208,7 @@ function askPassword(door, person) {
   const { show, canReset } = door;
   const password = textField({ label: t('Password'), type: 'password', autocomplete: 'current-password', first: true });
   const again = { label: t('Back'), run: () => (person ? enter(door, person) : begin(door)) };
-  const extra = person ? [{ label: t('Somebody else'), run: () => begin(door) }] : [{ label: t('Use a code instead'), run: () => show(t('Connect with a code'), joinWithCode(door)) }];
+  const extra = person ? [{ label: t('Someone else'), run: () => begin(door) }] : [{ label: t('Use a code instead'), run: () => show(t('Connect with a code'), joinWithCode(door)) }];
   if (person && !person.owner) {
     extra.push({ label: t('Forgot your password?'), run: () => show(t('Forgot your password?'), {
       ...join(door, person.id, '', person), text: t('Ask the owner of this Veil for a new code. It is in the settings, under “Users”. Then choose a new password here.'), extra: [again],

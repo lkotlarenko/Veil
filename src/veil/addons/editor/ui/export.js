@@ -17,7 +17,7 @@ const INSIDE = t('Edited');
 const MAX_EDGE = 16383;
 const PAUSE = 400;
 /** @type {[string, string][]} */
-const SIZES = [['0', t('As it is')], ['3840', '3840'], ['2048', '2048'], ['1200', '1200'], ['own', t('Own size')]];
+const SIZES = [['0', t('Unchanged')], ['3840', '3840'], ['2048', '2048'], ['1200', '1200'], ['own', t('Custom size')]];
 
 /**
  * @param {import('./sections.js').Editor} editor
@@ -42,15 +42,15 @@ export function exportSection({ host, recipe: now, file, set }, { files, edits, 
   const height = side(t('Height up to'), 1);
   const custom = h('div', { class: 'ed-pairs' }, width.element, height.element);
   const measured = h('p', { class: 'soft small', role: 'status' });
-  const folder = host.folderField({ inside: INSIDE });
-  const details = createDetails(host, { first: file, files: () => files().map(item => item.ref), fits: name => name !== 'artist' && name !== 'album', remove: true, folder: () => folder.value()?.id || '', started, changed });
+  const folder = host.folderField({ inside: INSIDE, both: true });
+  const details = createDetails(host, { first: file, files: () => files().map(item => item.ref), fits: name => name !== 'artist' && name !== 'album', remove: true, where: folder.question, started, changed });
   const go = button({ label: t('Export'), icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
 
   const begin = async () => {
     go.disabled = true;
     try {
       const { shared, own: single } = edits();
-      const reply = await host.api('start', { files: files().map(item => item.ref), folder: folder.value()?.id || '', format, ...details.question(), shared, own: single });
+      const reply = await host.api('start', { files: files().map(item => item.ref), ...folder.question(), format, ...details.question(), shared, own: single });
       started(reply.job);
     } catch (error) { host.toast(host.explain(error), { problem: true }); } finally { go.disabled = false; }
   };
@@ -77,12 +77,13 @@ export function exportSection({ host, recipe: now, file, set }, { files, edits, 
     size.set(own ? 'own' : String(across));
     custom.hidden = !own;
     for (const [{ input }, value] of /** @type {const} */ ([[width, across], [height, down]])) if (Number(input.value) !== value) input.value = value ? String(value) : '';
+    folder.expect(files().length);
     go.lastChild?.replaceWith(files().length > 1 ? t`Export ${files().length} pictures` : t('Export picture'));
     details.update();
     measure();
   };
   const element = h('div', { class: 'stack fill' }, formats,
-    h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Where the results go')), folder.element),
+    h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Save results to')), folder.element),
     fold(host, t('Size'), size.element, custom), details.element, measured, h('div', {}, go), h('p', { class: 'soft small' }, t('Your original files always stay as they are.')));
   return {
     element, update, written: details.written, setWritten: details.setWritten, format: () => format, load: folder.load, owner: folder.owner,

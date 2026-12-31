@@ -207,7 +207,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
     with pytest.raises(Problem, match="cannot be used"):
         inputs.open_all([sound["ref"]], ["image"])
     (media / "three.mp3").unlink()
-    with pytest.raises(Problem, match="not there any more"):
+    with pytest.raises(Problem, match="no longer available"):
         inputs.open(sound["ref"])
 
 

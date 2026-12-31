@@ -1,6 +1,6 @@
 # Security policy
 
-*This describes Veil 2.1.1.*
+*This describes Veil 2.2.0.*
 
 ## Report a vulnerability
 
@@ -187,6 +187,7 @@ flowchart TB
 | Things that a page puts on a PDF | Every number, colour and text is checked before the separate process gets it. Pictures are written anew without details. The PDF that you opened is never changed, and hidden details are taken out of the new one |
 | Catalogues that point Veil at your private network | Like every source: public addresses only, checked again after each redirect. A login is only sent to the site it was entered for |
 | Extensions of Folio that want your files, your network or your computer | They are off until you switch them on. Each one runs in a process without any permission, not even for a connection. It can only ask Veil to load an address, and Veil refuses everything that is not on the public internet. Its time, its memory, the number of its requests and their size have limits, and the process ends after each answer |
+| A site that asks for a check in the browser | You pass it yourself, in a window that opens only after your click and only on the computer where Veil runs. The browser starts with an empty profile of its own, which is deleted when the window closes, and reaches the internet only through the proxy of Veil, which refuses private addresses. Folio keeps only the cookie of the passed check, encrypted, for you alone |
 | Scripts of web pages that an extension runs | They run in another process without permissions, which has no way to the extension or to Veil except to answer with a text |
 | Harmful packages of extensions | Paths that leave the folder, links, double names, other kinds of compression and more data than allowed are refused. A program that asks for unknown functions, or does not start, is not installed. A repository cannot replace an extension with a different one, and never with an older one |
 | Extensions that spy on each other | Each one has its own cookies, settings and login. They are encrypted on the disk, and a login never goes into a backup |
@@ -261,6 +262,8 @@ flowchart TB
 - The names of the people who use your Veil. As soon as there are two, every device that reaches Veil in your network sees them on the page for logging in.
 - Faults in the browser's own image and video decoders. The processes that make previews run
   with your user account, so a fault in an image library could still read your files.
+- The window for browser checks, while it is open. To read the cookies of the site, Veil controls Chrome, Edge, Chromium and Brave over a connection that only this computer can reach, at a random port. For this window, the proxy asks
+  for no password, because browsers would show a box for it. For these minutes, another program of your user account could use both. The profile in it is empty, and the proxy still only reaches the public internet.
 - What an extension of Folio does with what it knows. It sees what you search and read on its site and the
   login that you enter for it, and it can send that to any public address. Only add repositories you trust.
 - What the checks of the community list cannot see. They find mistakes and simple tricks, but no hidden intention. Read what an addon may do, also if it is in the list.

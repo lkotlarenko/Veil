@@ -33,8 +33,8 @@ class SharedHabits(AboutHealth, Addon):
         if habit is None:
             return None
         facts = [
-            (t("Days in a row"), many(habit["days"], "One day", "{n} days")),
-            (t("Longest time"), many(habit["longest"], "One day", "{n} days")),
+            (t("Streak in days"), many(habit["days"], "One day", "{n} days")),
+            (t("Longest streak"), many(habit["longest"], "One day", "{n} days")),
             (t("Next milestone"), milestone_text(habit["next"])),
         ]
         if habit["kind"] == BUILD:

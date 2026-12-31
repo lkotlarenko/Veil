@@ -119,7 +119,7 @@ def test_every_tool_has_room_for_longer_texts(spoken: Browser, open_page: OpenPa
 @pytest.mark.parametrize("size", [100, 150])
 @pytest.mark.parametrize("screen", [PHONE, {}], ids=["phone", "desktop"])
 def test_a_theme_is_made_in_every_language(spoken: Browser, open_page: OpenPage, screen: dict[str, Any], size: int) -> None:  # fmt: skip
-    page = _start(open_page, "#/settings/general", **screen)
+    page = _start(open_page, "#/settings/appearance", **screen)
     page.evaluate(
         "size => import('/kit/prefs.js').then(({ setPrefs }) => setPrefs({ textSize: size }))", size
     )

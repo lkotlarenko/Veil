@@ -19,7 +19,7 @@ MAX_LABEL, MAX_SAID = 60, 80
 
 @dataclass(frozen=True)
 class Number:
-    """One result, such as "Days in a row" and "12"."""
+    """One result, such as "Streak in days" and "12"."""
 
     label: str
     value: str

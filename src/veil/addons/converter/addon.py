@@ -134,7 +134,7 @@ class ConverterAddon(AboutConverter, Addon):
         if any(type(value) is not int or value not in known for value, known in numbers):
             raise Problem("Choose one of the sizes and speeds.")
         if not isinstance(motion.dither, str) or motion.dither not in DITHERS:
-            raise Problem("Choose how colours are mixed.")
+            raise Problem("Choose the dithering.")
         return motion
 
     def _make(self, job: Job, file: InputFile, folder: Path, options: dict[str, Any],

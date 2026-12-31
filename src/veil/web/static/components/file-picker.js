@@ -48,7 +48,7 @@ async function pickFiles({ source, kinds, endings = [], room }) {
   const tile = file => {
     const element = h('button', { type: 'button', class: 'pick', 'aria-pressed': chosen.has(file.ref), 'aria-label': file.name, title: file.name, data: { ref: file.ref }, on: { click: () => {
       if (chosen.has(file.ref)) chosen.delete(file.ref);
-      else if (room === 1) { chosen.clear(); chosen.set(file.ref, file); for (const other of tiles.children) other.setAttribute('aria-pressed', 'false'); } else if (chosen.size >= room) { toast(t`Up to ${MAX_FILES} files fit into one task.`); return; } else chosen.set(file.ref, file);
+      else if (room === 1) { chosen.clear(); chosen.set(file.ref, file); for (const other of tiles.children) other.setAttribute('aria-pressed', 'false'); } else if (chosen.size >= room) { toast(t`You can use up to ${MAX_FILES} files per task.`); return; } else chosen.set(file.ref, file);
       element.setAttribute('aria-pressed', String(chosen.has(file.ref)));
       use.disabled = !chosen.size;
       use.textContent = chosen.size ? t`Use ${many(chosen.size, '{n} file', '{n} files')}` : t('Choose files');
@@ -61,7 +61,7 @@ async function pickFiles({ source, kinds, endings = [], room }) {
     signal: life.signal, list: tiles, draw: tile, empty: () => h('div'),
     load: async from => {
       const reply = await api(`/api/files?${new URLSearchParams({ source: source.id, search: search.input.value, kinds: kinds.join(','), from: String(from), limit: String(PAGE) })}`);
-      fill(status, reply.total ? many(reply.total, '{n} file', '{n} files') : search.input.value ? t('Nothing matches.') : t`There are no fitting files in the ${source.name} yet.`);
+      fill(status, reply.total ? many(reply.total, '{n} file', '{n} files') : search.input.value ? t('No matches.') : t`There are no fitting files in the ${source.name} yet.`);
       return reply;
     },
   });
@@ -85,7 +85,7 @@ async function sourcesOf(kinds) {
  * @param {string} [note] what happens to a file of this device
  * @returns {Promise<File | InputFile | null>}
  */
-export async function pickOne(kinds, note = t('It is only read here and not sent to Veil.')) {
+export async function pickOne(kinds, note = t('The file is only read here and is not sent to Veil.')) {
   const sources = await sourcesOf(kinds);
   /** @type {{ id: string, name: string } | null} */
   let from = null;
@@ -135,7 +135,7 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
   const clear = button({ label: t('Remove all'), kind: 'quiet', onClick: () => { files.forEach(forget); set([]); sources.querySelector('button')?.focus(); } });
 
   /** An upload is only here for this. @param {InputFile} file */
-  const forget = file => { if (file.ref.startsWith('upload:')) void api('/api/files/remove', { ref: file.ref }).catch(() => {}); };
+  const forget = file => { if (file.thumb.startsWith('blob:')) URL.revokeObjectURL(file.thumb); if (file.ref.startsWith('upload:')) void api('/api/files/remove', { ref: file.ref }).catch(() => {}); };
   /** @param {InputFile[]} next */
   const set = next => {
     files = next;
@@ -147,10 +147,13 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
   };
   /** @param {InputFile[]} added */
   const add = added => {
-    if (most === 1 && added.length) { files.filter(file => file.ref !== added[0].ref).forEach(forget); files = []; }
+    if (most === 1 && added.some(file => fits(file, kinds, endings))) { files.filter(file => file.ref !== added[0].ref).forEach(forget); files = []; }
     const known = new Set(files.map(file => file.ref));
-    const next = [...files, ...added.filter(file => !known.has(file.ref) && fits(file, kinds, endings))];
-    if (next.length > most) toast(t`Up to ${most} files fit into one task. The rest was left out.`);
+    const fitting = added.filter(file => fits(file, kinds, endings));
+    const wrong = added.find(file => !fitting.includes(file));
+    if (wrong) { toast(t`“${wrong.name}” cannot be used here.`, { problem: true }); added.filter(file => !fitting.includes(file)).forEach(forget); }
+    const next = [...files, ...fitting.filter(file => !known.has(file.ref))];
+    if (next.length > most) toast(t`You can use up to ${most} files per task. The rest was skipped.`);
     set(next.slice(0, most));
   };
   const room = () => (most === 1 ? 1 : most - files.length);
@@ -166,6 +169,7 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
       try {
         const { file: arrived } = await upload('/api/files/upload', file, part => { bar.value = part; }, abort.signal);
         waiting -= 1;
+        if (most === 1 && arrived.kind === 'image') arrived.thumb = URL.createObjectURL(file); // Only for one: a page of large photos would need much memory.
         add([arrived]);
       } catch (error) {
         waiting -= 1;
@@ -182,9 +186,15 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
   } }, sources, input, h('div', { class: 'row row-apart' }, status, clear), sending, list.element);
   const load = async () => {
     const offered = await sourcesOf(kinds);
-    fill(sources, offered.map((source, index) => button({ label: t`From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
+    fill(sources, offered.map((source, index) => button({ label: t`From ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
       button({ label: t('From this device'), icon: 'upload', onClick: () => { void openFiles(input); } }));
   };
+  /** Files that are pasted there are chosen, too. @param {HTMLElement} place */
+  const pasteIn = place => place.addEventListener('paste', event => {
+    const pasted = [...event.clipboardData?.files || []];
+    // Programs for texts and tables put a picture of the text next to it. Then the text is meant.
+    if (pasted.length && !event.clipboardData?.types.includes('text/plain')) { event.preventDefault(); void send(pasted); }
+  });
   set([]);
-  return { element, load, set, files: () => files, busy: () => waiting > 0 };
+  return { element, load, set, pasteIn, send, files: () => files, busy: () => waiting > 0 };
 }

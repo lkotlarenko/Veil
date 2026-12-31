@@ -103,7 +103,7 @@ def test_one_look_is_enough_for_everybody_who_asks_soon(computer: Computer) -> N
 
 def test_a_system_that_does_not_answer_holds_nobody_up(computer: Computer, caplog: Any) -> None:
     def broken() -> set[str]:
-        raise OSError("nobody knows")
+        raise OSError("no one knows")
 
     computer.programs = broken  # type: ignore[method-assign]
     it = govern(computer, names="game")

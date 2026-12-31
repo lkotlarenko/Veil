@@ -68,7 +68,7 @@
     {
       "title": "New note",
       "path": "note/new",
-      "text": "A text, a list to tick off, or both.",
+      "text": "A text, a checklist, or both.",
       "words": "write add create memo todo checklist",
       "icon": "plus"
     }

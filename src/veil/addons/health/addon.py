@@ -331,7 +331,7 @@ class HealthAddon(SharedHabits):
     def find_items(self, query: Query) -> Sequence[Found]:
         rows = self.context.database.read("SELECT day, text FROM health_notes ORDER BY day DESC LIMIT ?", MAX_NOTES)  # fmt: skip
         found = [Found(habit["name"], f"habit/{habit['id']}", t("Habit"), "flame") for habit in self.habits.all() if query.fits(habit["name"])]  # fmt: skip
-        found += [Found(one["name"], f"trends/{one['what']}", t("Own tracker"), "chart-line") for one in self.diary.trackers() if query.fits(one["name"])]  # fmt: skip
+        found += [Found(one["name"], f"trends/{one['what']}", t("Custom tracker"), "chart-line") for one in self.diary.trackers() if query.fits(one["name"])]  # fmt: skip
         found += [Found(row["text"][:80], f"day/{row['day']}", day_text(date.fromisoformat(row["day"]), year=True), "smile") for row in rows if query.fits(row["text"])]  # fmt: skip
         return best_first(found, query)
 
@@ -356,11 +356,11 @@ class HealthAddon(SharedHabits):
         numbers = [
             Number(t("Days with enough water"), number_text(sum(value >= self.diary.water_goal(day) for day, value in drunk.items()))),
             Number(t("Days in a row with enough water"), number_text(streak["now"])),
-            Number(t("Longest time in a row"), many(streak["longest"], "One day", "{n} days")),
+            Number(t("Longest streak"), many(streak["longest"], "One day", "{n} days")),
         ]  # fmt: skip
         habits = [habit for habit in self.habits.all() if not habit["archived"]]
         if habits:
-            numbers.append(Number(t("Longest present streak"), many(max(habit["days"] for habit in habits), "One day", "{n} days")))  # fmt: skip
+            numbers.append(Number(t("Longest current streak"), many(max(habit["days"] for habit in habits), "One day", "{n} days")))  # fmt: skip
         return Details(numbers)
 
     def figures(self) -> Figures | None:
@@ -374,7 +374,7 @@ class HealthAddon(SharedHabits):
             return None
         numbers = [Number(t("Days in a row with enough water"), number_text(streak["now"])), Number(t("Check-ins in the last 30 days"), number_text(checked))]  # fmt: skip
         if habits:
-            numbers.append(Number(t("Longest present streak"), many(max(habit["days"] for habit in habits), "One day", "{n} days")))  # fmt: skip
+            numbers.append(Number(t("Longest current streak"), many(max(habit["days"] for habit in habits), "One day", "{n} days")))  # fmt: skip
         points = [Point((day := today - timedelta(days=back)).isoformat(), drunk.get(day, 0) / 1000) for back in range(13, -1, -1)]  # fmt: skip
         return Figures(numbers, Columns(t("Water of each day"), points, "l") if drunk else None)
 

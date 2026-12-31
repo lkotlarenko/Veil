@@ -235,7 +235,7 @@ class FinancesAddon(SharedBudgets):
         params = {
             name: value for name, value in call.data.items() if name in {*Plan.__annotations__, "write"}
         }
-        return {"job": self.context.submit("import", {**params, "file": file.ref}, title=t("Bringing entries from “{name}”", name=file.name)).snapshot()}  # fmt: skip
+        return {"job": self.context.submit("import", {**params, "file": file.ref}, title=t("Importing entries from “{name}”", name=file.name)).snapshot()}  # fmt: skip
 
     def _run_import(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         write = params.get("write") is True
@@ -338,7 +338,7 @@ class FinancesAddon(SharedBudgets):
             done = {row["day"]: row["entry"] for row in rows}
             for day in due_days(bill, max(first, date.fromisoformat(bill["asked"])), last):
                 answered = day.isoformat() in done
-                text = (t("Paid") if bill["kind"] == OUT else t("It came")) if done.get(day.isoformat()) else t("Left out") if answered else ""  # fmt: skip
+                text = (t("Paid") if bill["kind"] == OUT else t("It came")) if done.get(day.isoformat()) else t("Skipped") if answered else ""  # fmt: skip
                 found.append(DatedItem(bill["name"], day, text=text, path="plans", icon="repeat", done=answered))  # fmt: skip
         return found
 
@@ -400,7 +400,7 @@ class FinancesAddon(SharedBudgets):
         spent = self.insights.by_category(currency, OUT, *days)
         names = {one["id"]: one["name"] for one in self.ledger.categories()}
         rankings.insert(0, Ranking(t("Spent most on"), [Part(names.get(one["category"]) or t("Without a category"), one["amount"] / max(1, went), money_text(one["amount"], currency)) for one in spent]))  # fmt: skip
-        numbers = [Number(t("Left over"), money_text(came - went, currency))]
+        numbers = [Number(t("Remaining"), money_text(came - went, currency))]
         if came > 0:
             numbers.append(Number(t("Part of the income that was saved"), percent(max(0, came - went), came)))
         note = t("Only amounts in {currency} are counted here.", currency=currency) if len(used) > 1 else ""

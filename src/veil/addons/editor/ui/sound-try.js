@@ -22,7 +22,7 @@ export function createTrying(host, { ask, heard, question, begin }) {
     const busy = state === 'busy';
     listen.disabled = busy;
     listen.firstChild?.replaceWith(host.icon(busy ? 'loader-circle' : state ? 'pause' : 'play', busy ? 'spinner' : 'icon-filled'));
-    listen.lastChild?.replaceWith(busy ? t('Preparing …') : state ? t('Stop') : t('Listen with all changes'));
+    listen.lastChild?.replaceWith(busy ? t('Preparing …') : state ? t('Stop') : t('Preview with all changes'));
   };
   const stop = () => { if (!state) return; stopWatching(); stopWatching = () => {}; state = ''; audio.pause(); audio.removeAttribute('src'); show(); };
   const start = async () => {
@@ -46,7 +46,7 @@ export function createTrying(host, { ask, heard, question, begin }) {
       stopWatching = leave;
     } catch (error) { stop(); toast(host.explain(error), { problem: true }); }
   };
-  const listen = button({ label: t('Listen with all changes'), icon: 'play', onClick: () => { void start(); } });
+  const listen = button({ label: t('Preview with all changes'), icon: 'play', onClick: () => { void start(); } });
   audio.addEventListener('ended', stop);
   return {
     stop,

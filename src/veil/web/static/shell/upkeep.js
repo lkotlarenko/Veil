@@ -35,7 +35,7 @@ async function answers() {
 export async function restart(path = '/api/restart', data = {}) {
   // A member only gets the own things opened again, while Veil runs on for everybody.
   if ((await api(path, data)).restarts === false) { location.reload(); return; }
-  farewell('loader-circle', t('Veil is restarting'), t('This page comes back by itself. It usually takes a few seconds.'));
+  farewell('loader-circle', t('Veil is restarting'), t('This page reloads automatically. It usually takes a few seconds.'));
   let gone = false;
   for (let count = 0; count < PATIENCE; count += 1) {
     await new Promise(resolve => { setTimeout(resolve, 1000); });
@@ -112,13 +112,13 @@ function updateFlow(drawn) {
   /** @param {Update} update @returns {import('../kit/dom.js').Child[]} */
   const state = update => {
     if (update.state === 'ready') {
-      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is ready.`), ' ', t('It starts with the next restart. If it does not work, Veil goes back to the version before by itself.')),
-        update.busy && h('p', { class: 'row' }, icon('info'), h('span', { class: 'grow' }, t('Veil is still working on something. A restart would stop that, so you may want to wait.'))),
+      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is ready.`), ' ', t('It starts with the next restart. If it fails, Veil returns to the previous version automatically.')),
+        update.busy && h('p', { class: 'row' }, icon('info'), h('span', { class: 'grow' }, t('Veil is still working on something, and a restart would stop it. You may want to wait.'))),
         h('div', {}, button({ label: t('Restart now'), icon: 'refresh-cw', kind: 'primary', first: true, onClick: () => { void attempt(() => restart()); } }))];
     }
     if (update.state === 'available') {
       return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is available`), ` (${sizeText(update.size)}).`), newsList(update.news),
-        update.failed_before ? h('p', { class: 'soft' }, t('This version did not start here before. You can try it again. Veil goes back by itself if it still does not work.'))
+        update.failed_before ? h('p', { class: 'soft' }, t('This version did not start here before. You can try it again. Veil returns to the previous version automatically if it still fails.'))
           : h('p', { class: 'soft small' }, t('Veil checks that it is genuine, installs it and restarts. Your settings and saved items stay.')),
         h('div', { class: 'row' }, button({ label: t('Update now'), icon: 'cloud-download', kind: 'primary', first: true, onClick: () => { void attempt(install); } }), changes())];
     }
@@ -159,7 +159,7 @@ export function updatesSection() {
   /** @param {Update} update */
   const draw = update => {
     const { element, input } = switchField({
-      label: t('Look for updates once a day'), checked: update.regularly,
+      label: t('Check for updates daily'), checked: update.regularly,
       help: t('Veil then asks GitHub which version is the newest. It sends nothing about you, and installs nothing without your click.'),
       onChange: enabled => { void attempt(async () => {
         try { await api('/api/update/regularly', { enabled }); } catch (error) { input.checked = !enabled; throw error; }

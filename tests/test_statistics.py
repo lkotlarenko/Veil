@@ -119,7 +119,7 @@ def test_everybody_only_has_the_own_statistics(veil: Application, browser: Brows
     assert used(anna.browser) == {"kana": 1}
     browser.post("/api/addons/kana/answer", {"answers": [{"id": "h-a", "skill": "read", "right": True}]})
     (kana,) = browser.get("/api/statistics/habits").json["habits"]
-    assert kana["id"] == "kana" and kana["numbers"][0] == {"label": "Answers in all", "value": "1"}
+    assert kana["id"] == "kana" and kana["numbers"][0] == {"label": "Total answers", "value": "1"}
     assert [part["label"] for part in kana["parts"]] == ["Hiragana", "Katakana"]
     assert anna.browser.get("/api/statistics/habits").json["habits"] == []
     assert anna.browser.post("/api/statistics/forget", {}).status == 200

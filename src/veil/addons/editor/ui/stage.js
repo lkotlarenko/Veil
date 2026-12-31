@@ -6,7 +6,6 @@ import { t } from '../../kit/i18n.js';
 import { PLAIN } from './edits.js';
 import { createFrame } from './frame.js';
 import { createShown } from './shown.js';
-import { createSplit } from './split.js';
 
 /**
  * ``frame`` is only given for a moving picture. ``Cover`` lies exactly on the whole picture, for example the places to hide.
@@ -39,7 +38,7 @@ export function createStage(host, { cropped, path }) {
     tapped = 0;
     if (zoom.scale() > 1) zoom.zoom(0); else zoom.zoom(2.5, event.clientX, event.clientY);
   } });
-  const split = createSplit(host, { area: element, canvas: original });
+  const split = host.createSplit({ area: element, picture: original });
   element.append(split.element);
   /** @type {Shown | null} */
   let shown = null;

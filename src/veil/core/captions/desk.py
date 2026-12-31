@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from veil.core.captions.engine import EDGE
-from veil.core.captions.words import Wish, tidy
+from veil.core.captions.words import RICH, Wish, tidy
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.inputs import InputFile
@@ -108,13 +108,22 @@ class CaptionDesk:
                                    quiet=call.data.get("quiet") is True).snapshot()}  # fmt: skip
 
     def submit(self, ids: Sequence[str], wish: Wish, *, again: bool = False, quiet: bool = False) -> Job:
-        params = {"ids": list(ids), "style": wish.style, "language": wish.language, "model": wish.model, "again": again, "quiet": quiet}  # fmt: skip
+        params = {"ids": list(ids), "style": wish.style, "language": wish.language, "model": wish.model, "detail": wish.detail, "own": wish.own, "again": again, "quiet": quiet}  # fmt: skip
         return self._context.submit(
             "describe", params, title="Describing pictures", total=len(ids), background=quiet or len(ids) > 1
         )
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        ids, wish = params["ids"], Wish(params["style"], params["language"], params["model"])
+        ids, wish = (
+            params["ids"],
+            Wish(
+                params["style"],
+                params["language"],
+                params["model"],
+                params.get("detail", RICH),
+                params.get("own", ""),
+            ),
+        )
         job.told = bool(params.get("quiet"))
         look: Callable[[Job, Path, Wish], str] | None = None
         written = skipped = failed = row = 0

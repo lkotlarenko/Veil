@@ -25,7 +25,9 @@ class DapiAdapter(Adapter):
         if self.source.api_requires_key:
             values["json"] = 1
         if credentials:
-            values["user_id"], values["api_key"] = credentials
+            user, key = credentials
+            values["user_id" if user.isdigit() else "login"] = user
+            values["api_key"] = key
         path = parse.urlsplit(self.source.source_url).path or "/index.php"
         return parse.urlunsplit(("https", self.source.api_host, path, parse.urlencode(values), ""))
 

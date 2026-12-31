@@ -7,7 +7,7 @@ import { many, t } from '../../kit/i18n.js';
 const FORMATS = [
   { value: 'pdf', label: 'PDF', note: t('For printing and sending. It looks the same everywhere.') }, { value: 'docx', label: t('Word document'), note: t('For Word, Google Docs and most other programs') },
   { value: 'odt', label: t('OpenDocument text'), note: t('For LibreOffice and others') }, { value: 'html', label: t('Web page'), note: t('For every browser. Pictures are inside.') },
-  { value: 'md', label: 'Markdown', note: t('Text with signs, for programs for notes') }, { value: 'txt', label: t('Plain text'), note: t('Only the words') },
+  { value: 'md', label: 'Markdown', note: t('Text with signs, for programs for notes') }, { value: 'txt', label: t('Plain text'), note: t('Text only') },
 ];
 
 /** @param {import('../../../web/static/shell/host.js').Host} host */

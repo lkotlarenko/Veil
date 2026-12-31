@@ -80,7 +80,7 @@ class Themes:
         with self._lock:
             if theme_id:
                 if not self._database.write("UPDATE themes SET theme = ? WHERE id = ?", theme, theme_id):
-                    raise Problem("This theme does not exist any more.", status=404)
+                    raise Problem("This theme no longer exists.", status=404)
                 return theme_id
             if self._database.read("SELECT COUNT(*) AS n FROM themes")[0]["n"] >= MAX_THEMES:
                 raise Problem(t("You can keep up to {most} themes. Delete one first.", most=MAX_THEMES))

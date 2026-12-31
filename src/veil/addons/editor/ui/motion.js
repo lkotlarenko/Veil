@@ -161,7 +161,7 @@ export function createMotion(host, { started, add, lost, named }) {
   const save = form => new Promise(done => {
     const [file, number] = steps()[at];
     void host.attempt(async () => {
-      const { job } = await host.api('motion/still', { file, at: number, recipe: history.now().recipe, format: form, folder: output.folder() });
+      const { job } = await host.api('motion/still', { file, at: number, recipe: history.now().recipe, format: form, ...output.where() });
       const stop = host.watchJob(job, news => {
         if (!['succeeded', 'failed', 'cancelled'].includes(news.state)) return;
         stop();

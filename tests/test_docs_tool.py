@@ -409,7 +409,7 @@ def test_a_pdf_has_limits(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     lost = {"k": "image", "src": "f" * 32, "x": 0, "y": 0, "w": 9, "h": 9}
     save(200, [{**page, "items": [RED, lost]}, page])
     saved = desk.get(f"paper?id={paper['id']}")["paper"]
-    assert [len(one["items"]) for one in saved["pages"]] == [1, 0], "a picture that nobody has is left out"
+    assert [len(one["items"]) for one in saved["pages"]] == [1, 0], "a picture that no one has is left out"
 
 
 def test_pages_and_sources_of_others_cannot_be_reached(desk: Desk) -> None:
@@ -446,7 +446,7 @@ def test_a_shared_document_is_changed_together_or_copied(desk: Desk) -> None:
     assert ben.browser.post("/api/shared/change", change).status == 200
     now = desk.get(f"document?id={made['id']}")["document"]
     assert now["blocks"] == [*blocks[:2], p("The beginning")] and now["folder"] == "Secret folder"
-    assert ben.browser.post("/api/shared/change", change).status == 409, "somebody was faster"
+    assert ben.browser.post("/api/shared/change", change).status == 409, "someone was faster"
 
     job = finish(ben.space.jobs, ben.browser.post("/api/shared/keep", {"id": offer["id"]}).json["job"]["id"])
     assert job.state == "succeeded", job.error

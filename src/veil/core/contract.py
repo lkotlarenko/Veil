@@ -360,7 +360,7 @@ class AddonContext:
         """Give a copy of the finished file of an own job to another addon. Return its name there."""
         job = self.job(job_id)
         if job is None or job.state != SUCCEEDED or not job.file:
-            raise Problem("This result is not there any more.", status=404)
+            raise Problem("This result is no longer available.", status=404)
         return self._inputs.keep(keeper_id, job.file, job.folder / job.file)
 
     def get_secret(self, name: str) -> str:

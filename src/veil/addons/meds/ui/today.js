@@ -3,7 +3,7 @@
 // The checklist of a day. One press says that something was taken, and one more takes that back.
 
 import { many, t } from '../../kit/i18n.js';
-import { STATES, askWhen, coming, moment, pieces, refill, sign } from './parts.js';
+import { STATES, askWhen, coming, face, moment, pieces, refill } from './parts.js';
 
 /** @typedef {{ doses: import('./parts.js').Dose[], needed: (import('./parts.js').Medicine & { last: string, again: string, count: number })[], day: string, today: string, now: string, any: boolean, next?: { at: string, names: string[] }, low: import('./parts.js').Medicine[] }} Day */
 
@@ -37,7 +37,7 @@ export function createToday(host) {
   /** @param {string} key @param {import('./parts.js').Dose} dose @param {Day} day */
   const more = async (key, dose, day) => {
     const chosen = await host.choose(dose.name, [
-      { value: 'late', label: t('Taken at another time'), icon: 'clock' }, ...(day.day < day.today ? [{ value: 'today', label: t('Only taken today'), icon: 'calendar-check', note: t('It counts as late, and the schedule stays as it is') }] : []), { value: 'skipped', label: t('Left out'), icon: 'skip-forward', note: t('On purpose, with a reason if you like') },
+      { value: 'late', label: t('Taken at another time'), icon: 'clock' }, ...(day.day < day.today ? [{ value: 'today', label: t('Only taken today'), icon: 'calendar-check', note: t('It counts as late, and the schedule stays as it is') }] : []), { value: 'skipped', label: t('Skipped'), icon: 'skip-forward', note: t('On purpose, with a reason if you like') },
       { value: 'open', label: t('About this medicine'), icon: 'info' }]);
     if (chosen === 'open') { host.go(`medicine/${dose.medicine}`); return; }
     if (chosen === 'today') {
@@ -48,7 +48,7 @@ export function createToday(host) {
       const time = await askWhen(host, t('When did you take it?'), day.now, day.day === day.today ? day.now : dose.slot);
       if (time) await write(key, { medicine: dose.medicine, slot: dose.slot, state: 'late', day: day.day, time });
     }
-    if (chosen === 'skipped') await host.askText({ title: t`Leave out ${dose.name}`, label: t('Reason'), help: t('You can leave this empty.'), confirm: t('Leave out'), maxLength: 300 }, async note => {
+    if (chosen === 'skipped') await host.askText({ title: t`Skip ${dose.name}`, label: t('Reason'), help: t('You can leave this empty.'), confirm: t('Skip'), maxLength: 300 }, async note => {
       wanted = key;
       await host.api('write', { medicine: dose.medicine, slot: dose.slot, state: 'skipped', note });
       await live.reload();
@@ -64,7 +64,7 @@ export function createToday(host) {
     const buttons = done ? button({ label: t('Undo'), icon: 'undo-2', about: dose.name, onClick: () => { void undo(key, dose); } })
       : day.day > day.today ? null : h('span', { class: 'row md-act' }, button({ label: t('Taken'), icon: 'check', kind: 'primary', about: dose.name, onClick: () => { void write(key, { medicine: dose.medicine, slot: dose.slot, state: 'taken' }); } }),
         button({ label: t('Something else'), icon: 'ellipsis', iconOnly: true, about: dose.name, onClick: () => { void more(key, dose, day); } }));
-    return h('li', { class: `md-dose ${done ? 'done' : ''}`, data: { dose: key } }, sign(host, dose),
+    return h('li', { class: `md-dose ${done ? 'done' : ''}`, data: { dose: key } }, face(host, dose),
       h('span', { class: 'grow stack stack-none' }, h('strong', { class: 'any-name' }, `${dose.name} ${dose.dose}`.trim()), h('span', { class: 'soft small' }, pieces(dose.amount, dose.form)),
         (done || dose.state === 'missed') && h('span', { class: `md-state small ${tone}` }, icon(mark), h('span', {}, happened)), dose.note && h('span', { class: 'soft small any-name' }, `“${dose.note}”`)), buttons);
   };
@@ -96,7 +96,7 @@ export function createToday(host) {
       if (reason && !await host.ask({ title: t('Already taken?'), text: reason, confirm: t('Write it down anyway') })) return;
       await write(key, { medicine: medicine.id, state: 'taken', amount: plan.amount, ...data });
     };
-    return h('li', { class: 'md-dose', data: { dose: key } }, sign(host, medicine),
+    return h('li', { class: 'md-dose', data: { dose: key } }, face(host, medicine),
       h('span', { class: 'grow stack stack-none' }, h('strong', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()),
         h('span', { class: 'soft small' }, medicine.last ? medicine.last.slice(0, 10) === day.today ? t`Last taken today at ${moment(host, medicine.last, day.today)}` : t`Last taken on ${moment(host, medicine.last, day.today)}` : t('Not taken so far')),
         early && h('span', { class: 'md-state small md-due' }, icon('clock'), h('span', {}, t`Your pause ends at ${moment(host, medicine.again, day.today)}`)),
@@ -124,9 +124,9 @@ export function createToday(host) {
       return;
     }
     fill(body,
-      now && day.low.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h3', { class: 'row' }, icon('package'), t('Running low')), h('ul', { class: 'list' }, day.low.map(medicine => h('li', { class: 'md-dose', data: { dose: `low-${medicine.id}` } }, sign(host, medicine), h('span', { class: 'grow stack stack-none' }, h('strong', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()), h('span', { class: 'soft small' }, t`${pieces(medicine.stock || 0, medicine.form)} left`)),
+      now && day.low.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h3', { class: 'row' }, icon('package'), t('Running low')), h('ul', { class: 'list' }, day.low.map(medicine => h('li', { class: 'md-dose', data: { dose: `low-${medicine.id}` } }, face(host, medicine), h('span', { class: 'grow stack stack-none' }, h('strong', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()), h('span', { class: 'soft small' }, t`${pieces(medicine.stock || 0, medicine.form)} left`)),
         button({ label: t('Refill'), icon: 'plus', about: medicine.name, onClick: async () => { if (await refill(host, medicine)) { wanted = `low-${medicine.id}`; await live.reload(); if (!body.contains(document.activeElement)) host.focusElement(before); } } }))))),
-      planned.length > 0 && h('div', { class: 'stack stack-tight fill' }, h('p', { role: 'status' }, done === planned.length ? t('Everything is ticked.') : t`${done} of ${planned.length} ticked.`), h('progress', { max: planned.length, value: done, 'aria-label': t('Ticked') })),
+      planned.length > 0 && h('div', { class: 'stack stack-tight fill' }, h('p', { role: 'status' }, done === planned.length ? t('Everything is confirmed.') : t`${done} of ${planned.length} confirmed.`), h('progress', { max: planned.length, value: done, 'aria-label': t('Ticked') })),
       [...times].map(([time, doses]) => group(time, doses, day)),
       !planned.length && h('p', { class: 'soft' }, day.day > day.today ? t('Nothing is planned for this day.') : t('Nothing was planned for this day.')),
       now && day.next && done === planned.length && h('p', { class: 'row' }, icon('calendar-clock'), h('span', { class: 'grow any-name' }, t`Next: ${coming(host, day.next.at, day.today)}`, h('br'), h('span', { class: 'soft small' }, day.next.names.join(', ')))),

@@ -44,7 +44,7 @@ def test_an_addon_disappears_and_comes_back(
     expect(other.locator(".addon-card", has_text="Gallery")).to_have_count(0)
     expect(other.locator(".addon-card", has_text="Drop")).to_be_visible()
     other.evaluate("location.hash = '#/gallery'")
-    expect(other.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
+    expect(other.get_by_role("heading", name="Page not found")).to_be_visible()
     assert "gallery" not in filled.addons.addons
     switch.click()
     expect(switch).to_be_checked()
@@ -80,7 +80,7 @@ def test_every_open_page_follows_to_another_port(
     other = open_page("#/gallery", **size)
     browser.cookie = own
     expect(other.locator(".tile img.ready").first).to_be_visible()
-    page = open_page("#/settings/general", expect="400", **size)
+    page = open_page("#/settings/appearance", expect="400", **size)
     page.get_by_role("button", name="Dark", exact=True).click()
     page.evaluate("location.hash = '#/settings/advanced'")
     page.get_by_label("Port").fill("6666")
@@ -93,7 +93,7 @@ def test_every_open_page_follows_to_another_port(
     page.get_by_role("button", name="Move").click()
     here = re.compile(rf"^http://127\.0\.0\.1:{new}/#/")
     expect(page).to_have_url(here)
-    expect(page.get_by_role("heading", name="Address of Veil")).to_be_visible()
+    expect(page.get_by_role("heading", name="Network port")).to_be_visible()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     expect(other).to_have_url(re.compile(rf":{new}/#/gallery"))
     expect(other.locator(".tile img.ready").first).to_be_visible()
@@ -185,16 +185,16 @@ def test_a_setting_is_found_by_its_name(open_page: OpenPage, size: dict[str, Any
     search = page.get_by_role("searchbox", name="Search the settings")
     parts = page.get_by_role("navigation", name="Parts of the settings")
     for text, title, control in (
-        ("font", "Size of text and buttons", None), ("sync", None, None), ("wifi", "Devices", None), ("contrast", "Contrast", ("button", "Like this device")),
-        ("dead zone", "Sticks", None), ("rest area", "Rest area", ("slider", "Rest area")), ("uninstall", "Remove Veil", None), ("time of day", None, None),
+        ("font", "Text and button size", None), ("sync", None, None), ("wifi", "Devices", None), ("contrast", "Contrast", ("button", "Match this device")),
+        ("deadzone", "Sticks", None), ("dead zone", "Dead zone", ("slider", "Dead zone")), ("uninstall", "Uninstall Veil", None), ("time of day", None, None),
         ("Kana", "Kana", ("switch", "Kana")),
     ):  # fmt: skip
         search.fill(text)
         if title is None:
-            expect(parts.get_by_text("Nothing has this name.")).to_be_visible()
+            expect(parts.get_by_text("No matches.")).to_be_visible()
             continue
         if text == "font":  # Another word for a card also finds it.
-            expect(parts.get_by_role("link", name="Easier to see and use")).to_be_visible()
+            expect(parts.get_by_role("link", name="Accessibility")).to_be_visible()
             continue
         assert page.evaluate(CHECK_DESIGN) == []
         parts.get_by_role("link", name=title).first.click()
@@ -231,8 +231,8 @@ def test_a_phone_shows_parts_first_and_goes_back(open_page: OpenPage) -> None:
 
 
 @pytest.mark.parametrize(("old", "part"), [
-    ("program", "General & Appearance"), ("appearance", "General & Appearance"), ("home", "Navigation & Home"), ("bar", "Navigation & Home"),
-    ("updates", "General & Appearance"), ("nothing-like-this", "General & Appearance"), ("backup/nothing", "Backup & Restore"),
+    ("program", "General"), ("general/easier-to-see-and-use", "Appearance"), ("home", "Home & Navigation"), ("bar", "Home & Navigation"),
+    ("updates", "General"), ("nothing-like-this", "General"), ("backup/nothing", "Backup & Restore"),
 ])  # fmt: skip
 def test_old_addresses_still_lead_to_their_place(open_page: OpenPage, old: str, part: str) -> None:
     page = open_page(f"#/settings/{old}")
@@ -245,7 +245,7 @@ def test_the_parts_open_and_close_with_a_gamepad(open_page: OpenPage) -> None:
     page = open_page("#/settings", viewport={"width": 1280, "height": 800})
     page.context.add_init_script(FAKE_PAD)
     page.reload()
-    expect(page.get_by_role("heading", name="Theme", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Language and region")).to_be_visible()
     pad = Pad(page)
     pad.press("DOWN")
     pad.walk_to("What is in Gamepad & Input")
@@ -253,3 +253,21 @@ def test_the_parts_open_and_close_with_a_gamepad(open_page: OpenPage) -> None:
     pad.walk_to("Sticks")
     pad.press("A")
     expect(page.locator(".settings-place .card:focus h2")).to_have_text("Sticks")
+
+
+@pytest.mark.parametrize(("word", "title"), [
+    ("port", "Port"), ("theme", "Theme"), ("tray", "This computer"), ("whisper", "Helper programs"), ("backup", "Make a backup"), ("notifications", "Delivery"),
+    ("gamepad", "Your gamepad"), ("bar", "Navigation bar"), ("language", "Language of Veil"), ("12", "Language and region"), ("alphabetical", "Navigation bar"), ("density", "Layout & style"), ("dark", "Theme"),
+])  # fmt: skip
+def test_everyday_words_find_the_setting(open_page: OpenPage, word: str, title: str) -> None:
+    page = open_page("#/settings")
+    page.get_by_role("searchbox", name="Search the settings").fill(word)
+    expect(page.get_by_role("navigation", name="Parts of the settings").get_by_text(title, exact=True).locator("visible=true").first).to_be_visible()  # fmt: skip
+
+
+def test_every_part_says_what_it_is_for(open_page: OpenPage) -> None:
+    page = open_page("#/settings/general")
+    for part in page.evaluate("import('/shell/settings-map.js').then(map => map.SECTIONS.map(({ id, name, text }) => ({ id, name, text })))"):  # fmt: skip
+        page.evaluate("id => { location.hash = `#/settings/${id}`; }", part["id"])
+        expect(page.locator(".settings-about h2")).to_have_text(part["name"])
+        expect(page.locator(".settings-about p")).to_have_text(part["text"])

@@ -224,7 +224,7 @@ class AddonRegistry:
         """Switch an addon on or off, now and for later starts."""
         with self._lock:
             if addon_id not in self._known:
-                raise Problem("This addon does not exist any more.", status=404)
+                raise Problem("This addon no longer exists.", status=404)
             if enabled == (addon_id in self.stands):
                 return
             if enabled:

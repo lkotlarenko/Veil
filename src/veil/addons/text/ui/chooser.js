@@ -23,7 +23,7 @@ export function createChooser(desk, { open, pinned }) {
       draw();
     } });
     pin.dataset.pin = id;
-    pin.title = on ? t('Do not pin any more') : t('Pin');
+    pin.title = on ? t('Unpin') : t('Pin');
     return h('li', {}, h('button', { type: 'button', class: 'folder grow', data: { tool: id }, on: { click: () => open(id) } }, icon(sign), h('span', { class: 'grow stack stack-none' }, h('strong', {}, label), h('span', { class: 'soft small' }, text))), pin);
   };
   const draw = () => {

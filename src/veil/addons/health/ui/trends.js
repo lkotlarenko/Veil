@@ -41,7 +41,7 @@ export function createTrends(host) {
     const { points } = state;
     const { label } = nameOf(state, state.what);
     if (!points.length) {
-      fill(place, host.emptyState({ icon: 'chart-line', title: t('Nothing to show yet'), text: t('Write something down for a few days, and you see here how it changes.'), action: { label: t('Write something down'), icon: 'plus', run: () => host.go(METRICS[state.what] ? `body/${state.what}` : 'today') } }));
+      fill(place, host.emptyState({ icon: 'chart-line', title: t('Nothing to show yet'), text: t('Write something down for a few days, and you see here how it changes.'), action: { label: t('Add an entry'), icon: 'plus', run: () => host.go(METRICS[state.what] ? `body/${state.what}` : 'today') } }));
       return;
     }
     const first = state.days ? host.days.addDays(state.today, 1 - state.days) : [points[0].day, host.days.addDays(state.today, -6)].sort()[0];
@@ -72,7 +72,7 @@ export function createTrends(host) {
     if (!state.others.length) return null;
     const chosen = state.others.find(one => `${one.source}.${one.measure}` === beside);
     const pick = h('button', { type: 'button', class: 'button', data: { row: 'beside' }, on: { click: async () => {
-      const next = await host.choose(t('Show beside it'), [{ value: '', label: t('Nothing'), icon: 'x' }, ...state.others.map(one => ({ value: `${one.source}.${one.measure}`, label: one.label, note: one.name, icon: one.icon }))], beside);
+      const next = await host.choose(t('Compare with'), [{ value: '', label: t('Nothing'), icon: 'x' }, ...state.others.map(one => ({ value: `${one.source}.${one.measure}`, label: one.label, note: one.name, icon: one.icon }))], beside);
       if (next === undefined || next === beside) return;
       beside = next;
       host.memory.setItem('beside', next);

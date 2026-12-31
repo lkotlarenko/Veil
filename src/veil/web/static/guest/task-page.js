@@ -31,7 +31,7 @@ export function taskPage(host, { kinds, action, task, most = 100, describe, opti
   const files = host.fileField({ kinds, most, changed: next => { if (now.length || next.length) { now = next; update(); } } });
   chosen = options?.(update);
   const form = h('div', { class: 'stack fill' }, h('section', { class: 'card stack fill' }, h('h2', {}, t('Files')), files.element),
-    chosen && h('section', { class: 'card stack fill' }, h('h2', {}, t('What you want')), chosen.element), h('div', { class: 'stack fill' }, hint, h('div', {}, start)));
+    chosen && h('section', { class: 'card stack fill' }, h('h2', {}, t('Options')), chosen.element), h('div', { class: 'stack fill' }, hint, h('div', {}, start)));
   const back = () => { form.hidden = false; work.hidden = true; fill(work); host.focusElement(start.disabled ? /** @type {HTMLElement} */ (form.querySelector('button')) : start); };
 
   /** @param {import('../kit/events.js').Job} job */

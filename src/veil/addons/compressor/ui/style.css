@@ -1,0 +1,22 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .check-card { padding: 0; border: 0; }
+  .stale .check-top, .stale .check-pictures { opacity: 0.6; }
+  .check-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); align-items: center; gap: var(--space-5); width: 100%; }
+  .check-gauge { --tone: var(--good); display: grid; justify-items: center; }
+  .check-gauge[data-tone="fair"] { --tone: var(--warn); }
+  .check-gauge[data-tone="poor"] { --tone: var(--danger); }
+  .check-gauge > svg { grid-area: 1 / 1; width: min(100%, 16rem); fill: none; stroke-width: 14; }
+  .check-track { stroke: var(--surface-sunken); }
+  .check-value { stroke: var(--tone); }
+  .check-score { grid-area: 1 / 1; align-self: end; display: grid; justify-items: center; line-height: 1.2; }
+  .check-score > strong { font-size: var(--text-title); font-variant-numeric: tabular-nums; }
+  .check-rating, .check-advice { display: flex; align-items: center; gap: var(--space-2); }
+  .check-rating > .icon { color: var(--tone); }
+  .check-advice > .icon { flex: none; }
+  .check-facts { display: grid; gap: var(--space-3); margin: 0; }
+  .check-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .check-pictures { position: relative; width: 100%; max-height: 70vh; aspect-ratio: 16 / 9; border-radius: var(--radius-1); background: var(--stage); overflow: hidden; }
+  .check-pictures > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+}

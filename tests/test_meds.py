@@ -667,5 +667,5 @@ def test_the_unit_is_said_in_the_language_of_the_person(meds: MedsAddon) -> None
     kept, own = (meds.cabinet.save(form(name=name, strength=1000, unit=name)) for name in ("IU", "puffs"))
     assert (kept.dose, own.dose) == ("1000 IU", "1000 puffs")
     with speaking("es"):
-        assert (kept.dose, own.dose) == ("1000 UI", "1000 puffs"), "what somebody wrote stays"
+        assert (kept.dose, own.dose) == ("1000 UI", "1000 puffs"), "what someone wrote stays"
     assert kept.unit == "IU"

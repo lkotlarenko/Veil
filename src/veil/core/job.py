@@ -157,15 +157,18 @@ class Job:
             self.size -= count
 
     def progress(self, done: int | None = None, total: int | None = None, current: str | None = None,
-                 part: float = 0.0) -> None:  # fmt: skip
-        """Tell the page how far the job is. May be called very often."""
+                 part: float = 0.0, step: bool = False) -> None:  # fmt: skip
+        """Tell the page how far the job is. May be called very often, and then some of it is not told.
+
+        ``step`` is for the few moments that a page must hear of at once, such as another answer to show.
+        """
         with self._lock:
             self.done = self.done if done is None else done
             self.total = self.total if total is None else total
             self.current = self.current if current is None else current[:200]
             self.part = min(max(part, 0.0), 1.0)
             now = time.monotonic()
-            if now < self._next_event:
+            if now < self._next_event and not step:
                 return
             self._next_event = now + EVENT_INTERVAL
         self.engine.announce(self)

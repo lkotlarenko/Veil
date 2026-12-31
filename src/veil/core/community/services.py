@@ -233,7 +233,7 @@ class Services:
     def _read(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> dict[str, Any]:
         ref, start, length = given.get("ref"), given.get("start") or 0, given.get("length") or MAX_PIECE
         if not isinstance(ref, str) or ref not in files:
-            raise Problem("Nobody gave this file to the addon.", status=403)
+            raise Problem("No one gave this file to the addon.", status=403)
         if type(start) is not int or type(length) is not int or start < 0 or not 0 < length <= MAX_PIECE:
             raise Problem("Read up to 8 MB at once.")
         file = self._context.inputs.open(ref)

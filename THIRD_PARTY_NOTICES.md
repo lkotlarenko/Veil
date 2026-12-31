@@ -199,7 +199,7 @@ and Veil has no connection to it.
   its source archive. A copy that runs from source downloads them at the first start.
 - **Fonts:** none. The page asks for fonts already installed on the device.
 - **Favicon:** drawn for this project and covered by Veil's own licence.
-- **Developer tools:** pytest, mypy and Ruff (all MIT), Playwright (Apache-2.0) with the
+- **Developer tools:** pytest, pytest-xdist with execnet, mypy and Ruff (all MIT), Playwright (Apache-2.0) with the
   Chromium it downloads, TypeScript (Apache-2.0), and what they need. They are listed with
   hashes in `requirements-dev.txt`, `requirements-ui.txt` and `tests/types/package-lock.json`,
   are installed for development only and are never shipped with Veil.
@@ -226,9 +226,12 @@ keeps it in its private data folder. Programs that are already on the computer a
 | whisper.cpp 1.9.6 | MIT | [GitHub](https://github.com/ggml-org/whisper.cpp), build b5907 | the same page | Writing down what is said |
 | 3 models for whisper.cpp | MIT | [Hugging Face](https://huggingface.co/ggerganov/whisper.cpp), commit 5359861c739e955e79d9a303bcbc70fb988958b1. They are the models of [OpenAI Whisper](https://github.com/openai/whisper) in a smaller form | the same page | One file for each: 32, 60 or 190 MB |
 | Microsoft Visual C++ runtime 14.51 | [Microsoft Software License Terms](https://visualstudio.microsoft.com/license-terms/) | [msvc-runtime](https://pypi.org/project/msvc-runtime/), unmodified and signed by Microsoft. Veil does not contain it | [Microsoft](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files) | Only on Windows: lets whisper.cpp, llama.cpp and Tesseract start |
-| llama.cpp 1.1.1 | MIT | [GitHub](https://github.com/ggml-org/llama.cpp), build b13171 | the same page | Describing pictures in words |
+| llama.cpp 1.1.1 | MIT | [GitHub](https://github.com/ggml-org/llama.cpp), build b13171 | the same page | Describing pictures in words, and translating subtitles |
 | Qwen3.5-0.8B | Apache-2.0 | [Hugging Face](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF), commit 1c0b5292de5ccd62235595d1557c0d70d46c3d9d | [Qwen](https://huggingface.co/Qwen/Qwen3.5-0.8B) | Model for descriptions, 950 MB |
 | Qwen3-VL-2B-Instruct | Apache-2.0 | [Hugging Face](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF), commit 52d6c8ffea26cc873ac5ad116f8631268d7eb503 | [Qwen](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) | The more exact model for descriptions, 1.6 GB |
+| Qwen3-VL-4B-Instruct | Apache-2.0 | [Hugging Face](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF), commit 1cd86afb9a95c410a6038ab3b40d8b578c892266 | [Qwen](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct) | The detailed model for descriptions, 3 GB |
+| Huihui-Qwen3-VL-8B-Instruct-abliterated | Apache-2.0 | [Hugging Face](https://huggingface.co/mradermacher/Huihui-Qwen3-VL-8B-Instruct-abliterated-GGUF), commit 03f1e8f28be1177d430866b31e0bc9a939c669d6, with the seeing part of [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF), commit f982a07559d4a2f6c8744d840bf6fccab30eea96 | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated), made from the model of [Qwen](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | The detailed and frank model for descriptions, 5.8 GB |
+| Hy-MT3-1.8B | Apache-2.0 | [Hugging Face](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF), commit 02969629feae5b30a9c084179517a5de188f8862 | [Tencent](https://huggingface.co/tencent/Hy-MT3-1.8B) | Model for translating subtitles, 1.3 GB |
 
 The FFmpeg builds contain x264 and x265 (GPL-2.0-or-later), LAME (LGPL), libvpx, Opus, dav1d,
 SVT-AV1 and other libraries under licences that fit the GPL. They are built with `--enable-gpl`

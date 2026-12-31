@@ -31,7 +31,7 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutFetch(Described):
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
     # They are about files on this computer, and links may hold something private.
     stays_here: ClassVar[Mapping[str, str]] = {"fetch_packages": "1", "fetch_items": "1"}
     notifies = (TOPIC,)

@@ -79,7 +79,7 @@ export default function start(host) {
   const albumName = h('h2', { class: 'any-name' });
   const albumHead = h('div', { class: 'row', hidden: true },
     button({ label: t('All albums'), icon: 'arrow-left', iconOnly: true, onClick: () => host.go('albums') }), albumName,
-    host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', iconOnly: true, kind: 'quiet', onClick: () => host.share('album', album, albumName.textContent || t('Album')) }),
+    host.canShare && button({ label: t('Share with someone'), icon: 'share-2', iconOnly: true, kind: 'quiet', onClick: () => host.share('album', album, albumName.textContent || t('Album')) }),
     button({ label: t('Rename album'), icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => { void renameAlbum(); } }),
     button({ label: t('Delete album'), icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void deleteAlbum(); } }));
 
@@ -106,7 +106,7 @@ export default function start(host) {
     tile: index => {
       const item = files.item(index);
       if (item) motion.need(index);
-      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, mark: item.motion || '', markLabel: t('moving picture'), moving: motion.source(item), saved: item.saved, selected: selection.has(item.id), note: !selection.isOn() && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? many(item.stars, '{n} star', '{n} stars') : '' } : { name: item === null ? t('This file no longer exists') : t('Loading'), kind: 'image' };
+      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, mark: item.motion || '', markLabel: t('moving picture'), moving: motion.source(item), length: item.seconds ? host.clockText(item.seconds) : '', saved: item.saved, selected: selection.has(item.id), note: !selection.isOn() && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? many(item.stars, '{n} star', '{n} stars') : '' } : { name: item === null ? t('This file no longer exists') : t('Loading'), kind: 'image' };
     },
     open: index => { if (selection.isOn()) void selection.toggle(index); else void open(index); },
     extra: index => { void toggleSaved(index).then(saved => toast(saved ? t('Saved.') : t('Removed from saved.')), error => toast(explain(error), { problem: true })); },
@@ -231,7 +231,7 @@ export default function start(host) {
       leave();
       leave = () => {};
       scanning = false;
-      if (asked && now.state === 'succeeded') { places.outdated(); toast(now.result.changed || now.result.folders ? t('Your folders were read again.') : t('Nothing has changed in your folders.')); }
+      if (asked && now.state === 'succeeded') { places.outdated(); toast(now.result.changed || now.result.folders ? t('Your folders were refreshed.') : t('Nothing has changed in your folders.')); }
       if (now.result.folders) places.outdated();
       if (!now.result.changed && !now.result.folders) { state.total ||= now.done; describe(); return; }
       if (asked || !(files.count() || places.count()) || isFree()) { void find(); return; }
@@ -287,7 +287,7 @@ export default function start(host) {
     wanted = 0;
     // The address of a file only means that it opens once.
     history.replaceState(history.state, '', `#/${host.addon.id}/${pathOf(place, byFolder)}`);
-    if (at < 0) { toast(t('This file is not there any more.')); return; }
+    if (at < 0) { toast(t('This file is no longer available.')); return; }
     await files.ready(at);
     grid.focus(at);
     await open(at);
@@ -340,6 +340,18 @@ export default function start(host) {
         const item = files.item(position);
         if (!host.addon.values.describe || !item || item.web || !['image', 'video'].includes(item.kind)) return '';
         return (await host.captions()).textOf({ id: item.id, signal });
+      },
+      speech: {
+        panel: (position, player, signal) => {
+          const item = files.item(position);
+          const place = h('div', { class: 'fill' });
+          if (item) void host.spoken().then(spoken => { if (!signal.aborted) fill(place, spoken.panel({ id: item.id, ref: `${host.addon.id}:${item.id}`, name: item.name, signal, player, automatic: true })); });
+          return place;
+        },
+        opened: (position, player, signal) => {
+          const item = files.item(position);
+          if (item && item.kind === 'video') void host.spoken().then(spoken => spoken.opened({ id: item.id, ref: `${host.addon.id}:${item.id}`, signal, player })).catch(() => {}); // The video itself is what counts.
+        },
       },
       details: (position, close, redraw) => {
         const item = files.item(position);

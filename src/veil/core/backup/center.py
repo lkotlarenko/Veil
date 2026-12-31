@@ -58,7 +58,7 @@ SCHEMA = (
 MAKE, SEND, RESTORE = "make", "send", "restore"
 MAX_PHRASES = 20
 MOST_PLANNED = 1100  # How many backups the calendar looks ahead, which are three years of daily ones.
-TOPIC = Topic("backups", N("Backups that did not work"), N("When a backup could not be stored at your service. Veil tries again by itself."))  # fmt: skip
+TOPIC = Topic("backups", N("Backups that did not work"), N("When a backup could not be stored at your service. Veil tries again automatically."))  # fmt: skip
 FEED = Feed("backups", N("Automatic backups"), N("When Veil makes the next backups at your service."))
 _NOTHING = {"since": 0.0, "last": 0.0, "tried": 0.0, "failures": 0, "problem": ""}
 

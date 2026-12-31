@@ -93,7 +93,7 @@ class Presets:
             if not self._database.write(
                 "UPDATE editor_presets SET name = ? WHERE id = ?", name, self._id(preset)
             ):
-                raise Problem("This preset is not there any more.", status=404)
+                raise Problem("This preset is no longer available.", status=404)
 
     def remove(self, preset: str) -> None:
         self._database.write("DELETE FROM editor_presets WHERE id = ?", self._id(preset))
@@ -101,7 +101,7 @@ class Presets:
     @staticmethod
     def _id(preset: str) -> int:
         if not preset.isascii() or not preset.isdigit() or len(preset) > 15:
-            raise Problem("This preset is not there any more.", status=404)
+            raise Problem("This preset is no longer available.", status=404)
         return int(preset)
 
     def _refuse_twice(self, name: str, except_id: str = "") -> None:

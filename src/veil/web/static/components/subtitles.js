@@ -27,7 +27,7 @@ const LONGEST_WAIT = 1000;
 const COLOURS = [['white', t('White')], ['yellow', t('Yellow')], ['green', t('Green')], ['cyan', t('Light blue')]];
 
 /** @param {string} label the part of the file name that tells these subtitles apart */
-function nameOf(label) {
+export function nameOf(label) {
   if (!label) return t('Subtitles');
   const parts = label.split('.');
   let language = '';
@@ -182,7 +182,12 @@ export function createSubtitles({ changed, made }) {
       const same = track?.id === next.id;
       tracks = [...tracks.filter(item => item.id !== next.id), next];
       if (now) { setPrefs({ subtitles: true }); offset = 0; }
-      if (now || same) void use(next).then(remember); else changed();
+      if (now || same) void use(next).then(remember); else if (!track && prefs.subtitles) void use(next); else changed();
+    },
+    /** These are gone. @param {string} id */
+    withdraw: id => {
+      tracks = tracks.filter(item => item.id !== id);
+      if (track?.id === id) void use(null); else changed();
     },
     /** Whether there is something to show. */
     any: () => tracks.length > 0,
@@ -206,7 +211,7 @@ export function createSubtitles({ changed, made }) {
       try { known = (await api(`/api/subtitles?${new URLSearchParams({ ref: of })}`)).tracks; } catch { /* The video itself says what is wrong. */ }
       const own = await made?.(of).catch(() => null) || null;
       if (mine !== run) return;
-      const found = known.map(({ id, label, type }) => ({ label, track: /** @type {Track} */ ({ id, name: known.some(other => other.id !== id && other.label === label) ? `${nameOf(label)}, ${type}` : nameOf(label),
+      const found = known.map(({ id, label, type }) => ({ label, track: /** @type {Track} */ ({ id, name: known.some(other => other.id !== id && other.label === label) ? `${nameOf(label)}, ${type}` : id === 'veil' && label ? t`${nameOf(label)}, as it is spoken` : nameOf(label),
         load: async () => (await api(`/api/subtitles/cues?${new URLSearchParams({ ref: of, track: id })}`)).cues }) }));
       tracks = found.map(item => item.track);
       if (typeof before?.file?.ref === 'string') tracks.push(fromFile({ ref: before.file.ref, name: String(before.file.name) }));
@@ -225,8 +230,8 @@ export function createSubtitles({ changed, made }) {
       draw();
     },
     toggle: () => { if (tracks.length) switchTo(!isOn()); else toast(t('There are no subtitles yet. Choose “Subtitles” to add a file.')); },
-    /** What the panel for subtitles contains. */
-    controls: () => {
+    /** What the panel for subtitles contains. ``more`` comes before the looks. @param {HTMLElement | null} [more] */
+    controls: (more = null) => {
       const state = h('p', { class: 'soft small', role: 'status' }, offsetText(offset));
       const move = (/** @type {number} */ by) => { shift(by ? offset + by : 0); state.textContent = offsetText(offset); };
       const styled = (/** @type {Partial<import('../kit/prefs.js').Prefs>} */ change) => { setPrefs(change); look(); };
@@ -239,14 +244,15 @@ export function createSubtitles({ changed, made }) {
           void use(next).then(remember);
         } }) : h('p', { class: 'soft' }, t('There are none next to this video. You can add a file with the ending .srt, .vtt, .ass or .ssa.')),
         h('div', {}, button({ label: t('Add a file'), icon: 'plus', onClick: () => { void add(); } })),
-        track && h('div', { class: 'field' }, h('span', { class: 'label' }, t('Too early or too late?')), h('div', { class: 'row', role: 'group', 'aria-label': t('Timing') },
+        track && h('div', { class: 'field' }, h('span', { class: 'label' }, t('Out of sync?')), h('div', { class: 'row', role: 'group', 'aria-label': t('Timing') },
           STEPS.map(step => h('button', { type: 'button', class: 'button', 'aria-label': step < 0 ? many(Math.abs(step / 1000), '{n} second earlier', '{n} seconds earlier') : many(step / 1000, '{n} second later', '{n} seconds later'), on: { click: () => move(step) } }, `${step < 0 ? '−' : '+'}${Math.abs(step / 1000).toLocaleString(LOCALE)} s`)),
           button({ label: t('Reset timing'), icon: 'rotate-ccw', iconOnly: true, onClick: () => move(0) })), state),
+        more,
         sliderField({ label: t('Size'), min: 50, max: 250, step: 10, value: prefs.subtitleSize, usual: 100, text: value => `${value} %`, changed: subtitleSize => styled({ subtitleSize }) }).element,
         choiceField({ label: t('Colour'), options: COLOURS, value: prefs.subtitleColour, onChange: subtitleColour => styled({ subtitleColour }) }),
         sliderField({ label: t('Dark background'), min: 0, max: 100, step: 5, value: prefs.subtitleBox, usual: 60, text: value => `${value} %`, changed: subtitleBox => styled({ subtitleBox }) }).element,
         switchField({ label: t('Dark outline'), checked: prefs.subtitleOutline, onChange: subtitleOutline => styled({ subtitleOutline }) }).element,
-        sliderField({ label: t('Distance from the bottom'), min: 0, max: 80, step: 2, value: prefs.subtitlePlace, usual: 6, text: value => `${value} %`, changed: subtitlePlace => styled({ subtitlePlace }) }).element,
+        sliderField({ label: t('Position from the bottom'), min: 0, max: 80, step: 2, value: prefs.subtitlePlace, usual: 6, text: value => `${value} %`, changed: subtitlePlace => styled({ subtitlePlace }) }).element,
       ];
     },
   };

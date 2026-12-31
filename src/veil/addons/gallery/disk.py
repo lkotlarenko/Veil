@@ -121,7 +121,7 @@ class Disk:
                 work.append((INSERT, row_of(folder, root, relative, size, modified)))
             elif old[1:] != (size, modified):
                 work.append((
-                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, drawn = 0,"
+                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, drawn = 0, seconds = NULL,"
                     " width = 0, height = 0 WHERE id = ?",
                     (size, modified, old[0]),
                 ))  # fmt: skip

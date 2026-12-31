@@ -15,9 +15,11 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from tests.captions import pretend_translator
 from tests.helpers import Answer, Browser
 from tests.test_downloader import MP4, SITE, Loader, clip, loader, page  # noqa: F401
-from tests.tools import film, needs_tools, program
+from tests.test_http import gallery_items
+from tests.tools import film, needs_tools, pretend_speech, program
 from veil.addons.downloader import runner
 from veil.addons.downloader.choice import MAX_PRESETS, MAX_SAVED, Choice, Presets
 from veil.addons.downloader.fetch import MAX_ITEMS, Fetcher
@@ -27,6 +29,7 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.errors import Problem
 from veil.core.job import FAILED, SUCCEEDED
+from veil.core.transcription import Transcriber
 
 WORDS = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello <b>there</b>\n\n00:01.000 --> 00:01.900\nGoodbye\n"
 
@@ -419,3 +422,70 @@ def test_saved_files_are_only_found_in_folders_that_are_still_open(
 def test_the_choices_of_old_pages_still_work(loader: Loader, clip: bytes) -> None:  # noqa: F811
     loader.site("/film.mp4", b"<html></html>", "video/mp4")
     assert loader.save(loader.site("/watch", page()), items=[{"number": 1, "title": "A"}]).state == FAILED
+
+
+# --- Subtitles from Veil ---
+
+
+def shown(loader: Loader) -> dict[str, str]:  # noqa: F811
+    """What a player offers for the video that was saved into the folder of the Gallery."""
+    gallery = loader.veil.addons.addons["gallery"]
+    assert isinstance(gallery, GalleryAddon)
+    media = gallery_items(loader.browser, gallery)
+    found = loader.browser.get(f"/api/subtitles?ref=gallery:{media[0]['id']}").json["tracks"]
+    return {track["id"]: track["label"] for track in found}
+
+
+@needs_tools
+def test_a_saved_video_gets_subtitles_that_other_tools_find(
+    loader: Loader,  # noqa: F811
+    clip: bytes,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pretend_speech(monkeypatch)
+    tongue = pretend_translator(monkeypatch)
+    url = loader.site("/one", page("One"))
+    loader.site("/film.mp4", clip, "video/mp4")
+    options = loader.browser.get("/api/addons/downloader/subtitles/options").json
+    assert options["translators"] and options["targets"]
+    wish = {"model": "whisper-tiny", "language": "auto", "to": "pt-BR", "translator": options["translators"][0]["id"]}  # fmt: skip
+    job = loader.save(url, subtitles=wish)
+    assert job.state == SUCCEEDED, job.error
+    assert job.result["files"][0]["note"] == "With subtitles from Veil."
+    assert tongue.asked and tongue.asked[0][1] == "pt-BR"
+    assert set(shown(loader)) == {"veil", "veil:pt-BR"} and loader.left() == []
+
+
+@needs_tools
+def test_a_video_is_saved_although_its_subtitles_did_not_work(
+    loader: Loader,  # noqa: F811
+    clip: bytes,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pretend_speech(monkeypatch)
+
+    def broken(*args: Any, **more: Any) -> Any:
+        raise Problem("The model is damaged.")
+
+    monkeypatch.setattr(Transcriber, "write_down", broken)
+    loader.site("/film.mp4", clip, "video/mp4")
+    job = loader.save(loader.site("/one", page("One")), subtitles={"model": "whisper-tiny"})
+    assert job.state == SUCCEEDED, job.error
+    (row,) = job.result["files"]
+    assert row["state"] == "done" and "The model is damaged." in row["note"] and len(loader.files()) == 1
+
+
+@needs_tools
+def test_nobody_makes_subtitles_without_being_asked(
+    loader: Loader,  # noqa: F811
+    clip: bytes,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pretend_speech(monkeypatch)
+    loader.site("/film.mp4", clip, "video/mp4")
+    url = loader.site("/one", page("One"))
+    assert loader.save(url).result["files"][0]["note"] == ""
+    assert shown(loader) == {}
+    assert loader.ask("start", url, subtitles="yes").status == 400
+    assert loader.ask("start", url, subtitles={"source": "file:x", "to": "de"}).status == 400
+    assert loader.ask("start", url, subtitles={"model": "whisper-tiny", "to": "klingon"}).status == 400

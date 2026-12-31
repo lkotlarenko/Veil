@@ -68,7 +68,7 @@ export async function pickFolder() {
       return { items: /** @type {Folder[]} */ (reply.folders), total: reply.total };
     },
     draw: folder => h('button', { type: 'button', class: 'folder', data: { folder: folder.id }, on: { click: () => { void open(folder.id); } } }, icon('folder'), h('span', { class: 'any-name' }, folder.name)),
-    empty: () => h('p', { class: 'soft', role: 'status' }, search.input.value ? t('Nothing matches.') : t('There are no more folders inside.')),
+    empty: () => h('p', { class: 'soft', role: 'status' }, search.input.value ? t('No matches.') : t('There are no more folders inside.')),
   });
   const dialog = openDialog({ title: t('Choose a folder'), top: [h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, place), back), search.element], content: [problem, rows.element], foot: [typed, accept] });
   dialog.body.classList.add('fill');

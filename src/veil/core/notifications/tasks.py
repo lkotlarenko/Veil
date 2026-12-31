@@ -12,7 +12,7 @@ from veil.core.notifications.center import Sender
 from veil.core.notifications.notes import Note, Topic
 
 LONG = 60.0  # Seconds. Shorter jobs end while somebody still looks.
-TOPIC = Topic("tasks", N("Long tasks"), N("When something that took longer than a minute is finished or did not work, such as an export."), usual=False)  # fmt: skip
+TOPIC = Topic("tasks", N("Long tasks"), N("When something that took longer than a minute is finished or failed, such as an export."), usual=False)  # fmt: skip
 
 
 class TaskNews:

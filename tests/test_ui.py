@@ -93,7 +93,7 @@ def test_every_screen_is_readable_and_easy_to_touch(
         page.get_by_role("button", name="More").click()
         check("all tools")
     page.get_by_role("link", name="Settings").click()
-    for part, text in (("General & Appearance", "Run Veil automatically"), ("Addons", "Built-in addons"),
+    for part, text in (("General", "Run Veil automatically"), ("Addons", "Built-in addons"),
                        ("Advanced", "Helper programs"), ("Privacy & Security", "Logged in now")):  # fmt: skip
         page.evaluate("location.hash = '#/settings'")
         page.locator(".settings").get_by_role("link", name=part).first.click()
@@ -192,10 +192,10 @@ def test_a_source_never_shows_the_tags_of_the_one_before(open_page: OpenPage, fi
     page.evaluate("location.hash = '#/booru/gallery'")
     expect(page.get_by_role("button", name="Source: Gallery")).to_be_visible()
     expect(page.get_by_role("button", name="Remove old_tag")).to_have_count(0)
-    expect(page.get_by_label("Tags to avoid")).to_be_hidden()  # It could not be saved correctly yet.
+    expect(page.get_by_label("Excluded tags")).to_be_hidden()  # It could not be saved correctly yet.
     page.unroute("**/library?*")
-    page.get_by_label("Tags to avoid").fill("new_tag")
-    page.get_by_label("Tags to avoid").press("Enter")
+    page.get_by_label("Excluded tags").fill("new_tag")
+    page.get_by_label("Excluded tags").press("Enter")
     expect(page.get_by_role("button", name="Remove new_tag")).to_be_visible()
     assert booru_of(filled).library.avoided("openapi") == ["old_tag"]
     # If that fails, the same source can be chosen again.
@@ -424,7 +424,7 @@ def test_order_filter_and_folder(open_page: OpenPage, tmp_path: Path) -> None:
     page.locator(".tile").first.click()
     page.get_by_role("button", name="Details", exact=True).click()
     page.get_by_role("button", name="Show this folder").click()
-    expect(page.get_by_role("navigation", name="Where you are").get_by_text("holiday")).to_be_visible()
+    expect(page.get_by_role("navigation", name="Current location").get_by_text("holiday")).to_be_visible()
     expect(page.locator(".tile")).to_have_count(2)  # Everything in the folder, not only the videos.
     page.get_by_role("link", name="media", exact=True).click()
     page.get_by_role("link", name="All items").click()
@@ -525,7 +525,7 @@ def test_booru_from_search_to_saved(open_page: OpenPage, filled: Application) ->
     page.get_by_role("button", name="Details", exact=True).click()
     link = page.get_by_role("link", name="Open the original page").get_attribute("href")
     assert link == "https://open.example/index.php?page=post&s=view&id=900000"
-    page.get_by_role("button", name="Avoid tag_0").click()
+    page.get_by_role("button", name="Exclude tag_0").click()
     expect(page.get_by_role("button", name="Remove tag_0")).to_be_visible()
     expect(page.get_by_role("button", name="tag_0", exact=True)).to_have_count(0)
     page.get_by_role("button", name="Saved", exact=True).click()
@@ -625,8 +625,8 @@ def test_hidden_posts_never_look_like_an_empty_search(open_page: OpenPage, web: 
     page.reload()
     expect(page.locator(".tile")).to_have_count(10)
     # Tags to avoid work the same way.
-    page.get_by_label("Tags to avoid").fill("safe")
-    page.get_by_label("Tags to avoid").press("Enter")
+    page.get_by_label("Excluded tags").fill("safe")
+    page.get_by_label("Excluded tags").press("Enter")
     expect(page.get_by_text("Your filters hide all 70 posts")).to_be_visible()
     page.get_by_role("button", name="Remove safe").click()
     expect(page.locator(".tile")).to_have_count(10)
@@ -635,8 +635,8 @@ def test_hidden_posts_never_look_like_an_empty_search(open_page: OpenPage, web: 
 def test_looking_for_posts_that_are_not_hidden_can_go_on(open_page: OpenPage, web: FakeWeb) -> None:
     rate(web, lambda number: "safe" if number >= 460 else "explicit", 470)
     page = open_page(OPEN_API)
-    page.get_by_label("Tags to avoid").fill("explicit")
-    page.get_by_label("Tags to avoid").press("Enter")
+    page.get_by_label("Excluded tags").fill("explicit")
+    page.get_by_label("Excluded tags").press("Enter")
     expect(page.get_by_text("Your filters hide everything that was found so far.")).to_be_visible()
     page.get_by_role("button", name="Try again").click()
     expect(page.locator(".tile")).to_have_count(10)
@@ -783,6 +783,7 @@ def test_settings_are_changed_with_clicks(open_page: OpenPage, filled: Applicati
     page.get_by_text("Run Veil automatically in the background").click()
     expect(page.get_by_text("Veil only runs after you open it.")).to_be_visible()
     assert not list((tmp_path / "agents").iterdir())
+    page.get_by_role("link", name="Appearance").click()
     page.get_by_role("button", name="Dark", exact=True).click()
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
@@ -794,10 +795,10 @@ def test_settings_are_changed_with_clicks(open_page: OpenPage, filled: Applicati
     page.get_by_role("dialog").get_by_role("button", name="Change password").click()
     expect(page.get_by_role("dialog")).to_have_count(0)
     assert filled.owner.verify("a brand new password")
-    page.get_by_role("link", name="General & Appearance").click()
+    page.get_by_role("link", name="General", exact=True).click()
     page.get_by_role("button", name="Quit Veil").click()
     page.get_by_role("button", name="Quit", exact=True).click()
-    expect(page.get_by_text("Veil has ended")).to_be_visible()
+    expect(page.get_by_text("Veil has quit")).to_be_visible()
 
 
 # --- Keyboard and gamepad ---
@@ -957,13 +958,15 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         # Settings: every section can be reached, and the theme changed.
         pad.press("START")
         expect(page.get_by_role("heading", name="Settings")).to_be_visible()
-        pad.go_to("General & Appearance", ("RIGHT", "DOWN"))
+        pad.go_to("Appearance", ("DOWN",))
         pad.press("A")
-        pad.go_to("Like this device", ("RIGHT",))
+        pad.go_to("Match this device", ("RIGHT",))
         pad.walk_to("Dark")
         pad.press("A")
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-        pad.go_to("Quit Veil", ("DOWN",))
+        pad.go_to("General")
+        pad.press("A")
+        pad.go_to("Quit Veil", ("RIGHT", "DOWN"))
         pad.press("B")
         expect(page.locator(".addon-card").first).to_be_focused()
         assert problems == []
@@ -991,7 +994,7 @@ def test_numbers_are_typed_with_the_keys_of_the_on_screen_keyboard(open_page: Op
     page = open_page("#/settings/gamepad", **PHONE)
     page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").tap()
     page.evaluate("place => { location.hash = place; }", "#/meds/edit/new")
-    dose = page.get_by_label("Dose of one piece")
+    dose = page.get_by_label("Strength per unit")
     dose.tap()
     keys, preview = page.locator(".keys"), page.locator(".keys-preview")
     for name, shown, value in (

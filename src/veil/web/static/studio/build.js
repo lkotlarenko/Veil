@@ -69,7 +69,7 @@ export function buildPart(about) {
     answer = next;
     look.disabled = !next.addon;
     load.disabled = !next.addon;
-    fill(state, icon(next.problem ? 'info' : 'circle-check'), h('span', { class: 'grow any-name' }, next.problem || t('Everything fits. The first files are a complete addon that works at once.')));
+    fill(state, icon(next.problem ? 'info' : 'circle-check'), h('span', { class: 'grow any-name' }, next.problem || t('Everything fits. The first files are a complete addon that works right away.')));
     const open = [...shown.querySelectorAll('details[open]')].map(item => /** @type {HTMLElement} */ (item).dataset.file);
     const files = next.files.length ? next.files : [{ name: 'veil-addon.json', text: `${JSON.stringify(manifestOf(plan, about), null, 2)}\n` }];
     const main = files.findIndex(file => file.name === 'veil-addon.json');

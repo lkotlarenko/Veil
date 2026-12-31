@@ -22,7 +22,7 @@ import { openFiles } from '../kit/open-files.js';
 /** @typedef {{ id: string, name: string, ready: boolean }} Service */
 
 const OFTEN = /** @type {Record<string, string>} */ ({ off: t('Off'), daily: t('Every day'), three_days: t('Every 3 days'), weekly: t('Every week'), monthly: t('Every month') });
-const HIDDEN = t('Keep a copy of the passphrase in a safe place, such as a password manager or on paper. Without it, nobody can open the backup, not even Veil.');
+const HIDDEN = t('Keep a copy of the passphrase in a safe place, such as a password manager or on paper. Without it, no one can open the backup, not even Veil.');
 const SEALED = 'veil-sealed-1\n';
 
 /** @param {number} seconds */
@@ -32,7 +32,7 @@ const moment = seconds => new Date(seconds * 1000).toLocaleString(LOCALE, { date
 function filesField(contents, chosen, changed) {
   const picked = new Set(chosen);
   const fields = contents.files.map(files => switchField({
-    label: `${files.addon}: ${files.label.toLowerCase()}`, checked: picked.has(files.id), help: files.count ? `${many(files.count, '{n} file', '{n} files')}, ${sizeText(files.size)}` : t('Nothing yet'),
+    label: `${files.addon}: ${files.label}`, checked: picked.has(files.id), help: files.count ? `${many(files.count, '{n} file', '{n} files')}, ${sizeText(files.size)}` : t('Nothing yet'),
     onChange: on => { if (on) picked.add(files.id); else picked.delete(files.id); changed(); },
   }).element);
   return { element: h('div', { class: 'stack stack-tight fill', role: 'group', 'aria-label': t('Files of addons') }, fields),
@@ -53,7 +53,7 @@ const LEFT_OUT = t('Never part of a backup: the pictures and videos in your fold
 /** @param {Contents} contents @param {AddonList} list */
 function makeSection(contents, { person: { owner }, household }) {
   return section(t('Make a backup'), 'archive', h('p', { class: 'soft' }, owner ? t('One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.') : t('One file with everything that you have in Veil, and nothing that belongs to others. Keep it on another drive or device.')),
-    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everybody who uses this Veil. If it is not encrypted, anybody who has the file can read all of them.'))), makeForm(contents));
+    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everyone who uses this Veil. If it is not encrypted, anyone who has the file can read all of them.'))), makeForm(contents));
 }
 
 /**
@@ -69,8 +69,8 @@ export function makeForm(contents, saved = () => {}) {
   const area = h('div', { class: 'stack fill' });
   const draw = () => {
     phrase.element.hidden = !encrypted;
-    about.textContent = encrypted ? t('Everything, with the passwords and keys of your services and sources. Nobody can read it without the passphrase.')
-      : t('Without any password or key. You enter those for services and sources again after a restore. Anybody who has the file can read the rest, such as your notes.');
+    about.textContent = encrypted ? t('Everything, with the passwords and keys of your services and sources. No one can read it without the passphrase.')
+      : t('Without any password or key. You enter those for services and sources again after a restore. Anyone who has the file can read the rest, such as your notes.');
     size.textContent = t`About ${sizeText(files.size())}: ${sizeText(contents.database)} settings, notes, cards and lists, and ${sizeText(files.size() - contents.database)} files.`;
   };
   const make = async () => {
@@ -95,7 +95,7 @@ export function makeForm(contents, saved = () => {}) {
 function planSection(state, contents, services, saved) {
   const { plan } = state;
   if (!services.length) {
-    return section(t('Automatic backups'), 'calendar-clock', h('p', { class: 'soft' }, t('Veil can store a backup at a cloud or a device at home by itself. Connect one first.')), h('div', {}, h('a', { class: 'button', href: '#/settings/services' }, icon('cloud'), t('Connect a service'))));
+    return section(t('Automatic backups'), 'calendar-clock', h('p', { class: 'soft' }, t('Veil can store a backup at a cloud or a device at home automatically. Connect one first.')), h('div', {}, h('a', { class: 'button', href: '#/settings/services' }, icon('cloud'), t('Connect a service'))));
   }
   let { often, encrypted } = plan;
   let service = plan.service || services[0].id;
@@ -103,7 +103,7 @@ function planSection(state, contents, services, saved) {
   const files = filesField(contents, plan.files, () => {});
   const phrase = passphraseField(plan.has_passphrase ? t('Saved. Leave it empty to keep it.') : '');
   const at = textField({ label: t('Preferred time'), value: plan.at, maxLength: 5, placeholder: t('Any time'), help: t('Hours and minutes, for example 03:30. Leave it empty if any time is fine. If the computer is off or asleep then, Veil makes the backup when it is back.') });
-  const open = h('p', { class: 'problem small' }, t('Whoever can open the files at the service can read your notes and lists. Passwords and keys are never in such a backup.'));
+  const open = h('p', { class: 'problem small' }, t('Anyone who can open the files at the service can read your notes and lists. Passwords and keys are never in such a backup.'));
   const details = h('div', { class: 'stack fill' });
   const draw = () => { details.hidden = often === 'off'; phrase.element.hidden = !encrypted; open.hidden = encrypted; };
   const save = async () => {
@@ -122,7 +122,7 @@ function planSection(state, contents, services, saved) {
   draw();
   const now = button({ label: t('Back up to the cloud now'), icon: 'cloud', onClick: () => { void attempt(async () => { await api('/api/backup/send', {}); toast(t('The backup is on its way. You find it under “Tasks”.')); }); } });
   return section(t('Automatic backups'), 'calendar-clock',
-    h('p', { class: 'soft' }, t('Veil stores a backup at one of your services by itself. As long as this is off, nothing runs and nothing is sent.')),
+    h('p', { class: 'soft' }, t('Veil stores a backup at one of your services automatically. As long as this is off, nothing runs and nothing is sent.')),
     statusText(state),
     choiceField({ label: t('How often'), value: often, options: state.choices.often.map(name => [name, OFTEN[name]]), onChange: value => { often = value; draw(); } }),
     details, h('div', { class: 'row' }, button({ label: t('Save'), about: t('Automatic backups'), kind: 'primary', onClick: () => { void attempt(save); } }), plan.service && now));
@@ -133,7 +133,7 @@ function statusText({ last, next, problem, plan }) {
   if (!last && plan.often === 'off') return null;
   return h('div', { class: 'stack stack-tight fill' },
     h('p', { class: 'small' }, h('strong', {}, t('Last backup:')), ' ', last ? moment(last) : t('none yet'), next > 0 && [' · ', h('strong', {}, t('Next:')), ' ', moment(next)]),
-    problem && h('p', { class: 'problem small row' }, icon('triangle-exclamation-point'), h('span', { class: 'grow' }, sentences(t('The last try did not work.'), problem, next > 0 && t('Veil tries again by itself.')))));
+    problem && h('p', { class: 'problem small row' }, icon('triangle-exclamation-point'), h('span', { class: 'grow' }, sentences(t('The last attempt failed.'), problem, next > 0 && t('Veil tries again automatically.')))));
 }
 
 /**
@@ -195,8 +195,8 @@ function restoreSection(services, ready) {
       : h('p', { class: 'soft' }, t('There are no backups of Veil yet.')));
     list.querySelector('h3')?.focus();
   };
-  return section(t('Restore'), 'refresh-cw', h('p', { class: 'soft' }, t('Bring back everything as it was at the time of a backup. What Veil knows now is kept for 14 days, so you can go back.')),
-    h('div', { class: 'row' }, button({ label: t('Choose a file…'), icon: 'folder-open', onClick: () => { void openFiles(input); } }), services.map(service => button({ label: t`Look at ${service.name}`, icon: 'cloud', disabled: !service.ready, onClick: () => { void look(service); } }))), input, list);
+  return section(t('Restore'), 'refresh-cw', h('p', { class: 'soft' }, t('Restore everything as it was at the time of a backup. What Veil knows now is kept for 14 days, so you can go back.')),
+    h('div', { class: 'row' }, button({ label: t('Choose a file…'), icon: 'folder-open', onClick: () => { void openFiles(input); } }), services.map(service => button({ label: t`Review ${service.name}`, icon: 'cloud', disabled: !service.ready, onClick: () => { void look(service); } }))), input, list);
 }
 
 /** What happened with the last restore, and what to do now. @param {State} state @param {() => void} reload @param {boolean} owner */
@@ -207,8 +207,8 @@ function restoreNotice({ restore }, reload, owner) {
   if (state === 'ready') {
     return section(t('This backup is ready to be restored'), 'circle-check',
       h('p', {}, sentences(t`It is from ${moment(about.created)} and was made by Veil ${about.version}.`, !about.encrypted && t('It has no passwords and keys, so you enter those of your services and sources again.'))),
-      h('p', { class: 'soft' }, owner ? t('Veil restarts and then shows everything as it was at that time. If that does not work, it goes back by itself. The password of this computer stays the same. What you changed since the backup is not in it.')
-        : t('Your things are then as they were at that time. If that does not work, Veil goes back by itself. Your password stays the same, and nothing changes for anybody else. What you changed since the backup is not in it.')),
+      h('p', { class: 'soft' }, owner ? t('Veil restarts and then shows everything as it was at that time. If that fails, it returns to the current state. The password of this computer stays the same. What you changed since the backup is not in it.')
+        : t('Your things are then as they were at that time. If that fails, Veil returns to the current state. Your password stays the same, and nothing changes for anyone else. What you changed since the backup is not in it.')),
       owner && about.people > 0 && h('p', {}, t`It also has the things of ${many(about.people, '{n} other person', '{n} other people')} who used it. People who are new on this computer need a code from you before they can log in.`),
       h('div', { class: 'row' }, button({ label: owner ? t('Restore and restart') : t('Restore'), kind: 'primary', first: true, onClick: () => { void attempt(() => restart('/api/backup/apply')); } }), button({ label: t('Cancel'), onClick: () => { void dismiss(); } })));
   }
@@ -217,11 +217,11 @@ function restoreNotice({ restore }, reload, owner) {
       h('p', {}, t`Veil now has the data from ${moment(about.created)}. ${about.encrypted ? '' : t('Enter the passwords and keys of your services and sources again.')}`),
       h('p', { class: 'soft' }, size ? t`The data from before is kept until ${moment(at + 14 * 86400)} and takes up ${sizeText(size)}.` : t`The data from before is kept until ${moment(at + 14 * 86400)}.`),
       h('div', { class: 'row' },
-        button({ label: t('Go back to the data from before'), icon: 'undo-2', onClick: () => { void attempt(async () => { if (await ask({ title: t('Go back?'), text: `${owner ? t('Veil restarts with the data from before the restore.') : t('You get the data from before the restore.')} ${t('What you changed since then is lost.')}`, confirm: t('Go back') })) await restart('/api/backup/back'); }); } }),
-        button({ label: t('Delete the data from before'), icon: 'trash', kind: 'quiet', onClick: () => { void attempt(async () => { if (await ask({ title: t('Delete the data from before?'), text: t('Then you cannot go back any more.'), confirm: t('Delete') })) await dismiss(); }); } })));
+        button({ label: t('Return to the previous data'), icon: 'undo-2', onClick: () => { void attempt(async () => { if (await ask({ title: t('Go back?'), text: `${owner ? t('Veil restarts with the data from before the restore.') : t('You get the data from before the restore.')} ${t('What you changed since then is lost.')}`, confirm: t('Go back') })) await restart('/api/backup/back'); }); } }),
+        button({ label: t('Delete the previous data'), icon: 'trash', kind: 'quiet', onClick: () => { void attempt(async () => { if (await ask({ title: t('Delete the previous data?'), text: t('You will not be able to go back.'), confirm: t('Delete') })) await dismiss(); }); } })));
   }
   return section(state === 'failed' ? t('The backup was not restored') : t('Everything is as it was before'), state === 'failed' ? 'triangle-exclamation-point' : 'circle-check',
-    h('p', {}, state === 'failed' ? t('Veil did not work with the data of the backup, so it went back by itself. Nothing was lost.') : t('Veil uses the data from before the restore again.')), h('div', {}, button({ label: 'OK', about: t('Restore'), onClick: () => { void dismiss(); } })));
+    h('p', {}, state === 'failed' ? t('Veil could not use the data of the backup, so it returned to the previous state. Nothing was lost.') : t('Veil uses the data from before the restore again.')), h('div', {}, button({ label: 'OK', about: t('Restore'), onClick: () => { void dismiss(); } })));
 }
 
 /** What this page shows of a service. @param {Service} service */

@@ -128,7 +128,7 @@ def test_everybody_comes_back(
         person.post("/api/me/picture", {"picture": ""})
     browser.post("/api/users/delete", {"id": ben.id})
     late = invite(veil, browser, "Late", "gray")
-    note(late.space, "of somebody new")
+    note(late.space, "of someone new")
     assert not before[1].exists()
 
     job = prepare(browser, veil.own, path, phrase)
@@ -143,7 +143,7 @@ def test_everybody_comes_back(
     assert {profile.name for profile in profiles.values()} == {"Owner", "Anna", "Ben", "Late"}
     assert not profiles[ben.id].active and profiles[anna.id].active
     assert titles(new.own) == ["of the owner"] and titles(of(new, anna)) == ["of Anna"]
-    assert titles(of(new, late)) == ["of somebody new"], "whoever is not in the backup stays as they are"
+    assert titles(of(new, late)) == ["of someone new"], "whoever is not in the backup stays as they are"
     assert (of(new, anna).folders.files / "cards" / ("a" * 32)).read_bytes() == picture(len("of Anna"))
     assert of(new, anna).secrets.get("tool/booru/key") == ("the key of Anna" if phrase else None)
     assert [grant.folder for grant in new.household.grants(anna.id)] == [tmp_path / "media"]

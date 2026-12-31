@@ -36,7 +36,7 @@ def test_a_medicine_is_shown_with_today_and_nothing_else(anna: Person, ben: Pers
     assert (shown["title"], shown["text"]) == ("Salt 5 mg", "With food")
     facts = dict(shown["facts"])
     assert (facts["Schedule"], facts["Supply"]) == ("Every day: 00:00 (× 1), 23:59 (× 2)", "12")
-    assert shown["pairs"][-1] == ["23:59", "Left out"]
+    assert shown["pairs"][-1] == ["23:59", "Skipped"]
     assert "Felt sick" not in json.dumps(shown) and "Secret" not in json.dumps(shown)
     assert [file["id"] for file in shown["files"]] == ["photo"]
     assert fetch(ben, shared, "photo").status == 200
@@ -90,7 +90,7 @@ def test_a_habit_is_shown_without_reasons_and_cravings(anna: Person, ben: Person
     shown = look(ben, shared)
     facts = dict(shown["facts"])
     assert shown["title"] == "No sugar"
-    assert (facts["Days in a row"], facts["Next milestone"]) == ("9 days", "14 days")
+    assert (facts["Streak in days"], facts["Next milestone"]) == ("9 days", "14 days")
     text = json.dumps(shown).lower()
     assert "secret" not in text and "party" not in text and "hidden" not in text
     keep(ben, shared)

@@ -72,7 +72,7 @@ export function createChanges(host, { library, learned, moved, here }) {
   /** @param {string[]} back */
   const restore = back => host.attempt(async () => {
     const { count } = await host.api('deleted/change', { ids: back });
-    toast(count === back.length ? t`${filesText(count)} came back.` : t`${filesText(count)} came back. The others no longer exist.`);
+    toast(count === back.length ? t`${filesText(count)} restored.` : t`${filesText(count)} came back. The others no longer exist.`);
     moved();
   });
 
@@ -84,7 +84,7 @@ export function createChanges(host, { library, learned, moved, here }) {
     }),
 
     rate: async (/** @type {GalleryItem[]} */ items) => {
-      const stars = await host.choose(t`Stars for ${filesText(items.length)}`, [5, 4, 3, 2, 1, 0].map(value => ({ value, label: value ? many(value, '{n} star', '{n} stars') : t('No stars'), icon: value ? 'star' : 'x' })));
+      const stars = await host.choose(t`Stars for ${filesText(items.length)}`, [5, 4, 3, 2, 1, 0].map(value => ({ value, label: value ? many(value, '{n} star', '{n} stars') : t('No rating'), icon: value ? 'star' : 'x' })));
       return stars !== undefined && host.attempt(async () => { await mark(items, { stars }); toast(t('Done.')); });
     },
 
@@ -122,7 +122,7 @@ export function createChanges(host, { library, learned, moved, here }) {
       const files = own(items).length;
       const sure = await host.ask(files ? {
         title: t`Delete ${filesText(items.length)}?`, confirm: t('Delete'),
-        text: `${many(items.length, 'You can bring it back for {0} days under “Recently deleted”. After that, Veil deletes it for good.', 'You can bring them back for {0} days under “Recently deleted”. After that, Veil deletes them for good.', DAYS)}${files < items.length ? ` ${t('Links are forgotten at once.')}` : ''}`,
+        text: `${many(items.length, 'You can bring it back for {0} days under “Recently deleted”. After that, Veil deletes it for good.', 'You can bring them back for {0} days under “Recently deleted”. After that, Veil deletes them permanently.', DAYS)}${files < items.length ? ` ${t('Links are forgotten at once.')}` : ''}`,
       } : { title: items.length === 1 ? t('Forget this link?') : t`Forget ${items.length} links?`, confirm: t('Forget'), text: t('Nothing changes on the web. You can add the address again later.') });
       return sure && host.attempt(async () => {
         const reply = await host.api('delete', { ids: ids(items) });
@@ -189,13 +189,13 @@ export function createChanges(host, { library, learned, moved, here }) {
       const draw = files => {
         fill(list, files.map(file => h('li', {}, h('span', { class: 'grow stack stack-none' }, h('span', { class: 'any-name' }, file.name),
           h('span', { class: 'soft small' }, `${file.place} · ${host.sizeText(file.size)} · ${new Date(file.deleted * 1000).toLocaleDateString(LOCALE)}`)),
-        button({ label: t`Bring back ${file.name}`, icon: 'undo-2', iconOnly: true, onClick: () => change(file, false) }),
-        button({ label: t`Delete ${file.name} for good`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => change(file, true) }))),
+        button({ label: t`Restore ${file.name}`, icon: 'undo-2', iconOnly: true, onClick: () => change(file, false) }),
+        button({ label: t`Delete ${file.name} permanently`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => change(file, true) }))),
         !files.length && h('li', { class: 'soft' }, t('There is nothing here.')));
       };
       /** @param {{ id: string, name: string }} file @param {boolean} forever */
       const change = async (file, forever) => {
-        if (forever && !await host.ask({ title: t('Delete for good?'), text: t`“${file.name}” cannot be brought back afterwards.`, confirm: t('Delete for good') })) return;
+        if (forever && !await host.ask({ title: t('Delete permanently?'), text: t`“${file.name}” cannot be brought back afterwards.`, confirm: t('Delete permanently') })) return;
         await host.attempt(async () => {
           draw((await host.api('deleted/change', { ids: [file.id], forever })).files);
           /** @type {HTMLElement | null} */ (dialog.element.querySelector('li button, button'))?.focus();

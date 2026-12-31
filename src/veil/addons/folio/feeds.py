@@ -68,7 +68,7 @@ class Feeds:
     def row(self, feed: str) -> Any:
         rows = self._database.read("SELECT * FROM folio_feeds WHERE id = ?", feed)
         if not rows:
-            raise Problem("This catalog is not there any more.", status=404)
+            raise Problem("This catalog is no longer available.", status=404)
         return rows[0]
 
     def save(self, url: str, name: str, user: str, password: str | None) -> str:

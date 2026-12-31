@@ -61,7 +61,7 @@ class Engine:
         except Problem:
             file = None
         if file is None or file.kind != "image":
-            raise Problem("The picture for the watermark is not there any more. Choose it again.")
+            raise Problem("The picture for the watermark is no longer available. Choose it again.")
         return file.path
 
     def measure(self, path: Path, recipe: dict[str, Any]) -> tuple[int, int]:

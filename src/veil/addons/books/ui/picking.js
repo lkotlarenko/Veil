@@ -27,7 +27,7 @@ export function createPicking({ host, area, way, sentences, act, cards, closed }
   /** @param {'mark' | 'note' | 'card' | 'copy' | 'aloud'} action @param {string} [colour] */
   const run = (action, colour = 'yellow') => { const now = passage; close(); if (now) act(action, now, colour); };
   const said = h('span', { class: 'hidden-label', role: 'status' });
-  const steps = h('div', { class: 'stage-buttons' }, tool(t('Sentence before'), 'arrow-up', () => move(-1)), tool(t('Next sentence'), 'arrow-down', () => move(1)), tool(t('One sentence less'), 'minus', () => grow(-1)), tool(t('One sentence more'), 'plus', () => grow(1)));
+  const steps = h('div', { class: 'stage-buttons' }, tool(t('Sentence before'), 'arrow-up', () => move(-1)), tool(t('Next sentence'), 'arrow-down', () => move(1)), tool(t('Remove last sentence'), 'minus', () => grow(-1)), tool(t('Add next sentence'), 'plus', () => grow(1)));
   const cardButton = tool(t('Make a card'), 'layers', () => run('card'));
   const colours = colourChoice(host, '', colour => run('mark', colour));
   const bar = h('div', { class: 'stage-bar bk-picking', role: 'toolbar', 'aria-label': t('Chosen passage'), hidden: true }, steps, colours,

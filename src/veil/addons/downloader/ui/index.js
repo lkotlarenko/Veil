@@ -5,6 +5,7 @@
 import { many, t } from '../../kit/i18n.js';
 import { createChoices } from './choices.js';
 import { createList, length } from './list.js';
+import { createSpeechWish } from './speech.js';
 
 /**
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
@@ -71,20 +72,21 @@ export default function start(host) {
       const keepers = keepersOf(sound ? 'audio' : 'video');
       if (!keepers.some(({ id }) => id === keeper)) keeper = '';
       folder.element.hidden = !!keeper;
-      fill(place, keepers.length > 0 && manyField({ label: t('Where it goes'), one: true, options: [{ value: '', label: t('A folder or this device') }, ...keepers.map(({ id, name }) => ({ value: id, label: name }))], chosen: [keeper], onChange: ([next]) => { keeper = next || ''; folder.element.hidden = !!keeper; } }), folder.element);
+      fill(place, keepers.length > 0 && manyField({ label: t('Save to'), one: true, options: [{ value: '', label: t('A folder or this device') }, ...keepers.map(({ id, name }) => ({ value: id, label: name }))], chosen: [keeper], onChange: ([next]) => { keeper = next || ''; folder.element.hidden = !!keeper; } }), folder.element);
     };
     const save = button({ label: t('Save'), icon: 'download', kind: 'primary', onClick: async () => {
       save.disabled = true;
       try {
-        const { job: next } = await host.api('start', { url: found.url, title: found.title, ...choices.value(), ...list?.value(), folder: keeper ? '' : folder.value()?.id || '', keeper });
+        const { job: next } = await host.api('start', { url: found.url, title: found.title, ...choices.value(), ...list?.value(), subtitles: sound ? null : speech.value(), folder: keeper ? '' : folder.value()?.id || '', keeper });
         state = await host.api('state').catch(() => state);
         follow(next, drawSaved);
       } catch (error) { toast(explain(error), { problem: true }); } finally { save.disabled = false; }
     } });
-    const choices = createChoices(host, { offer: found.items ? null : found, presets: state.presets, changed: only => { sound = only; folder.prefer(only ? 'audio' : 'video'); drawPlace(); } });
+    const speech = createSpeechWish(host);
+    const choices = createChoices(host, { offer: found.items ? null : found, presets: state.presets, changed: only => { sound = only; speech.element.hidden = only; folder.prefer(only ? 'audio' : 'video'); drawPlace(); } });
     const list = found.items ? createList(host, { items: found.items, more: !!found.more, changed: count => { save.disabled = !count; } }) : null;
     const facts = [found.by, found.duration ? length(found.duration) : '', new URL(found.url).hostname].filter(Boolean).join(' · ');
-    return [h('h2', { class: 'any-name' }, found.title), h('p', { class: 'soft small' }, facts), list?.element, choices.element, place,
+    return [h('h2', { class: 'any-name' }, found.title), h('p', { class: 'soft small' }, facts), list?.element, choices.element, speech.element, place,
       h('div', { class: 'row' }, save, button({ label: t('Another address'), kind: 'quiet', onClick: () => { address = ''; drawForm(); } }))];
   }
 
@@ -93,7 +95,7 @@ export default function start(host) {
     const item = { id: file.id ?? '', name: file.name, kind: host.kindOf(file.name), size: file.after, thumb: '' };
     if (!file.id && !job.file) return [];
     const keepers = keepersOf(item.kind).filter(({ id }) => id !== shown);
-    return [...keepers.map(({ id, name }) => button({ label: t`Put into ${name}`, icon: 'inbox', onClick: event => attempt(async () => {
+    return [...keepers.map(({ id, name }) => button({ label: t`Save to ${name}`, icon: 'inbox', onClick: event => attempt(async () => {
       const pressed = /** @type {HTMLButtonElement} */ (event.currentTarget);
       const reply = await (file.id ? host.api('give', { id: file.id, keeper: id }) : host.api('keep', { job: job.id, keeper: id }));
       pressed.replaceWith(h('p', { class: 'row', role: 'status', tabIndex: -1 }, icon('check'), t`“${reply.name}” is in ${name}.`));
@@ -110,18 +112,19 @@ export default function start(host) {
     const again = button({ label: t('Another video'), onClick: () => { address = ''; drawForm(); } });
     return [h('h2', { class: 'row' }, icon('circle-check'), single ? t('Saved') : many(files.length, '{0} of {n} video saved', '{0} of {n} videos saved', String(done.length))),
       single && h('p', { class: 'any-name' }, h('strong', {}, files[0].name), `, ${sizeText(files[0].after)}`),
+      single && files[0].note && h('p', { class: 'soft' }, files[0].note),
       (keeper || name) && h('p', { class: 'soft' }, keeper ? t`In ${keeper}.` : t`In “${name} / ${inside}”.`),
       h('div', { class: 'row' }, job.file && button({ label: t('Download'), icon: 'download', kind: 'primary', onClick: () => downloadJob(job) }),
         name && place && button({ label: t`Open ${place.name}`, icon: 'folder', onClick: () => { location.hash = `#/${place.id}`; } }),
         single && further(job, files[0], place && name ? place.id : ''), again),
       !single && h('ul', { class: 'list' }, files.map(file => h('li', { class: 'dl-saved' }, icon(file.state === 'done' ? 'circle-check' : 'triangle-exclamation-point'),
-        h('div', { class: 'grow' }, h('p', { class: 'any-name' }, file.name), h('p', { class: `small ${file.state === 'done' ? 'soft' : 'problem'}` }, file.state === 'done' ? sizeText(file.after) : file.note)),
+        h('div', { class: 'grow' }, h('p', { class: 'any-name' }, file.name), h('p', { class: `small ${file.state === 'done' ? 'soft' : 'problem'}` }, file.state === 'done' ? [sizeText(file.after), file.note].filter(Boolean).join(' · ') : file.note)),
         file.id && host.canSend([{ kind: host.kindOf(file.name), name: file.name }]) && button({ label: t('Use in another tool'), about: file.name, icon: 'wrench', iconOnly: true, kind: 'quiet', onClick: () => { void host.sendTo([{ id: /** @type {number} */ (file.id), name: file.name, kind: host.kindOf(file.name), size: file.after, thumb: '' }], [], { save: true }); } }))))];
   }
 
   async function draw() {
     if (!host.addon.values.enabled) { drawOff(); return; }
-    const setup = await host.setupCard(t('Veil needs a few free programs to find videos and save them.'), () => { void draw(); });
+    const setup = await host.setupCard(t('Veil needs a few free programs to find videos and save them.'), () => { void draw(); }, ['yt-dlp', 'deno', 'ffmpeg', 'ffprobe']);
     if (setup) { fill(area, setup); return; }
     state = await host.api('state');
     const running = host.runningJob();

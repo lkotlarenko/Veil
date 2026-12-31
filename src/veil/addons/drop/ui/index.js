@@ -12,7 +12,7 @@ const EARLIER = 'household';
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
   const { h, fill, button } = host;
-  const [ownTab, sharedTab] = [h('a', { href: `#/${host.addon.id}` }, t('Only you')), h('a', { href: `#/${host.addon.id}/${SHARED}` }, t('Everybody'))];
+  const [ownTab, sharedTab] = [h('a', { href: `#/${host.addon.id}` }, t('Only you')), h('a', { href: `#/${host.addon.id}/${SHARED}` }, t('Everyone'))];
   const tabs = h('nav', { class: 'choice', 'aria-label': t('Which Drop'), hidden: true }, ownTab, sharedTab);
   const place = h('div', { class: 'fill' });
   const settings = button({ label: t('Drop settings'), icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings().then(saved => (saved ? own.load() : undefined)).catch(() => {}); } });

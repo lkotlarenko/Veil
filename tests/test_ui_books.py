@@ -137,7 +137,7 @@ def test_every_page_is_easy_to_read(
         assert page.evaluate(CHECK_DESIGN) == [], path
 
 
-@pytest.mark.parametrize("paper", ["Like Veil", "White", "Sepia", "Dark", "Black"])
+@pytest.mark.parametrize("paper", ["Match Veil", "White", "Sepia", "Dark", "Black"])
 @pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
 def test_the_reader_is_easy_to_read(
     open_page: OpenPage, books: BooksAddon, paper: str, size: dict[str, Any]
@@ -218,7 +218,7 @@ def test_the_library_finds_sorts_and_chooses(open_page: OpenPage, books: BooksAd
     for title in ("The Lake", TIDE):
         page.locator(".bk-pick").filter(has_text=title).click()
     expect(page.get_by_text("2 books chosen")).to_be_visible()
-    page.get_by_role("button", name="Put on a shelf").click()
+    page.get_by_role("button", name="Add to shelf").click()
     page.get_by_role("button", name="New shelf…").click()
     page.get_by_role("textbox").fill("Water")
     page.get_by_role("button", name="Save").click()
@@ -292,8 +292,8 @@ def test_another_size_of_the_text_keeps_the_place(open_page: OpenPage, books: Bo
     page.keyboard.press("PageDown")
     before = shown(page)
     page.get_by_role("button", name="Display").click()
-    page.get_by_role("slider", name="Size of the text").fill("200")
-    page.get_by_role("button", name="Easy to read").click()
+    page.get_by_role("slider", name="Text size").fill("200")
+    page.get_by_role("button", name="Readable").click()
     page.keyboard.press("Escape")
     # A page with large letters may begin a little earlier, but what was read is on it.
     assert before.startswith("3.")

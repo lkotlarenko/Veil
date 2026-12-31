@@ -50,7 +50,7 @@ def _write(file: Path, content: bytes) -> None:
 def _systemctl(*options: str) -> None:
     binary = find_binary("systemctl")
     if binary is None:
-        raise Problem("This Linux system has no systemd, so Veil cannot start by itself here.")
+        raise Problem("This Linux system has no systemd, so Veil cannot start automatically here.")
     passed = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME")
     environment = {name: os.environ[name] for name in passed if name in os.environ}
     try:
@@ -214,7 +214,7 @@ class BackgroundService:
 
     def switch(self, enabled: bool) -> None:
         if self._startup is None:
-            raise Problem("Veil cannot start by itself on this system.")
+            raise Problem("Veil cannot start automatically on this system.")
         try:
             if enabled:
                 self._startup.register(self._command)

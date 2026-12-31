@@ -47,11 +47,11 @@ export async function askSpeech(options) {
     if (chosen) { language = chosen; draw(); }
     more.focus();
   } });
-  const say = () => fill(hint, `${known.models.find(({ id }) => id === model)?.help || ''} ${language === AUTOMATIC ? t('Veil listens to the start to find the language. Choosing it is safer for short recordings.') : ''}`.trim());
+  const say = () => fill(hint, `${known.models.find(({ id }) => id === model)?.help || ''} ${language === AUTOMATIC ? t('Veil detects the language from the beginning. For short recordings, choosing it is more reliable.') : ''}`.trim());
   const draw = () => {
     const shown = known.languages.filter(({ id, usual }) => usual || id === language || wishes.includes(id));
     fill(languages, manyField({ label: t('Spoken language'), one: true, first: true, chosen: [language], onChange: ([id]) => { language = id; say(); },
-      options: [{ value: AUTOMATIC, label: t('Find it out') }, ...shown.map(({ id, name }) => ({ value: id, label: name }))] }), h('div', {}, more));
+      options: [{ value: AUTOMATIC, label: t('Detect automatically') }, ...shown.map(({ id, name }) => ({ value: id, label: name }))] }), h('div', {}, more));
     say();
   };
   const go = button({ label: confirm, icon: 'captions', kind: 'primary', onClick: async () => {

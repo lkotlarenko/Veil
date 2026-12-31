@@ -79,7 +79,7 @@ export function createNote(host, place, folders) {
   const sign = (label, icon, run) => button({ label, icon, iconOnly: true, onClick: () => { run(); host.focusElement(area); } });
   const tools = h('div', { class: 'row', role: 'group', 'aria-label': t('Signs') },
     sign(t('Heading'), 'heading-2', () => prefix(area, '## ')), button({ label: t('Bold'), onClick: () => { wrap(area, '**'); host.focusElement(area); } }), sign(t('List'), 'list', () => prefix(area, '- ')),
-    sign(t('List to tick off'), 'list-checks', () => prefix(area, '- [ ] ')), button({ label: t('Day'), icon: 'calendar', iconOnly: true, onClick: () => { void addDay(); } }), sign(t('Code'), 'code', () => wrap(area, '`')), pictures.picker(t('Picture'), files => { void attach(files); }), sounds.picker(files => { void attachSounds(files); }));
+    sign(t('Checklist'), 'list-checks', () => prefix(area, '- [ ] ')), button({ label: t('Day'), icon: 'calendar', iconOnly: true, onClick: () => { void addDay(); } }), sign(t('Code'), 'code', () => wrap(area, '`')), pictures.picker(t('Picture'), files => { void attach(files); }), sounds.picker(files => { void attachSounds(files); }));
   const heard = h('section', { class: 'stack fill', hidden: true });
   const form = h('div', { class: 'card stack fill' }, title.element, tools, sounds.progress, body.element, heard, h('div', { class: 'row notes-folder' }, h('div', { class: 'grow' }, folder.element), known), h('div', { class: 'field' }, h('span', { class: 'label' }, t('Tags')), tags.element));
 
@@ -96,7 +96,7 @@ export function createNote(host, place, folders) {
   const actions = h('div', { class: 'row' }, edit, pin,
     button({ label: t('Copy'), icon: 'copy', iconOnly: true, onClick: () => { void host.copyText(draft.body); } }),
     button({ label: t('Save as a file'), icon: 'download', iconOnly: true, onClick: async () => {
-      const kind = await host.choose(t('Save as a file'), [{ value: 'md', label: 'Markdown', note: t('With all signs, for other programs for notes') }, { value: 'txt', label: t('Plain text'), note: t('Without signs') }]);
+      const kind = await host.choose(t('Save as a file'), [{ value: 'md', label: 'Markdown', note: t('With all signs, for other programs for notes') }, { value: 'txt', label: t('Plain text'), note: t('Without formatting') }]);
       const full = draft.title.trim() ? `# ${draft.title.trim()}\n\n${draft.body}` : draft.body;
       // The pictures lie in Veil, so another program could not find them.
       if (kind) host.saveFile(`${name()}.${kind}`, kind === 'md' ? withoutFiles(full) : host.plainText(full));
@@ -105,7 +105,7 @@ export function createNote(host, place, folders) {
     host.canSend(['text']) && button({ label: t('Use in another tool'), icon: 'wrench', iconOnly: true, onClick: async () => {
       if ((await save()) && note.id) await host.sendTo([{ id: note.id, name: `${name()}.md`, kind: 'text', size: new Blob([note.body]).size, thumb: '' }]);
     } }),
-    host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', iconOnly: true, onClick: async () => { if ((await save()) && note.id) await host.share('note', note.id, name()); } }),
+    host.canShare && button({ label: t('Share with someone'), icon: 'share-2', iconOnly: true, onClick: async () => { if ((await save()) && note.id) await host.share('note', note.id, name()); } }),
     button({ label: t('Delete'), icon: 'trash', iconOnly: true, kind: 'danger', onClick: async () => {
       if (!(await host.ask({ title: t`Delete “${name()}”?`, text: t('This cannot be undone.'), confirm: t('Delete') }))) return;
       clearTimeout(timer);

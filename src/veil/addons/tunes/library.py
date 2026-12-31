@@ -140,7 +140,7 @@ class Library:
     def row(self, song: object) -> Any:
         row = self._index.row(song)
         if row is None:
-            raise Problem("This song is not there any more.", status=404)
+            raise Problem("This song is no longer available.", status=404)
         return row
 
     def locate(self, song: object) -> tuple[Path, Path, Any]:
@@ -148,7 +148,7 @@ class Library:
         row = self.row(song)
         found = self._index.locate(row)
         if found is None:
-            raise Problem("This song is not there any more. Maybe its folder is not connected.", status=404)
+            raise Problem("This song is no longer available. Maybe its folder is not connected.", status=404)
         return *found, row
 
     def picture(self, song: object, *, large: bool) -> Path:
@@ -234,7 +234,7 @@ class Library:
         """Return the folders in a folder, with how many songs are in them."""
         found = self._index.places(inside)
         if found is None:
-            raise Problem("This folder is not there any more.", status=404)
+            raise Problem("This folder is no longer available.", status=404)
         return [{"id": place, "name": name, "songs": songs} for place, name, songs in found]
 
     # --- Hearts ---

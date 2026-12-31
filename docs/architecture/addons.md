@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.1.1.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.2.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -218,10 +218,25 @@ the folder hears about it at once. A damaged file is reported and the others go 
   listed there, only from the disk, and never decides from a file's content what else to open.
   Stopping a job ends FFmpeg and everything it started.
 - **Pictures** are written by `core/media/picture_worker.py` in a separate process.
-- **Compressor.** A preset stands for a quality and a largest height. A certain size is
-  reached in two passes, with the bitrate worked out from the length. FFmpeg is stopped as soon
-  as the result is larger than the original, which then stays as it is.
-- **Converter.** If the new format can hold the video as it is, it is copied without loss.
+- **Compressor.** FFmpeg is stopped as soon as the result is larger than the original, which then stays as it is.
+
+| Part | Task |
+|---|---|
+| `plan.py` | `Wishes`: everything that somebody chose. The presets, and a guess of the size |
+| `formats.py` | The options for each format, and which encoders this computer has |
+| `filming.py` | Writes a video. A certain size takes two passes on the processor, with the bitrate worked out from the length |
+| `checking.py` | The job of the quality check |
+| `judging.py` | Reads the measurements, and turns them into a rating and a suggestion |
+| `ui/settings.js`, `ui/check.js` | The settings, and the check with its result |
+
+The quality is always the CRF of H.264, from 14 to 38. `formats.py` translates it for the others, so a change of the format keeps the quality. FFmpeg also lists encoders for cards that are not there. So each one writes a
+small video first, which is compared with what it should show: one driver wrote HEVC that nobody could read, without any error. The answers are kept for a day. Nothing is tried before somebody opens the page or starts a job.
+If a card fails with a real video, the processor writes it, and the card is not offered until the next try.
+
+A check gives FFmpeg the compressed part first and the original second, both in the size of the original. All pictures get new times by their number, because containers round times differently, and a comparison with
+the picture before would look terrible. Long videos are checked in three parts of 5 seconds. Of a whole video, at most about 3,000 pictures are compared. The parts are deleted, and up to four small pictures stay for an hour.
+
+**Converter.** If the new format can hold the video as it is, it is copied without loss.
 
 ## Drop
 
@@ -272,7 +287,7 @@ the left, undo, redo, before and export on the right, the preview, and up to six
 | `edit_worker.py`, `engine.py` | The separate process that draws, and how Veil talks to it |
 | `presets.py` | Presets of Veil and of the user |
 | `ui/edits.js` | Shared and own edits, undo. Knows nothing about the page |
-| `ui/shown.js`, `ui/split.js`, `ui/box.js` | The newest preview, the line between before and after, and a box with four corners |
+| `ui/shown.js`, `ui/box.js` | The newest preview, and a box with four corners. The line between before and after comes from the shell (`createSplit`) |
 
 A **recipe** is a small piece of JSON with a version. Places and sizes in it are parts of the
 picture, never pixels. The preview and the finished file both come from `render()`, once with a
@@ -730,6 +745,7 @@ the other, so scripts whose letters change with their neighbours, such as Arabic
 | `downloads.py`, `backup.py`, `backup_reader.py` | Jobs for chapters, and the library as a file |
 | `packages.py`, `repositories.py`, `extensions.py`, `values.py` | Extensions: checking a package, reading lists, installing, settings and logins |
 | `engine.py`, `visits.py`, `drawing.py`, `host/` | Extensions: running them, their requests and their pictures |
+| `sessions.py`, `checks.py`, `ui/session.js` | Cookies of a site for one person, and browser checks that a person passes |
 | `sites.py` | Works and pages of an extension as a `Source` |
 
 A work belongs to an origin: `own` or `folder` for files, `feed:<id>` for a catalogue, `ext:<id>` for an extension. The reader and
@@ -751,6 +767,11 @@ that turns a page wins, and a chapter that was read once stays read.
 `wasmtime` was the other choice. Deno won because Veil already sets it up for the Media Downloader, because scripts of
 web pages need a JavaScript engine anyway, and because its isolation covers both. It costs one start of about
 70 ms for each question, on the computer in [Measurements](../BENCHMARKS.md).
+
+**Browser checks.** `visits.py` recognises a check only by what the site says itself, such as the header `cf-mitigated: challenge`, and never by a status alone. Folio then stops asking that site and shows what happened. A person can open
+a window with the browser of this computer, which `security/window.py` starts and watches, pass the check, and Folio takes the one cookie that says that the check was passed, and the name of that browser, which it sends along from then on. It tries once. If the site still refuses, it says so
+and does not open another window by itself. Veil never answers a check, and never makes its connections look like those of a browser. Cookies are in `security/secrets.py`, for one person and one site, are never shown again and are left out of
+backups without encryption.
 
 **Older extensions**, which lists for Rakuyomi still offer, have another interface: values stay with the host and are built step
 by step. `host/older.js` gives them that interface on top of the newer one, so they reach nothing more. It is chosen by what a program

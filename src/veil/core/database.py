@@ -67,6 +67,9 @@ def _fits(path: Path, components: Mapping[str, Sequence[Migration]]) -> bool:
         return True  # Opening it says what is wrong.
 
 
+SAFETY = "NORMAL"  # A loss of power may cost the last changes, but never damages the file. Tests that lose no power use OFF.
+
+
 class Database:
     """One connection, shared by all threads and guarded by a lock."""
 
@@ -82,7 +85,7 @@ class Database:
         )
         self._connection.row_factory = sqlite3.Row
         try:
-            for pragma in ("journal_mode = WAL", "synchronous = NORMAL", "foreign_keys = ON",
+            for pragma in ("journal_mode = WAL", f"synchronous = {SAFETY}", "foreign_keys = ON",
                            "cache_size = -1024", "secure_delete = ON", "trusted_schema = OFF"):  # fmt: skip
                 self._connection.execute(f"PRAGMA {pragma}")
             self._connection.execute(

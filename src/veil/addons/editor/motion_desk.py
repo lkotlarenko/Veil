@@ -25,7 +25,16 @@ from veil.core.media.animated_files import MAX_FRAMES
 from veil.core.media.ffmpeg import Cut, FFmpeg
 from veil.core.media.frame_plan import FramePlan, PlanError, Step, keep_every, with_plays
 from veil.core.media.pictures import PICTURE_FORMATS
-from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
+from veil.core.media.work import (
+    MAX_BYTES,
+    TIMEOUT,
+    Delivery,
+    attempt,
+    check_folder,
+    conclude,
+    new_row,
+    wanted_download,
+)
 from veil.core.routes import Call, Reply, Route, StreamReply
 
 SCRIPT = Path(__file__).resolve().with_name("motion_worker.py")
@@ -178,14 +187,14 @@ class MotionDesk:
         check_folder(self.context, folder, 2 * sum(file.size for file in files))
         wanted = ("steps", "plays", "every", "format", "dither", "colours", "quality", "recipe")
         params = {
-            "files": [file.ref for file in files], "folder": folder,
+            "files": [file.ref for file in files], "folder": folder, "download": wanted_download(call),
             **{key: call.data[key] for key in wanted if key in call.data},
         }  # fmt: skip
         return {"job": self.context.submit("motion", params, title=t("Editing “{name}”", name=files[0].name), total=1).snapshot()}  # fmt: skip
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         plan, recipe, options = self._wishes(params)
-        delivery = Delivery.open(self.context, job, params["folder"], INSIDE)
+        delivery = Delivery.open(self.context, job, params["folder"], INSIDE, params.get("download", ""))
         row = new_row()
         with attempt(job, row) as work:
             files = self.context.inputs.open_all(params["files"], KINDS)
@@ -212,12 +221,19 @@ class MotionDesk:
         if not 0 <= at < MAX_FRAMES:
             raise Problem("This frame does not exist.")
         check_folder(self.context, folder, 0)
-        params = {"file": file.ref, "at": at, "recipe": recipe, "format": form, "folder": folder}
+        params = {
+            "file": file.ref,
+            "at": at,
+            "recipe": recipe,
+            "format": form,
+            "folder": folder,
+            "download": wanted_download(call),
+        }
         title = t("Saving a picture of “{name}”", name=file.name)
         return {"job": self.context.submit("frame", params, title=title, total=1).snapshot()}
 
     def run_still(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        delivery = Delivery.open(self.context, job, params["folder"], INSIDE)
+        delivery = Delivery.open(self.context, job, params["folder"], INSIDE, params.get("download", ""))
         row, form = new_row(), params["format"]
         with attempt(job, row) as work:
             (file,) = self.context.inputs.open_all([params["file"]], KINDS)

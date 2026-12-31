@@ -218,7 +218,7 @@ def mobi(
     return b"The_Hill".ljust(32, b"\0") + bytes(28) + b"BOOKMOBI" + bytes(8) + struct.pack(">H", len(records)) + listing + b"\0\0" + body  # fmt: skip
 
 
-WORDS = "The harbour lay still in the grey light, and nobody spoke while the boats came home. Somebody had left a lamp in the window above the stairs. “Did you hear the bell?” she asked. It was the third time that week, and the tide was already turning."
+WORDS = "The harbour lay still in the grey light, and no one spoke while the boats came home. Someone had left a lamp in the window above the stairs. “Did you hear the bell?” she asked. It was the third time that week, and the tide was already turning."
 
 
 def novel(title: str = "The Long Tide", author: str = "Ada Example", *, chapters: int = 6, paragraphs: int = 40, meta: str = "") -> bytes:  # fmt: skip

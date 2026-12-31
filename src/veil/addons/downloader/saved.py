@@ -17,7 +17,7 @@ from veil.core.inputs import FilePage, OfferedFile
 from veil.core.media_types import kind_of
 from veil.security.paths import resolve_inside
 
-NOT_THERE = N("This file is not there any more. It may have been moved or deleted.")
+NOT_THERE = N("This file is no longer available. It may have been moved or deleted.")
 
 
 class Saved:

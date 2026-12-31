@@ -42,6 +42,10 @@ export function coverPicture({ h, icon }, source) {
   return h('span', { class: 'fo-cover' }, icon('book-open'), picture);
 }
 
+/** Works next to each other. @param {Host} host @param {Work[]} works @param {boolean} [numbered] */
+export const workRow = (host, works, numbered = false) => host.h('ul', { class: 'fo-row' }, works.map((work, at) => host.h('li', {}, host.h('button', { type: 'button', class: 'fo-card', on: { click: () => host.go(`work/${work.id}`) } },
+  coverPicture(host, work.cover), host.h('span', { class: 'fo-name small' }, numbered ? `${at + 1}. ${work.title}` : work.title)))));
+
 /** @param {Host} host @param {{ id: number, status: string }} work */
 export async function chooseStatus(host, work) {
   const chosen = await host.choose(t('Status'), [...STATUSES.map(([value, label, icon]) => ({ value, label, icon })), { value: '', label: t('No status'), icon: 'ban' }], work.status);

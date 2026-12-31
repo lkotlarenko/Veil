@@ -20,7 +20,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from veil.addons.folio.fetching import BROWSER_CHECK
 from veil.addons.folio.visits import Trip, Visitor, pause
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -150,7 +149,7 @@ class Engine:
         changes = head.get("changes") if isinstance(head.get("changes"), dict) else {}
         assert isinstance(changes, dict)  # noqa: S101
         trouble = head.get("trouble")
-        if trouble or (trip.trouble == BROWSER_CHECK and not trip.answers):
+        if trouble or (trip.refused and trip.trouble and not trip.answers and _empty(head.get("result"))):
             raise _refusal(trouble, trip, changes)
         return Outcome(head.get("result"), parts, changes)
 
@@ -226,14 +225,22 @@ class Engine:
             return {"error": True}, []
 
 
+def _empty(result: object) -> bool:
+    """Whether an extension found nothing. Some do not say why, although the site turned them away."""
+    if isinstance(result, dict):
+        return not result.get("entries") and "good" not in result  # A wrong password is an answer, too.
+    return not result
+
+
 def _refusal(trouble: object, trip: Trip, changes: Mapping[str, Any]) -> Refusal:
     kind, text = "other", ""
     if isinstance(trouble, dict):
         kind, text = str(trouble.get("kind")), " ".join(str(trouble.get("message") or "").split())[:300]
-    if trip.trouble == BROWSER_CHECK:
-        return Refusal(BROWSER_CHECK, "browser", changes)
+    if trip.checked:
+        return Refusal(trip.trouble, "browser", changes)
     if kind == "message" and text:
-        return Refusal(t("The extension says: “{text}”", text=text), kind, changes)
+        said = t("The extension says: “{text}”", text=text)
+        return Refusal(f"{said} {trip.trouble}".strip(), kind, changes)
     if trip.trouble and kind != "version":
         return Refusal(trip.trouble, kind, changes)
     return Refusal(TROUBLE.get(kind, OTHER), kind, changes)

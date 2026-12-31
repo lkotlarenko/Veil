@@ -150,6 +150,8 @@ class ComicSite:
         self.prefix = "/work"
         self.members_only = False
         self.guarded = False  # Whether it first wants to check the browser.
+        self.token = "passed=yes"  # The cookie of whoever passed.
+        self.turned_away: Answer | None = None  # What it says to everybody.
         self.repo: list[dict[str, Any]] = []
         self.files: dict[str, bytes] = {}
         web.pages[HOST] = self.answer
@@ -180,7 +182,9 @@ class ComicSite:
         parts = urlsplit(seen.path)
         page = parse_qs(parts.query)
         path = parts.path
-        if self.guarded:
+        if self.turned_away is not None:
+            return self.turned_away
+        if self.guarded and self.token not in seen.headers.get("Cookie", ""):
             return Answer(403, {"cf-mitigated": "challenge"}, b"<title>Just a moment...</title>")
         if path in {"/search", "/list/new", "/list/popular"}:
             number, words = int(page.get("page", ["1"])[0]), page.get("q", [""])[0].lower()

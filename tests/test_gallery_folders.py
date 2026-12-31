@@ -150,7 +150,8 @@ def test_cards_have_up_to_four_pictures(browser: Browser, gallery: GalleryAddon,
         (media / "Later" / f"{count}.png").write_bytes(picture(count))
     (media / "Trips/Oslo/broken.png").write_bytes(b"no")
     scan(gallery)
-    gallery.index.mark_broken(number(gallery, "broken.png"))
+    broken = number(gallery, "broken.png")
+    gallery.index.mark_broken(broken, gallery.index.content(broken))
     later, trips = browser.get(f"{BASE}folders?place={place(gallery, '')}&covers=1").json["folders"]
     assert len(later["covers"]) == places.COVERS and trips["inside"] and not later["inside"]
     assert browser.get(later["covers"][0]).status == 200

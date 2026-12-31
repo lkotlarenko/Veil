@@ -93,7 +93,7 @@ def test_every_page_is_easy_to_read(open_page: OpenPage, tunes: TunesAddon, musi
         tunes.listening.heard(song, 90)
     first = tunes.library.describe(ids[3:4])[0]
     page = open_page("#/tunes", color_scheme=theme, **size)
-    expect(page.get_by_role("heading", name="New here")).to_be_visible()
+    expect(page.get_by_role("heading", name="New in your library")).to_be_visible()
     row_of = ["", "songs", "songs/loved", "albums", "artists", "genres", "places", f"album/{first['album_id']}", f"artist/{first['artist_id']}", "genre/Folk",
               f"song/{first['id']}", "mix/new", "playlists", f"playlists/{playlist}", "podcasts", f"podcasts/{show}", f"podcasts/{show}/{episode}", "statistics", "now"]  # fmt: skip
     for path in row_of:
@@ -166,7 +166,7 @@ def test_songs_blend_into_each_other(open_page: OpenPage, tunes: TunesAddon, mus
     row(page, "Hit 2").get_by_role("button").first.click()
     page.get_by_role("button", name=re.compile("Open the player")).click()
     page.get_by_role("button", name="Sound", exact=True).click()
-    page.get_by_role("slider", name="Blend songs into each other").fill("6")
+    page.get_by_role("slider", name="Crossfade").fill("6")
     seek(page, 73)
     expect(page.locator(".tn-now-title")).to_have_text("Last boat", timeout=15_000)
     assert page.evaluate("() => navigator.mediaSession.metadata.title") == "Last boat"
@@ -239,14 +239,14 @@ def test_the_queue_can_be_changed(open_page: OpenPage, tunes: TunesAddon, music:
     count = titles.count()
     page.get_by_role("button", name="Down: First light").click()
     expect(titles.nth(1)).to_have_text("First light")
-    page.get_by_role("button", name="Take out of the queue: First light").first.click()
+    page.get_by_role("button", name="Remove from queue: First light").first.click()
     expect(titles).to_have_count(count - 1)
     page.get_by_role("button", name="Shuffle").click()
     expect(page.get_by_role("button", name="Shuffle")).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name="Repeat nothing").click()
-    page.get_by_role("button", name="Repeat everything").click()
+    page.get_by_role("button", name="Repeat off").click()
+    page.get_by_role("button", name="Repeat all").click()
     expect(page.get_by_role("button", name="Repeat this song")).to_be_visible()
-    page.get_by_role("button", name="Empty the queue").click()
+    page.get_by_role("button", name="Clear queue").click()
     expect(titles).to_have_count(0)
 
 
@@ -288,7 +288,7 @@ def test_a_playlist_is_made_and_arranged(open_page: OpenPage, tunes: TunesAddon,
     page.get_by_role("button", name="Up: Last boat").click()
     [playlist] = tunes.playlists.all()
     wait_for(lambda: [song["title"] for song in tunes.playlists.show(playlist["id"])["songs"]] == ["Last boat", "Hit 1"])  # fmt: skip
-    page.get_by_role("button", name="Take out: Hit 1").click()
+    page.get_by_role("button", name="Remove: Hit 1").click()
     wait_for(lambda: len(tunes.playlists.songs(playlist["id"])) == 1)
     with page.expect_download() as download:
         page.get_by_role("button", name="More: Evening").click()
@@ -335,8 +335,10 @@ def test_a_podcast_is_followed_and_heard(open_page: OpenPage, tunes: TunesAddon,
     page.get_by_role("button", name="Speed").click()
     page.get_by_role("button", name=re.compile("^1.5×")).click()
     page.locator(".tn-play").click()
-    episode = tunes.podcasts.newest()[0]["id"] if tunes.podcasts.newest() else 0
     wait_for(lambda: tunes.podcasts.going_on() != [])
+    episode = (
+        tunes.podcasts.newest()[0]["id"] if tunes.podcasts.newest() else 0
+    )  # What has begun is no longer new.
     going = tunes.podcasts.going_on()[0]
     assert going["title"] == "Part 2" and going["position"] > 115 and going["speed"] == 1.5 and going["id"] != episode  # fmt: skip
 

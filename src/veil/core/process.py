@@ -411,6 +411,25 @@ def conversation(
         process.close()
 
 
+@contextmanager
+def window(
+    binary: Path,
+    options: Sequence[str],
+    values: Sequence[str],
+    *,
+    folder: Path,
+    environment: Mapping[str, str],
+) -> Iterator[RunningProcess]:
+    """Start a program that a person uses on the screen, such as a browser. It ends with the block."""
+    command = _check(binary, options, values)
+    passed = passed_environment({"PATH": str(binary.parent), **environment})
+    process = RunningProcess(command, folder, passed, MAX_OUTPUT)
+    try:
+        yield process
+    finally:
+        process.close()
+
+
 class OwnProgram:
     """Another part of Veil itself, such as a new version. It may outlive the one that started it."""
 

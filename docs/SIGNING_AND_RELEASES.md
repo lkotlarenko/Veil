@@ -95,7 +95,7 @@ protection rules**. GitHub offers no command for that.
 
 1. Raise the version in `src/veil/__init__.py`. Finish its notes in `CHANGELOG.md`, and the short ones for the homepage in
    `src/veil/whats_new.json`, in every language.
-2. Wait until **CI** and **Installers** are green for that commit.
+2. Wait until **CI** is green for that commit. The tag builds and tries all four installers. If how they are made changed a lot, start **Installers** by hand before.
 3. Tag the commit with `v` and the version, and push the tag. It can never be moved.
 4. The workflow builds and tries every installer again. Then it asks you to approve
    `release-signing`. Before you do, open the job **Describe the updates** and compare the version.

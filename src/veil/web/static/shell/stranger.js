@@ -32,7 +32,7 @@ export async function confirmInstall(offer) {
   let agreed = false;
   const update = offer.state === 'update';
   const dialog = openDialog({ title: update ? t`Update “${offer.name}” to ${offer.version}?` : t`Install “${offer.name}”?`, className: 'large', content: [
-    h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, t('This addon was made by somebody else. It is not part of Veil, and nobody at Veil checked it.'))),
+    h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, t('This addon was made by someone else. It is not part of Veil, and no one at Veil checked it.'))),
       offer.listed && h('p', {}, t('It is in the community list. Automatic checks looked at its description, its licence and its files, but they cannot tell whether it means well.')),
       h('p', {}, t('Only go on if you know and trust its author. Never type passwords of other services into it.')))),
     update && h('p', {}, sentences(t`You have version ${offer.before}.`, offer.new_program && t('The new version also brings a program.'), offer.wants.some(want => want.new) && t('It wants more than before.'))),

@@ -450,7 +450,7 @@ class TunesAddon(SharedTunes):
         found = self.listening.statistics("week")
         if not found["seconds"]:
             return None
-        streak = many(found["streak"], "One day in a row", "{n} days in a row") if found["streak"] else ""
+        streak = many(found["streak"], "One day in a row", "{n}-day streak") if found["streak"] else ""
         return Glance(length_text(found["seconds"]), streak or t("in the last 7 days"), "statistics")
 
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
@@ -464,8 +464,8 @@ class TunesAddon(SharedTunes):
             return shares([(row["name"], row["seconds"], length_text(row["seconds"])) for row in rows])
 
         return Details(
-            (Number(t("Different songs"), number_text(listening.different(*days))), Number(t("Days in a row"), number_text(listening.streak()))),
-            (Ranking(t("Genres heard most"), top("s.genre", "s.genre")), Ranking(t("Artists heard most"), top("s.artist_id", "s.lead"))),
+            (Number(t("Different songs"), number_text(listening.different(*days))), Number(t("Streak in days"), number_text(listening.streak()))),
+            (Ranking(t("Top genres"), top("s.genre", "s.genre")), Ranking(t("Top artists"), top("s.artist_id", "s.lead"))),
         )  # fmt: skip
 
     def figures(self) -> Figures | None:
@@ -475,7 +475,7 @@ class TunesAddon(SharedTunes):
             return None
         numbers = [
             Number(t("Listened in 30 days"), length_text(found["seconds"])), Number(t("Songs played"), number_text(found["plays"])),
-            Number(t("Days in a row"), number_text(found["streak"])),
+            Number(t("Streak in days"), number_text(found["streak"])),
         ]  # fmt: skip
         points = [Point(one["name"], round(one["seconds"] / 60)) for one in found["columns"]]
         return Figures(

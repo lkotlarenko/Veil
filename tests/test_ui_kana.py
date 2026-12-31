@@ -169,7 +169,7 @@ def test_a_wrong_answer_explains_and_comes_back(open_page: OpenPage, browser: Br
     expect(result).to_contain_text(f"{sign} is {right}")
     expect(result).to_contain_text(SIGNS[sign].aid)
     expect(choices(page).filter(has_text=wrong)).to_be_disabled()
-    press(page, "Look at it")
+    press(page, "View")
     expect(page.get_by_role("dialog").get_by_role("heading")).to_contain_text(sign)
     page.keyboard.press("Escape")
     press(page, "Next")

@@ -103,10 +103,10 @@ class _Writer:
     def _place(self, name: str) -> tuple[str, ...]:
         """The parts of a name, or an error if it leads anywhere else. Names are changed so that every system takes them."""
         if "\0" in name or "\\" in name or name.startswith("/") or ":" in name.split("/", 1)[0][:2]:
-            raise Unsafe("This archive wants to write outside of its folder. Veil did not unpack it.")
+            raise Unsafe("This archive tries to write outside of its folder. Veil did not unpack it.")
         parts = [part for part in PurePosixPath(name).parts if part != "."]
         if ".." in parts or len(parts) > MAX_DEPTH:
-            raise Unsafe("This archive wants to write outside of its folder. Veil did not unpack it.")
+            raise Unsafe("This archive tries to write outside of its folder. Veil did not unpack it.")
         return tuple(
             safe_name(unicodedata.normalize("NFC", part), "file").lstrip(".") or "file" for part in parts
         )

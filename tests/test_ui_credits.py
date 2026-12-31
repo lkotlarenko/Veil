@@ -21,7 +21,7 @@ def test_the_credits_are_found_from_the_guide(open_page: OpenPage, size: dict[st
     people = page.locator("[data-card=people]")
     expect(people.get_by_text("Elly (lkotlarenko)")).to_be_visible()
     expect(
-        people.get_by_role("list", name="What Elly (lkotlarenko) did").get_by_role("listitem")
+        people.get_by_role("list", name="Elly (lkotlarenko)’s contribution").get_by_role("listitem")
     ).to_have_text(["Made Veil", "Code", "Design", "Translations", "Addons"])
     about = page.locator("[data-card=about-veil]")
     expect(about.get_by_role("link", name="Source code")).to_have_attribute("href", "https://github.com/lkotlarenko/Veil")  # fmt: skip
@@ -36,7 +36,7 @@ def test_libraries_are_searched_and_their_licences_read(open_page: OpenPage) -> 
     expect(card.get_by_role("heading", name="Packages that Veil uses")).to_be_visible()
     search = card.get_by_role("searchbox", name="Search libraries and licences")
     search.fill("bsd pictures")
-    expect(card.get_by_role("status")).to_have_text("Nothing has this name. Try another word.")
+    expect(card.get_by_role("status")).to_have_text("No matches. Try another word.")
     search.fill("LUCIDE")
     expect(card.get_by_role("status")).to_have_text("1 library")
     expect(card.get_by_role("heading", level=3)).to_have_text(["Inside Veil"])

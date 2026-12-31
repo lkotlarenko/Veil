@@ -92,7 +92,7 @@ export function createEntries(host) {
   };
   const filter = button({ label: t('Filter'), icon: 'sliders-horizontal', onClick: askFilter });
   const more = button({ label: t('More'), icon: 'ellipsis', iconOnly: true, about: t('Entries'), onClick: async () => {
-    const what = await host.choose(t('Entries'), [{ value: 'export', label: t('Export what is shown'), icon: 'upload', note: t('As CSV or for Excel') }, { value: 'import', label: t('Bring entries from another program'), icon: 'download' }, { value: 'categories', label: t('Categories'), icon: 'tag' }]);
+    const what = await host.choose(t('Entries'), [{ value: 'export', label: t('Export what is shown'), icon: 'upload', note: t('As CSV or for Excel') }, { value: 'import', label: t('Import entries from another program'), icon: 'download' }, { value: 'categories', label: t('Categories'), icon: 'tag' }]);
     if (what === 'export') await exportDialog(host, Object.fromEntries(Object.entries(chosen).filter(([, value]) => value)));
     else if (what) host.go(what);
   } });

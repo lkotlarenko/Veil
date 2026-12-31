@@ -29,6 +29,7 @@ from i18n_tokens import script_texts  # noqa: E402 - needs the path above
 from veil import __version__  # noqa: E402 - needs the path above
 from veil.addons.books.formats.common import prepared  # noqa: E402
 from veil.addons.books.formats.texts import read_text  # noqa: E402
+from veil.addons.cards.starters import starters  # noqa: E402
 from veil.addons.finances.checked import CURRENCIES, digits  # noqa: E402
 from veil.addons.finances.ledger import FIRST, ICONS  # noqa: E402
 from veil.addons.kana.content import public as kana_content  # noqa: E402
@@ -307,6 +308,11 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
                 folder / "demo" / f"books.{language}.json", example_books(SITE / "demo" / "books" / language)
             )
             write_json(folder / "demo" / f"finances.{language}.json", spoken(money_basics()))
+            ready = [
+                {**{key: getattr(one, key) for key in ("id", "name", "text", "icon")}, "cards": [[card.front, card.back] for card in one.cards()]}
+                for one in starters()
+            ]  # fmt: skip
+            write_json(folder / "demo" / f"starters.{language}.json", ready)
             write_json(folder / "demo" / f"kana.{language}.json", spoken(kana_content() | kana_material()))
         if language != ENGLISH:
             write_words(folder / "words" / language, language)

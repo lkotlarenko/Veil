@@ -104,7 +104,7 @@ def page_address(url: str) -> PageAddress:
     if not host or "%" in host or parts.username is not None or parts.password is not None:
         raise OutboundError("The address is not valid.")
     if port not in {None, 80, 443}:
-        raise OutboundError("Only the usual web addresses are allowed, without a number after the name.")
+        raise OutboundError("Only standard web addresses are allowed, without a port number.")
     name = f"[{host}]" if ":" in host else host
     port = port or usual
     target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")

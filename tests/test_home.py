@@ -161,7 +161,7 @@ def test_one_that_fails_does_not_take_the_page_away(
     veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fail(name: str) -> Glance:
-        raise RuntimeError("a fault with /home/somebody in it")
+        raise RuntimeError("a fault with /home/someone in it")
 
     monkeypatch.setattr(veil.addons.addons["cards"], "glance", fail)
     veil.home.change({"widgets": ["cards/due", "drop/meter"]})

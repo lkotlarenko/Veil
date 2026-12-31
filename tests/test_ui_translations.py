@@ -40,8 +40,8 @@ def test_what_only_a_screen_reader_says_is_translated_too(
     number = browser.post("/api/addons/calendar/save", event).json["event"]["id"]
     page = open_page("#/settings/bar", locale="es", viewport={"width": 1100, "height": 800})
     page.get_by_role("button", name="Las más usadas primero").click()
-    page.get_by_role("button", name="Mantener delante: Matemáticas").click()
-    expect(page.get_by_role("button", name="No mantener delante: Matemáticas")).to_be_focused()
+    page.get_by_role("button", name="Fijar delante: Matemáticas").click()
+    expect(page.get_by_role("button", name="Dejar de fijar delante: Matemáticas")).to_be_focused()
     page.evaluate("location.hash = '#/cards/browse'")
     expect(page.get_by_role("button", name="Todos los mazos")).to_be_visible()
     page.evaluate(f"location.hash = '#/calendar/event/{number}'")

@@ -5,7 +5,7 @@
 import { t } from '../../kit/i18n.js';
 
 /** @type {[number, string][]} */
-const EVERY = [[0, t('Only when I ask for it')], [15, t('Every 15 minutes')], [60, t('Every hour')], [360, t('Every 6 hours')], [1440, t('Once a day')]];
+const EVERY = [[0, t('Only manually')], [15, t('Every 15 minutes')], [60, t('Every hour')], [360, t('Every 6 hours')], [1440, t('Once a day')]];
 /** @param {number} minutes */
 export const describeEvery = minutes => EVERY.find(([value]) => value === minutes)?.[1] || EVERY[0][1];
 
@@ -45,7 +45,7 @@ export function createConnect(host, leave) {
   const draw = kind => {
     const account = kind === 'dav';
     let every = 0;
-    const url = host.textField({ label: t('Address'), first: true, maxLength: 2000, inputMode: 'url', help: account ? '' : t('It often begins with webcal:// or ends with .ics. Whoever knows it can read the calendar, so Veil keeps it like a password.') });
+    const url = host.textField({ label: t('Address'), first: true, maxLength: 2000, inputMode: 'url', help: account ? '' : t('It often begins with webcal:// or ends with .ics. Anyone who knows it can read the calendar, so Veil keeps it like a password.') });
     const user = host.textField({ label: t('Name of your account'), maxLength: 200, help: t('Often your e-mail address.') });
     const password = host.textField({ label: t('Password'), type: 'password', maxLength: 1000, help: t('Many services want a password that is only for this. You can make one in the security settings of your account.') });
     const name = host.textField({ label: t('What you call it'), maxLength: 100, autocapitalize: 'sentences', help: t('You can leave this empty.') });
@@ -70,7 +70,7 @@ export function createConnect(host, leave) {
         const { job } = await host.api('connect', { kind, url: url.input.value, name: name.input.value, home: home.input.checked, every, ...(account ? { user: user.input.value, password: password.input.value } : {}) });
         stop();
         stop = host.watchJob(job, now => {
-          if (now.state === 'succeeded') { stop(); host.toast(t('Connected.')); leave(); } else if (now.state === 'failed' || now.state === 'cancelled') { stop(); failed(now.error || t('This was stopped.')); }
+          if (now.state === 'succeeded') { stop(); host.toast(t('Connected.')); leave(); } else if (now.state === 'failed' || now.state === 'cancelled') { stop(); failed(now.error || t('Stopped.')); }
         });
       } catch (error) { failed(host.explain(error)); }
     } } }, h('h2', {}, account ? t('An account with calendars') : t('The address of a calendar')), note, url.element,

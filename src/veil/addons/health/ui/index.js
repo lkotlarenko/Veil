@@ -12,7 +12,7 @@ import { createTrends } from './trends.js';
 /** @type {[string, string][]} */
 const TABS = [['today', t('Today')], ['body', t('Body')], ['habits', t('Habits')], ['trends', t('Trends')]];
 /** Pages behind a tab: their title, and the tab they belong to. @type {Record<string, [string, string]>} */
-const INNER = { habit: [t('Habit'), 'habits'], import: [t('Bring or save data'), 'body'] };
+const INNER = { habit: [t('Habit'), 'habits'], import: [t('Import or export data'), 'body'] };
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {

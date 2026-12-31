@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import json
 import time
+import zipfile
 from collections import namedtuple
 from typing import Any
 
@@ -286,3 +287,46 @@ def test_built_in_presets_are_gentle(table: Desk) -> None:
         assert reply.status == 200, preset
         seen.add(reply.body)
     assert len(seen) == len(BUILT_IN)
+
+
+# --- Where the results go ---
+
+
+@pytest.mark.parametrize("download", ["", "zip", "each"])
+@pytest.mark.parametrize("files", [["one.jpg"], ["one.jpg", "two.png", "three.webp"]], ids=["one", "many"])
+@pytest.mark.parametrize("in_folder", [True, False], ids=["folder", "device"])
+def test_results_go_into_a_folder_to_the_device_or_both(table: Desk, in_folder: bool, files: list[str], download: str) -> None:  # fmt: skip
+    where = {"folder": table.folder if in_folder else "", "download": download}
+    job = run(table, files, shared={"turn": 90}, **where)
+    assert (job.state, job.result["download"]) == (SUCCEEDED, download), job.error
+    saved = table.media / "Edited"
+    assert (sorted(path.name for path in saved.iterdir()) if saved.exists() else []) == (sorted(files) if in_folder else [])  # fmt: skip
+    address = f"/api/jobs/{job.id}/file"
+    whole = table.browser.get(address)
+    if in_folder and not download:
+        assert whole.status == 404 and not job.file and job.result["entries"] == []
+        return
+    assert whole.status == 200
+    if len(files) == 1:
+        assert job.result["entries"] == [] and table.browser.get(f"{address}/0").status == 404
+        assert not in_folder or whole.body == (saved / files[0]).read_bytes()
+        return
+    assert job.file == "Edited.zip" and job.result["entries"] == files
+    with zipfile.ZipFile(io.BytesIO(whole.body)) as archive:
+        assert archive.namelist() == files
+        for number, name in enumerate(files):
+            single = table.browser.get(f"{address}/{number}")
+            assert (single.status, single.body) == (200, archive.read(name))
+            assert name in single.headers["content-disposition"]
+            assert not in_folder or single.body == (saved / name).read_bytes()
+    for wrong in ("3", "-1", "99999", "x", "..", "%2e%2e"):
+        assert table.browser.get(f"{address}/{wrong}").status == 404, wrong
+    assert Browser(table.browser.port).get(f"{address}/0").status == 401
+    assert not (job.folder / "ready").exists() and job.size == (job.folder / job.file).stat().st_size
+
+
+def test_a_download_under_a_new_name_in_the_folder_keeps_both_alike(table: Desk) -> None:
+    run(table, ["one.jpg", "two.png"], folder=table.folder)
+    job = run(table, ["one.jpg", "two.png"], folder=table.folder, download="zip")
+    assert job.result["entries"] == [row["name"] for row in job.result["files"]] != ["one.jpg", "two.png"]
+    assert export(table, ["one.jpg"], download="exe").status == 400

@@ -37,7 +37,7 @@ _CONTRASTS = glossary("""
 め eye|めい niece|くろ black|くろう trouble, effort|しゅじん husband|しゅうじん prisoner|そこ there|そうこ warehouse
 きて come here|きって stamp|かた shoulder|かった bought; won|おと sound|おっと husband, of one's own|さか slope|さっか author
 まち town|マッチ match for a fire|もと origin|もっと more|いた board|いった went; said|さき tip; ahead|さっき a moment ago
-ぶか somebody who works for you|ぶっか prices|かこ past|かっこ brackets|ちず map|チーズ cheese|ビル tall building|ビール beer
+ぶか someone who works for you|ぶっか prices|かこ past|かっこ brackets|ちず map|チーズ cheese|ビル tall building|ビール beer
 すき liking something|スキー ski|かど corner|カード card|くき stem|くうき air|ねこ cat|ねっこ root
 おや parent|おおや landlord|はか grave|はっか mint|きた north|きった cut|せんしゅ athlete|せんしゅう last week
 """)

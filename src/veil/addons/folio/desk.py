@@ -11,7 +11,9 @@ from typing import Any
 
 from veil.addons.folio.backup import Backup
 from veil.addons.folio.books import Books
+from veil.addons.folio.checks import Checks
 from veil.addons.folio.downloads import Downloader
+from veil.addons.folio.everywhere import Everywhere
 from veil.addons.folio.extensions import Extensions
 from veil.addons.folio.feeds import Feeds
 from veil.addons.folio.folders import FolderScan
@@ -43,7 +45,9 @@ class Desk:
         self.repositories = Repositories(context, clock)
         self.books = Books(context, self.library, self.folders, self.store, self.online)
         self.extensions = Extensions(context, self.books.ask, self.repositories, clock)
+        self.checks = Checks(context, self.extensions)
         self.sites = Sites(context, self.library, self.extensions)
+        self.everywhere = Everywhere(context, self.sites)
         self.taker = Taker(context, self.library, self.books, self.store)
         self.downloader = Downloader(context, self.library, self.books, self.store, self.online)
         self.backup = Backup(context, self.library, self.folders.folders, self.repositories)

@@ -99,7 +99,7 @@ export function createHiding({ host, recipe: now, set }, { visible }) {
     element: h('div', { class: 'stack fill' },
       h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('How to hide')), h('div', { class: 'choice', role: 'group', 'aria-label': t('How to hide') }, buttons)), about,
       h('div', { class: 'row' }, add, drop), count,
-      h('p', { class: 'soft small' }, t('Drag a box over what nobody should see, and pull its corners. With keys or a gamepad: choose a box or a corner, press it, move it with the arrows, and press again. Hidden places always count for this picture only, and the exported file never contains what was there.'))),
+      h('p', { class: 'soft small' }, t('Drag a box over what no one should see, and pull its corners. With keys or a gamepad: choose a box or a corner, press it, move it with the arrows, and press again. Hidden places always count for this picture only, and the exported file never contains what was there.'))),
     /** @param {number} width @param {number} height @param {number} scale how far the picture is zoomed */
     place: (width, height, scale) => { layer.style.width = `${width}px`; layer.style.height = `${height}px`; layer.style.setProperty('--shrink', String(1 / scale)); },
     release: () => { for (const box of boxes) box.release(); },

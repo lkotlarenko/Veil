@@ -73,7 +73,7 @@ export async function placesFor(files, { self, inside }) {
  */
 export function peopleFor({ kind, size = 0 }, { addons, household, ref }) {
   const lender = household && kind && size <= SMALL ? addons.find(({ lends }) => lends) : null;
-  return !lender ? [] : [{ icon: 'share-2', action: t('Give to somebody here'), description: t`A copy goes into ${lender.name}, and you choose who sees it.`, run: () => {
+  return !lender ? [] : [{ icon: 'share-2', action: t('Give to someone here'), description: t`A copy goes into ${lender.name}, and you choose who sees it.`, run: () => {
     void (async () => {
       const from = await ref();
       const { item, name } = await api('/api/files/lend', { ref: from, keeper: lender.id });

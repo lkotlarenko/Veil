@@ -175,7 +175,7 @@ class Diary:
         clock = time_of(data["time"]) if data.get("time") else now.strftime("%H:%M")
         value, second = number(data.get("value"), metric), None
         if what == PRESSURE:
-            second = number(data.get("second"), Metric(t("The lower number"), metric.unit, 20, 250, 0, ""))
+            second = number(data.get("second"), Metric(t("The diastolic value"), metric.unit, 20, 250, 0, ""))
             if second >= value:
                 raise Problem("The first number of a blood pressure is the larger one.")
         note = words(data.get("note"), MAX_NOTE)
@@ -188,7 +188,7 @@ class Diary:
             if self._database.read("SELECT COUNT(*) AS n FROM health_values WHERE what = ? AND day = ?", what, day.isoformat())[0]["n"] >= MAX_A_DAY:  # fmt: skip
                 raise Problem("There are too many entries on this day.")
             if self._database.read("SELECT COUNT(*) AS n FROM health_values")[0]["n"] >= MAX_VALUES:
-                raise Problem("There is no more room for entries. Delete some that you do not need any more.", status=507)  # fmt: skip
+                raise Problem("There is no more room for entries. Delete some that you no longer need.", status=507)  # fmt: skip
             row = self._database.read("INSERT INTO health_values (what, day, time, value, second, note) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", what, day.isoformat(), clock, value, second, note)  # fmt: skip
             return int(row[0]["id"])
 

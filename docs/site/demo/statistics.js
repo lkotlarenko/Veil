@@ -114,10 +114,10 @@ export async function habits(tools) {
   return { habits: [
     read?.habit && { ...of('books'), ...read.habit },
     felt?.habit && { ...of('health'), ...felt.habit },
-    learned.answers > 0 && { ...of('cards'), parts: [], numbers: [{ label: t('Days in a row'), value: String(learned.streak) }, { label: t('Longest time in a row'), value: many(learned.longest, '{n} day', '{n} days') },
-      { label: t('Remembered in the last 30 days'), value: learned.retention.all === null ? t('Nothing to say yet') : `${Math.round(learned.retention.all)} %` }, { label: t('Answers in all'), value: learned.answers.toLocaleString(LOCALE) }],
+    learned.answers > 0 && { ...of('cards'), parts: [], numbers: [{ label: t('Streak in days'), value: String(learned.streak) }, { label: t('Longest streak'), value: many(learned.longest, '{n} day', '{n} days') },
+      { label: t('Remembered in the last 30 days'), value: learned.retention.all === null ? t('Nothing to say yet') : `${Math.round(learned.retention.all)} %` }, { label: t('Total answers'), value: learned.answers.toLocaleString(LOCALE) }],
     columns: { title: t('Answers on each day'), unit: t('answers'), most: null, points: learned.days.slice(-30).map((/** @type {number} */ value, /** @type {number} */ index, /** @type {number[]} */ all) => ({ name: iso(end - all.length + 1 + index), value })) } },
-    known.length > 0 && { ...of('kana'), columns: null, numbers: [{ label: t('Answers in all'), value: seen.toLocaleString(LOCALE) }, { label: t('Right answers'), value: `${Math.floor(100 * correct / Math.max(1, seen))} %` }],
+    known.length > 0 && { ...of('kana'), columns: null, numbers: [{ label: t('Total answers'), value: seen.toLocaleString(LOCALE) }, { label: t('Right answers'), value: `${Math.floor(100 * correct / Math.max(1, seen))} %` }],
       parts: [['h', t('Hiragana')], ['k', t('Katakana')]].map(([key, label]) => { const all = script.kana.filter((/** @type {any} */ item) => item.script === key); const strong = all.filter((/** @type {any} */ item) => signs.progress[item.id]?.score >= 0.8).length; return { label, part: strong / all.length, value: t`${strong} of ${all.length} mastered` }; }) },
     taken.months.some((/** @type {any} */ month) => month.rate !== null) && { ...of('meds'), parts: [], numbers: [{ label: t('Taken in the last 30 days'), value: taken.recent.rate === null ? t('Nothing was planned') : `${taken.recent.rate} %` }, { label: t('Days in a row without a missed dose'), value: String(taken.streak) }],
       columns: { title: t('Taken doses of each month'), unit: '%', most: 100, points: taken.months.map((/** @type {any} */ month) => ({ name: month.month, value: month.rate })) } },

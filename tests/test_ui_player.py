@@ -111,6 +111,89 @@ def test_the_controls_can_be_put_away(open_page: OpenPage, size: dict[str, Any])
     assert page.evaluate("document.querySelector('.stage video').paused") is False
 
 
+# --- A finger ---
+
+
+class Finger:
+    """Real touches, as the browser gets them from the screen of a phone."""
+
+    def __init__(self, page: Any) -> None:
+        self.wire = page.context.new_cdp_session(page)
+
+    def _send(self, kind: str, *points: tuple[float, float]) -> None:
+        self.wire.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y} for x, y in points]})  # fmt: skip
+
+    def down(self, x: float, y: float) -> None:
+        self._send("touchStart", (x, y))
+
+    def move(self, x: float, y: float) -> None:
+        self._send("touchMove", (x, y))
+
+    def up(self) -> None:
+        self._send("touchEnd")
+
+    def tap(self, x: float, y: float) -> None:
+        self.down(x, y)
+        self.up()
+
+
+QUIET = "() => document.querySelector('.stage').classList.contains('quiet')"
+
+
+def stays(page: Any, quiet: bool, seconds: float = 0.6) -> None:
+    """Nothing that comes after a touch, such as the click that browsers make of it, may turn this around."""
+    page.wait_for_function(f"() => document.querySelector('.stage').classList.contains('quiet') === {str(quiet).lower()}")  # fmt: skip
+    page.wait_for_timeout(seconds * 1000)
+    assert page.evaluate(QUIET) is quiet
+
+
+@pytest.mark.parametrize("used", [False, True], ids=["fresh", "after a button"])
+def test_a_tap_hides_the_controls_and_the_next_one_shows_them(open_page: OpenPage, used: bool) -> None:
+    page = play(open_page, PHONE)
+    finger = Finger(page)
+    if used:  # Then the picture gets the focus from the button, which is one more reason to look.
+        page.get_by_role("button", name="Sound").tap()
+    for _ in range(2):
+        finger.tap(160, 250)
+        stays(page, True)
+        finger.tap(160, 250)
+        stays(page, False)
+    assert page.evaluate("document.querySelector('.stage video').paused") is False
+    page.wait_for_function(QUIET, timeout=3_500)  # And by themselves, soon after the last touch.
+
+
+def test_buttons_and_the_timeline_work_with_a_finger(open_page: OpenPage) -> None:
+    page = play(open_page, PHONE)
+    finger = Finger(page)
+    page.get_by_role("button", name="Play or pause").tap()
+    page.wait_for_function("document.querySelector('.stage video').paused")
+    page.wait_for_timeout(3_200)
+    assert page.evaluate(QUIET) is False, "a video that waits keeps its controls"
+    page.get_by_role("button", name="Play or pause").tap()
+    page.wait_for_function("!document.querySelector('.stage video').paused")
+    box = page.get_by_role("slider", name="Position", exact=True).bounding_box()
+    middle = box["y"] + box["height"] / 2
+    finger.down(box["x"] + box["width"] * 0.2, middle)
+    for step in range(10):  # Longer than the controls stay by themselves.
+        finger.move(box["x"] + box["width"] * (0.2 + step * 0.04), middle)
+        page.wait_for_timeout(350)
+        assert page.evaluate(QUIET) is False, "someone holds the handle"
+    finger.up()
+    page.wait_for_function(QUIET, timeout=3_500)
+
+
+def test_two_taps_zoom_and_leave_the_controls_as_they_were(open_page: OpenPage) -> None:
+    page = play(open_page, PHONE)
+    finger = Finger(page)
+    finger.tap(160, 250)
+    stays(page, True)
+    for zoomed in (True, False):
+        finger.tap(160, 250)
+        finger.tap(160, 250)
+        page.wait_for_function(f"() => !!document.querySelector('.stage video').style.transform === {str(zoomed).lower()}")  # fmt: skip
+        stays(page, True)
+
+
 INSIDE = """() => [...document.querySelectorAll('.stage-bar :is(button, a, input, p, span)')].filter(e => e.checkVisibility()).filter(e => {
   const { left, right, top, bottom, width } = e.getBoundingClientRect(); return left < 0 || top < 0 || right > innerWidth + 1 || bottom > innerHeight + 1 || width < 8;
 }).map(e => e.getAttribute('aria-label') || e.textContent)"""
@@ -159,7 +242,7 @@ PRESSABLE = 'main :is(button, summary, a[href^="#"], input[type=checkbox], input
 
 
 @pytest.mark.parametrize(
-    "place", ["", "settings/general", "settings/addons", "gallery", "cards", "tunes", "math", "converter"]
+    "place", ["", "settings/appearance", "settings/addons", "gallery", "cards", "tunes", "math", "converter"]
 )
 @SIZES
 def test_a_click_leaves_no_ring_but_a_key_shows_it(

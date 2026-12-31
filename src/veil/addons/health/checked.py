@@ -15,7 +15,7 @@ from veil.core.i18n import N, number_text, t
 from veil.core.times import read_time
 
 UNREADABLE = N("Veil could not read this request.")
-GONE = N("This is not there any more.")
+GONE = N("This is no longer available.")
 WATER, WEIGHT, PRESSURE = "water", "weight", "pressure"
 SLEEP, MOOD, ENERGY = "sleep", "mood", "energy"
 COLOURS = ("blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "gray")

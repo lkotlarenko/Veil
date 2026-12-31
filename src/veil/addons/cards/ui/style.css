@@ -16,6 +16,18 @@
   .cd-open:hover { background: var(--surface-hover); }
   .cd-head { display: flex; justify-content: flex-end; padding-inline-end: calc(var(--tap) + var(--space-3)); }
   .cd-head > span { min-width: var(--space-7); margin-inline-start: var(--space-2); text-align: end; }
+  .cd-name > .icon { margin-inline-end: var(--space-1); vertical-align: -0.2em; }
+  .cd-size { display: block; }
+  .cd-look { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+  .cd-look > :first-child { flex: 1 1 14rem; }
+  .cd-steps { display: grid; gap: var(--space-2); padding-inline-start: var(--space-5); list-style: decimal; }
+  .cd-here { color: var(--good); }
+  .cd-import > section + section { padding-top: var(--space-4); border-top: var(--hairline) solid var(--line); }
+  .cd-drop { inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: var(--space-3); border: calc(var(--hairline) * 3) dashed var(--accent); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); opacity: 0.95; pointer-events: none; }
+  .cd-drop:popover-open { display: grid; place-items: center; }
+  .cd-drop-text { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-5); text-align: center; }
+  .cd-drop-text > .icon { width: var(--space-7); height: var(--space-7); color: var(--accent); }
+  .cd-drop-text > strong { font-size: var(--text-title); }
   .cd-counts { display: flex; gap: var(--space-2); }
   .cd-open .cd-count { min-width: var(--space-7); text-align: end; }
   .cd-open .cd-counts > .icon { color: var(--good); }

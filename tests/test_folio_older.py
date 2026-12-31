@@ -293,9 +293,9 @@ def test_an_older_extension_reaches_nothing_but_the_internet(runner: Runner, web
 @needs_tools
 @pytest.mark.parametrize("order", ["!spin", "!keep"])
 def test_endless_older_work_is_ended(runner: Runner, monkeypatch: pytest.MonkeyPatch, order: str) -> None:
-    monkeypatch.setattr(engines, "MAX_TURN", 4.0)
     before = time.monotonic()
-    with pytest.raises(Refusal) as caught:
+    with monkeypatch.context() as short, pytest.raises(Refusal) as caught:
+        short.setattr(engines, "MAX_TURN", 4.0)
         said(runner, order)
     assert caught.value.kind == "crash" and time.monotonic() - before < 15
     assert said(runner, "!numbers") == "1"

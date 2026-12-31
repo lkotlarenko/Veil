@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Describe pictures in words: short sentences, alternative texts for posts, and words to search for.",
+  "description": "Describe pictures in words, and write subtitles for videos: in the language that is spoken, or translated.",
   "category": "media-tools",
   "icon": "captions",
   "entry_frontend": "ui/index.js",
@@ -16,20 +16,23 @@
     "programs": [
       "ffmpeg",
       "ffprobe",
-      "llama-mtmd-cli"
+      "llama-mtmd-cli",
+      "llama-completion",
+      "whisper"
     ]
   },
   "accepts": {
-    "action": "Describe in words",
+    "action": "Describe or subtitle",
     "kinds": [
       "image",
       "video"
     ]
   },
   "tips": [
+    "Choose a video to get its subtitles. The Gallery makes them, too: open a video and choose “Subtitles”.",
     "Texts belong to the content of a picture. They are still there after you rename or move it, and the Gallery knows them, too.",
     "What you write or lock yourself is never overwritten.",
     "A short sentence helps to find a picture again. An alternative text is made for posts and websites."
   ],
-  "words": "captions alt text describe image recognition accessibility"
+  "words": "captions alt text describe image recognition accessibility subtitles translate speech"
 }

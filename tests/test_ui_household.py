@@ -131,7 +131,7 @@ def test_a_link_leads_to_the_own_password(open_page: OpenPage, filled: Applicati
 
 
 def test_two_people_share_a_browser_and_nothing_in_it(open_page: OpenPage, anna: Person) -> None:
-    page = open_page("#/settings/general", login=False, expect="401")
+    page = open_page("#/settings/appearance", login=False, expect="401")
     login_at_settings = page.get_by_role("button", name="Owner", exact=True)
     login_at_settings.click()
     page.get_by_label("Password").fill(PASSWORD)
@@ -144,7 +144,7 @@ def test_two_people_share_a_browser_and_nothing_in_it(open_page: OpenPage, anna:
     login(page, "Anna", anna.password)
     assert page.evaluate("() => document.documentElement.dataset.theme") == "light"
     assert page.evaluate("() => sessionStorage.length") == 0
-    page.goto(f"{base(page)}/#/settings/general")
+    page.goto(f"{base(page)}/#/settings/appearance")
     page.get_by_role("button", name="Light", exact=True).click()
     mine = f"veil.of.{anna.id}."
     keys = page.evaluate("() => Object.keys(localStorage)")
@@ -164,9 +164,9 @@ def test_a_page_ends_when_somebody_else_logs_in_next_to_it(open_page: OpenPage, 
     page.get_by_role("dialog").get_by_role("textbox", name="Name").fill("Mallory")
     become(page, anna.browser)
     page.get_by_role("button", name="Add", exact=True).click()
-    page.get_by_role("heading", name="There is nothing").or_(page.get_by_role("heading", name="General & Appearance").first).or_(page.locator(".settings")).first.wait_for()  # fmt: skip
+    page.get_by_role("heading", name="Page not found").or_(page.get_by_role("heading", name="General", exact=True).first).or_(page.locator(".settings")).first.wait_for()  # fmt: skip
     page.wait_for_function("() => localStorage.getItem('veil.who')")
-    page.get_by_role("link", name="General & Appearance").wait_for()
+    page.get_by_role("link", name="General", exact=True).wait_for()
     assert page.get_by_role("link", name="Services & Cloud", exact=True).count() == 0
     assert len(anna.app.household.people.all()) == 2
 
@@ -176,20 +176,20 @@ def test_members_only_see_settings_that_are_theirs(open_page: OpenPage, anna: Pe
     login_here(page, anna)
     page.locator(".settings-rail").wait_for()
     names = page.locator(".rail-part .name").all_text_contents()
-    assert names == ["General & Appearance", "Navigation & Home", "Addons", "Notifications", "Statistics", "Users", "Backup & Restore", "Gamepad & Input", "Privacy & Security", "Credits & About"]  # fmt: skip
+    assert names == ["General", "Appearance", "Home & Navigation", "Notifications", "Gamepad & Input", "Addons", "Backup & Restore", "Statistics", "Users", "Privacy & Security", "Credits & About"]  # fmt: skip
     for name in names:
         page.get_by_role("link", name=name, exact=True).click()
         page.locator(".settings-place .card").first.wait_for()
         page.wait_for_timeout(300)
         check(page)
         shown = page.locator(".settings-place").text_content()
-        for secret in ("Quit Veil", "Check for updates", "Own certificate", "Automatic backups", "Allow addons by other people",
+        for secret in ("Quit Veil", "Check for updates", "Own certificate", "Automatic backups", "Allow third-party addons",
                        "Allow devices on my Wi-Fi", "Messages of the computer", "who uses this Veil. If it", "Add a person", "Shared Drop"):  # fmt: skip
             assert secret not in shown, f"{secret} in {name}"
         assert page.locator(".toast.problem").count() == 0
     for address in ("services", "advanced", "studio"):
         page.goto(f"{base(page)}/#/settings/{address}")
-        page.get_by_role("heading", name="Theme", exact=True).wait_for()
+        page.get_by_role("heading", name="Language and region").wait_for()
 
 
 def test_the_owner_opens_folders_and_switches_somebody_off(open_page: OpenPage, anna: Person) -> None:
@@ -212,7 +212,7 @@ def test_the_owner_opens_folders_and_switches_somebody_off(open_page: OpenPage, 
     page.get_by_text("Not logged in · 1 folder").wait_for()
     manage.click()
     page.get_by_role("button", name="Delete").click()
-    page.get_by_role("button", name="Delete for good").click()
+    page.get_by_role("button", name="Delete permanently").click()
     manage.wait_for(state="detached")
     assert len(anna.app.household.people.all()) == 1
 
@@ -232,7 +232,7 @@ def test_everything_fits_on_a_small_phone(open_page: OpenPage, anna: Person, siz
     page.get_by_text("Ask the owner of this Veil").wait_for()
     check(page)
     page.get_by_role("button", name="Back").click()
-    page.get_by_role("button", name="Somebody else").click()
+    page.get_by_role("button", name="Someone else").click()
     login(page, "Owner", PASSWORD)
     check(page)
     page.get_by_role("button", name="You are Owner").click()
@@ -316,7 +316,7 @@ def test_a_gamepad_is_enough_to_add_somebody(open_page: OpenPage, filled: Applic
     page.get_by_role("button", name="Add a person").wait_for()
     pad = Pad(page)
     pad.press("DOWN")
-    pad.press("RIGHT", "RIGHT")  # Over the list of the settings into the page.
+    pad.press("RIGHT", "RIGHT", "RIGHT")  # Over the list of the settings into the page.
     pad.walk_to("Add a person")
     pad.press("A")
     page.get_by_role("dialog").get_by_role("textbox", name="Name").wait_for()
@@ -337,7 +337,7 @@ def test_somebody_shows_a_name_and_a_picture(
     name = page.get_by_role("textbox", name="Name")
     name.fill("Owner")
     page.get_by_role("button", name="Save").click()
-    page.get_by_text("Somebody has this name already").wait_for()
+    page.get_by_text("Someone has this name already").wait_for()
     name.fill("Anna Maria Fell")
     page.get_by_role("button", name="Save").click()
     expect(page.locator(".portrait-row .avatar")).to_have_text("AF")

@@ -131,7 +131,7 @@ def test_a_pdf_is_split_into_parts(open_page: OpenPage) -> None:
     choose(page, given("a.pdf", pages(*[(100, 100)] * 5)))
     page.get_by_role("button", name="Several parts").click()
     expect(page.get_by_text("Write which pages belong together")).to_be_visible()
-    parts = page.get_by_role("textbox", name="Which pages belong together")
+    parts = page.get_by_role("textbox", name="How to split the pages")
     parts.fill("1-2, 9")
     expect(page.get_by_text("“9” does not fit. There are 5 pages.")).to_be_visible()
     expect(page.get_by_role("button", name="Make PDF")).to_be_disabled()

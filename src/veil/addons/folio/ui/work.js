@@ -10,7 +10,7 @@ import { chapterName, chooseShelves, chooseStatus, coverPicture, dateText, isOnl
 const PART = 100;
 /** What somebody only looks at is asked for again after so many seconds. */
 const FRESH = 3600;
-const RATINGS = ['', t('For everyone'), t('Suggestive'), t('For adults')];
+const RATINGS = ['', t('All ages'), t('Suggestive'), t('For adults')];
 /** @type {Record<string, string>} */
 const STATES = { ongoing: t('Ongoing'), completed: t('Finished'), cancelled: t('Cancelled'), hiatus: t('On a break') };
 

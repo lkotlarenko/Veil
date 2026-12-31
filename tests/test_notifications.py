@@ -477,8 +477,8 @@ def test_a_flood_becomes_one_note_that_counts(desk: Desk) -> None:
     assert len(titles) == MOST_NOTES + 1 and "988 more notifications" in titles
     assert len(desk.screen.shown) == MOST_NOTES and len(desk.news("note")) == MOST_NOTES
     assert len(desk.news("notifications")) < 20  # Open pages are not flooded either.
-    other.notify(Note("dose", "Somebody else"))
-    assert "Somebody else" in desk.titles()  # One addon does not use up the room of another.
+    other.notify(Note("dose", "Someone else"))
+    assert "Someone else" in desk.titles()  # One addon does not use up the room of another.
     desk.clock.move(3601)
     pills.notify(Note("dose", "Later"))
     desk.settle()
@@ -703,7 +703,7 @@ def test_what_a_game_lets_through_is_a_choice(desk: Desk) -> None:
         desk.pass_time(60)
         return len(desk.screen.shown)
 
-    assert both() == 1, "usually only what somebody has planned"
+    assert both() == 1, "usually only what someone has planned"
     desk.center.change({"gaming": "nothing"})
     assert both() == 0 and desk.titles(), "the list still has everything"
     desk.center.change({"gaming": "all"})
@@ -825,8 +825,8 @@ def test_the_test_says_honestly_what_happened(desk: Desk) -> None:
     assert desk.center.test() == {"computer": "shown", "problem": "", "quiet": False}
     assert desk.screen.shown == [("Veil", "This is a test: Notifications look like this.")]
     desk.center.disturb("always")
-    desk.screen.problem = "Nobody is logged in."
-    assert desk.center.test() == {"computer": "problem", "problem": "Nobody is logged in.", "quiet": True}
+    desk.screen.problem = "No one is logged in."
+    assert desk.center.test() == {"computer": "problem", "problem": "No one is logged in.", "quiet": True}
     desk.center.change({"host": False})
     assert desk.center.test()["computer"] == "off"
     with pytest.raises(Problem, match="many tests"):

@@ -30,7 +30,7 @@ export function dueRow(host, basics, due, done) {
     let close = () => {};
     const amount = moneyField(host, { label: t('Amount'), currency: due.currency, value: due.amount, first: true });
     const day = host.dayField({ label: t('Day'), value: away < 0 ? due.day : basics.today, today: basics.today });
-    const skip = button({ label: t('Leave out this time'), onClick: async () => { if (await host.attempt(() => host.api('bill/skip', { bill: due.bill, day: due.day }))) { close(); await done(); } } });
+    const skip = button({ label: t('Skip this time'), onClick: async () => { if (await host.attempt(() => host.api('bill/skip', { bill: due.bill, day: due.day }))) { close(); await done(); } } });
     if (await formDialog(host, { title: due.name, about: t('This writes an entry on the account of the bill.'), fields: [amount.element, day.element], path: 'bill/pay', word, more: [skip], opened: next => { close = next; }, read: () => (amount.read() ? { bill: due.bill, day: due.day, on: day.read(), amount: amount.read() } : t('Enter an amount.')) })) await done();
   };
   return h('li', { class: 'fn-due' }, categorySign(host, basics.categories.find(one => one.id === due.category)), h('span', { class: 'grow fn-two' }, h('strong', { class: 'any-name' }, due.name), h('span', { class: `small ${away < 0 ? 'fn-less' : 'soft'}` }, when)), h('span', { class: 'fn-amount' }, money(due.amount, due.currency)), h('button', { type: 'button', class: 'button', 'aria-label': `${word}: ${due.name}`, data: { row: `due-${due.bill}-${due.day}` }, on: { click: pay } }, word));
@@ -72,17 +72,17 @@ export function createPlans(host) {
     const category = categoryField(host, state, { value: bill?.category ?? null, kind: () => kind });
     let unit = bill?.unit || 'month';
     const units = host.choiceField({ label: t('How often'), value: unit, options: [['day', t('Days')], ['week', t('Weeks')], ['month', t('Months')], ['year', t('Years')]], onChange: next => { unit = next; } });
-    const every = host.textField({ label: t('Every how many'), type: 'number', inputMode: 'numeric', steps: true, min: 1, max: 365, value: bill?.every || 1, help: t('1 for every month, 3 for every third one.') });
+    const every = host.textField({ label: t('Interval'), type: 'number', inputMode: 'numeric', steps: true, min: 1, max: 365, value: bill?.every || 1, help: t('1 for every month, 3 for every third one.') });
     const first = host.dayField({ label: t('First day'), value: bill?.first || state.today, today: state.today });
     const last = host.dayField({ label: t('Last day'), value: bill?.last || '', today: state.today, clear: t('No last day'), none: t('No last day') });
     const remind = pickField(host, { label: t('Remind me'), value: bill?.before ?? 1, options: () => [{ value: -1, label: t('Never') }, { value: 0, label: t('On the same day') }, ...[1, 2, 3, 5, 7, 14, 30].map(days => ({ value: days, label: many(days, '{n} day before', '{n} days before') }))] });
     const note = host.textField({ label: t('Note'), value: bill?.note || '', multiline: true, maxLength: 1000 });
-    const away = host.switchField({ label: t('Put away'), help: t('It does not come any more. What was paid stays.'), checked: bill?.archived || false });
+    const away = host.switchField({ label: t('Archive'), help: t('It no longer comes. What was paid stays.'), checked: bill?.archived || false });
     if (await formDialog(host, {
       title: bill ? t('Change the bill') : t('New bill or subscription'), path: 'bill/save',
       fields: [name.element, kinds, h('div', { class: 'fn-pair' }, amount.element, account.element, category.element), h('div', { class: 'fn-pair' }, units, every.element), h('div', { class: 'fn-pair' }, first.element, last.element, remind.element), h('p', { class: 'soft small' }, t('Reminders have to be on in the settings of Veil, under Notifications.')), note.element, bill ? away.element : null],
       read: () => (amount.read() ? { ...(bill ? { id: bill.id, version: bill.version } : {}), name: name.input.value, kind, amount: amount.read(), account: account.read(), category: category.read(), every: Number(every.input.value), unit, first: first.read(), last: last.read(), before: remind.read(), note: note.input.value, archived: away.input.checked } : t('Enter an amount.')),
-      remove: bill && { path: 'bill/remove', id: bill.id, title: t`Delete ${bill.name}?`, text: t('It does not come any more. The entries of what was paid stay.') },
+      remove: bill && { path: 'bill/remove', id: bill.id, title: t`Delete ${bill.name}?`, text: t('It no longer comes. The entries of what was paid stay.') },
     })) await reload();
   };
 
@@ -147,7 +147,7 @@ export function createPlans(host) {
     /** @type {string} */
     let side = debt?.side || 'owe';
     let currency = debt?.currency || usualCurrency(state);
-    const sides = host.choiceField({ label: t('What it is'), value: side, options: [['owe', t('I owe it')], ['lent', t('Somebody owes me')]], onChange: next => { side = next; } });
+    const sides = host.choiceField({ label: t('What it is'), value: side, options: [['owe', t('I owe it')], ['lent', t('Someone owes me')]], onChange: next => { side = next; } });
     const name = host.textField({ label: t('Name'), value: debt?.name || '', maxLength: 100, first: true, autocapitalize: 'sentences', placeholder: t('Such as Laptop, or a person') });
     const total = moneyField(host, { label: t('The whole amount'), currency, value: debt?.total ?? null });
     const money_ = currencyField(host, state, { value: currency, onChange: next => { currency = next; total.use(next); } });
@@ -168,7 +168,7 @@ export function createPlans(host) {
     const day = host.dayField({ label: t('Day'), value: state.today, today: state.today });
     const account = pickField(host, { label: t('Write it on an account'), value: fitting[0]?.id ?? null, options: () => [...fitting.map(one => ({ value: /** @type {number | null} */ (one.id), label: one.name, icon: 'wallet' })), { value: null, label: t('Only here'), icon: 'x' }] });
     const done = debt.payments.length > 0 && h('details', {}, h('summary', {}, t`Payments so far (${number(debt.payments.length)})`), h('ul', { class: 'list' }, [...debt.payments].reverse().map(payment => h('li', {}, h('span', { class: 'grow' }, short(host, payment.day)), h('span', { class: 'fn-amount' }, money(payment.amount, debt.currency)), button({ label: t('Take back'), about: short(host, payment.day), icon: 'undo-2', iconOnly: true, kind: 'quiet', onClick: async () => {
-      if (!await host.ask({ title: t('Take this payment back?'), text: payment.written ? t('Its entry on the account is deleted as well.') : t('It does not count any more.'), confirm: t('Take back') })) return;
+      if (!await host.ask({ title: t('Undo this payment?'), text: payment.written ? t('Its entry on the account is deleted as well.') : t('It no longer counts.'), confirm: t('Take back') })) return;
       if (await host.attempt(() => host.api('debt/undo', { id: payment.id }))) { close(); await reload(); }
     } })))));
     if (await formDialog(host, { title: debt.name, opened: next => { close = next; }, fields: [...(debt.left ? [amount.element, day.element, account.element] : []), done || null], path: 'debt/pay', word: debt.side === 'owe' ? t('Paid') : t('It came'), read: () => (amount.read() ? { debt: debt.id, amount: amount.read(), day: day.read(), account: account.read() } : t('Enter an amount.')) })) await reload();
@@ -194,9 +194,9 @@ export function createPlans(host) {
     const yearly = state.used.map(currency => [currency, bills.filter(one => one.currency === currency && one.kind === 'out').reduce((all, one) => all + one.yearly, 0)]).filter(([, sum]) => sum);
     fill(element,
       state.coming.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('What comes next')), h('ul', { class: 'list fn-list' }, state.coming.slice(0, 30).map(due => dueRow(host, state, due, reload)))),
-      part(t('Bills and subscriptions'), t('New bill or subscription'), () => changeBill(state), t('Write down what comes back, such as rent or a subscription, and Veil tells you when it is due.'), [
+      part(t('Bills and subscriptions'), t('New bill or subscription'), () => changeBill(state), t('Add recurring payments, such as rent or a subscription, and Veil reminds you when it is due.'), [
         bills.length > 0 && h('ul', { class: 'list fn-list' }, bills.map(billRow)), yearly.length > 0 && h('p', { class: 'soft small' }, t`Together about ${yearly.map(([currency, sum]) => money(Math.round(Number(sum) / 12), String(currency))).join(' + ')} in a month.`),
-        old.length > 0 && h('details', {}, h('summary', {}, t`Put away (${old.length})`), h('ul', { class: 'list fn-list' }, old.map(billRow)))].filter(Boolean)),
+        old.length > 0 && h('details', {}, h('summary', {}, t`Archived (${old.length})`), h('ul', { class: 'list fn-list' }, old.map(billRow)))].filter(Boolean)),
       part(t('Budgets'), t('New budget'), () => changeBudget(state), t('Choose how much you want to spend in a month, for everything or for one category.'), state.budgets.length ? [h('ul', { class: 'bars' }, state.budgets.map(budget => budgetRow(host, state, budget, () => { void changeBudget(state, budget); })))] : []),
       part(t('Savings goals'), t('New goal'), () => changeGoal(state), t('Such as a trip or something for a rainy day.'), state.goals.length ? [h('ul', { class: 'fn-goals' }, state.goals.map(goal => {
         const months = goal.day ? Math.max(1, Math.ceil(host.days.daysBetween(state.today, goal.day) / 30.4)) : 0;
@@ -204,7 +204,7 @@ export function createPlans(host) {
         const about = !left ? t('You have it all.') : goal.day ? (goal.day < state.today ? t`${money(left, goal.currency)} missing` : t`${money(left, goal.currency)} missing until ${short(host, goal.day)}, about ${money(Math.ceil(left / months), goal.currency)} a month`) : t`${money(left, goal.currency)} missing`;
         return progress(goal.name, `goal-${goal.id}`, goal.saved / goal.target, t`${money(goal.saved, goal.currency)} of ${money(goal.target, goal.currency)}`, about, sign(host, 'target', goal.colour), () => changeGoal(state, goal), !goal.account && button({ label: t('Add'), about: goal.name, icon: 'plus', onClick: () => addToGoal(goal) }));
       }))] : []),
-      part(t('Debts and instalments'), t('New debt or instalments'), () => changeDebt(state), t('What you owe, or what somebody owes you.'), state.debts.length ? [h('ul', { class: 'fn-goals' }, state.debts.map(debt => {
+      part(t('Debts and instalments'), t('New debt or instalments'), () => changeDebt(state), t('What you owe, or what someone owes you.'), state.debts.length ? [h('ul', { class: 'fn-goals' }, state.debts.map(debt => {
         const about = !debt.left ? t('All paid.') : [debt.side === 'owe' ? t`You still owe ${money(debt.left, debt.currency)}` : t`${money(debt.left, debt.currency)} still to come`, debt.parts > 1 && t`${debt.done} of ${debt.parts} parts`, t`next ${money(debt.part, debt.currency)} on ${short(host, debt.next)}`].filter(Boolean).join(', ');
         return progress(debt.name, `debt-${debt.id}`, debt.paid / debt.total, t`${money(debt.paid, debt.currency)} of ${money(debt.total, debt.currency)}`, about, sign(host, debt.side === 'owe' ? 'credit-card' : 'users', debt.side === 'owe' ? 'orange' : 'green'), () => changeDebt(state, debt), button({ label: debt.left ? t('Payment') : t('Payments'), about: debt.name, onClick: () => payDebt(state, debt) }));
       }))] : []));

@@ -229,7 +229,7 @@ class Habits:
         with self._database.transaction():
             row = self._row(data.get("id"))
             if self._database.read("SELECT COUNT(*) AS n FROM health_urges WHERE habit = ?", row["id"])[0]["n"] >= MAX_URGES:  # fmt: skip
-                raise Problem("There is no more room for entries. Delete some that you do not need any more.", status=507)  # fmt: skip
+                raise Problem("There is no more room for entries. Delete some that you no longer need.", status=507)  # fmt: skip
             self._database.write("INSERT INTO health_urges (habit, at, strength, trigger, note) VALUES (?, ?, ?, ?, ?)", row["id"], wall(at), strength, line(data.get("trigger"), MAX_NAME), words(data.get("note"), MAX_NOTE))  # fmt: skip
 
     def remove_urge(self, urge: object) -> None:

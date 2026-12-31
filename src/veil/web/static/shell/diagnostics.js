@@ -21,7 +21,7 @@ const SHOWN = 5;
 
 /** What happened, in plain words. @param {Crash} crash */
 function story({ kind, addon }) {
-  if (kind === 'power') return t('The computer was switched off or restarted while Veil was running.');
+  if (kind === 'power') return t('The computer was turned off or restarted while Veil was running.');
   if (kind === 'killed') return t('The system ended Veil, most likely because the memory was full.');
   if (kind === 'unknown') return t('Veil was ended from outside, for example by another program.');
   return addon ? t`Something went wrong in ${addon}, and Veil stopped.` : t('Something went wrong inside Veil, and it stopped.');
@@ -29,7 +29,7 @@ function story({ kind, addon }) {
 
 /** What helps. @param {Crash} crash */
 function advice({ kind, addon }) {
-  if (kind === 'killed') return t('Close programs that need a lot of memory. Under “Memory and speed” you can also let unused tools rest sooner.');
+  if (kind === 'killed') return t('Close programs that need a lot of memory. Under “Performance” you can also let unused tools rest sooner.');
   if (addon) return t`If it happens again, leave ${addon} switched off until there is a new version. A bug report helps to find the mistake.`;
   return t('If it happens again, look for a new version, or create a bug report.');
 }
@@ -49,7 +49,7 @@ function openReport() {
       h('div', { class: 'row' }, button({ label: t('Copy the report'), icon: 'copy', kind: 'primary', onClick: () => { void copyText(report); } }),
         button({ label: t('Download'), icon: 'download', onClick: () => saveFile('veil-bug-report.md', report) }),
         h('a', { class: 'button', href: link, target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), t('Open GitHub'))),
-      h('p', { class: 'soft small' }, t('On GitHub, paste the report into the form. Everybody can read what you write there, and you need an account.')));
+      h('p', { class: 'soft small' }, t('On GitHub, paste the report into the form. Everyone can read what you write there, and you need an account.')));
     /** @type {HTMLElement | null} */ (area.querySelector('button'))?.focus();
   };
   openDialog({ title: t('Create a bug report'), className: 'large', content: [
@@ -63,7 +63,7 @@ export function recoveryNotice({ safe, news }) {
   if (!safe && !news) return null;
   const card = h('section', { class: 'card stack fill', 'aria-label': t('Veil is back') },
     h('div', { class: 'row' }, icon(safe ? 'life-buoy' : 'info'), h('div', { class: 'grow' },
-      h('p', {}, h('strong', {}, safe ? t('Veil is running in safe mode') : t('Veil stopped and started again by itself'))),
+      h('p', {}, h('strong', {}, safe ? t('Veil is running in safe mode') : t('Veil stopped and restarted automatically'))),
       h('p', { class: 'soft' }, news && `${story(news)} `, safe ? t('Your data is safe. Addons by others, backups by plan and unfinished tasks wait until Veil starts normally. Reminders still come.') : t('Your data is safe, and you can go on.')))),
     h('div', { class: 'row' },
       safe && button({ label: t('Start normally'), kind: 'primary', icon: 'refresh-cw', onClick: () => { void attempt(() => startAgain(false)); } }),

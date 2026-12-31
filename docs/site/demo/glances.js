@@ -21,7 +21,7 @@ const ask = async (tool, path, query = {}) => tool(path, new URLSearchParams(que
 /** How far away something is. @param {string} start @param {string} now @param {boolean} allDay */
 function howSoon(start, now, allDay) {
   const days = daysBetween(now.slice(0, 10), start.slice(0, 10));
-  if (days < 0) return t('Goes on');
+  if (days < 0) return t('Continues');
   if (allDay || days > 1) return days ? many(days, 'Tomorrow', 'In {n} days') : t('Today');
   const minutes = Math.round((Date.parse(start) - Date.parse(now)) / 60_000);
   if (minutes <= 0) return t('Now');
@@ -67,7 +67,7 @@ const WIDGETS = [
     const drunk = values.filter((/** @type {any} */ value) => value.what === 'water').reduce((/** @type {number} */ sum, /** @type {any} */ value) => sum + value.value, 0);
     return { value: volume(drunk), text: t('of {goal} today', { goal: volume(goal) }), path: 'today', part: Math.min(1, drunk / goal) };
   }],
-  ['health/habit', t('Your longest present streak'), 'heart-pulse', async () => {
+  ['health/habit', t('Your longest current streak'), 'heart-pulse', async () => {
     const [best] = (await ask(health, 'day')).habits.sort((/** @type {any} */ a, /** @type {any} */ b) => b.days - a.days);
     return best && { value: many(best.days, 'One day', '{n} days'), text: t('Next milestone: {time}', { time: milestoneText(best.next) }), path: 'habits', part: best.days / best.next };
   }],

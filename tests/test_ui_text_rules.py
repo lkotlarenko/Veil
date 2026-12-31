@@ -26,7 +26,10 @@ import veil.web
 
 PLACE = Path(veil.addons.text.__file__).parent / "ui"
 KIT = Path(veil.web.__file__).parent / "static" / "kit"
-FILES = {**{file.name: file for file in PLACE.glob("*.js")}, "i18n.js": KIT / "i18n.js"}
+FILES = {
+    **{file.name: file for file in PLACE.glob("*.js")},
+    **{name: KIT / name for name in ("i18n.js", "memory.js")},
+}
 VALUES: list[Any] = [
     {"name": "Ann", "age": 31, "tags": ["a", "b: c", "- d"], "more": {"yes": True, "none": None, "x": 1.5}},
     [], {}, [[]], [{}], [[1, [2, [3]]], []], {"": ""}, {"a": [{"b": 1, "c": [1, 2]}, {"b": 2}]},

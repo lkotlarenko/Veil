@@ -33,7 +33,7 @@ export function placeFields(host, library, here) {
       target.textContent = folder.name;
       for (const other of found.children) other.setAttribute('aria-pressed', String(other === event.currentTarget));
     } } }, host.icon('folder'), h('span', { class: 'stack stack-none' }, h('span', { class: 'any-name' }, folder.name), folder.around && h('span', { class: 'soft small any-name' }, folder.around)))),
-    !folders.length && h('p', { class: 'soft', role: 'status' }, t('Nothing matches.')));
+    !folders.length && h('p', { class: 'soft', role: 'status' }, t('No matches.')));
   }); }, down: () => { /** @type {HTMLElement | null} */ (found.querySelector('button'))?.focus(); } });
   const inside = host.textField({ label: t('New folder inside'), help: t('Leave this empty to use the chosen folder itself.'), maxLength: 80, autocapitalize: 'sentences' });
   void tree.reload().then(async () => { target.textContent = await tree.choose(chosen) || target.textContent; });

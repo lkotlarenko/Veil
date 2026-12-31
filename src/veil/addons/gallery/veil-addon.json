@@ -19,7 +19,8 @@
     "programs": [
       "ffmpeg",
       "ffprobe",
-      "llama-mtmd-cli"
+      "llama-mtmd-cli",
+      "whisper"
     ],
     "captions": true
   },

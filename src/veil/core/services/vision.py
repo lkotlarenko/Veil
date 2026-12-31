@@ -25,6 +25,7 @@ from veil.core.services.base import (
 )
 from veil.security.outbound import OutboundError
 
+OnStop = Callable[[Callable[[], None]], Callable[[], None]]
 PATIENCE = 300.0  # A computer at home may need a while for one picture.
 MAX_WORDS = 1024**2  # Bytes of an answer.
 MAX_PICTURE = 4 * 1024**2
@@ -49,7 +50,7 @@ class VisionService(Service):
             {"home": True, "plain": True},
             helps={"url": N(
                 "Use the address of that computer in your network, for example http://192.168.1.20:11434/v1. The name “localhost” does"
-                " not work, also if it is the computer on which Veil runs."
+                " not work, even if that is the computer on which Veil runs."
             )},
         ),
         Preset("vision-cloud", N("Cloud that describes pictures"), N("Every picture that you let it describe is sent there.")),
@@ -103,17 +104,23 @@ class VisionService(Service):
         if names and not names & {wanted, f"{wanted}:latest"}:
             raise ServiceProblem(t("The service has no model called “{name}”. Check how it is written there.", name=wanted[:80]))  # fmt: skip
 
-    def describe(self, picture: bytes, question: str, longest: int, on_stop: Callable[[Callable[[], None]], Callable[[], None]]) -> str:  # fmt: skip
+    def describe(self, picture: bytes, question: str, longest: int, on_stop: OnStop) -> str:
         """Return what the service says about a JPG. Whoever stops the job does not wait for the answer."""
         if len(picture) > MAX_PICTURE:
             raise ServiceProblem("This picture is too large.")
         address = f"data:image/jpeg;base64,{base64.b64encode(picture).decode('ascii')}"
+        content = [{"type": "text", "text": question}, {"type": "image_url", "image_url": {"url": address}}]
+        return self._ask(content, longest * 4, on_stop)
+
+    def write(self, question: str, longest: int, on_stop: OnStop) -> str:
+        """Return what the service answers to a question without a picture."""
+        return self._ask(question, longest, on_stop)
+
+    def _ask(self, content: Any, longest: int, on_stop: OnStop) -> str:
         body = json.dumps(
             {
-                "model": self.values["model"], "stream": False, "temperature": 0.1, "max_tokens": longest * 4,
-                "messages": [{"role": "user", "content": [
-                    {"type": "text", "text": question}, {"type": "image_url", "image_url": {"url": address}},
-                ]}],
+                "model": self.values["model"], "stream": False, "temperature": 0.1, "max_tokens": longest,
+                "messages": [{"role": "user", "content": content}],
             }
         ).encode()  # fmt: skip
         found: list[Any] = []

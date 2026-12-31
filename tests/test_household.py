@@ -69,7 +69,7 @@ def test_a_member_chooses_an_own_password(veil: Application, browser: Browser) -
     joined = stranger.post("/api/join", {"profile": profile["id"], "code": code.lower().replace("-", " "), "password": "a password of my own"})  # fmt: skip
     assert joined.status == 200
     assert stranger.get("/api/session").json["profile"] == profile
-    assert Browser(browser.port).post("/api/join", {"profile": profile["id"], "code": code, "password": "of somebody else"}).status == 401  # fmt: skip
+    assert Browser(browser.port).post("/api/join", {"profile": profile["id"], "code": code, "password": "of someone else"}).status == 401  # fmt: skip
     assert Browser(browser.port).post("/api/login", {"profile": profile["id"], "password": "a password of my own"}).status == 200  # fmt: skip
     everything = b"".join(path.read_bytes() for path in veil.folders.household.rglob("*") if path.is_file())
     assert b"a password of my own" not in everything and code.replace("-", "").encode() not in everything
@@ -95,7 +95,7 @@ def test_an_invitation_ends(veil: Application, browser: Browser, monkeypatch: py
     old, new = store.invite(profile.id), store.invite(profile.id)
     assert not store.accept(profile.id, old, "a password of my own")
     assert store.accept(profile.id, new, "a password of my own")
-    assert not store.accept(profile.id, new, "of somebody else") and not store.accept("nobody", new, "x" * 9)
+    assert not store.accept(profile.id, new, "of someone else") and not store.accept("nobody", new, "x" * 9)
 
 
 def test_a_new_code_ends_the_old_password_and_all_devices(browser: Browser, anna: Person, ben: Person) -> None:  # fmt: skip
@@ -349,7 +349,7 @@ def test_members_come_back_after_a_restart(folders: Folders, web: FakeWeb, serve
     owner = serve(app)
     app.start()
     try:
-        assert app.household.find(anna.id) is None, "Nothing goes on there, so nobody opens it."
+        assert app.household.find(anna.id) is None, "Nothing goes on there, so no one opens it."
         anna = Person(anna.id, owner, anna.password, app)
         assert anna.login().get("/api/session").json["profile"]["name"] == "Anna"
         assert anna.space.notifications.on and not app.notifications.on

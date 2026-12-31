@@ -8,7 +8,7 @@ import { bookTile, coverOf, lasting, percentText, progressOf } from './parts.js'
 /** @typedef {import('./parts.js').Book} Book @typedef {{ year: number, goal: number, done: number }} Goal */
 
 /** Ask how many books somebody wants to read this year. @param {import('./parts.js').Host} host @param {Goal} goal @returns {Promise<boolean>} */
-const askGoal = (host, goal) => host.askText({ title: t`Your goal for ${goal.year}`, label: t('Books'), value: String(goal.goal || 12), confirm: t('Save'), maxLength: 4, help: t('How many books do you want to read this year? 0 takes the goal away.') }, async text => {
+const askGoal = (host, goal) => host.askText({ title: t`Your goal for ${goal.year}`, label: t('Books'), value: String(goal.goal || 12), confirm: t('Save'), maxLength: 4, help: t('How many books do you want to read this year? Enter 0 to remove the goal.') }, async text => {
   if (!/^\d{1,4}$/.test(text.trim())) throw new Error(t('Write a number, such as 12.'));
   await host.api('goal', { books: Number(text) });
 });
@@ -41,7 +41,7 @@ export function createHome(host, { choose, follow }) {
     fill(element,
       found.going.length > 0 && h('section', { class: 'stack fill' }, h('h2', {}, t('Continue reading')), h('div', { class: 'bk-goings' }, found.going.map(going))),
       h('div', { class: 'bk-cards' }, goalCard(host, found.goal, again), h('section', { class: 'card stack stack-tight' }, h('h2', {}, t('This month')), h('p', { class: 'bk-large' }, lasting(found.month)), h('p', { class: 'soft small' }, found.streak > 1 ? t`You have read on ${number(found.streak)} days in a row.` : t('Read a little every day, and your days in a row appear here.')), h('div', {}, button({ label: t('Statistics'), icon: 'chart-column', kind: 'quiet', onClick: () => host.go('statistics') })))),
-      h('section', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Added last')), button({ label: t('All books'), icon: 'library', kind: 'quiet', onClick: () => host.go('library') })), h('div', { class: 'bk-tiles' }, found.newest.map((/** @type {Book} */ book) => bookTile(host, book)))));
+      h('section', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Recently added')), button({ label: t('All books'), icon: 'library', kind: 'quiet', onClick: () => host.go('library') })), h('div', { class: 'bk-tiles' }, found.newest.map((/** @type {Book} */ book) => bookTile(host, book)))));
   };
   return { element, load: async () => { if (!element.childElementCount) host.showLoading(element); await begin(); }, changed: () => { void host.attempt(begin); } };
 }

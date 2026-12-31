@@ -27,7 +27,7 @@ _NOTHING_HERE = N(
     "This computer has nothing that shows messages for Veil. The list in Veil and the messages of your browser still work."
 )
 _REFUSED = N(
-    "This computer did not show the message. Perhaps nobody is logged in to its screen, or its settings do not allow it."
+    "This computer did not show the message. Perhaps no one is logged in to its screen, or its settings do not allow it."
 )
 
 Find = Callable[[str], Path | None]

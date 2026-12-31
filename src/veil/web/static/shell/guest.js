@@ -105,7 +105,7 @@ export function guestPage(addon, root, shell) {
 
   /** What a page says about its own mistakes is for its author. @param {unknown} error @param {string} path */
   function refuseFor(error, path) {
-    if (error instanceof VeilError && error.code === 'page') refuse(t('Something in it does not work. An update of the addon may help.'), path, error.message);
+    if (error instanceof VeilError && error.code === 'page') refuse(t('Something in it is not working. An update of the addon may help.'), path, error.message);
     else refuse(explain(error), path);
   }
 
@@ -119,7 +119,7 @@ export function guestPage(addon, root, shell) {
   /** @param {unknown} id */
   const ownJob = id => {
     const job = jobs.get(String(id));
-    if (!job || job.addon !== addon.id) throw new VeilError(t('This task is not there any more.'), '');
+    if (!job || job.addon !== addon.id) throw new VeilError(t('This task is no longer available.'), '');
     return job;
   };
 
@@ -167,7 +167,7 @@ export function guestPage(addon, root, shell) {
     let address = null;
     try { address = new URL(url); } catch { /* Said below. */ }
     if (!address || !['https:', 'http:'].includes(address.protocol)) throw new VeilError(t('This is no address of a website.'), '');
-    const dialog = openDialog({ title: t('Open this website?'), content: [h('p', {}, t`“${addon.name}” wants to open a website in a new tab.`), h('p', { class: 'any-name' }, address.href.slice(0, 500)),
+    const dialog = openDialog({ title: t('Open this website?'), content: [h('p', {}, t`“${addon.name}” would like to open a website in a new tab.`), h('p', { class: 'any-name' }, address.href.slice(0, 500)),
       h('div', { class: 'dialog-actions' }, button({ label: t('Cancel'), first: true, onClick: () => dialog.close() }),
         h('a', { class: 'button primary', href: address.href, target: '_blank', rel: 'noopener noreferrer', on: { click: () => dialog.close() } }, t('Open')))] });
     await dialog.closed;
@@ -217,7 +217,7 @@ export function guestPage(addon, root, shell) {
       // The title comes from the server, so that the dialog names what the others really get.
       const { answer } = await api(`${base}ask`, { service: 'sharing.list', given: {} });
       const item = answer.find((/** @type {{ id: string }} */ one) => one.id === String(id));
-      if (!item) throw new VeilError(t('This is not there any more.'), '');
+      if (!item) throw new VeilError(t('This is no longer available.'), '');
       const { shareDialog } = await import('./shares.js');
       await shareDialog({ addon: addon.id, kind: 'item', item: item.id, title: item.title });
     }),
@@ -259,7 +259,7 @@ export function guestPage(addon, root, shell) {
   /** @param {string} path */
   async function open(path) {
     close();
-    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: t`“${addon.name}” brings a program. Veil runs it locked in: it can only do what you confirmed when you installed it.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
+    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: t`“${addon.name}” brings a program. Veil runs it in a sandbox: it can only do what you confirmed when you installed it.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
     if (setup) { fill(place, h('div', { class: 'guest-notice' }, setup)); return; }
     const frame = h('iframe', { class: 'guest-frame', title: t`${addon.name}, an addon by ${about.author}`, tabIndex: 0, data: { first: '' } });
     // Before the address, or the first page would load without it.

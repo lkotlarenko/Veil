@@ -36,11 +36,11 @@ def _begin(common: Common) -> Part:
 
 TOGETHER = Together(
     N("Shared Drop"),
-    N("A second Drop that everybody who uses this Veil can use. Everyone sees all files in it. The own Drop of each person stays private."),
+    N("A second Drop that everyone who uses this Veil can use. Everyone sees all files in it. The own Drop of each person stays private."),
     Later(3, _tables),
     _begin,
     (
-        Setting("capacity", "number", N("Room for the files"), default=5, minimum=1, maximum=10000, presets=(2, 5, 10, 50), unit=N("GB"),
+        Setting("capacity", "number", N("Space for files"), default=5, minimum=1, maximum=10000, presets=(2, 5, 10, 50), unit=N("GB"),
                 help=N("Veil always leaves at least 1 GB of the disk free, even if less fits then.")),
         Setting("keep", "choice", N("Delete files"), default="7 days", choices=tuple(KEEP)),
     ),

@@ -3,6 +3,8 @@
 // The language of this page. The English text itself is the key of every translation, so English loads nothing.
 // See docs/TRANSLATING.md. All files that need texts wait for this one, because the words are there before anything is drawn.
 
+import { memory } from './memory.js';
+
 /** @typedef {string | Partial<Record<Intl.LDMLPluralRule, string>>} Words one text, or one for every form that the language has for numbers */
 
 const page = globalThis.document?.documentElement;
@@ -14,7 +16,20 @@ const given = page ? null : new URLSearchParams(globalThis.location?.search);
 const version = (page ? page.dataset.version : given?.get('v')) || '';
 
 /** How this person writes numbers and days: as the browser says, if that is a kind of the same language. */
-export const LOCALE = [...(globalThis.navigator?.languages || [])].find(name => name.split('-')[0] === LANGUAGE.split('-')[0]) || LANGUAGE;
+const spoken = [...(globalThis.navigator?.languages || [])].find(name => name.split('-')[0] === LANGUAGE.split('-')[0]) || LANGUAGE;
+
+/** The clock and the week that somebody chose. Browsers understand both as part of the language. */
+function habits() {
+  if (!page) return '';
+  try {
+    const { clock, week } = JSON.parse(memory.getItem('veil.prefs') || '{}').shape || {};
+    const said = [week === 'monday' || week === 'sunday' ? `fw-${week.slice(0, 3)}` : '', clock === 'h12' || clock === 'h23' ? `hc-${clock}` : ''].filter(Boolean).join('-');
+    return said && !spoken.includes('-u-') ? `-u-${said}` : '';
+  } catch { return ''; }
+}
+export const LOCALE = spoken + habits();
+/** Whether other habits are stored now than this page began with. A browser that keeps nothing never says so. */
+export const newHabits = () => spoken + habits() !== LOCALE;
 
 /**
  * The address of a worker, which then speaks the same language. It says ``ready`` as soon as it hears what it is asked.

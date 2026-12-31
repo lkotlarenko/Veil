@@ -85,4 +85,7 @@ QUICK: Migration = (
     "UPDATE gallery_media SET broken = 0 WHERE substr(mime, 1, 6) = 'video/'",
 )
 
-MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK)
+# How long a video is. NULL as long as nobody looked, and 0 if nobody can tell.
+LENGTHS: Migration = ("ALTER TABLE gallery_media ADD COLUMN seconds REAL",)
+
+MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK, LENGTHS)

@@ -63,7 +63,7 @@ def note(browser: Browser, title: str, body: str) -> int:
 def test_a_note_is_shared_and_changed_together(open_page: OpenPage, browser: Browser, anna: Person, device: Any) -> None:  # fmt: skip
     number = note(browser, "Party", "Bring a **cake**")
     page = open_page(f"#/notes/note/{number}", **device)
-    page.get_by_role("button", name="Share with somebody").click()
+    page.get_by_role("button", name="Share with someone").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Anna may").wait_for()
     check(page, f"dialog-{device['viewport']['width']}")
@@ -90,7 +90,7 @@ def test_a_note_is_shared_and_changed_together(open_page: OpenPage, browser: Bro
     page.get_by_text("For Anna").wait_for()
     check(page, f"list-{device['viewport']['width']}")
     page.get_by_role("button", name="Stop sharing “Party” with Anna").click()
-    page.get_by_text("Anna does not see it any more.").wait_for()
+    page.get_by_text("Anna can no longer see it.").wait_for()
     other.get_by_text("This cannot be shown").wait_for()
     assert other.get_by_text("Bring two cakes").count() == 0
 
@@ -171,18 +171,18 @@ def test_every_kind_has_a_page(open_page: OpenPage, filled: Application, browser
 def test_the_other_tools_offer_it(open_page: OpenPage, browser: Browser, anna: Person) -> None:
     album = browser.post("/api/addons/gallery/albums/new", {"name": "Italy"}).json["id"]
     page = open_page(f"#/gallery/album/{album}")
-    page.get_by_role("button", name="Share with somebody").click()
+    page.get_by_role("button", name="Share with someone").click()
     page.get_by_role("dialog").get_by_label("Anna may").wait_for()
     page.keyboard.press("Escape")
     browser.post("/api/addons/cards/deck", {"name": "Spanish"})
     page.goto(f"{page.url.split('#')[0]}#/cards")
     page.get_by_role("button", name="More for").first.click()
-    page.get_by_role("button", name="Share with somebody").click()
+    page.get_by_role("button", name="Share with someone").click()
     page.get_by_role("dialog").get_by_label("Anna may").wait_for()
     page.keyboard.press("Escape")
     put(browser, "report.pdf")
     page.goto(f"{page.url.split('#')[0]}#/drop")
-    page.get_by_role("button", name="with somebody").first.click()
+    page.get_by_role("button", name="with someone").first.click()
     page.get_by_role("dialog").get_by_label("Anna may").wait_for()
     page.keyboard.press("Escape")
     plan = {"kind": "needed", "amount": 1, "gap": 0, "most": 0}
@@ -190,7 +190,7 @@ def test_the_other_tools_offer_it(open_page: OpenPage, browser: Browser, anna: P
     habit = browser.post("/api/addons/health/habit/save", {"name": "Stretch", "icon": "flame", "colour": "teal", "kind": "build"}).json["id"]  # fmt: skip
     for place in (f"meds/medicine/{pill}", f"health/habit/{habit}"):
         page.goto(f"{page.url.split('#')[0]}#/{place}")
-        page.get_by_role("button", name="Share with somebody").click()
+        page.get_by_role("button", name="Share with someone").click()
         page.get_by_role("dialog").get_by_label("Anna may").wait_for()
         page.keyboard.press("Escape")
 
@@ -200,10 +200,10 @@ def test_a_gamepad_is_enough(open_page: OpenPage, browser: Browser, anna: Person
     page = open_page(f"#/notes/note/{number}")
     page.context.add_init_script(FAKE_PAD)
     page.reload()
-    page.get_by_role("button", name="Share with somebody").wait_for()
+    page.get_by_role("button", name="Share with someone").wait_for()
     pad = Pad(page)
     pad.press("DOWN")
-    pad.walk_to("Share with somebody")
+    pad.walk_to("Share with someone")
     pad.press("A")
     page.get_by_role("dialog").wait_for()
     pad.walk_to("Only look")
@@ -235,7 +235,7 @@ def test_what_a_tool_made_goes_to_somebody(open_page: OpenPage, browser: Browser
     page.get_by_role("button", name="Save", exact=True).click()
     page.get_by_role("textbox", name="Name").fill("Shopping")
     page.get_by_role("button", name="Use in another tool").click()
-    page.get_by_role("dialog").get_by_role("button", name="Give to somebody here").click()
+    page.get_by_role("dialog").get_by_role("button", name="Give to someone here").click()
     dialog = page.get_by_role("dialog", name="Share “Shopping.txt”")
     dialog.get_by_role("group", name="Anna may").get_by_role("button", name="Look and copy").click()
     check(page, f"give-{device['viewport']['width']}")
@@ -248,4 +248,4 @@ def test_what_a_tool_made_goes_to_somebody(open_page: OpenPage, browser: Browser
 def test_alone_nobody_is_offered_to_share(open_page: OpenPage, browser: Browser) -> None:
     page = open_page(f"#/notes/note/{note(browser, 'Soup', 'x')}")
     page.get_by_role("button", name="Delete").wait_for()
-    assert page.get_by_role("button", name="Share with somebody").count() == 0
+    assert page.get_by_role("button", name="Share with someone").count() == 0

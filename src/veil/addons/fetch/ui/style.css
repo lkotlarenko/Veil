@@ -4,6 +4,8 @@
   .fetch-choice { min-height: var(--tap); cursor: pointer; flex-wrap: nowrap; }
   .fetch-choice > input { flex: none; }
   .fetch-place { width: 100%; }
+  .fetch-left { max-height: 20rem; overflow-y: auto; }
+  .fetch-more > .stack { padding-top: var(--space-3); }
   .fetch-place .block { display: block; }
   .fetch-group { position: relative; width: 100%; padding-block: var(--space-3); }
   .fetch-group > .button { position: absolute; inset-block-start: var(--space-3); inset-inline-end: min(var(--space-5), 5vw); }

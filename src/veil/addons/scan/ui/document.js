@@ -73,7 +73,7 @@ export function createDocument(host) {
   const row = (page, at) => [
     h('a', { class: 'scan-page', href: `#/scan/page/${page.id}`, 'aria-label': t`Page ${at + 1}, change` },
       h('span', { class: 'scan-sheet' }, h('img', { class: 'private', src: page.addresses.small, alt: '', loading: 'lazy' })),
-      h('span', { class: 'stack stack-none' }, h('strong', {}, t`Page ${at + 1}`), h('span', { class: 'soft small' }, page.version ? t('Touch to change') : t('Only the photo so far')))),
+      h('span', { class: 'stack stack-none' }, h('strong', {}, t`Page ${at + 1}`), h('span', { class: 'soft small' }, page.version ? t('Touch to change') : t('Photo only so far')))),
     button({ label: t`Delete page ${at + 1}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: async () => {
       if (await host.ask({ title: t`Delete page ${at + 1}?`, text: t('The page and its photo are deleted.'), confirm: t('Delete') })) await host.attempt(async () => { await host.api('remove-page', { id: page.id }); await live.reload(); });
       host.focusElement(title);

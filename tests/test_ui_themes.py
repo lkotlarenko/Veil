@@ -62,10 +62,10 @@ def test_no_colours_can_make_veil_unreadable(open_page: OpenPage) -> None:
 
 @pytest.mark.parametrize("theme", PRESETS)
 def test_every_theme_of_veil_is_readable_everywhere(open_page: OpenPage, theme: str) -> None:
-    page = open_page("#/settings/general")
+    page = open_page("#/settings/appearance")
     page.locator(f'[data-theme="{theme}"].theme-tile').click()
     expect(page.locator(f'[data-theme="{theme}"].theme-tile')).to_have_attribute("aria-pressed", "true")
-    for place, shown in (("settings/general", ".theme-tile"), ("", ".addon-card"), ("gallery", ".tile"),
+    for place, shown in (("settings/appearance", ".theme-tile"), ("", ".addon-card"), ("gallery", ".tile"),
                          ("settings/security", ".settings .danger"), ("text", "textarea")):  # fmt: skip
         page.evaluate(f"location.hash = '#/{place}'")
         expect(page.locator(shown).first).to_be_visible()
@@ -79,8 +79,8 @@ def test_every_theme_of_veil_is_readable_everywhere(open_page: OpenPage, theme: 
 
 @pytest.mark.parametrize("size", [{}, PHONE], ids=["desktop", "phone"])
 def test_somebody_makes_a_theme(open_page: OpenPage, filled: Application, size: dict[str, Any]) -> None:
-    page = open_page("#/settings/general", color_scheme="light", **size)
-    other = open_page("#/settings/general", color_scheme="light", **size)
+    page = open_page("#/settings/appearance", color_scheme="light", **size)
+    other = open_page("#/settings/appearance", color_scheme="light", **size)
     page.get_by_role("button", name="Make your own theme").click()
     expect(page.get_by_label("Name", exact=True)).to_be_focused()
     expect(page.get_by_text("Everything is easy to read.")).to_be_visible()
@@ -95,14 +95,14 @@ def test_somebody_makes_a_theme(open_page: OpenPage, filled: Application, size: 
     expect(
         page.get_by_text("Some of your colours would be hard to read: accent, cards, text.")
     ).to_be_visible()
-    page.get_by_text("How readable is it?").click()
+    page.get_by_text("Readability").click()
     assert page.evaluate(CHECK_DESIGN) == []
     page.get_by_role("button", name="Use the readable colours").click()
     expect(page.get_by_text("Everything is easy to read.")).to_be_visible()
     page.locator("section", has=page.get_by_role("heading", name="Your theme")).get_by_role(
         "button", name="Compact"
     ).click()
-    page.get_by_text("Extra strong contrast").click()
+    page.get_by_text("Extra contrast").click()
     page.get_by_label("Round corners", exact=True).fill("0")
     page.get_by_role("button", name="Save theme").click()
     expect(page.get_by_role("button", name="Night train", exact=True)).to_have_attribute(
@@ -157,17 +157,17 @@ def test_the_easy_way_always_makes_a_readable_theme(open_page: OpenPage) -> None
 def test_the_easy_way_needs_two_clicks(
     open_page: OpenPage, filled: Application, size: dict[str, Any]
 ) -> None:
-    page = open_page("#/settings/general", color_scheme="light", **size)
+    page = open_page("#/settings/appearance", color_scheme="light", **size)
     page.get_by_role("button", name="Make your own theme").click()
     editor = page.locator("section", has=page.get_by_role("heading", name="Your theme"))
     page.get_by_label("Name", exact=True).fill("Evening")
     expect(page.get_by_label("Accent as a number")).to_be_hidden()
-    editor.get_by_role("group", name="Start with").get_by_role("button", name="Black").click()
+    editor.get_by_role("group", name="Start from").get_by_role("button", name="Black").click()
     editor.get_by_role("group", name="Main colour", exact=True).get_by_role("button", name="Orange").click()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     expect(page.get_by_text("Everything is easy to read.")).to_be_visible()
-    editor.get_by_role("group", name="A touch of colour").get_by_role("button", name="Blue").click()
-    editor.get_by_role("button", name="Very round").click()
+    editor.get_by_role("group", name="Background tint").get_by_role("button", name="Blue").click()
+    editor.get_by_role("button", name="Fully rounded").click()
     # Everything in the sample can be tried, and none of it does anything.
     sample = page.get_by_role("group", name="Try it out")
     sample.get_by_role("button", name="Gallery").click()
@@ -190,11 +190,11 @@ def test_the_easy_way_needs_two_clicks(
     # Changing it later starts where it was left.
     page.get_by_role("button", name="Change Evening").click()
     expect(editor.get_by_role("button", name="Black")).to_have_attribute("aria-pressed", "true")
-    expect(editor.get_by_role("button", name="Very round")).to_have_attribute("aria-pressed", "true")
+    expect(editor.get_by_role("button", name="Fully rounded")).to_have_attribute("aria-pressed", "true")
 
 
 def test_leaving_the_editor_changes_nothing(open_page: OpenPage, filled: Application) -> None:
-    page = open_page("#/settings/general", color_scheme="light")
+    page = open_page("#/settings/appearance", color_scheme="light")
     for leave in ("Cancel", "Escape", "link"):
         page.get_by_role("button", name="Make your own theme").click()
         page.locator("summary", has_text="Fine-tune").click()
@@ -214,7 +214,7 @@ def test_leaving_the_editor_changes_nothing(open_page: OpenPage, filled: Applica
 
 def test_a_theme_travels_as_a_file(open_page: OpenPage, filled: Application, tmp_path: Path) -> None:
     filled.themes.save({**THEME, "name": "Autumn <b>"})
-    page = open_page("#/settings/general", expect="400")
+    page = open_page("#/settings/appearance", expect="400")
     page.get_by_role("button", name="Autumn <b>", exact=True).click()
     with page.expect_download() as download:
         page.get_by_role("button", name="Save as a file").click()
@@ -257,7 +257,7 @@ def test_a_theme_is_made_with_a_gamepad_alone(chromium: Any, filled: Application
     context.add_cookies([{"name": name, "value": value, "url": f"http://127.0.0.1:{browser.port}"}])
     page = context.new_page()
     try:
-        page.goto(f"http://127.0.0.1:{browser.port}/#/settings/general")
+        page.goto(f"http://127.0.0.1:{browser.port}/#/settings/appearance")
         expect(page.get_by_role("button", name="Forest")).to_be_visible()
         pad = Pad(page)
         pad.press("DOWN")

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -24,9 +25,20 @@ QUICK = 30.0
 HEAD = 32
 NO_SPACE = N("The computer with Veil does not have enough free disk space.")
 BROWSER_CHECK = N(
-    "This site wants to check your browser first. Veil does not get around such checks."
-    " Open its web page in your browser, or try again later."
+    "This site checks browsers before it answers. Veil cannot do that for you, but you can pass the check yourself."
 )
+EXPIRED = N(
+    "The site asks for the check again. It has expired, or the site does not accept programs such as Veil even after a"
+    " passed check. If it asks again right away, read there in your browser instead."
+)
+BLOCKED = N(
+    "The protection of this site blocks the connection (status {status}). It may refuse your country, your provider or programs like Veil."
+)
+MARKS = 256 * 1024  # How much of a page is searched for the signs of a check.
+CHECKS = re.compile(
+    rb"window\._cf_chl_opt|/\.well-known/ddos-guard/js-challenge/|challenges\.cloudflare\.com/turnstile/"
+)
+BLOCKS = re.compile(rb"cf-error-details|Sorry, you have been blocked")
 
 
 @dataclass(frozen=True)
@@ -36,28 +48,38 @@ class Answer:
     body: bytes
 
 
-def is_browser_check(status: int, headers: Mapping[str, str]) -> bool:
-    """Tell whether a site answered with a test for browsers instead of what was asked for."""
+def is_browser_check(status: int, headers: Mapping[str, str], body: bytes = b"") -> bool:
+    """Tell whether a site answered with a test for browsers. A refusal alone is none, whoever sent it."""
     if headers.get("cf-mitigated", "").lower() == "challenge":
         return True
-    server = headers.get("server", "").lower()
-    return status in {403, 503} and server in {"cloudflare", "ddos-guard"} and "text/html" in (
-        headers.get("content-type", "").lower()
-    )  # fmt: skip
+    page = "text/html" in headers.get("content-type", "").lower()
+    return status in {403, 429, 503} and page and CHECKS.search(body[:MARKS]) is not None
 
 
-def explain_status(status: int, headers: Mapping[str, str]) -> str:
-    if is_browser_check(status, headers):
+def explain_status(status: int, headers: Mapping[str, str], body: bytes = b"") -> str:
+    if is_browser_check(status, headers, body):
         return BROWSER_CHECK
     if status in {401, 407}:
         return t("The site asks for a name and a password, or the ones you gave are wrong.")
+    if status in {403, 503} and BLOCKS.search(body[:MARKS]):
+        return t(BLOCKED, status=status)
     if status == 403:
-        return t("The site refused the request.")
+        return t("The site refused the request (status 403).")
     if status in {404, 410}:
         return t("The site does not have this any more.")
     if status == 429:
         return t("The site asks for a break. Please try again in a few minutes.")
     return t("The site could not answer (status {status}). Please try again later.", status=status)
+
+
+def _beginning(response: OutboundResponse) -> bytes:
+    """The page of an error, if it is a usual one."""
+    if response.media_type != "text/html":
+        return b""
+    try:
+        return response.read_decoded(MARKS)
+    except OutboundError:
+        return b""
 
 
 class Fetcher:
@@ -76,7 +98,9 @@ class Fetcher:
                 try:
                     if not 200 <= response.status < 300:
                         known = {name.lower(): value for name, value in response.headers.items()}
-                        raise Problem(explain_status(response.status, known), status=502)
+                        raise Problem(
+                            explain_status(response.status, known, _beginning(response)), status=502
+                        )
                     yield response
                 finally:
                     withdraw()

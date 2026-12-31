@@ -145,3 +145,16 @@ def test_endless_and_too_many_requests_are_refused(
     monkeypatch.setattr("veil.security.proxy.MAX_REQUESTS", 1)
     answers = [talk(proxy, "GET http://site.example/film HTTP/1.1") for _ in range(2)]
     assert b" 200 " in answers[0][:20] and b"429 Too Many Requests" in answers[1]
+
+
+def test_a_window_needs_no_password_and_still_leads_nowhere_else(web: FakeWeb) -> None:
+    web.pages["site.example/film"] = Answer(200, body=b"film")
+    web.addresses["private.example"] = [["192.168.0.10"]]
+    with PublicProxy(web.client(), max_bytes=100_000, login=False) as proxy:
+        assert talk(proxy, "GET http://site.example/film HTTP/1.1", "User-Agent: Browser/1", login=False).endswith(b"film")  # fmt: skip
+        assert proxy.agent == "Browser/1"
+        for target in ("127.0.0.1:443", "private.example:443"):
+            assert b" 403 " in talk(proxy, f"CONNECT {target} HTTP/1.1", login=False).partition(b"\r\n")[0]
+        assert b" 405 " in talk(proxy, "GET /film HTTP/1.1", login=False), (
+            "a website cannot use it as a server"
+        )

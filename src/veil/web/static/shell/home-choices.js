@@ -12,17 +12,19 @@ import { prefs, setPrefs } from '../kit/prefs.js';
  * @typedef {import('./host.js').AddonInfo} AddonInfo
  * @typedef {'grid' | 'compact' | 'list' | 'minimal'} Layout
  * @typedef {{ layout: Layout, greeting: 'question' | 'name' | 'time' | 'own' | 'none', title: string, subtitle: string, grouped: boolean, order: string[], pinned: string[], start: string, widgets: string[],
- *   density: 'theme' | 'cozy' | 'balanced' | 'compact', corners: 'theme' | 'sharp' | 'rounded' | 'pill', pattern: 'none' | 'tint' | 'dots' | 'lines' | 'squares', sidebar: 'device' | 'names' | 'wide' | 'icons' | 'auto' }} HomeChoices
+ *   density: 'theme' | 'cozy' | 'balanced' | 'compact', corners: 'theme' | 'sharp' | 'rounded' | 'pill', pattern: 'none' | 'tint' | 'dots' | 'lines' | 'squares', sidebar: 'device' | 'names' | 'wide' | 'icons' | 'auto', descriptions: boolean,
+ *   surfaces: 'theme' | 'raised' | 'bordered' | 'flat', motion: 'system' | 'full' | 'subtle' | 'less', clock: 'language' | 'h12' | 'h23', week: 'language' | 'monday' | 'sunday' }} HomeChoices
  * @typedef {{ list: () => AddonList, use: (list: AddonList) => void }} Shell
  */
 
 /** @type {[Layout, string][]} */
-export const LAYOUTS = [['grid', t('Cards')], ['compact', t('Small cards')], ['list', t('List')], ['minimal', t('Only icons')]];
+export const LAYOUTS = [['grid', t('Cards')], ['compact', t('Small cards')], ['list', t('List')], ['minimal', t('Icons only')]];
 
 /** Shape and navigation hold for every page, also before anybody logs in. @param {HomeChoices} home */
-export function useShape({ density, corners, sidebar }) {
-  if (prefs.shape?.density === density && prefs.shape.corners === corners && prefs.sidebar === sidebar) return;
-  setPrefs({ shape: { density, corners }, sidebar });
+export function useShape({ density, corners, surfaces, motion, clock, week, sidebar }) {
+  const shape = { density, corners, surfaces, motion, clock, week };
+  if (JSON.stringify(shape) === JSON.stringify(prefs.shape) && prefs.sidebar === sidebar) return;
+  setPrefs({ shape, sidebar });
 }
 
 /** @param {Shell} shell @param {() => void} drawn called when everything is saved */

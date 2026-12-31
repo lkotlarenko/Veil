@@ -34,7 +34,7 @@ PRIVATE_SECRETS = ("tls/",)  # Private keys never leave the computer, not even e
 
 
 # What addons by other people keep. They are not known when Veil starts, so all of them share these.
-OTHERS, OTHERS_NAME = "community", N("Addons by other people")
+OTHERS, OTHERS_NAME = "community", N("Third-party addons")
 OTHERS_FILES = (
     OwnFiles("databases", N("Their lists"), "databases"),
     OwnFiles("files", N("Their files"), "files", tables=("community_files",)),

@@ -32,7 +32,7 @@ export function createBrowser(host) {
   const chosen = new Set();
   let turn = 0;
 
-  const search = h('input', { class: 'input', type: 'search', placeholder: t('Search in all cards'), 'aria-label': t('Search in all cards'), autocomplete: 'off', maxLength: 300, data: { search: '', first: '' } });
+  const search = h('input', { class: 'input', type: 'search', placeholder: t('Search all cards'), 'aria-label': t('Search all cards'), autocomplete: 'off', maxLength: 300, data: { search: '', first: '' } });
   let timer = 0;
   search.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(() => { query.search = search.value; void find().catch(() => {}); }, PAUSE); });
   /** @param {string} sign @param {() => Promise<void>} run */
@@ -139,7 +139,7 @@ export function createBrowser(host) {
     const what = await choose(host, t('Tags'), [{ value: 'tag', label: t('Add tags'), icon: 'plus' }, { value: 'untag', label: t('Remove tags'), icon: 'x' }]);
     if (!what) return;
     let tags = '';
-    if (await askText(host, what === 'tag' ? t('Add tags') : t('Remove tags'), t('Tags, with spaces between them'), '', what === 'tag' ? t('Add') : t('Remove'), async text => { tags = text; }) && tags.trim()) await run(what, { tags });
+    if (await askText(host, what === 'tag' ? t('Add tags') : t('Remove tags'), t('Tags, separated by spaces'), '', what === 'tag' ? t('Add') : t('Remove'), async text => { tags = text; }) && tags.trim()) await run(what, { tags });
   };
   /** @param {number[]} [ids] */
   const reset = async ids => { if (await host.ask({ title: t('Start over?'), text: t`Veil forgets what you learned about ${ids ? t('this card') : many(size(), '{n} card', '{n} cards')}. Then ${ids || size() === 1 ? t('it is') : t('they are')} new again.`, confirm: t('Start over') })) await run('reset', {}, ids); };
@@ -157,7 +157,7 @@ export function createBrowser(host) {
     const ids = [item.id];
     const paused = item.state === 'suspended' || item.state === 'buried';
     const dialog = host.openDialog({ title: item.title.slice(0, 60) || t('Card'), className: 'large', content: [
-      h('div', { class: 'cd-sides' }, h('section', { class: 'cd-side', 'aria-label': t('Front') }, content.draw(sides.front, h('span', { class: 'soft small' }, t('Here you type the answer.'))).element), h('section', { class: 'cd-side', 'aria-label': t('Back side') }, content.draw(sides.back).element)),
+      h('div', { class: 'cd-sides' }, h('section', { class: 'cd-side', 'aria-label': t('Front') }, content.draw(sides.front, h('span', { class: 'soft small' }, t('Here you type the answer.'))).element), h('section', { class: 'cd-side', 'aria-label': t('Back') }, content.draw(sides.back).element)),
       h('p', { class: 'soft small' }, [item.when, item.deck.replaceAll('::', ' › '), item.lapses > 0 && t`Forgotten ${many(item.lapses, '{n} time', '{n} times')}`, ...item.tags].filter(Boolean).join(' · ')),
       h('div', { class: 'row' }, Object.assign(step(t('Edit'), 'pencil', () => host.go(`edit/${item.note}`), 'primary'), { autofocus: true }), step(t('Move'), 'layers', () => moveThem(ids)), step(t('Flag'), 'flag', () => flagThem(ids, item.flag)),
         paused ? step(t('Resume'), 'play', () => run('resume', {}, ids)) : step(t('Pause'), 'pause', () => run('suspend', {}, ids)), step(t('Start over'), 'rotate-ccw', () => reset(ids)), step(t('Delete'), 'trash', () => remove(ids), 'danger'))] });

@@ -14,7 +14,7 @@ import { manyField } from './many-field.js';
 /**
  * @typedef {{ id: string, name: string, purpose: string, licence: string, homepage: string, state: 'own' | 'system' | 'missing',
  *   version: string, newest: string, size: number, offered: boolean, unavailable: string, from: string[], from_system: boolean, outdated: boolean, can_look: boolean,
- *   previous: string, job: string, needed_by: string[], part_of: string, parts_name: string, one_part: boolean, suits: string[] }} Program
+ *   previous: string, job: string, needed_by: string[], part_of: string, parts_name: string, one_part: boolean, suits: string[], task: string }} Program
  * ``part_of`` is the id of the program that a part belongs to. ``unavailable`` says why Veil cannot fetch something here.
  */
 
@@ -79,19 +79,19 @@ function offer({ missing, whole, parts, go }) {
 
 /**
  * A card that offers to fetch what is missing. Returns null if everything is there. A program with parts, such as
- * languages, needs at least one of them.
- * @param {{ programs: string[], reason: string, ready: () => void }} options ``programs`` are the ids that an addon needs
+ * languages, needs at least one of them. ``task`` names what its parts have to be good for, if it is not the usual one.
+ * @param {{ programs: string[], reason: string, ready: () => void, task?: string }} options ``programs`` are the ids that an addon needs
  */
-export async function setupCard({ programs, reason, ready }) {
+export async function setupCard({ programs, reason, ready, task = '' }) {
   const all = await loadPrograms();
   const missing = all.filter(program => programs.includes(program.id) && program.state === 'missing');
-  const whole = all.find(program => programs.includes(program.id) && program.parts_name && !all.some(part => part.part_of === program.id && part.state !== 'missing'));
-  const parts = all.filter(part => whole && part.part_of === whole.id);
+  const whole = all.find(program => programs.includes(program.id) && program.parts_name && !all.some(part => part.part_of === program.id && part.task === task && part.state !== 'missing'));
+  const parts = all.filter(part => whole && part.part_of === whole.id && part.task === task);
   if (!missing.length && !parts.length) return null;
   const area = h('div', { class: 'stack fill' });
   const unavailable = [...missing, ...parts].filter(program => !program.offered);
   const start = (/** @type {string[]} */ ids) => { void setUp(area, ids, ready); };
-  fill(area, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('wrench'), unavailable.length ? t('Something is missing') : t('One step to set up')), h('p', {}, reason),
+  fill(area, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('wrench'), unavailable.length ? t('Setup needed') : t('One step to set up')), h('p', {}, reason),
     ...(unavailable.length ? [[...new Set(unavailable.map(program => program.unavailable))].map(why => h('p', {}, why)), unavailable.some(program => program.from_system) && h('div', {}, button({ label: t('Look again'), kind: 'primary', onClick: ready }))]
       : offer({ missing, whole, parts, go: start })),
     missing.length > 0 && h('details', {}, h('summary', {}, t('What is this?')), h('ul', { class: 'list' }, missing.map(program => h('li', {}, h('div', { class: 'grow' }, h('p', {}, h('strong', {}, `${program.name} ${program.newest}`)), h('p', {}, program.purpose), h('p', { class: 'soft small' }, facts(program)))))))));
@@ -138,12 +138,12 @@ export function programsSection() {
   /** Something with parts, or a part, is first explained and then fetched. @param {Program} program @param {Program[]} parts */
   const fetchParts = (program, parts) => {
     const none = parts.every(part => part.state === 'missing');
-    const dialog = openDialog({ title: t`Set up ${program.name}`, content: [h('p', {}, program.purpose), ...offer({ missing: [program], whole: program, parts: none ? parts : [], go: ids => { dialog.close(); void setUp(progress, ids, done); } })] });
+    const dialog = openDialog({ title: t`Set up ${program.name}`, content: [h('p', {}, program.purpose), ...offer({ missing: [program], whole: program, parts: none ? parts.filter(part => !part.task) : [], go: ids => { dialog.close(); void setUp(progress, ids, done); } })] });
     dialog.body.classList.add('fill');
   };
   /** Newer versions, for programs that change often. @param {Program} program */
   const versions = program => program.state === 'own' && (program.can_look || program.previous) && h('div', { class: 'row' },
-    program.can_look && !program.outdated && button({ label: t('Look for a newer version'), kind: 'quiet', onClick: () => {
+    program.can_look && !program.outdated && button({ label: t('Check for a newer version'), kind: 'quiet', onClick: () => {
       void change(program, 'look', now => (now.outdated ? t`Version ${now.newest} is ready.` : t`${now.name} is up to date.`));
     } }),
     program.previous && button({ label: t`Go back to ${program.previous}`, kind: 'quiet', onClick: () => { void change(program, 'previous', now => t`${now.name} ${now.version} is in use again.`); } }));

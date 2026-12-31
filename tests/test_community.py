@@ -664,7 +664,7 @@ def send_text(browser: Browser, data: bytes = b"one two three") -> str:
 
 def test_files_must_be_handed_over(able: str, browser: Browser, veil: Application, serve: Any) -> None:
     ref = send_text(browser)
-    assert "Nobody gave" in service(browser, able, "files.read", ref=ref)["error"]
+    assert "No one gave" in service(browser, able, "files.read", ref=ref)["error"]
     (given,) = ask(browser, able, "give", refs=[ref])["files"]
     assert given["name"] == "note.txt" and not Path(str(given)).is_absolute() and "path" not in given
     assert service(browser, able, "files.read", ref=ref, start=4, length=3)["answer"]["body"] == "dHdv"
@@ -761,7 +761,7 @@ def test_an_addon_of_a_repository_is_never_replaced_by_the_list(shop: Repository
     shop.offer(manifest())
     install(veil)
     veil.community.discover(True)
-    list_it(web, entry(manifest(version="9.0.0", author="Somebody else"), b"x", package=f"https://{SITE}/other.veiladdon"))  # fmt: skip
+    list_it(web, entry(manifest(version="9.0.0", author="Someone else"), b"x", package=f"https://{SITE}/other.veiladdon"))  # fmt: skip
     states = {offer["listed"]: offer["state"] for offer in veil.community.offers(fresh=True)["offers"]}
     assert states == {True: "other", False: "installed"}
     with pytest.raises(Problem, match="came from another place"):

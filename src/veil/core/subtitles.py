@@ -12,19 +12,23 @@ import html
 import os
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path, PurePath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.inputs import InputFiles
+from veil.core.inputs import InputFile, InputFiles
 from veil.core.letters import is_dense
 from veil.core.media_types import SUBTITLES
 from veil.security.paths import open_regular, resolve_inside
 
+if TYPE_CHECKING:
+    from veil.core.captions.spoken import Spoken
+
+OWN = "veil"  # The track that Veil wrote itself.
 MAX_SIZE = 8 * 1024 * 1024
 MAX_CUES = 20_000
 MAX_TEXT = 1000
@@ -176,6 +180,21 @@ def split_text(cue: Cue) -> list[Cue]:
     return found
 
 
+def wrap(text: str) -> str:
+    """Return a text in lines that can be read, without touching its times. A translation may need more lines than what was said."""
+    rest = " ".join(text.split())
+    lines: list[str] = []
+    dense = sum(map(is_dense, rest)) * 2 > len(rest)
+    line = LINE // 2 if dense else LINE
+    while len(rest) > line and len(lines) < MAX_LINES - 1:
+        # Two lines of about the same length look better than a long and a tiny one.
+        most = min(line, max(line // 2, len(rest) * 2 // 3)) if len(rest) <= 2 * line else line
+        at = _break(rest, max(1, len(rest) - line) if len(rest) <= 2 * line else line // 2, most, dense)
+        lines.append(rest[:at].strip())
+        rest = rest[at:].strip()
+    return "\n".join([*lines, rest])
+
+
 def _break(text: str, first: int, last: int, dense: bool) -> int:
     """Return where a line can end, between two places: best after a sentence, otherwise between two words."""
     for signs in (".!?。！？", ",;:、，"):
@@ -241,17 +260,42 @@ def neighbours(video: Path, root: Path) -> dict[str, tuple[Path, str]]:
     return found
 
 
+def read_beside(file: InputFile, track: str) -> list[Cue]:
+    """Return the subtitles of a file next to a video. ``track`` is an id from ``neighbours``."""
+    found = neighbours(file.path, file.root).get(track) if file.root is not None else None
+    if found is None:
+        raise Problem("These subtitles are no longer available.", status=404)
+    return _read(found[0], found[0].suffix)
+
+
+def _read(path: Path, ending: str) -> list[Cue]:
+    try:
+        stream, _info = open_regular(path)
+        with stream:
+            data = stream.read(MAX_SIZE + 1)
+    except OSError as exc:
+        raise Problem("These subtitles are no longer available.", status=404) from exc
+    return parse(data, ending)
+
+
 class Subtitles:
     """Finds and reads the subtitles of files that the user can open."""
 
-    def __init__(self, inputs: InputFiles) -> None:
+    def __init__(self, inputs: InputFiles, own: Callable[[str, Path], list[Spoken]]) -> None:
         self._inputs = inputs
+        self._own = own  # Subtitles that Veil wrote itself, in all languages.
 
     def tracks(self, ref: str) -> list[dict[str, str]]:
         file = self._inputs.open(ref)
-        if file.kind != "video" or file.root is None:
+        if file.kind != "video":
             return []
-        return [
+        made = [
+            {"id": f"{OWN}:{one.track}" if one.track else OWN, "label": one.said.language, "type": "Veil"}
+            for one in self._own(ref, file.path) if one.said.segments
+        ]  # fmt: skip
+        if file.root is None:
+            return made
+        return made + [
             {"id": key, "label": label, "type": path.suffix[1:].upper()}
             for key, (path, label) in neighbours(file.path, file.root).items()
         ]
@@ -259,18 +303,17 @@ class Subtitles:
     def cues(self, ref: str, track: str = "") -> list[list[Any]]:
         """Return the content of a subtitle file, or of a track that belongs to a video."""
         file = self._inputs.open(ref)
-        path, ending = file.path, PurePath(file.name).suffix
-        if track:
-            found = neighbours(file.path, file.root).get(track) if file.root is not None else None
-            if found is None:
-                raise Problem("These subtitles are not there any more.", status=404)
-            path, ending = found[0], found[0].suffix
-        elif file.kind != "subtitle":
+        cues: Iterable[Cue]
+        if track == OWN or track.startswith(f"{OWN}:"):
+            wanted = track.partition(":")[2]
+            own = next((one for one in self._own(ref, file.path) if one.track == wanted), None)
+            if own is None:
+                raise Problem("These subtitles are no longer available.", status=404)
+            cues = own.cues
+        elif track:
+            cues = read_beside(file, track)
+        elif file.kind == "subtitle":
+            cues = _read(file.path, PurePath(file.name).suffix)
+        else:
             raise Problem(t("“{name}” is not a subtitle file.", name=file.name))
-        try:
-            stream, _info = open_regular(path)
-            with stream:
-                data = stream.read(MAX_SIZE + 1)
-        except OSError as exc:
-            raise Problem("These subtitles are not there any more.", status=404) from exc
-        return [[cue.start, cue.end, cue.text, int(cue.top)] for cue in parse(data, ending)]
+        return [[cue.start, cue.end, cue.text, int(cue.top)] for cue in cues]

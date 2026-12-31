@@ -6,7 +6,7 @@ import { many, t } from '../../kit/i18n.js';
 
 /** @typedef {import('../../../web/static/shell/host.js').Host} Host */
 /** @typedef {import('../../../web/static/kit/events.js').Job} Job */
-/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, change: boolean, motion: string | null, moving: string, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
+/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, change: boolean, motion: string | null, seconds: number | null, moving: string, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
 /** ``motion`` of a file is its kind if it moves, '' if it does not, and null as long as nobody looked. */
 /** @typedef {{ id: number, name: string, count: number, cover: string }} Album */
 /** @typedef {{ id: number, name: string, inside: boolean, count?: number, covers?: string[] }} Folder ``inside`` tells whether there are folders in it. */
@@ -52,7 +52,7 @@ export async function chooseAlbum(host, library) {
 export async function newAlbum(host) {
   /** @type {{ id: number, name: string } | null} */
   let made = null;
-  await host.askText({ title: t('New album'), label: t('Name'), confirm: t('Make album'), maxLength: 80, help: t('An album collects files from all your folders. The files stay where they are.') }, async name => {
+  await host.askText({ title: t('New album'), label: t('Name'), confirm: t('Create album'), maxLength: 80, help: t('An album collects files from all your folders. The files stay where they are.') }, async name => {
     made = { id: (await host.api('albums/new', { name })).id, name: name.trim() };
   });
   return made;

@@ -118,7 +118,7 @@ function between(state, first, last, medicines) {
   return found.sort((a, b) => (place(a) < place(b) ? -1 : place(a) > place(b) ? 1 : a.medicine.name.toLowerCase() < b.medicine.name.toLowerCase() ? -1 : a.medicine.name.toLowerCase() > b.medicine.name.toLowerCase() ? 1 : a.medicine.id - b.medicine.id || a.id - b.id));
 }
 /** @param {Dose} dose */
-const line = ({ medicine, id, slot, state, amount, at, note }) => ({ id, medicine: medicine.id, name: medicine.name, dose: doseOf(medicine), form: medicine.form, colour: medicine.colour, slot, state, amount, at, note });
+const line = ({ medicine, id, slot, state, amount, at, note }) => ({ id, medicine: medicine.id, name: medicine.name, dose: doseOf(medicine), form: medicine.form, colour: medicine.colour, photo: medicine.photo, slot, state, amount, at, note });
 
 /** @param {string[]} states */
 function counted(states) {
@@ -169,7 +169,7 @@ function insights(state, present, medicines) {
 /** @param {State} state @param {unknown} id */
 function one(state, id) {
   const found = state.medicines.find(medicine => medicine.id === Number(id));
-  if (!found) throw problem(t('This medicine is not there any more.'), 'gone');
+  if (!found) throw problem(t('This medicine is no longer available.'), 'gone');
   return found;
 }
 
@@ -214,7 +214,7 @@ const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typ
 /** @param {State} state @param {number} id */
 function undo(state, id) {
   const entry = state.entries.find(item => item.id === id);
-  if (!entry) throw problem(t('This entry is not there any more.'), 'gone');
+  if (!entry) throw problem(t('This entry is no longer available.'), 'gone');
   state.entries = state.entries.filter(item => item !== entry);
   const medicine = one(state, entry.medicine);
   if (medicine.stock !== null) medicine.stock = cents(medicine.stock + entry.used);
@@ -234,7 +234,7 @@ function record(state, data) {
   if (slot) {
     const old = state.entries.find(entry => entry.medicine === medicine.id && entry.slot === slot);
     const planned = expected(medicine, slot, later(slot, 1))[0] || (old && { at: slot, amount: old.amount });
-    if (!planned) throw problem(t('This dose is not planned any more.'));
+    if (!planned) throw problem(t('This dose is no longer planned.'));
     if (slot.slice(0, 10) > present.slice(0, 10)) throw problem(t('This dose is still to come.'));
     at = moment || (slot < present ? slot : present);
     [amount, day] = [planned.amount, slot.slice(0, 10)];
@@ -263,7 +263,7 @@ const table = doses => {
   /** @param {string | number} text */
   const cell = text => { const safe = /^[=+\-@\t\r]/.test(String(text)) ? `'${text}` : String(text); return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe; };
   /** @type {Record<string, string>} */
-  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Left out'), missed: t('Missed'), due: t('Still open'), open: t('Still open') };
+  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Skipped'), missed: t('Missed'), due: t('Still open'), open: t('Still open') };
   const rows = doses.map(({ medicine, slot, at, amount, state, note }) => [slot.slice(0, 10) || at.slice(0, 10), slot.slice(11), medicine.name, doseOf(medicine), amount, words[state], ['taken', 'late'].includes(state) ? at.replace('T', ' ') : '', note]);
   return `\ufeff${[[t('Day'), t('Planned'), t('Medicine'), t('Dose'), t('Amount'), t('What happened'), t('Taken at'), t('Note')], ...rows].map(row => `${row.map(cell).join(',')}\r\n`).join('')}`;
 };
@@ -340,7 +340,7 @@ const ANSWERS = {
   },
   'refill/undo': (state, _, { id }) => {
     const refill = (state.refills || []).find(one => one.id === id);
-    if (!refill) throw problem(t('This entry is not there any more.'), 'gone');
+    if (!refill) throw problem(t('This entry is no longer available.'), 'gone');
     state.refills = state.refills.filter(one => one !== refill);
     const medicine = one(state, refill.medicine);
     if (medicine.stock !== null) Object.assign(medicine, { stock: cents(Math.max(0, medicine.stock - refill.count)), version: medicine.version + 1 });
@@ -374,9 +374,9 @@ export function medsDates(feed, first, last) {
   const state = kept.read();
   if (feed === 'refills') return state.medicines.flatMap(medicine => { const day = empty(medicine); return day && day >= first && day <= last ? [{ title: t`Refill ${medicine.name} ${doseOf(medicine)}`.trim(), day, time: '', until: '', text: t('The supply will run low.'), path: `medicine/${medicine.id}`, icon: 'package', done: false }] : []; });
   /** @type {Record<string, string>} */
-  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Left out'), missed: t('Missed') };
+  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Skipped'), missed: t('Missed') };
   return between(state, first, last, state.medicines).map(dose => { const at = dose.slot || dose.at; return { title: `${dose.medicine.name} ${doseOf(dose.medicine)}`.trim(), day: at.slice(0, 10), time: at.slice(11), until: '', text: words[dose.state] || '', path: `day/${at.slice(0, 10)}`, icon: 'pill', done: ['taken', 'late'].includes(dose.state) }; });
 }
 
 /** Medicines whose words fit, for the search. @param {(...texts: string[]) => boolean} fits */
-export const findMedicines = fits => inOrder(kept.read()).filter(medicine => fits(medicine.name, medicine.note, doseOf(medicine))).map(medicine => ({ title: `${medicine.name} ${doseOf(medicine)}`.trim(), text: medicine.archived ? 'Not taken any more' : medicine.note, icon: 'pill', path: `medicine/${medicine.id}` }));
+export const findMedicines = fits => inOrder(kept.read()).filter(medicine => fits(medicine.name, medicine.note, doseOf(medicine))).map(medicine => ({ title: `${medicine.name} ${doseOf(medicine)}`.trim(), text: medicine.archived ? 'No longer taken' : medicine.note, icon: 'pill', path: `medicine/${medicine.id}` }));

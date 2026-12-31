@@ -33,7 +33,7 @@ LISTS = {name: [{"id": "one", "label": "One"}] for name in ("notifications", "da
 EVERYTHING = {
     **PLAN, **LISTS, "sdk_version": 2, "entry_backend": "backend.js", "migrations": ["database/1.sql"],
     "permissions": RIGHTS,
-    "accepts": {"action": "Look at it", "kinds": ["text"]}, "widgets": [{"id": "today", "name": "Today"}],
+    "accepts": {"action": "View", "kinds": ["text"]}, "widgets": [{"id": "today", "name": "Today"}],
     "gamepad_actions": [{"name": "hello", "label": "Hello", "button": "west"}],
     "settings_schema": [{"name": "place", "kind": "service", "label": "Place"}],
 }  # fmt: skip

@@ -27,6 +27,7 @@
     box-shadow: 0 0 0 calc(var(--focus-width) + var(--space-1)) var(--focus-gap);
   }
   h1:focus, main:focus, dialog:focus { outline: none; box-shadow: none; }
+  :root:not([data-input="keyboard"], [data-input="gamepad"]) :is(h1, main, dialog):focus-visible { outline: none; box-shadow: none; } /* A new page begins there. Until somebody uses keys, a ring around it would only look odd. */
 }
 
 @layer components {
@@ -43,13 +44,14 @@
     min-height: var(--tap); min-width: var(--tap); padding: var(--space-2) var(--space-inside); /* On a phone with large text, the words need the room. */
     border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1);
     background: var(--surface-raised); color: var(--text); font-weight: var(--weight-medium);
-    text-align: center; text-decoration: none; transition: background var(--quick);
+    text-align: center; text-decoration: none; transition: background var(--quick), border-color var(--quick);
   }
   .button:hover:not(:disabled) { background: var(--surface-hover); }
+  .button:active:not(:disabled) { background: var(--surface-sunken); }
   .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .button.primary:is(:hover, :active):not(:disabled) { background: var(--accent-hover); }
   .button.danger { border-color: var(--danger); color: var(--danger); }
-  .button.danger:hover:not(:disabled) { background: var(--danger-soft); }
+  .button.danger:is(:hover, :active):not(:disabled) { background: var(--danger-soft); }
   .button.quiet { border-color: transparent; background: transparent; }
   .button.quiet:hover:not(:disabled) { background: var(--surface-hover); }
   .button.icon-only { padding: 0; width: var(--tap); }
@@ -58,6 +60,7 @@
   .stack { display: grid; gap: var(--space-4); justify-items: start; align-content: start; }
   .stack > * { max-width: 100%; min-width: 0; }
   .stack-tight { gap: var(--space-2); }
+  .stack > .stack:empty:not([role], [aria-live]) { display: none; } /* Nothing to say leaves no gap. */
   .fill > * { justify-self: stretch; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   :is(.row, .stack) > .button { max-width: 100%; overflow-wrap: anywhere; } /* A name can be one very long word. */
@@ -98,8 +101,10 @@
   .choice { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-1); background: var(--surface-sunken); width: fit-content; max-width: 100%; }
   .choice > button, .choice > a { flex: 1 1 auto; justify-content: center; min-height: var(--tap); min-width: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); text-align: center; }
   .choice > a { display: inline-flex; align-items: center; text-decoration: none; }
+  .choice > :is(button, a) { transition: background var(--quick), color var(--quick); }
   .choice > :is(button, a):hover { color: var(--text); }
-  .choice > [aria-pressed="true"], .choice > [aria-current="page"] { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text); }
+  .choice > :is(button, a):not([aria-pressed="true"], [aria-current="page"]):hover { background: var(--surface-hover); }
+  .choice > [aria-pressed="true"], .choice > [aria-current="page"] { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text); box-shadow: var(--shadow-small); }
 
   .field.wide { max-width: none; }
   .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-2); }
@@ -139,9 +144,21 @@
   .slider-head > output { font-variant-numeric: tabular-nums; color: var(--text-soft); }
   .unseen { visibility: hidden; }
 
-  .card { padding: max(var(--space-1), min(var(--space-5), 5vw, 10vw - 1rem)); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
+/* Before and after, with a line between them that can be moved. */
+  .split-area { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .split-line { position: absolute; inset-block: 0; width: var(--tap); translate: -50% 0; display: grid; place-items: center; cursor: ew-resize; pointer-events: auto; touch-action: none; }
+  .split-line::before { content: ""; position: absolute; inset-block: 0; left: 50%; width: calc(var(--hairline) * 2); translate: -50% 0; background: var(--stage-text); }
+  .split-grip { position: relative; display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--stage-text); color: var(--stage); }
+  .split-grip > .icon { width: var(--space-4); height: var(--space-4); }
+  .split-line:focus, .split-line:focus-visible { outline: 0; box-shadow: none; }
+  .split-line:focus-visible > .split-grip { outline: var(--focus-width) solid var(--focus); outline-offset: var(--space-1); }
+  .split-area > .split-name { position: absolute; inset: auto auto var(--space-3) var(--space-3); padding: var(--space-1) var(--space-3); border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); font-size: var(--text-small); }
+  .split-area > .split-after { inset-inline: auto var(--space-3); }
+
+  .card { padding: max(var(--space-1), min(var(--space-5), 5vw, 10vw - 1rem)); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); box-shadow: var(--shadow-small); }
+  .card .card { box-shadow: none; }
   .list > li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
-  .list > li + li { border-top: var(--hairline) solid var(--line); }
+  .list > li + li { border-top: var(--hairline) solid var(--line-soft); }
   .list { width: 100%; }
   .list > li:has(> .button:not(.icon-only)) { flex-wrap: wrap; } /* The name stays readable beside its buttons. */
   .list > li:has(> .button:not(.icon-only)) > .grow { flex-basis: 8rem; }
@@ -194,8 +211,9 @@
   .chip.avoid { border-color: var(--danger); color: var(--danger); }
 
   .empty { display: grid; justify-items: center; gap: var(--space-3); max-width: var(--reading); margin: var(--space-7) auto; padding: var(--space-4); text-align: center; }
+  .empty > .row { justify-content: center; }
   .empty > h1 { font-size: var(--text-title); }
-  .empty > .icon { width: var(--space-7); height: var(--space-7); color: var(--accent); stroke-width: 1.5; }
+  .empty > .icon { width: calc(var(--space-7) + var(--space-6)); height: calc(var(--space-7) + var(--space-6)); padding: var(--space-5); border-radius: var(--radius-round); background: var(--accent-soft); color: var(--accent); stroke-width: 1.75; }
 
   .dialog {
     width: min(var(--dialog), 100vw - var(--space-5)); max-height: calc(100dvh - var(--space-6)); margin: auto; padding: 0;
@@ -243,6 +261,13 @@
   .tile .badges { position: absolute; inset: var(--space-1) var(--space-1) auto auto; display: flex; gap: var(--space-1); }
   .tile .badge { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }
   .tile .badge.mark { width: auto; padding-inline: var(--space-1); border-radius: var(--radius-1); font-size: var(--text-small); font-weight: var(--weight-strong); }
+  /* A video: the sign to play it in the middle, and how long it lasts in the corner. */
+  .tile .play { position: absolute; inset: 0; display: grid; place-items: center; width: min(var(--tap), 45%); aspect-ratio: 1; height: fit-content; margin: auto; border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }
+  .tile:not(.loaded) .play { display: none; }
+  .tile .play .icon { width: 50%; height: 50%; }
+  .tile .length { position: absolute; inset: auto var(--space-1) var(--space-1) auto; padding: 0 var(--space-2); border-radius: var(--radius-1); background: var(--stage-panel); color: var(--stage-text); font-size: var(--text-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tile.titled .play { inset-block-end: var(--caption); }
+  .tile.titled .length { inset-block-end: calc(var(--caption) + var(--space-1)); }
   .tile .moving { position: absolute; inset: 0; }
   .tile .badge .icon { width: var(--space-3); height: var(--space-3); }
   .tile[aria-pressed="true"] { background: var(--accent-soft); }

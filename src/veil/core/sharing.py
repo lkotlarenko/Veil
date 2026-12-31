@@ -45,10 +45,10 @@ MAX_GIVEN = 500  # By one person.
 MAX_WAITING = 50  # For one person, from one other person.
 MAX_ITEM, MAX_TITLE = 200, 200
 MAX_LISTED = 500  # Files or pairs of one shared thing. The page says that there are more.
-TOPIC = Topic("shares", N("Shared with you"), N("When somebody who uses this Veil wants to show you something."))  # fmt: skip
+TOPIC = Topic("shares", N("Shared with you"), N("When someone who uses this Veil wants to show you something."))  # fmt: skip
 _GONE = N("This is not shared with you any more.")
 _AWAY = N("This cannot be opened at the moment. Ask the person who shared it.")
-_NO_ITEM = N("This is not there any more.")
+_NO_ITEM = N("This is no longer available.")
 
 
 @dataclass(frozen=True)

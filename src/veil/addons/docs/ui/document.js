@@ -165,8 +165,8 @@ export function createDocument(host, text, { leave, folders }) {
     const dialog = host.openDialog({ title: t('Paper and letters'), content: [
       host.choiceField({ label: t('Paper'), value: next.paper, options: [['a4', 'A4'], ['a5', 'A5'], ['letter', t('Letter')]], onChange: value => change({ paper: value }) }),
       host.choiceField({ label: t('Edge'), value: next.margin, options: [['narrow', t('Narrow')], ['normal', t('Normal')], ['wide', t('Wide')]], onChange: value => change({ margin: value }) }),
-      host.choiceField({ label: t('Letters'), value: next.face, options: [['sans', t('Plain')], ['serif', t('With serifs')], ['mono', t('Typewriter')]], onChange: value => change({ face: value }) }),
-      host.choiceField({ label: t('Size of the letters'), value: String(next.size), options: ['9', '10', '11', '12', '14', '16'].map(size => /** @type {[string, string]} */ ([size, size])), onChange: value => change({ size: Number(value) }) }),
+      host.choiceField({ label: t('Letters'), value: next.face, options: [['sans', t('Plain')], ['serif', t('Serif')], ['mono', t('Typewriter')]], onChange: value => change({ face: value }) }),
+      host.choiceField({ label: t('Font size'), value: String(next.size), options: ['9', '10', '11', '12', '14', '16'].map(size => /** @type {[string, string]} */ ([size, size])), onChange: value => change({ size: Number(value) }) }),
       host.switchField({ label: t('Page numbers'), checked: next.numbers, onChange: on => change({ numbers: on }) }).element,
     ] });
     dialog.body.classList.add('fill');
@@ -180,14 +180,14 @@ export function createDocument(host, text, { leave, folders }) {
     const list = h('ul', { class: 'list' });
     const when = (/** @type {number} */ time) => new Date(time * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
     /** @param {{ id: number, name: string, created: number }[]} found */
-    const show = found => fill(list, found.length ? found.map(item => h('li', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, item.name || t('Kept by Veil')), h('p', { class: 'soft small' }, when(item.created))),
-      h('div', { class: 'row' }, button({ label: t('Look at it'), about: item.name || when(item.created), onClick: () => { void open(item); } }), button({ label: t('Delete'), about: item.name || when(item.created), icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => {
+    const show = found => fill(list, found.length ? found.map(item => h('li', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, item.name || t('Version history')), h('p', { class: 'soft small' }, when(item.created))),
+      h('div', { class: 'row' }, button({ label: t('View'), about: item.name || when(item.created), onClick: () => { void open(item); } }), button({ label: t('Delete'), about: item.name || when(item.created), icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => {
         if (await host.ask({ title: t('Delete this version?'), text: t('This cannot be undone. The document itself stays.'), confirm: t('Delete') })) show((await host.api('versions/remove', { id: item.id })).versions);
       }) })))) : h('li', { class: 'soft' }, t('There is no older version yet. Veil keeps one from time to time while you write.')));
     /** @param {{ id: number, name: string, created: number }} item */
     const open = item => host.attempt(async () => {
       const { version } = await host.api(`version?id=${item.id}`);
-      const inner = host.openDialog({ title: item.name || when(item.created), className: 'wide', content: [h('div', { class: 'rt docs-old' }, text.richText(version.blocks, { picture })), h('div', { class: 'dialog-actions' }, button({ label: t('Take this version'), icon: 'rotate-ccw-clock', kind: 'primary', first: true, onClick: () => host.attempt(async () => {
+      const inner = host.openDialog({ title: item.name || when(item.created), className: 'wide', content: [h('div', { class: 'rt docs-old' }, text.richText(version.blocks, { picture })), h('div', { class: 'dialog-actions' }, button({ label: t('Restore this version'), icon: 'rotate-ccw-clock', kind: 'primary', first: true, onClick: () => host.attempt(async () => {
         await saver.flush();
         take((await host.api('versions/take', { id: item.id, version: saved.version })).document);
         inner.close();
@@ -200,7 +200,7 @@ export function createDocument(host, text, { leave, folders }) {
     const keep = button({ label: t('Keep this version'), icon: 'bookmark', kind: 'primary', onClick: async () => {
       await host.askText({ title: t('Keep this version'), label: t('Name'), confirm: t('Keep'), maxLength: 80 }, async words => { show((await host.api('versions/keep', { id: saved.id, name: words })).versions); });
     } });
-    const dialog = host.openDialog({ title: t('Versions'), content: [h('p', { class: 'soft' }, t('Go back to an earlier text at any time. Nothing is lost by that.')), h('div', {}, keep), list] });
+    const dialog = host.openDialog({ title: t('Versions'), content: [h('p', { class: 'soft' }, t('Go back to an earlier text at any time. Nothing is lost.')), h('div', {}, keep), list] });
     dialog.body.classList.add('fill');
     await host.attempt(async () => { show((await host.api(`versions?id=${saved.id}`)).versions); });
     await dialog.closed;
@@ -218,7 +218,7 @@ export function createDocument(host, text, { leave, folders }) {
   const menu = async () => {
     const chosen = await host.choose(name(), [
       { value: 'paper', label: t('Paper and letters'), icon: 'file-text' }, { value: 'versions', label: t('Versions'), icon: 'rotate-ccw-clock' }, { value: 'folder', label: t('Folder'), note: folder || t('No folder'), icon: 'folder' },
-      { value: 'copy', label: t('Make a copy'), icon: 'copy' }, ...(host.canShare ? [{ value: 'share', label: t('Share with somebody'), icon: 'share-2' }] : []), { value: 'remove', label: t('Delete'), icon: 'trash', danger: true }]);
+      { value: 'copy', label: t('Make a copy'), icon: 'copy' }, ...(host.canShare ? [{ value: 'share', label: t('Share with someone'), icon: 'share-2' }] : []), { value: 'remove', label: t('Delete'), icon: 'trash', danger: true }]);
     if (chosen === 'paper') await paperDialog();
     else if (chosen === 'versions') await versions();
     else if (chosen === 'folder') await move();

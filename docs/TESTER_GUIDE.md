@@ -45,7 +45,7 @@ Choose what you would really use. Some ideas:
 - **Notes:** copy an address on one device and use it on the other. Record a voice memo with the phone. Does the browser allow the microphone? Try **Transcribe**.
 - **Editor:** open a GIF and take out some frames, or let Veil make subtitles for a short video.
 - **Statistics**, in the settings: after a few days, do the graphs fit what you did? Can you read every number?
-- **While you play or record:** start a large task in the Compressor. Does the task say that it is slower, and does the game stay smooth? If not, name the program under **Memory and speed**.
+- **While you play or record:** start a large task in the Compressor. Does the task say that it is slower, and does the game stay smooth? If not, name the program under **Performance**.
 - **PDF:** join two files, or look at what a PDF tells about you.
 - **Caption:** describe five of your own pictures. Is it true what the text says? Is it quick enough on your computer? Then search the Gallery for a word of it.
 - **Backup & Restore**, in the settings: make one and look at what it says. If you have a cloud or a network drive, connect it under **Services & Cloud**. Were
@@ -57,7 +57,7 @@ With a gamepad, connect it and press a direction. You should reach everything, a
 ## 5. Start, stop and remove, 3 minutes
 
 1. Restart the computer with **Start automatically at login** on. Does Veil come back?
-2. Look for updates under **Settings**, **General & Appearance**.
+2. Look for updates under **Settings**, **General**.
 3. If you do not want to keep Veil, choose **Uninstall Veil** under **Settings**, **Advanced**. Is anything left that should not be?
 
 ## Tell us
@@ -65,7 +65,7 @@ With a gamepad, connect it and press a direction. You should reach everything, a
 Open a [bug report](https://github.com/lkotlarenko/Veil/issues/new/choose), one for each problem. It helps most if it has:
 
 - what you did, what happened, and what you expected,
-- the version from **Settings**, **General & Appearance**, your system, and your browser or phone,
+- the version from **Settings**, **General**, your system, and your browser or phone,
 - a picture of the screen, if it shows nothing private.
 
 Please leave out passwords, private file names and personal pictures. If you find a way to get into somebody's Veil, do not open an issue but

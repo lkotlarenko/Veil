@@ -134,7 +134,7 @@ def test_the_program_has_the_rights_of_its_addon(addon: str, browser: Browser, w
         "nothing",
     ]
     assert "no permission" in run(browser, addon, "web", {"url": "https://evil.example/"})["error"]
-    assert "Nobody gave" in run(browser, addon, "read", {"ref": send_text(browser)})["error"]
+    assert "No one gave" in run(browser, addon, "read", {"ref": send_text(browser)})["error"]
     ref = send_text(browser)
     ask(browser, addon, "give", refs=[ref])
     assert run(browser, addon, "read", {"ref": ref})["result"] == "one two three"

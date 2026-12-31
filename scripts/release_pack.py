@@ -48,7 +48,7 @@ ALLOWED_TREES = {
     # With the starter addon of the studio.
     "src": {".css", ".html", ".js", ".json", ".png", ".py", ".svg", ".txt", ".webmanifest"},
     # With the example extensions, their source code, and the program that they were made into.
-    "tests": {".c", ".h", ".js", ".json", ".py", ".ts", ".wasm"},
+    "tests": {".c", ".conf", ".h", ".js", ".json", ".py", ".ts", ".wasm"},
 }
 
 sys.path.insert(0, str(ROOT / "src"))

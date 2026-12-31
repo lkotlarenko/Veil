@@ -3,6 +3,7 @@
 // Paste links, see what is behind them, choose, and put them on the list.
 
 import { many, number, t } from '../../kit/i18n.js';
+import { speeds } from './speeds.js';
 
 /**
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
@@ -14,6 +15,7 @@ import { many, number, t } from '../../kit/i18n.js';
 const FILTER_FROM = 6; // A shorter list needs no filter.
 const MAX_TEXT = 2_000_000; // The same as in links.py.
 const LAST = 'veil.fetch-place';
+const SAME = 'veil.fetch-same';
 const ARCHIVE = /\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$/i;
 /** @type {Place} */
 const HERE = { kind: 'here', id: '', name: t('In Fetch') };
@@ -35,6 +37,15 @@ export function createLinks(host, added) {
   let text = '';
   /** @type {Place} */
   let place = HERE;
+  // What was chosen for the last group is suggested for the next one.
+  const usual = { connections: '0', speed: 0, duplicates: 'number' };
+  try {
+    const saved = JSON.parse(host.memory.getItem(SAME) || '{}');
+    if (['0', '1', '2', '4', '8'].includes(saved.connections)) usual.connections = saved.connections;
+    if (saved.speed >= 0 && saved.speed <= 1_000_000) usual.speed = Math.round(saved.speed);
+    if (saved.duplicates === 'skip') usual.duplicates = 'skip';
+  } catch { /* Then everything is as usual. */ }
+  const { speedText, askSpeed } = speeds(host);
 
   // --- Paste ---
 
@@ -94,6 +105,11 @@ export function createLinks(host, added) {
 
     const title = textField({ label: t('Name of this group'), value: '', maxLength: 100, placeholder: t('For example: Holiday pictures'), autocapitalize: 'sentences' });
     const unpack = switchField({ label: t('Unpack archives'), help: t('ZIP and TAR files are also unpacked into a folder next to them.'), checked: false });
+    const connections = host.choiceField({ label: t('Connections per file'), options: [['0', t('As in the settings')], ['1', '1'], ['2', '2'], ['4', '4'], ['8', '8']], value: usual.connections, onChange: next => { usual.connections = next; } });
+    const same = host.choiceField({ label: t('If the file already exists'), options: [['number', t('Keep both')], ['skip', t('Skip it')]], value: usual.duplicates, onChange: next => { usual.duplicates = next; } });
+    const pace = h('strong', {}, speedText(usual.speed));
+    const speed = h('div', { class: 'row' }, h('span', { class: 'grow stack stack-none' }, h('span', { class: 'label' }, t('Speed limit per file')), pace),
+      button({ label: t('Change'), about: t('Speed limit per file'), icon: 'gauge', onClick: async () => { const next = await askSpeed(t('Speed limit per file'), usual.speed); if (next !== undefined) { usual.speed = next; fill(pace, speedText(next)); } } }));
     const where = h('div', { class: 'row fetch-place' });
     const drawPlace = () => {
       fill(where, icon({ folder: 'folder', keeper: 'inbox', here: 'folder-down' }[place.kind]), h('span', { class: 'grow' }, h('strong', { class: 'any-name' }, place.name), h('span', { class: 'soft small block' }, { folder: t('Veil never replaces a file there.'), keeper: t('As soon as a file is complete.'), here: t('You can save it on any device from there.') }[place.kind])),
@@ -119,12 +135,15 @@ export function createLinks(host, added) {
       const chosen = rows.filter(row => row.chosen);
       download.disabled = later.disabled = true;
       try {
-        await host.api('add', {
+        const reply = await host.api('add', {
           links: chosen.map(({ link, name, checksum }) => ({ url: link.url, name, size: link.size, checksum })), name: title.input.value, start,
           folder: place.kind === 'folder' ? place.id : '', keeper: place.kind === 'keeper' ? place.id : '', unpack: !unpack.element.hidden && unpack.input.checked,
+          connections: Number(usual.connections), speed: usual.speed, duplicates: usual.duplicates,
         });
+        host.memory.setItem(SAME, JSON.stringify(usual));
         text = '';
         drawForm(false);
+        if (reply.left_out.length) tellLeftOut(reply.added, reply.left_out);
         added();
       } catch (error) { toast(explain(error), { problem: true }); count(); }
     };
@@ -134,6 +153,7 @@ export function createLinks(host, added) {
       const known = chosen.filter(row => row.link.size >= 0).reduce((sum, row) => sum + row.link.size, 0);
       fill(head, chosen.length ? `${many(rows.length, '{0} of {n} file chosen', '{0} of {n} files chosen', number(chosen.length))}${known ? `, ${chosen.some(row => row.link.size < 0) ? t`at least ${sizeText(known)}` : sizeText(known)}` : ''}` : t('Choose what to download'));
       download.disabled = later.disabled = !chosen.length;
+      download.lastChild?.replaceWith(chosen.length > 1 ? t('Download all with these settings') : t('Download'));
       plain.hidden = !chosen.some(row => row.link.url.toLowerCase().startsWith('http:'));
       unpack.element.hidden = place.kind !== 'folder' || !chosen.some(row => ARCHIVE.test(row.name));
       title.element.hidden = chosen.length < 2;
@@ -149,10 +169,20 @@ export function createLinks(host, added) {
       rows.length >= FILTER_FROM && h('div', { class: 'search fill' }, icon('search'), field),
       rows.length > 1 && h('div', { class: 'row' }, button({ label: t('Choose all'), onClick: () => mark(true) }), button({ label: t('Choose none'), onClick: () => mark(false) })),
       list, none, plain, title.element, h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Where the files go')), where), unpack.element,
+      h('details', { class: 'fetch-more' }, h('summary', {}, t('Speed, connections and files that are there')), h('div', { class: 'stack fill' }, connections, speed, same)),
       h('div', { class: 'row' }, download, later, button({ label: t('Back'), kind: 'quiet', onClick: () => { drawForm(); } }))));
     drawPlace();
     drawList();
     host.focusElement(download.disabled ? head : download);
+  }
+
+  /** The others are on the list. @param {number} there @param {{ name: string, why: string }[]} files */
+  function tellLeftOut(there, files) {
+    const card = h('section', { class: 'card stack fill', role: 'status' }, h('h2', { class: 'row' }, icon('info'), many(files.length, '{n} file was left out', '{n} files were left out')),
+      h('p', { class: 'soft' }, there ? many(there, '{n} file is on the list.', '{n} files are on the list.') : t('Nothing new was added.')),
+      h('ul', { class: 'list fetch-left' }, files.map(({ name, why }) => h('li', {}, h('span', { class: 'grow stack stack-none' }, h('span', { class: 'any-name' }, name), h('span', { class: 'soft small' }, why))))),
+      h('div', {}, button({ label: t('Close'), onClick: () => { card.remove(); host.focusElement(/** @type {HTMLElement} */ (element.querySelector('textarea'))); } })));
+    element.prepend(card);
   }
 
   /** @param {Link} link @param {() => void} changed @returns {Row} */
@@ -171,7 +201,7 @@ export function createLinks(host, added) {
     const tools = link.page ? host.linkTools() : [];
     const more = !link.error && button({ label: t('More'), about: link.name, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: async () => {
       const next = await choose(row.name, [{ value: 'name', label: t('Rename'), icon: 'pencil' }, { value: 'sum', label: row.checksum ? t('Change the checksum') : t('Add a checksum'), icon: 'shield-check', note: t('If the website shows one, Fetch makes sure that the file is right.') }]);
-      if (next === 'name') await askText({ title: t('Rename'), label: t('Name of the file'), value: row.name, confirm: t('Rename'), maxLength: 200 }, async value => { if (!value.trim()) throw new Error(t('Give the file a name.')); row.name = value.trim(); });
+      if (next === 'name') await askText({ title: t('Rename'), label: t('File name'), value: row.name, confirm: t('Rename'), maxLength: 200 }, async value => { if (!value.trim()) throw new Error(t('Give the file a name.')); row.name = value.trim(); });
       if (next === 'sum') await askSum(host, row.checksum, async value => { row.checksum = value; });
       row.draw();
       changed();

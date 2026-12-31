@@ -40,7 +40,7 @@ export function createHistory(host) {
   const numbers = h('div', { class: 'stack fill' });
   const list = h('div', { class: 'stack fill' });
   const more = button({ label: t('Show earlier days'), onClick: async () => { pages += 1; await host.attempt(async () => { list.append(...await part()); }); } });
-  const shown = host.choiceField({ label: t('What to show'), value: '', options: [['', t('All')], ['taken', t('Taken')], ['late', t('Taken late')], ['missed', t('Missed')], ['skipped', t('Left out')]], onChange: next => { state = next; pages = 1; before = ''; void host.attempt(async () => { const mine = run += 1; const found = await part(); if (mine === run) drawDays(found); }); } });
+  const shown = host.choiceField({ label: t('What to show'), value: '', options: [['', t('All')], ['taken', t('Taken')], ['late', t('Taken late')], ['missed', t('Missed')], ['skipped', t('Skipped')]], onChange: next => { state = next; pages = 1; before = ''; void host.attempt(async () => { const mine = run += 1; const found = await part(); if (mine === run) drawDays(found); }); } });
   /** @param {HTMLElement[]} parts */
   const drawDays = parts => fill(list, parts.length ? parts : h('p', { class: 'soft' }, state ? before ? t('Nothing of this in the last year.') : t('Nothing of this so far.') : t('Nothing here yet.')));
   const element = h('div', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, pill, take), numbers, h('h2', {}, t('Every day')), shown, list, h('div', {}, more));
@@ -92,9 +92,9 @@ export function createHistory(host) {
     fill(name, chosen ? `${chosen.name} ${chosen.dose}`.trim() : t('All medicines'));
     const { recent } = found;
     const months = found.months.filter((/** @type {Month} */ month) => month.rate !== null || month.skipped).reverse();
-    fill(numbers, h('div', { class: 'md-tiles' }, tile(t('Days in a row'), number(found.streak), t`without missing one. Longest: ${number(found.longest)}`), tile(t('Last 30 days'), recent.rate === null ? '–' : `${recent.rate} %`, counted(recent)),
+    fill(numbers, h('div', { class: 'md-tiles' }, tile(t('Streak in days'), number(found.streak), t`without missing one. Longest: ${number(found.longest)}`), tile(t('Last 30 days'), recent.rate === null ? '–' : `${recent.rate} %`, counted(recent)),
       found.needed > 0 && tile(t('When needed'), number(found.needed), many(found.needed, 'time in the last year', 'times in the last year'))),
-    months.length > 0 && h('section', { class: 'card stack fill' }, h('h2', {}, t('Month by month')), h('ul', { class: 'stack stack-tight fill' }, months.map(bar)), h('p', { class: 'small soft' }, t('What you left out on purpose counts neither as taken nor as missed.'))),
+    months.length > 0 && h('section', { class: 'card stack fill' }, h('h2', {}, t('Month by month')), h('ul', { class: 'stack stack-tight fill' }, months.map(bar)), h('p', { class: 'small soft' }, t('What you skipped on purpose counts neither as taken nor as missed.'))),
     insights(found, medicines, charts));
     const parts = [];
     for (let count = 0; count < pages && (count === 0 || before); count += 1) parts.push(...await part());
@@ -117,7 +117,7 @@ export function createSummary(host) {
     fill(sheet, h('h2', {}, t('My medicines')), h('p', { class: 'soft' }, range), found.medicines.map(medicine => h('section', { class: 'md-entry' }, h('h3', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()), h('p', {}, describe(host, medicine.plan, medicine.form)),
       medicine.note && h('p', { class: 'any-name md-lines' }, medicine.note),
       h('p', { class: 'soft' }, medicine.plan.kind === 'needed' ? t`Taken ${many(medicine.counts.needed, '{n} time', '{n} times')}` : `${counted(medicine.counts)}${medicine.counts.rate === null ? '' : ` (${medicine.counts.rate} %)`}`))),
-    !found.medicines.length && h('p', {}, t('Nothing is planned at the moment.')), h('p', { class: 'small soft' }, t('Written down by the person who takes them.')));
+    !found.medicines.length && h('p', {}, t('Nothing is planned right now.')), h('p', { class: 'small soft' }, t('Written down by the person who takes them.')));
   };
   return { element, show: () => host.attempt(load) };
 }

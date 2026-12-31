@@ -23,7 +23,7 @@ TAKEN, LATE, SKIPPED = "taken", "late", "skipped"
 DUE, OPEN, MISSED = "due", "open", "missed"
 STATES = (TAKEN, LATE, SKIPPED)
 DAY = timedelta(days=1)
-_GONE = N("This dose is not planned any more.")
+_GONE = N("This dose is no longer planned.")
 
 
 @dataclass(frozen=True)
@@ -46,7 +46,7 @@ class Dose:
         moment = wall(datetime.fromtimestamp(self.at)) if self.id else ""
         return {
             "id": self.id, "medicine": self.medicine.id, "name": self.medicine.name, "dose": self.medicine.dose, "form": self.medicine.form,
-            "colour": self.medicine.colour, "slot": self.slot, "state": self.state, "amount": self.amount, "at": moment, "note": self.note,
+            "colour": self.medicine.colour, "photo": self.medicine.photo, "slot": self.slot, "state": self.state, "amount": self.amount, "at": moment, "note": self.note,
         }  # fmt: skip
 
 
@@ -156,7 +156,7 @@ class Log:
                 if rows[0]["n"] >= MAX_NEEDED:
                     raise Problem("There are too many entries on this day.")
             if self._database.read("SELECT COUNT(*) AS n FROM meds_doses")[0]["n"] >= MAX_DOSES:
-                raise Problem("There is no more room for entries. Delete medicines that you do not need any more.", status=507)  # fmt: skip
+                raise Problem("There is no more room for entries. Delete medicines that you no longer need.", status=507)  # fmt: skip
             used = self._cabinet.use(medicine, amount) if state != SKIPPED else 0.0
             row = self._database.read(
                 "INSERT INTO meds_doses (medicine, day, slot, state, at, amount, used, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
@@ -191,7 +191,7 @@ class Log:
                 "DELETE FROM meds_doses WHERE id = ? RETURNING medicine, used", dose_id
             )
             if not rows:
-                raise Problem("This entry is not there any more.", status=404, code="gone")
+                raise Problem("This entry is no longer available.", status=404, code="gone")
             medicine = self._cabinet.get(rows[0]["medicine"])
             self._cabinet.use(medicine, -rows[0]["used"])
         return medicine.id

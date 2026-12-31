@@ -10,7 +10,7 @@ import { api, onLoginNeeded } from '../kit/api.js';
 import { attempt } from '../kit/attempt.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
-import { learn, t } from '../kit/i18n.js';
+import { learn, newHabits, t } from '../kit/i18n.js';
 import { watchOffer } from '../kit/install.js';
 import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
@@ -30,7 +30,7 @@ import { refreshTheme } from './theme-now.js';
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonList} */
 let list = { version: '', language: 'auto', languages: {}, categories: {}, addons: [], all: [], person: { id: '', name: '', colour: 'teal', owner: true }, household: false, bar: { mode: 'fixed', order: [], hidden: [], pinned: [] },
-  home: { layout: 'grid', greeting: 'question', title: '', subtitle: '', grouped: true, order: [], pinned: [], start: '', widgets: [], density: 'theme', corners: 'theme', pattern: 'none', sidebar: 'device' } };
+  home: { layout: 'grid', greeting: 'question', title: '', subtitle: '', grouped: true, order: [], pinned: [], start: '', widgets: [], density: 'theme', corners: 'theme', pattern: 'none', sidebar: 'device', descriptions: true, surfaces: 'theme', motion: 'system', clock: 'language', week: 'language' } };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
 /** Addresses for addons. @type {Map<string, string>} */
@@ -153,7 +153,7 @@ async function show() {
         fill(main, page.element);
       }
     } else if (id) {
-      fill(main, emptyState({ page: true, icon: 'compass', title: t('There is nothing at this address'), text: t('Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.'), action: { label: t('Go to the homepage'), run: () => { location.hash = '#/'; } } }));
+      fill(main, emptyState({ page: true, icon: 'compass', title: t('Page not found'), text: t('Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.'), action: { label: t('Go to the homepage'), run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
   } catch (error) {
     if (mine === turn) fill(main, emptyState({ page: true, icon: 'triangle-exclamation-point', title: t('This page could not be opened'), text: explain(error), action: { label: t('Try again'), run: () => { pages.delete(id); fill(main); void show(); } } }));
@@ -364,6 +364,7 @@ async function start() {
   }
   const ready = list.ready || []; // Later answers do not say it again.
   dress();
+  if (newHabits()) { location.reload(); return; } // Chosen on another device.
   // Only somebody who opens Veil without an address begins with a favourite. "Home" always leads to the homepage.
   if (list.home.start && !location.hash) history.replaceState(null, '', `#/${list.home.start}`);
   drawShell();

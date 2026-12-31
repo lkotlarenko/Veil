@@ -153,7 +153,7 @@ def test_missing_programs_are_explained_where_they_are_needed(
 
 def test_files_are_picked_with_the_keyboard(open_page: OpenPage, media: Path, filled: Application) -> None:
     page = open_page("#/converter", **PHONE)
-    page.get_by_role("button", name="From the Gallery").focus()
+    page.get_by_role("button", name="From Gallery").focus()
     page.keyboard.press("Enter")
     dialog = page.get_by_role("dialog")
     expect(dialog.locator(".pick").first).to_be_focused()
@@ -271,7 +271,7 @@ def test_a_press_without_a_focus_does_not_close_a_dialog(open_page: OpenPage, me
     page = open_page("#/converter")
     page.context.add_init_script(FAKE_PAD)
     page.reload()
-    page.get_by_role("button", name="From the Gallery").click()
+    page.get_by_role("button", name="From Gallery").click()
     dialog = page.get_by_role("dialog")
     expect(dialog.get_by_role("button", name="holiday photo.jpg")).to_be_visible()
     pad = Pad(page)
@@ -286,7 +286,7 @@ def test_a_new_search_keeps_the_focus_on_the_same_file(open_page: OpenPage, medi
     for name in ("harbour a.jpg", "harbour b.jpg", "harbour c.jpg"):
         photo(media / name)
     page = open_page("#/converter")
-    page.get_by_role("button", name="From the Gallery").click()
+    page.get_by_role("button", name="From Gallery").click()
     file = page.get_by_role("button", name="harbour b.jpg")
     page.get_by_role("searchbox").fill("harbour")
     expect(page.get_by_text("3 files", exact=True)).to_be_visible()

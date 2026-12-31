@@ -48,8 +48,10 @@ export function jobsButton() {
   draw();
   onNews('jobs', draw);
   onNews('finished', (/** @type {Job} */ job) => {
+    // ``seen`` says that only the page that asked shows the result.
+    if (job.state === 'succeeded' && job.result.seen) return;
     if (job.state === 'succeeded' && job.file) toast(t`${job.file} is ready.`, { action: { label: t('Download'), run: () => downloadJob(job) } });
-    else if (job.state === 'failed') toast(job.error || t`${job.title} did not work.`, { problem: true });
+    else if (job.state === 'failed') toast(job.error || t`${job.title} failed.`, { problem: true });
   });
   return element;
 }

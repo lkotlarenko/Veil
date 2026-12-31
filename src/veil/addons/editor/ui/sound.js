@@ -137,7 +137,7 @@ export function createSound(host, { started, add, lost, named }) {
     const file = source(ref);
     if (!file || waves.has(ref) || reading.has(ref)) return;
     reading.set(ref, () => {});
-    const failed = (/** @type {string} */ text) => { reading.delete(ref); if (part()?.ref === ref) host.fill(wave.status, h('p', { class: 'small' }, text)); };
+    const failed = (/** @type {string} */ text) => { reading.delete(ref); if (part()?.ref !== ref) return; wave.element.setAttribute('aria-busy', 'false'); host.fill(wave.status, h('p', { class: 'small' }, text)); };
     const take = async () => {
       const points = new Uint8Array(await host.bytes('sounds/wave', { file: ref }));
       waves.set(ref, { points, step: file.step });
@@ -246,6 +246,7 @@ export function createSound(host, { started, add, lost, named }) {
     speech.update();
     trying.update(look());
     if (waves.has(ref)) host.fill(wave.status); else void read(ref);
+    wave.element.setAttribute('aria-busy', String(reading.has(ref)));
     wave.update({ wave: waves.get(ref), seconds: seconds(), parts: list.filter(item => item.ref === ref), part: part(), position: spot.at });
     player.show(list, spot, before() ? PLAIN : look());
     drawRow();

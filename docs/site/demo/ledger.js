@@ -44,7 +44,7 @@ const searchable = (...texts) => plain(texts.join(' ')).split(/\s+/).filter(Bool
 // --- Accounts ---
 
 /** @param {State} state @param {unknown} id */
-export const accountOf = (state, id) => one(state.accounts, id, missing(t('This account is not there any more.')));
+export const accountOf = (state, id) => one(state.accounts, id, missing(t('This account is no longer available.')));
 
 /** What is on every account at the end of a day. @param {State} state @param {string} until */
 export function balances(state, until) {
@@ -104,7 +104,7 @@ export function removeEntries(state, which) {
 
 /** @param {State} state */
 export const categories = state => [...state.categories].sort((a, b) => byText(b.kind, a.kind) || a.id - b.id);
-const lost = missing(t('This category is not there any more.'));
+const lost = missing(t('This category is no longer available.'));
 
 /** @param {State} state @param {any} id @param {string} kind */
 export function knownCategory(state, id, kind) {
@@ -137,7 +137,7 @@ export function removeCategory(state, id) {
 /** @param {State} state @param {Entry} entry */
 export const shown = (state, entry) => ({ ...entry, currency: accountOf(state, entry.account).currency });
 /** @param {State} state @param {unknown} id */
-export const entryOf = (state, id) => one(state.entries, id, missing(t('This entry is not there any more.')));
+export const entryOf = (state, id) => one(state.entries, id, missing(t('This entry is no longer available.')));
 
 /** @param {State} state @param {any} given @param {string} kind @param {number} money @returns {Part[]} */
 function partsOf(state, given, kind, money) {

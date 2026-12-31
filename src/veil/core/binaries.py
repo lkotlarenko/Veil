@@ -127,11 +127,16 @@ class Binaries:
                 )
         return paths
 
-    def parts(self, package_id: str) -> list[Package]:
-        """Return the optional parts of a package that are set up now, such as its languages."""
+    def parts(self, package_id: str, task: str | None = "") -> list[Package]:
+        """Return the optional parts of a package that are set up now, such as its languages. ``None`` means for every task."""
         return [
-            item for item in self._packages.values() if item.part_of == package_id and self._own_version(item)
-        ]
+            item for item in self._packages.values()
+            if item.part_of == package_id and task in {None, item.task} and self._own_version(item)
+        ]  # fmt: skip
+
+    def _is_whole(self, package: Package) -> bool:
+        """An older Veil may have unpacked fewer programs of the same version."""
+        return all(self._own(package, program) for program in package.programs)
 
     def _present(self, package_id: str) -> Package:
         """Describe the version that is set up, which can be newer than the one in the catalogue."""
@@ -165,7 +170,7 @@ class Binaries:
             return t(
                 "{name} needs macOS {join} or newer.", name=package.name, join=".".join(map(str, oldest))
             )
-        return t("{name} does not work with the version of Linux on this computer.", name=package.name)
+        return t("{name} is not compatible with the version of Linux on this computer.", name=package.name)
 
     def _own_version(self, package: Package) -> str:
         """Return the version of Veil's own copy, or an empty text."""
@@ -254,7 +259,8 @@ class Binaries:
                 "newest": newest.version, "size": size, "offered": not unavailable,
                 "unavailable": unavailable, "from": self._places(newest), "from_system": package.from_system, "part_of": package.part_of,
                 "parts_name": package.parts_name, "one_part": package.one_part, "suits": list(package.suits),
-                "outdated": bool(own) and numbers_in(own) < numbers_in(newest.version), "job": busy.get(package.id, ""),
+                "outdated": bool(own) and (numbers_in(own) < numbers_in(newest.version) or not self._is_whole(package)),
+                "task": package.task, "job": busy.get(package.id, ""),
                 "can_look": package.id in self._signed, "previous": self._previous(package.id),
                 "needed_by": sorted({name for program in whole.programs for name in needed_by.get(program, ())}),
             })  # fmt: skip
@@ -284,7 +290,7 @@ class Binaries:
         if len(wanted) != len(package_ids) or not all(item in self._packages for item in wanted):
             raise Problem("Unknown program.")
         for whole in {self._packages[item].part_of: None for item in wanted}:
-            if whole and whole not in wanted and not self._own_version(self._packages[whole]):
+            if whole and whole not in wanted and not self._is_whole(self._packages[whole]):
                 wanted.insert(0, whole)
         for item in wanted:
             if reason := self._unavailable(self._newest(item)):
@@ -313,7 +319,7 @@ class Binaries:
             raise Problem("Unknown program.")
         self._take_away(package)
         shutil.rmtree(self._before(package_id), ignore_errors=True)
-        for part in self.parts(package_id):
+        for part in self.parts(package_id, None):
             self._take_away(part)
 
     # --- Newer versions of yt-dlp, and the way back ---

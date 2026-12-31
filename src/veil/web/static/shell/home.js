@@ -59,7 +59,7 @@ function drawGroups(groups, draw) {
 /** @param {AddonList} list */
 function groupsOf(list) {
   const { home, categories, demo } = list;
-  const brief = home.layout === 'compact' || home.layout === 'minimal';
+  const brief = home.layout === 'compact' || home.layout === 'minimal' || !home.descriptions;
   const tools = inOrder(list);
   const pinned = tools.filter(addon => home.pinned.includes(addon.id));
   const rest = tools.filter(addon => !pinned.includes(addon));

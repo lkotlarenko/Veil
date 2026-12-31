@@ -20,6 +20,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         "CREATE TABLE caption_pictures (id INTEGER PRIMARY KEY AUTOINCREMENT, print TEXT NOT NULL UNIQUE, name TEXT NOT NULL,"
         " size INTEGER NOT NULL, added REAL NOT NULL)",
     ),
+    ("ALTER TABLE caption_pictures ADD COLUMN film TEXT NOT NULL DEFAULT ''",),
 )
 MAX_PICTURES = 2000
 
@@ -39,7 +40,7 @@ class CaptionPictures:
     def get(self, number: int) -> Any:
         rows = self._database.read("SELECT * FROM caption_pictures WHERE id = ?", number)
         if not rows or not self.file(number).is_file():
-            raise Problem("This picture is not here any more.", status=404)
+            raise Problem("This picture is no longer here.", status=404)
         return rows[0]
 
     def known(self, print_: str) -> int:
@@ -47,13 +48,13 @@ class CaptionPictures:
         rows = self._database.read("SELECT id FROM caption_pictures WHERE print = ?", print_)
         return int(rows[0]["id"]) if rows and self.file(rows[0]["id"]).is_file() else 0
 
-    def again(self, number: int, name: str) -> None:
+    def again(self, number: int, name: str, film: str) -> None:
         """Somebody brought the same picture once more, so it is the newest."""
-        self._database.write("UPDATE caption_pictures SET added = ?, name = ? WHERE id = ?", self._clock(), name, number)  # fmt: skip
+        self._database.write("UPDATE caption_pictures SET added = ?, name = ?, film = ? WHERE id = ?", self._clock(), name, film, number)  # fmt: skip
         self._changed()
 
-    def add(self, print_: str, name: str, small: bytes) -> int:
-        """Keep a small copy of a new picture."""
+    def add(self, print_: str, name: str, small: bytes, film: str) -> int:
+        """Keep a small copy of a new picture. ``film`` is where a video is, because only one picture of it is kept."""
         folder = private_folder(self._folder / "pictures")
         with self._database.transaction():
             self._database.write(
@@ -62,8 +63,8 @@ class CaptionPictures:
             if self._database.read("SELECT COUNT(*) AS n FROM caption_pictures")[0]["n"] >= MAX_PICTURES:
                 raise Problem(t("Caption keeps up to {most} pictures. Remove some first.", most=MAX_PICTURES), status=507)  # fmt: skip
             self._database.write(
-                "INSERT INTO caption_pictures (print, name, size, added) VALUES (?, ?, ?, ?)",
-                print_, name[:255], len(small), self._clock(),
+                "INSERT INTO caption_pictures (print, name, size, added, film) VALUES (?, ?, ?, ?, ?)",
+                print_, name[:255], len(small), self._clock(), film,
             )  # fmt: skip
             number = int(
                 self._database.read("SELECT id FROM caption_pictures WHERE print = ?", print_)[0]["id"]

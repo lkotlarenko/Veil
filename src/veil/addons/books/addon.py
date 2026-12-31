@@ -253,7 +253,7 @@ class BooksAddon(SharedBooks):
         inside = call.text("inside", 2000)
         found = self.library.places(inside)
         if found is None:
-            raise Problem("This folder is not there any more.", status=404)
+            raise Problem("This folder is no longer available.", status=404)
         own = str(self.library.own_folder())
         items = [{"id": place, "name": t("Added to Veil") if place == own else name, "books": books} for place, name, books in found if books or place != own]  # fmt: skip
         return {"items": items, "name": self.library.place_name(inside) if inside else ""}
@@ -456,8 +456,8 @@ class BooksAddon(SharedBooks):
     def insight(self, first: date, last: date) -> Details:
         reading, goal = self.reading, self.reading.goal()
         books, authors = (shares([(row["name"], row["seconds"], length_text(row["seconds"])) for row in rows]) for rows in reading.most_read(first.isoformat(), last.isoformat()))  # fmt: skip
-        numbers = [Number(t("Days in a row"), number_text(reading.streak()))]
-        rankings = [Ranking(t("Books read most"), books), Ranking(t("Authors read most"), authors)]
+        numbers = [Number(t("Streak in days"), number_text(reading.streak()))]
+        rankings = [Ranking(t("Most read books"), books), Ranking(t("Most read authors"), authors)]
         if goal["goal"]:
             done = Part(
                 t("Books finished"),
@@ -474,7 +474,7 @@ class BooksAddon(SharedBooks):
             return None
         numbers = [
             Number(t("Read in 30 days"), length_text(found["seconds"])), Number(t("Finished in {year}", year=goal["year"]), number_text(goal["done"])),
-            Number(t("Days in a row"), number_text(found["streak"])),
+            Number(t("Streak in days"), number_text(found["streak"])),
         ]  # fmt: skip
         points = [Point(one["name"], round(one["seconds"] / 60)) for one in found["columns"]]
         return Figures(

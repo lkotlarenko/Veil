@@ -243,7 +243,7 @@ export function createPaper(host, { leave, folders }) {
   const number = h('span', { class: 'docs-where', role: 'status' });
   const bar = h('div', { class: 'docs-bar' }, h('div', { class: 'docs-tools', role: 'group', 'aria-label': t('What to add') }, undo, redo, add, ink, mark, button({ label: t('Shape'), icon: 'shapes', kind: 'quiet', onClick: () => { void addShape(); } })));
   const foot = h('div', { class: 'row docs-steps' }, h('div', { class: 'docs-pair' }, before, number, after), h('div', { class: 'docs-pair' }, button({ label: t('Smaller'), icon: 'zoom-out', iconOnly: true, kind: 'quiet', onClick: () => stage.closer(-1) }), button({ label: t('Larger'), icon: 'zoom-in', iconOnly: true, kind: 'quiet', onClick: () => stage.closer(1) })));
-  const beside = h('aside', { class: 'card stack fill docs-side', 'aria-label': t('What is chosen') });
+  const beside = h('aside', { class: 'card stack fill docs-side', 'aria-label': t('Selection') });
   const single = h('div', { class: 'stack fill' }, bar, h('div', { class: 'docs-work' }, h('div', { class: 'stack fill docs-view' }, foot, stage.element), beside));
   const element = h('div', { class: 'docs-document stack fill' }, h('h1', { class: 'hidden-label' }, t('PDF')), h('div', { class: 'docs-head' }, button({ label: t('All documents'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave }), heading, h('div', { class: 'row docs-actions' }, file, menu)), tabs, single, leaves.element, h('div', { class: 'docs-foot' }, saver.status));
   element.addEventListener('keydown', event => {
@@ -286,7 +286,7 @@ export function createPaper(host, { leave, folders }) {
     form.show(leaf, !!sources().get(leaf.s)?.form, state.values[leaf.s] || {}, stage.fields).then(has => {
       if (now !== visit || place !== at || chosen >= 0 || mode) return;
       if (has) { if (beside.firstChild !== form.element) fill(beside, form.element); }
-      else fill(beside, h('h2', {}, t('This page')), h('p', { class: 'soft' }, t('Put texts, pictures, signatures and marks onto the page with the buttons above. Press something on the page to change it.')), h('p', { class: 'soft small' }, t('A filled box covers what is below, but does not remove it from the file. To remove secret things for good, save pictures of the pages in the tool for PDFs.')));
+      else fill(beside, h('h2', {}, t('This page')), h('p', { class: 'soft' }, t('Put texts, pictures, signatures and marks onto the page with the buttons above. Press something on the page to change it.')), h('p', { class: 'soft small' }, t('A filled box covers what is below, but does not remove it from the file. To remove confidential content permanently, save pictures of the pages in the tool for PDFs.')));
     }).catch(error => { host.toast(host.explain(error), { problem: true }); });
   };
   /** @param {boolean} [again] whether the fields of a form have to be made again */

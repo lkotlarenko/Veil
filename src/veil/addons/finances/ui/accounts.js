@@ -14,10 +14,10 @@ export function accountDialog(host, basics, account) {
   let kind = account?.kind || 'checking';
   const name = host.textField({ label: t('Name'), value: account?.name || '', maxLength: 100, first: true, autocapitalize: 'words' });
   const kinds = host.choiceField({ label: t('What it is'), value: kind, options: Object.entries(ACCOUNTS).map(([key, [label]]) => /** @type {[string, string]} */ ([key, label])), onChange: next => { kind = next; } });
-  const start = moneyField(host, { label: t('What was on it at the beginning'), currency: account?.currency || usualCurrency(basics), value: account?.start ?? null, help: t('Before the first entry in Veil. With a minus if you owed something, as on a credit card.') });
+  const start = moneyField(host, { label: t('Opening balance'), currency: account?.currency || usualCurrency(basics), value: account?.start ?? null, help: t('Before the first entry in Veil. With a minus if you owed something, as on a credit card.') });
   const currency = currencyField(host, basics, { value: account?.currency || usualCurrency(basics), onChange: next => start.use(next) });
   const colour = host.colourField({ label: t('Colour'), value: account?.colour || 'blue' });
-  const away = host.switchField({ label: t('Put away'), help: t('For an account that you do not use any more. Its entries stay.'), checked: account?.archived || false });
+  const away = host.switchField({ label: t('Archive'), help: t('For an account that you no longer use. Its entries stay.'), checked: account?.archived || false });
   return formDialog(host, {
     title: account ? t('Change the account') : t('New account'), fields: [name.element, kinds, currency.element, start.element, colour.element, account ? away.element : null], path: 'account/save',
     read: () => {

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -19,13 +20,15 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.comics import API, folio_of
-from tests.extensions import ComicSite, package, source
-from tests.helpers import Answer, Browser, FakeWeb
+from tests.extensions import HOST, ComicSite, package, source
+from tests.helpers import Answer, Browser, FakeWeb, wait_for
 from tests.test_folio_extensions import added, opened
 from tests.test_ui_folio import DARK, PHONE
 from tests.tools import needs_tools, use_tools
+from veil.addons.folio import checks
 from veil.addons.folio.addon import FolioAddon
 from veil.app import Application
+from veil.security import window
 
 expect = playwright.expect
 pytestmark = needs_tools
@@ -85,7 +88,7 @@ def test_from_nothing_to_reading(open_page: OpenPage, folio: FolioAddon, site: C
     page.get_by_role("searchbox", name="Find an extension").fill("test")
     expect(page.locator(".fo-offer")).to_have_count(1)
     page.get_by_role("button", name="Install Test Shelf").click()
-    expect(page.get_by_text("Test Shelf can be used now.")).to_be_visible()
+    expect(page.get_by_text("Test Shelf is ready to use.")).to_be_visible()
     expect(page.get_by_role("button", name="Remove Test Shelf")).to_be_visible()
     page.get_by_role("button", name="Discover").click()
     page.get_by_role("button", name="Test Shelf").first.click()
@@ -198,7 +201,7 @@ def test_the_program_is_set_up_with_one_click(
 def test_a_site_that_checks_browsers(open_page: OpenPage, here: str, site: ComicSite) -> None:
     site.guarded = True
     page = open_page(f"#/folio/site/{here}/list/popular", expect="502")
-    expect(page.get_by_text("does not get around such checks")).to_be_visible()
+    expect(page.get_by_text("you can pass the check yourself")).to_be_visible()
     site.guarded = False
     page.get_by_role("button", name="Try again").click()
     expect(page.get_by_role("group", name="Works").get_by_role("button")).to_have_count(4)
@@ -291,6 +294,68 @@ def test_everything_with_a_gamepad(open_page: OpenPage, folio: FolioAddon, site:
     expect(page.locator(".fo-position")).to_have_text("1 / 4")
     pad.press("B", "B")
     expect(page.locator(".tile")).to_have_count(1)
+
+
+def test_a_check_of_the_browser_leads_to_the_session(open_page: OpenPage, here: str, site: ComicSite) -> None:
+    site.guarded = True
+    page = open_page("#/folio/site/en.shelf", expect="502 (Bad Gateway)")
+    expect(page.get_by_text("This site checks browsers before it answers.")).to_be_visible()
+    look(page, "browser-check")
+    page.get_by_role("button", name="Enter cookies by hand").click()
+    dialog = page.get_by_role("dialog", name="Browser check of")
+    verify = dialog.get_by_role("link", name="Open site to verify")
+    assert verify.get_attribute("href") == f"https://{HOST}" and "noopener" in verify.get_attribute("rel")
+    look(page, "browser-session")
+    dialog.get_by_role("textbox", name="Cookies").fill("passed=yes")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("heading", name="Fresh today")).to_be_visible()
+    assert site.asked[-1].headers["User-Agent"] == page.evaluate("navigator.userAgent")
+    page.get_by_role("button", name="Settings of this site").click()
+    page.get_by_role("button", name="Browser check and cookies").click()
+    dialog.get_by_role("button", name="In another browser").click()
+    dialog.get_by_role("textbox", name="User agent of that browser").fill("Mine/2")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("heading", name="Fresh today")).to_be_visible()
+    wait_for(lambda: site.asked[-1].headers["User-Agent"] == "Mine/2")
+
+
+def test_a_check_is_passed_in_a_window_and_the_page_goes_on(
+    open_page: OpenPage, here: str, site: ComicSite, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    answers: list[window.Passed | None] = [None, window.Passed("Window/1", "good")]
+    found = window.InstalledBrowser("Firefox", "firefox", Path("/usr/bin/firefox"))
+    go = threading.Event()
+
+    def pass_check(*_given: Any, **_more: Any) -> window.Passed | None:
+        assert go.wait(20)
+        go.clear()
+        return answers.pop(0)
+
+    monkeypatch.setattr(window, "installed_browser", lambda: found)
+    monkeypatch.setattr(window, "pass_check", pass_check)
+    monkeypatch.setattr(checks, "has_screen", lambda: True)
+    site.guarded, site.token = True, "cf_clearance=good"
+    page = open_page("#/folio/site/en.shelf", expect="502 (Bad Gateway)")
+    page.get_by_role("button", name="Pass the check").click()
+    dialog = page.get_by_role("dialog", name="Browser check of")
+    expect(dialog).to_contain_text("A window of Firefox opens on this computer.")
+    look(page, "browser-window")
+    go.set()
+    expect(dialog).to_contain_text("The window was closed before the check was passed.")
+    dialog.get_by_role("button", name="Close").last.click()
+    page.get_by_role("button", name="Pass the check").click()
+    go.set()
+    expect(page.get_by_role("heading", name="Fresh today")).to_be_visible()
+    page.get_by_role("button", name="Settings of this site").click()
+    page.get_by_role("button", name="Browser check and cookies").click()
+    expect(dialog.get_by_role("button", name="Open in verification window")).to_be_focused()
+    look(page, "browser-choices")
+    dialog.get_by_role("button", name="Clear source cookies").click()
+    expect(dialog).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(page.get_by_text("This site checks browsers before it answers.")).to_be_visible()
 
 
 @pytest.mark.parametrize("letters", [100, 150])

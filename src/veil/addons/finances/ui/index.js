@@ -14,7 +14,7 @@ import { createPlans } from './plans.js';
 /** @type {[string, string][]} */
 const TABS = [['overview', t('Overview')], ['entries', t('Entries')], ['plans', t('Plans')], ['insights', t('Insights')]];
 /** The pages behind a tab, with their title and the tab to go back to. @type {Record<string, [string, string]>} */
-const INNER = { new: [t('New entry'), 'entries'], entry: [t('Entry'), 'entries'], account: [t('Account'), 'overview'], categories: [t('Categories'), 'entries'], import: [t('Bring entries'), 'entries'] };
+const INNER = { new: [t('New entry'), 'entries'], entry: [t('Entry'), 'entries'], account: [t('Account'), 'overview'], categories: [t('Categories'), 'entries'], import: [t('Import entries'), 'entries'] };
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {

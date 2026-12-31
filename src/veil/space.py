@@ -66,7 +66,7 @@ log = logging.getLogger("veil")
 # What Veil knows about a person. ``heard`` is the language in which their page was open the last time.
 PERSON = (
     Setting("language", "choice", N("Language"), default=AUTOMATIC, choices=(AUTOMATIC, *languages())),
-    Setting("preload", "switch", N("Get my favourite tools ready"), default=False),
+    Setting("preload", "switch", N("Preload my most used tools"), default=False),
     Setting("heard", "choice", "", default=ENGLISH, choices=tuple(languages())),
 )
 
@@ -239,7 +239,7 @@ class Space:
     def subtitles(self) -> Subtitles:
         from veil.core.subtitles import Subtitles
 
-        return Subtitles(self.addons.inputs)
+        return Subtitles(self.addons.inputs, self.addons.captions.subtitles_of)
 
     @cached_property
     def playback(self) -> Playback:
@@ -253,7 +253,7 @@ class Space:
             return stand.name, stand.id
         if worker == sharing.OWNER:
             return t("Shared with you"), "shared"
-        return (t("Backups"), "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
+        return (t("Backups"), "settings/backup") if worker == backup.OWNER else ("Veil", "settings/general")
 
     def get_ready(self) -> list[str]:
         """Wake the tools that this person opens most, if they want that, while the page still loads. Return which ones they are."""

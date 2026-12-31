@@ -25,9 +25,9 @@ const KEPT = 20;
 /**
  * ``first`` is the file whose details are shown, ``files`` are all of them. ``fits`` tells what the result can hold. ``note`` is said first.
  * @param {Host} host
- * @param {{ first: () => string, files: () => string[], fits: (field: Field) => boolean, remove: boolean, folder: () => string, started: (job: Job) => void, changed: () => void, note?: string }} options
+ * @param {{ first: () => string, files: () => string[], fits: (field: Field) => boolean, remove: boolean, where: () => { folder: string, download: string }, started: (job: Job) => void, changed: () => void, note?: string }} options
  */
-export function createDetails(host, { first, files, fits, remove, folder, started, changed, note }) {
+export function createDetails(host, { first, files, fits, remove, where, started, changed, note }) {
   const { h, button } = host;
   /** What the user wrote. Everything else stays as it is in each file. @type {Tags} */
   let written = {};
@@ -70,7 +70,7 @@ export function createDetails(host, { first, files, fits, remove, folder, starte
   const save = async () => {
     copy.disabled = true;
     try {
-      const { job } = await host.api('details/start', { files: files(), folder: folder(), ...question(true) });
+      const { job } = await host.api('details/start', { files: files(), ...where(), ...question(true) });
       started(job);
     } catch (error) { host.fill(problem, host.explain(error)); } finally { copy.disabled = false; }
   };

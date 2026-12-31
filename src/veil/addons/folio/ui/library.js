@@ -8,7 +8,7 @@ import { STATUSES, chapterName, chooseShelves, chooseStatus, coverPicture, manag
 
 const KEY = 'veil.folio.library';
 /** @type {[string, string][]} */
-const SORTS = [['title', t('Title')], ['read', t('Last read')], ['updated', t('New chapters first')], ['added', t('Added last')]];
+const SORTS = [['title', t('Title')], ['read', t('Last read')], ['updated', t('New chapters first')], ['added', t('Recently added')]];
 const COVER = 1.5;
 
 /** @typedef {import('./parts.js').Work} Work @typedef {import('./parts.js').Shelf} Shelf @typedef {import('./parts.js').Chapter} Chapter */
@@ -185,12 +185,12 @@ export function createLibrary(host) {
     else if (scanning) host.showLoading(message);
     else if (!host.isOwner) {
       const nothing = host.emptyState({ icon: 'book-open', title: t('Read your comics and books'), text: t('Add CBZ and PDF files from this device. Veil keeps a copy that only you see.'), action: { label: t('Add files'), icon: 'plus', run: () => { void addFiles(); } } });
-      nothing.append(h('div', { class: 'row' }, button({ label: t('Look on the internet'), icon: 'compass', onClick: () => host.go('discover') }), button({ label: t('Restore a backup'), icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
+      nothing.append(h('div', { class: 'row' }, button({ label: t('Browse online'), icon: 'compass', onClick: () => host.go('discover') }), button({ label: t('Restore a backup'), icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
       fill(message, nothing);
     } else if (state.chosen) fill(message, host.emptyState({ icon: 'book-open', title: t('No comics or books yet'), text: state.available ? t('There are no CBZ or PDF files and no folders with pictures in the folders you chose.') : t('The folders you chose cannot be opened now. Maybe a drive is not connected.'), action: { label: t('Choose another folder'), icon: 'folder-open', run: () => { void chooseFolders(); } } }));
     else {
       const nothing = host.emptyState({ icon: 'book-open', title: t('Read your comics and books'), text: t('Choose the folder in which they are. Veil only reads it and never changes anything. CBZ and PDF files and folders with pictures work.'), action: { label: t('Choose a folder'), icon: 'folder-open', run: () => { void chooseFolders(); } } });
-      nothing.append(h('div', { class: 'row' }, button({ label: t('Add single files'), icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: t('Look on the internet'), icon: 'compass', onClick: () => host.go('discover') }), button({ label: t('Restore a backup'), icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
+      nothing.append(h('div', { class: 'row' }, button({ label: t('Add single files'), icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: t('Browse online'), icon: 'compass', onClick: () => host.go('discover') }), button({ label: t('Restore a backup'), icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
       fill(message, nothing);
     }
     if (had) /** @type {HTMLElement | null} */ (message.querySelector('button'))?.focus();

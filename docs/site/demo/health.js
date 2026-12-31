@@ -233,11 +233,11 @@ const DONE = {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw problem(t('Choose a time such as 8:00.'));
     const value = { what, day: data.day ? dayOf(data.day) : today(), time, value: measured(data.value, METRICS[what]), second: /** @type {number | null} */ (null), note: words(data.note, 1000) };
     if (what === 'pressure') {
-      value.second = measured(data.second, [t('The lower number'), 'mmHg', 20, 250, 0]);
+      value.second = measured(data.second, [t('The diastolic value'), 'mmHg', 20, 250, 0]);
       if (value.second >= value.value) throw problem(t('The first number of a blood pressure is the larger one.'));
     }
     if (data.id) { const old = one(state.values.filter(item => item.what === what), data.id); Object.assign(old, value); return { id: old.id }; }
-    if (state.values.length >= MAX_VALUES) throw problem(t('There is no more room for entries. Delete some that you do not need any more.'));
+    if (state.values.length >= MAX_VALUES) throw problem(t('There is no more room for entries. Delete some that you no longer need.'));
     const id = next(state, 'values');
     state.values.push({ id, ...value });
     return { id };
@@ -309,7 +309,7 @@ const DONE = {
     if (!Number.isInteger(data.strength) || data.strength < 1 || data.strength > 5) throw problem(t('Choose how strong it is.'));
     const at = data.at ? momentOf(data.at) : now();
     const habit = one(state.habits, data.id);
-    if (state.urges.length >= MAX_LISTED) throw problem(t('There is no more room for entries. Delete some that you do not need any more.'));
+    if (state.urges.length >= MAX_LISTED) throw problem(t('There is no more room for entries. Delete some that you no longer need.'));
     state.urges.push({ id: next(state, 'urges'), habit: habit.id, at, strength: data.strength, trigger: line(data.trigger, 60), note: words(data.note, 1000) });
     return {};
   },
@@ -358,6 +358,6 @@ export function healthDates(feed, first, last) {
 export function findHealth(fits) {
   const state = kept.read();
   return [...state.habits.filter(habit => fits(habit.name)).map(habit => ({ title: habit.name, text: t('Habit'), icon: 'flame', path: `habit/${habit.id}` })),
-    ...state.trackers.filter(tracker => fits(tracker.name)).map(tracker => ({ title: tracker.name, text: t('Own tracker'), icon: 'chart-line', path: `trends/t${tracker.id}` })),
+    ...state.trackers.filter(tracker => fits(tracker.name)).map(tracker => ({ title: tracker.name, text: t('Custom tracker'), icon: 'chart-line', path: `trends/t${tracker.id}` })),
     ...Object.entries(state.notes).filter(([, text]) => fits(text)).map(([day, text]) => ({ title: text.slice(0, 80), text: day, icon: 'smile', path: `day/${day}` }))];
 }

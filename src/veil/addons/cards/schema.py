@@ -34,7 +34,7 @@ OWN_MODELS = len(BUILT_IN)
 _SAID: dict[str, str] = {text: text for text in (N("Basic"), N("Basic and reversed"), N("Fill in the gaps"), N("Type the answer"),
                                  N("Front"), N("Text"), N("More"))}  # fmt: skip
 _SAID["Back"] = N(
-    "Back side"
+    "Back"
 )  # "Back" alone is also the button that leaves a page, which other languages say in another way.
 
 
@@ -88,6 +88,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         "CREATE TABLE cards_received (note INTEGER PRIMARY KEY REFERENCES cards_notes (id) ON DELETE CASCADE,"
         " text TEXT NOT NULL, home INTEGER NOT NULL)",
     ),
+    ("ALTER TABLE cards_decks ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",),
 )
 
 

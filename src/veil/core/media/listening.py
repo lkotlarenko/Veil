@@ -21,6 +21,7 @@ from veil.core.transcription import LONGEST, RATE, SAMPLE, Transcript, check_len
 _LOUDNESS = re.compile(rb"\{[^{}]*\"input_i\"[^{}]*\}")
 MEASURED = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
 _LEVEL = "lavfi.astats.Overall.RMS_level"
+NO_SPEECH = "no_speech"
 NOTHING = -90.0  # Decibels. Quieter than any recording, so it was put there by a computer.
 MOST_LEVELS = 1_000_000  # More than a day.
 
@@ -73,7 +74,9 @@ class Listening(FFmpeg):
         check_length(info.duration)
         return info.duration
 
-    def write_down(self, job: Job, path: Path, model: str, language: str) -> Transcript:
+    def write_down(
+        self, job: Job, path: Path, model: str, language: str, *, english: bool = False
+    ) -> Transcript:
         """Return what is said in a sound or a video. ``job.progress`` tells which part of it is done.
 
         The plain samples are in the folder of the job and never stay there.
@@ -94,13 +97,13 @@ class Listening(FFmpeg):
                 except TooLarge:
                     check_length(LONGEST + 1)
                 job.progress(current="Writing down what is said", part=0.05)
-                found = transcriber.write_down(job, sound, model, language, lambda part: job.progress(part=0.05 + part * 0.95))  # fmt: skip
+                found = transcriber.write_down(job, sound, model, language, lambda part: job.progress(part=0.05 + part * 0.95), english=english)  # fmt: skip
             finally:
                 if sound.exists():
                     job.forget_bytes(sound.stat().st_size)
                     sound.unlink()
         if not found.segments:
-            raise Problem("Veil heard no speech in this sound.")
+            raise Problem("Veil heard no speech in this sound.", code=NO_SPEECH)
         return found
 
     def quiet_level(self, job: Job, path: Path, filters: Sequence[str]) -> float | None:

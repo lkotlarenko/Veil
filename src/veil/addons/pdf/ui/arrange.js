@@ -72,19 +72,19 @@ export function createArrange(host, { start }) {
       model.moveTo(number - 1);
     });
   } });
-  const large = button({ label: t('Look closer'), icon: 'zoom-in', iconOnly: true, onClick: () => { void look(model.pages().findIndex(page => model.chosen().has(page))); } });
+  const large = button({ label: t('Details'), icon: 'zoom-in', iconOnly: true, onClick: () => { void look(model.pages().findIndex(page => model.chosen().has(page))); } });
   const remove = button({ label: t('Leave these out'), icon: 'trash', onClick: () => { model.remove(); host.focusElement(all); } });
   const undo = button({ label: t('Undo'), icon: 'undo-2', iconOnly: true, onClick: () => { model.undo(); if (undo.disabled) host.focusElement(all); } });
   const status = h('p', { class: 'soft small', role: 'status' });
   const bar = h('div', { class: 'pdf-bar', role: 'group', 'aria-label': t('Pages') }, all, left, right, earlier, later, place, large, remove, undo);
-  host.showPrompts(grid.element, [[['south'], t('Select')], [['west'], t('Look closer')], [['east'], t('Back')]]);
+  host.showPrompts(grid.element, [[['south'], t('Select')], [['west'], t('Details')], [['east'], t('Back')]]);
 
   // --- Saving ---
 
   const name = textField({ label: t('Name of the new file'), maxLength: 120, autocomplete: 'off', on: { input: () => update() } });
-  const parts = textField({ label: t('Which pages belong together'), help: t('Such as 1-3, 4-6, 7. Every part becomes a PDF of its own.'), placeholder: '1-3, 4-6', maxLength: 2000, autocomplete: 'off', inputMode: 'text', on: { input: () => update() } });
+  const parts = textField({ label: t('How to split the pages'), help: t('Such as 1-3, 4-6, 7. Every part becomes a PDF of its own.'), placeholder: '1-3, 4-6', maxLength: 2000, autocomplete: 'off', inputMode: 'text', on: { input: () => update() } });
   const layout = h('div', { class: 'stack fill' },
-    choiceField({ label: t('Size of pages made from pictures'), value: paper, options: [['a4', 'A4'], ['letter', t('Letter')], ['picture', t('Like the picture')]], onChange: value => { paper = value; } }),
+    choiceField({ label: t('Size of pages made from pictures'), value: paper, options: [['a4', 'A4'], ['letter', t('Letter')], ['picture', t('Same as picture')]], onChange: value => { paper = value; } }),
     choiceField({ label: t('Margin around pictures'), value: margin, options: [['none', t('None')], ['small', t('Small')], ['large', t('Large')]], onChange: value => { margin = value; } }));
   const ways = choiceField({ label: t('What to make'), value: way, options: WAYS, onChange: value => { way = value; update(); } });
   const problem = h('p', { class: 'soft', role: 'status' });

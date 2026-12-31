@@ -19,15 +19,15 @@ export const PAGES = [
 
 /** Things to do, which people tick off. @type {Record<string, { intro: string, steps: Step[] }>} */
 export const WALKS = {
-  start: { intro: t('You do not need all of this. Choose what sounds useful, and tick it off when it is done.'), steps: [
-    { id: 'look', icon: 'palette', title: t('Make it look right'), text: t('Light or dark, larger text, more contrast, less motion: each device has its own choice.'), href: 'settings/general', go: t('Choose a look') },
+  start: { intro: t('You do not need all of this. Choose what sounds useful, and check it off when it is done.'), steps: [
+    { id: 'look', icon: 'palette', title: t('Make it look right'), text: t('Light or dark, larger text, more contrast, less motion: each device has its own choice.'), href: 'settings/appearance', go: t('Choose a look') },
     { id: 'home', icon: 'house', title: t('Arrange the homepage'), text: t('Put the tools that you use at the front, and choose small summaries for the top.'), href: 'settings/navigation/homepage', go: t('Arrange the homepage') },
     { id: 'tools', icon: 'blocks', title: t('Leave out what you do not need'), text: t('A tool that is switched off needs nothing and appears nowhere. What it has stored stays.'), href: 'settings/addons', go: t('Choose the tools') },
     { id: 'phone', icon: 'smartphone', title: t('Connect a phone'), text: t('With a code to scan. This takes about a minute.'), href: 'guide/phone', go: t('Show me how') },
-    { id: 'people', icon: 'users', title: t('Share Veil at home'), text: t('Everybody gets their own password and their own things. You choose which folders the others may see.'), href: 'settings/users', go: t('Add a person'), owner: true },
+    { id: 'people', icon: 'users', title: t('Share Veil at home'), text: t('Everyone gets their own password and their own things. You choose which folders the others may see.'), href: 'settings/users', go: t('Add a person'), owner: true },
     { id: 'programs', icon: 'package', title: t('Set up the helpers'), text: t('Some tools need free programs, such as FFmpeg for videos. Veil loads and checks them for you.'), href: 'settings/advanced/helper-programs', go: t('See the helpers'), owner: true },
     { id: 'notes', icon: 'bell', title: t('Let Veil tell you'), text: t('Reminders and finished tasks. Everything is off until you choose it.'), href: 'settings/notifications', go: t('Choose notifications') },
-    { id: 'room', icon: 'gauge', title: t('Keep room for games'), text: t('Veil uses less of this computer while other programs need it. You choose how early.'), href: 'settings/advanced/memory-and-speed', go: t('See the choices'), owner: true },
+    { id: 'room', icon: 'gauge', title: t('Keep room for games'), text: t('Veil uses less of this computer while other programs need it. You choose how early.'), href: 'settings/advanced/performance', go: t('See the choices'), owner: true },
     { id: 'backup', icon: 'archive', title: t('Make a first backup'), text: t('One file with your settings and everything that you wrote. Keep it on another device.'), href: 'settings/backup', go: t('Make a backup') },
   ] },
   phone: { intro: t('Do this on the computer that runs Veil. The phone, tablet or TV has to be in the same Wi-Fi.'), steps: [
@@ -53,21 +53,21 @@ export const FLOWS = [
     { tool: 'editor', text: t('Open the video. Under “Clean up”, take away noise and make the voice evenly loud.') },
     { tool: 'editor', text: t('Under “Speech”, Veil writes the subtitles. Correct what was misheard.') },
     { tool: 'gallery', text: t('Choose “Save next to the video”, and watch it on the TV with the subtitles.') }] },
-  { id: 'health', icon: 'pill', title: t('Never forget a dose'), text: t('For medicines, vitamins, or those of somebody you care for.'), parts: [
+  { id: 'health', icon: 'pill', title: t('Never forget a dose'), text: t('For medicines, vitamins, or those of someone you care for.'), parts: [
     { tool: 'meds', text: t('Write down what to take and when, and how much is left.') },
     { tool: 'calendar', text: t('Under “Calendars”, switch on the doses and refills. They stand next to your appointments.') },
     { tool: 'meds', text: t('In the settings, under “Notifications”, let Meds remind you.') }] },
   { id: 'wellness', icon: 'heart-pulse', title: t('Look after yourself'), text: t('Water, sleep and mood in ten seconds a day.'), parts: [
     { tool: 'health', text: t('Tap a cup when you drink something, and tell once a day how you slept and how you feel.') },
     { tool: 'meds', text: t('Under “Trends” in Health, choose “Compare with another tool” to see the doses you took below your sleep or mood.') },
-    { tool: 'drop', text: t('Send the health export of your phone to this computer, and choose it in Health under “Bring or save data”.') }] },
+    { tool: 'drop', text: t('Send the health export of your phone to this computer, and choose it in Health under “Import or export data”.') }] },
   { id: 'money', icon: 'wallet', title: t('Never miss a bill'), text: t('For rent, subscriptions and everything that comes back.'), parts: [
     { tool: 'finances', text: t('Under “Plans”, write down what comes back, and how many days before you want to know.') },
     { tool: 'calendar', text: t('Under “Calendars”, switch on the bills. They stand next to your appointments, without amounts.') },
     { tool: 'scan', text: t('Photograph a receipt, and choose “Use as a receipt” to keep it with what you spent.') }] },
   { id: 'due', icon: 'list-checks', title: t('A list with days'), text: t('For bills, a trip or the household.'), parts: [
-    { tool: 'notes', text: t('Make a list to tick off, and put a day into a line with the button “Day”.') },
-    { tool: 'calendar', text: t('Under “Calendars”, switch on “Things to tick off”. Each line stands on its day.') }] },
+    { tool: 'notes', text: t('Make a checklist, and put a day into a line with the button “Day”.') },
+    { tool: 'calendar', text: t('Under “Calendars”, switch on “Checklist items”. Each line stands on its day.') }] },
   { id: 'share', icon: 'eye-off', title: t('Share a picture without its secrets'), text: t('For a sale, a forum or a chat.'), parts: [
     { tool: 'gallery', text: t('Open the picture and hand it to the Editor.') },
     { tool: 'editor', text: t('Hide names and numbers. Under “Export”, all details such as the place are removed.') },
@@ -95,13 +95,13 @@ export const FLOWS = [
 
 /** What people want to know before they trust a program. @type {Step[]} */
 export const PRIVACY = [
-  { id: 'place', icon: 'hard-drive', title: t('Everything stays on your computer'), text: t('There is no account and no company behind it. Veil only counts which tools you open, for your own statistics. Nobody else sees them, and you can switch that off.'), href: 'settings/statistics', go: t('See your statistics') },
+  { id: 'place', icon: 'hard-drive', title: t('Everything stays on your computer'), text: t('There is no account and no company behind it. Veil only counts which tools you open, for your own statistics. No one else sees them, and you can switch that off.'), href: 'settings/statistics', go: t('See your statistics') },
   { id: 'closed', icon: 'lock', title: t('Closed until you open it'), text: t('At first, no other device can reach Veil. If you allow it, each one needs your password or a code that works once.'), href: 'settings/security/devices', go: t('See your devices') },
-  { id: 'people', icon: 'users', title: t('Everybody has a place of their own'), text: t('If several people use this Veil, nobody finds the things of somebody else in it. Only the person who looks after the computer can reach all files on it.') },
-  { id: 'line', icon: 'shield-check', title: t('Encrypted in your home'), text: t('What goes to your phone or tablet is encrypted, so that nobody in the same Wi-Fi can read it.') },
+  { id: 'people', icon: 'users', title: t('Everyone has a place of their own'), text: t('If several people use this Veil, no one finds the things of someone else in it. Only the person who looks after the computer can reach all files on it.') },
+  { id: 'line', icon: 'shield-check', title: t('Encrypted in your home'), text: t('What goes to your phone or tablet is encrypted, so that no one in the same Wi-Fi can read it.') },
   { id: 'keys', icon: 'key-round', title: t('Passwords are kept like passwords'), text: t('Keys of services are stored encrypted. No page ever shows them again.'), href: 'settings/services', go: t('See your services'), owner: true },
   { id: 'files', icon: 'images', title: t('Your files stay as they are'), text: t('Tools make new files. Your own pictures and videos are never encrypted, and never replaced.') },
   { id: 'internet', icon: 'globe', title: t('The internet only when you ask'), text: t('For example, when you download something or use a calendar of a service. Looking for updates every day is off until you switch it on.'), href: 'settings/general/updates', go: t('See the updates'), owner: true },
   { id: 'others', icon: 'puzzle', title: t('Tools by other people are locked in'), text: t('They cannot see your files, your passwords or other tools. You see what they may do before you install one.'), href: 'settings/addons', go: t('See your tools') },
-  { id: 'copy', icon: 'archive', title: t('A copy for bad days'), text: t('An encrypted backup is safe at any place. Nobody can open it without your passphrase, so keep that well.'), href: 'settings/backup', go: t('Make a backup') },
+  { id: 'copy', icon: 'archive', title: t('A copy for bad days'), text: t('An encrypted backup is safe at any place. No one can open it without your passphrase, so keep that well.'), href: 'settings/backup', go: t('Make a backup') },
 ];

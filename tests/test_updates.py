@@ -151,7 +151,7 @@ def test_an_update_from_the_first_look_to_the_restart(
     app: Application, page: Browser, github: GitHub, web: FakeWeb, versions: Versions
 ) -> None:
     assert page.get("/api/update").json["state"] == "unknown"
-    assert web.requests == [], "Veil asks nobody by itself"
+    assert web.requests == [], "Veil asks no one by itself"
     github.release()
     found = page.post("/api/update/look").json
     assert (found["state"], found["newest"], found["size"] > 0) == ("available", NEW, True)
@@ -453,7 +453,7 @@ def test_a_ytdlp_manifest_must_be_genuine_and_not_older(page: Browser, github: G
     github.ytdlp("2099.03.03", 7)
     assert ask() == 200
     github.ytdlp("2099.09.09", 6)
-    assert ask() == 502, "somebody hides the newest one"
+    assert ask() == 502, "someone hides the newest one"
     github.ytdlp("2099.03.03", 9)
     github.release()
     github.show_instead(f"{RELEASE}ytdlp-9/veil-ytdlp.json", ADDRESS)

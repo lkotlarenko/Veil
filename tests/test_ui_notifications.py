@@ -78,7 +78,7 @@ def test_there_is_no_bell_until_somebody_wants_it(open_page: OpenPage, filled: A
     switch.click()
     expect(bell(page)).to_be_visible()
     expect(switch).to_be_focused()
-    for title in ("Where", "What", "Quiet times"):
+    for title in ("Delivery", "Notification types", "Quiet times"):
         expect(card(page, title)).to_be_visible()
     assert filled.notifications.on
     switch.click()
@@ -213,7 +213,7 @@ def test_the_bar_still_fits(open_page: OpenPage, on: Application, width: int, si
 @pytest.mark.parametrize("device", ["desktop", "phone"])
 def test_the_settings(open_page: OpenPage, on: Application, screen: Screen, device: str) -> None:
     page = open_page("#/settings/notifications", expect=FAULTS, **(PHONE if device == "phone" else DESKTOP))
-    what = card(page, "What")
+    what = card(page, "Notification types")
     expect(what.get_by_role("switch", name="Cards")).not_to_be_checked()
     what.get_by_role("switch", name="Cards").click()
     field = what.get_by_label("Time of the daily reminder")
@@ -251,7 +251,7 @@ def test_the_settings(open_page: OpenPage, on: Application, screen: Screen, devi
     quiet.get_by_role("button", name="Off", exact=True).click()
     wait_for(lambda: on.notifications.options()["disturb"] == 0)
 
-    where = card(page, "Where")
+    where = card(page, "Delivery")
     send = where.get_by_role("button", name="Send a test notification")
     send.click()
     expect(where.get_by_role("status")).to_contain_text("Messages on the computer are off.")
@@ -260,9 +260,9 @@ def test_the_settings(open_page: OpenPage, on: Application, screen: Screen, devi
     send.click()
     expect(where.get_by_role("status")).to_contain_text("accepted the message")
     assert len(screen.shown) == 1
-    screen.problem = "This computer did not show the message. Nobody is logged in."
+    screen.problem = "This computer did not show the message. No one is logged in."
     send.click()
-    expect(where.get_by_role("status")).to_contain_text("Nobody is logged in.")
+    expect(where.get_by_role("status")).to_contain_text("No one is logged in.")
     look(page, f"settings-{device}")
     edges = page.evaluate("() => [...document.querySelectorAll('section.card [role=switch]')].map(item => Math.round(item.getBoundingClientRect().right))")  # fmt: skip
     assert len(set(edges)) == 1, "All switches are in one column."
@@ -391,13 +391,13 @@ def test_many_tabs_show_a_message_once_and_only_one_stays_connected(
     for page in tabs[:3]:
         page.evaluate(AWAY, True)
     first.wait_for_timeout(300)
-    say(on, "Somebody looks at the last tab", key="a")
+    say(on, "Someone looks at the last tab", key="a")
     expect(tabs[3].locator(".toast").filter(has_text="last tab")).to_be_visible()
     first.wait_for_timeout(200)
     assert outside(first) == []
     tabs[3].evaluate(AWAY, True)
     wait_for(lambda: len(on.events._subscriptions) == 1)
-    say(on, "Nobody looks", key="b")
+    say(on, "No one looks", key="b")
     wait_for(lambda: len(outside(first)) == 1)
     first.wait_for_timeout(200)
     assert sum(page.evaluate("window.shown") for page in tabs) == 1
@@ -407,7 +407,7 @@ def test_many_tabs_show_a_message_once_and_only_one_stays_connected(
     connected.close()
     left = [page for page in tabs if page is not connected]
     wait_for(lambda: len(on.events._subscriptions) == 1 and set(on.events._subscriptions) != before)
-    say(on, "Still nobody", key="c")
+    say(on, "Still no one", key="c")
     wait_for(lambda: len(outside(left[0])) == 2)
 
 

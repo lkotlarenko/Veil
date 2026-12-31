@@ -83,7 +83,7 @@ class KanaAddon(AboutKana, Addon):
         return self.progress.daily(measure, first, last)
 
     def insight(self, first: date, last: date) -> Details:
-        numbers = [Number(t("Days in a row"), number_text(self.progress.streak()[0]))]
+        numbers = [Number(t("Streak in days"), number_text(self.progress.streak()[0]))]
         if best := self.progress.speed()["best"]:
             numbers.append(Number(t("Fastest typing, characters in a minute"), number_text(round(best))))
         return Details(
@@ -112,7 +112,7 @@ class KanaAddon(AboutKana, Addon):
             return None
         seen, right = (sum(entry[name] for entry in known.values()) for name in ("seen", "correct"))
         return Figures(
-            (Number(t("Answers in all"), f"{seen:,}"), Number(t("Right answers"), f"{100 * right // max(1, seen)} %")), parts=self._mastered()
+            (Number(t("Total answers"), f"{seen:,}"), Number(t("Right answers"), f"{100 * right // max(1, seen)} %")), parts=self._mastered()
         )  # fmt: skip
 
     @property

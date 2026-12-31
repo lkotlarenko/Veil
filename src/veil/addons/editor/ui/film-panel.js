@@ -30,7 +30,7 @@ const RATIOS = [['free', t('Free'), null], ['16:9', '16:9', [16, 9]], ['9:16', '
 /** @type {[string, string][]} */
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map(value => [String(value), `${value}×`]);
 /** @type {[string, string][]} */
-const SIZES = [['0', t('As it is')], ['2160', '2160'], ['1080', '1080'], ['720', '720'], ['480', '480']];
+const SIZES = [['0', t('Unchanged')], ['2160', '2160'], ['1080', '1080'], ['720', '720'], ['480', '480']];
 
 /**
  * @param {Host} host
@@ -93,7 +93,7 @@ export function shapeSection(host, { restyle, turn, flip }) {
     element: h('div', { class: 'stack fill' }, ratio.element,
       h('div', { class: 'ed-pairs' },
         button({ label: t('Turn left'), icon: 'rotate-ccw', onClick: () => turn(-1) }), button({ label: t('Turn right'), icon: 'rotate-cw', onClick: () => turn(1) }),
-        button({ label: t('Mirror'), icon: 'arrow-left-right', onClick: () => flip(false) }), button({ label: t('Upside down'), icon: 'arrow-up-down', onClick: () => flip(true) })),
+        button({ label: t('Mirror'), icon: 'arrow-left-right', onClick: () => flip(false) }), button({ label: t('Rotate 180°'), icon: 'arrow-up-down', onClick: () => flip(true) })),
       h('p', { class: 'soft small' }, t('Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again.')),
       h('div', {}, button({ label: t('Reset this section'), icon: 'rotate-ccw', kind: 'quiet', onClick: () => restyle({ turn: 0, mirror: false, crop: null, ratio: null }) }))),
     update: ({ part }) => ratio.set(RATIOS.find(entry => same(entry[2], part.ratio))?.[0] || ''),
@@ -139,14 +139,14 @@ export function filmExport(host, { now, started, changed, made }) {
   const formats = h('div', { class: 'stack fill' });
   const files = choices(host, { label: t('Create'), options: [['one', t('One video')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
   const size = choices(host, { label: t('Shorter side in pixels'), options: SIZES, choose: key => { side = key; changed(); } });
-  const fast = host.switchField({ label: t('Quick cut in original quality'), help: t('Copies the picture instead of making it anew. Cuts can move a little, because they only fit at certain places.'), checked: false, onChange: on => { quick = on; changed(); } });
+  const fast = host.switchField({ label: t('Fast cut in original quality'), help: t('Copies the picture instead of making it anew. Cuts can move a little, because they only fit at certain places.'), checked: false, onChange: on => { quick = on; changed(); } });
   let written = '';
   const texts = choices(host, { label: t('Subtitles in a file next to the video'), options: [['', t('None')], ['srt', 'SRT'], ['vtt', 'VTT']], choose: key => { written = key; texts.set(key); } });
   texts.set(written);
   texts.element.hidden = true;
-  const folder = host.folderField({ inside: INSIDE });
+  const folder = host.folderField({ inside: INSIDE, both: true });
   // Only the kinds of files without a place for it leave out a field, see core/media/metadata.py.
-  const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: true, folder: () => folder.value()?.id || '', started, changed });
+  const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: true, where: folder.question, started, changed });
   const guess = h('div', { class: 'stack stack-tight', role: 'status' });
   const go = button({ label: t('Export'), icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
   const kind = choices(host, { label: t('A single picture'), options: [['jpg', 'JPG'], ['png', 'PNG']], choose: key => { picture = key; kind.set(key); } });
@@ -157,7 +157,7 @@ export function filmExport(host, { now, started, changed, made }) {
   const begin = async () => {
     go.disabled = true;
     try {
-      const { job } = await host.api('films/start', { ...question(), subtitles: texts.element.hidden ? '' : written, folder: folder.value()?.id || '', ...details.question() });
+      const { job } = await host.api('films/start', { ...question(), subtitles: texts.element.hidden ? '' : written, ...folder.question(), ...details.question() });
       started(job);
     } catch (error) { host.toast(host.explain(error), { problem: true }); } finally { go.disabled = false; }
   };
@@ -166,7 +166,7 @@ export function filmExport(host, { now, started, changed, made }) {
     const at = Math.max(0, Math.min(spot.at, seconds - 0.1));
     still.disabled = true;
     try {
-      const { job } = await host.api('films/still', { part: { ...toSend(part), from: at, to: at + 0.1, speed: 1 }, format: picture, folder: folder.value()?.id || '' });
+      const { job } = await host.api('films/still', { part: { ...toSend(part), from: at, to: at + 0.1, speed: 1 }, format: picture, ...folder.question() });
       const stop = host.watchJob(job, news => {
         if (!['succeeded', 'failed', 'cancelled'].includes(news.state)) return;
         stop();
@@ -201,7 +201,7 @@ export function filmExport(host, { now, started, changed, made }) {
 
   const more = fold(host, t('Size and quality'), size.element, fast.element);
   const element = h('div', { class: 'stack fill' }, files.element, formats,
-    h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Where the results go')), folder.element),
+    h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Save results to')), folder.element),
     texts.element, more, details.element, guess, h('div', {}, go),
     h('p', { class: 'soft small' }, t('Your original files always stay as they are.')),
     fold(host, t('Save a single picture'), kind.element, h('div', {}, still)),
@@ -220,6 +220,7 @@ export function filmExport(host, { now, started, changed, made }) {
     update: ({ parts }) => {
       const onlySound = sounds.some(item => item.id === format);
       files.element.hidden = parts.length < 2;
+      folder.expect(together ? 1 : parts.length);
       files.set(together ? 'one' : 'each');
       size.set(side);
       more.hidden = onlySound;

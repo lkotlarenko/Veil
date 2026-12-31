@@ -26,7 +26,7 @@ export default function start(host) {
     /** @type {import('../../../web/static/components/send-to.js').InputFile[]} */
     let files = [];
     const field = host.fileField({ kinds, endings: ENDINGS, changed: chosen => { go.disabled = !chosen.length || field.busy(); } });
-    const blank = pdf && button({ label: t('Begin with an empty page'), icon: 'file-plus', onClick: () => { dialog.close(); void host.attempt(async () => { host.go(`paper/${(await host.api('paper/new', {})).id}`); }); } });
+    const blank = pdf && button({ label: t('Start with an empty page'), icon: 'file-plus', onClick: () => { dialog.close(); void host.attempt(async () => { host.go(`paper/${(await host.api('paper/new', {})).id}`); }); } });
     const dialog = host.openDialog({ title: pdf ? t('Edit a PDF') : t('Open a file'), content: [h('p', { class: 'soft' }, pdf ? t('Several PDFs become one. The files themselves are never changed.') : t('Veil makes a document of it. The file itself is never changed.')), field.element, h('div', { class: 'dialog-actions' }, blank, go)] });
     dialog.body.classList.add('fill');
     void field.load();

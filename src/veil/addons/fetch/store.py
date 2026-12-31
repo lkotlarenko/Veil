@@ -61,6 +61,7 @@ class Item:
     speed: int
     file: str
     unpacked: str
+    connections: int = 0  # 0 means as many as the settings say.
     goal: Goal = field(default_factory=Goal)
     parts: Parts = field(default_factory=list)
 
@@ -73,6 +74,7 @@ def _item(row: Any) -> Item:
         id=row["id"], package=row["package"], token=row["token"], url=row["url"], name=row["name"], size=row["size"],
         loaded=row["loaded"], state=row["state"], note=row["note"], tag=row["tag"], checksum=row["checksum"],
         checked=row["checked"], unpack=bool(row["unpack"]), speed=row["speed"], file=row["file"], unpacked=row["unpacked"],
+        connections=row["connections"],
         goal=Goal(row["root"], row["inside"], row["keeper"]), parts=json.loads(row["parts"]),
     )  # fmt: skip
 
@@ -125,7 +127,17 @@ class Store:
 
     # --- Changes by people ---
 
-    def add(self, name: str, goal: Goal, items: Sequence[NewItem], *, start: bool, unpack: bool) -> int:
+    def add(
+        self,
+        name: str,
+        goal: Goal,
+        items: Sequence[NewItem],
+        *,
+        start: bool,
+        unpack: bool,
+        speed: int = 0,
+        connections: int = 0,
+    ) -> int:
         with self._database.transaction():
             there = self._database.read("SELECT COUNT(*) AS n FROM fetch_items")[0]["n"]
             if there + len(items) > MAX_ITEMS:
@@ -144,10 +156,10 @@ class Store:
             package = int(self._database.read("SELECT last_insert_rowid() AS id")[0]["id"])
             for number, item in enumerate(items):
                 self._database.write(
-                    "INSERT INTO fetch_items (place, token, package, url, name, size, state, checksum, unpack)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO fetch_items (place, token, package, url, name, size, state, checksum, unpack, speed,"
+                    " connections) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     number, secrets.token_hex(16), package, item.url, item.name, item.size,
-                    WAITING if start else PAUSED, item.checksum, int(unpack),
+                    WAITING if start else PAUSED, item.checksum, int(unpack), speed, connections,
                 )  # fmt: skip
         self._tell()
         return package

@@ -45,7 +45,7 @@ export function addonsPart(list, shell) {
       toast(enabled ? t`${item.name} is on.` : t`${item.name} is off. Its settings and data stay.`);
     }); } });
     control.input.dataset.addon = item.id;
-    return h('li', { class: 'card stack fill', data: { option: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control.element)), h('p', { class: 'small' }, h('span', { class: 'badge' }, item.by_others ? t('By others') : t('Built-in'))),
+    return h('li', { class: 'card stack fill', data: { option: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control.element)), h('p', { class: 'small' }, h('span', { class: 'badge' }, item.by_others ? t('Third-party') : t('Built-in'))),
       addon && addon.settings.length > 0 && h('details', { data: { addon: item.id } }, h('summary', {}, t`Settings of ${item.name}`),
         settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
           addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
@@ -63,7 +63,7 @@ export function addonsPart(list, shell) {
     fill(place, rows(false));
     if (!community) {
       const found = rows(true);
-      fill(others, found.length ? [h('p', { class: 'soft' }, t('The owner of this Veil decides which ones there are. You can switch them off for yourself.')), h('ul', { class: 'stack fill' }, found)] : h('p', { class: 'soft' }, t('There are none. Only the owner of this Veil can add some.')));
+      fill(others, found.length ? [h('p', { class: 'soft' }, t('The owner of this Veil decides which ones there are. You can switch them off for yourself.')), h('ul', { class: 'stack fill' }, found)] : h('p', { class: 'soft' }, t('There are none yet. Only the owner of this Veil can add them.')));
     }
     for (const item of [...place.querySelectorAll('details'), ...others.querySelectorAll('details')]) item.open = open.includes(item.dataset.addon);
     if (focused) /** @type {HTMLElement | null} */ (place.querySelector(`input[data-addon="${focused}"]`) || others.querySelector(`input[data-addon="${focused}"]`))?.focus();
@@ -71,6 +71,6 @@ export function addonsPart(list, shell) {
   };
   show(list);
   const element = h('div', { class: 'settings-part' }, h('p', { class: 'soft' }, t('An addon that is off disappears from the homepage and the menus and does nothing. Its settings and data stay on this computer.')),
-    h('section', { class: 'stack fill', data: { card: 'built-in-addons' } }, h('h2', {}, t('Built-in addons')), place), community ? community.element : section(t('Addons by other people'), 'blocks', others));
+    h('section', { class: 'stack fill', data: { card: 'built-in-addons' } }, h('h2', {}, t('Built-in addons')), place), community ? community.element : section(t('Third-party addons'), 'blocks', others));
   return { element, show };
 }

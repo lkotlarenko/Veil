@@ -12,7 +12,7 @@ import { accountField, KINDS, learnDigits, money, pickField } from './parts.js';
  */
 
 /** What a column can mean. @type {[string, string][]} */
-const MEANINGS = [['', t('Leave it out')], ['day', t('Day')], ['amount', t('Amount')], ['out', t('What went out')], ['in', t('What came in')], ['payee', t('Who or what')], ['note', t('Note')], ['category', t('Category')], ['tags', t('Tags')], ['account', t('Account')], ['target', t('Target account')], ['currency', t('Currency')]];
+const MEANINGS = [['', t('Skip it')], ['day', t('Day')], ['amount', t('Amount')], ['out', t('What went out')], ['in', t('What came in')], ['payee', t('Who or what')], ['note', t('Note')], ['category', t('Category')], ['tags', t('Tags')], ['account', t('Account')], ['target', t('Target account')], ['currency', t('Currency')]];
 
 /** @param {import('./parts.js').Host} host @param {Record<string, unknown>} choice */
 export async function exportDialog(host, choice) {
@@ -72,7 +72,7 @@ export function createImport(host) {
     const place = h('div');
     /** @type {InputFile[]} */
     let files = [];
-    const next = button({ label: t('Go on'), kind: 'primary', disabled: true, onClick: () => { void open(files[0]); } });
+    const next = button({ label: t('Continue'), kind: 'primary', disabled: true, onClick: () => { void open(files[0]); } });
     const field = host.fileField({ kinds: ['table', 'text'], endings: ['.xlsx', '.csv', '.tsv', '.txt'], most: 1, changed: chosen => { files = chosen; next.disabled = !files.length; } });
     fill(element, h('section', { class: 'card stack fill' }, h('h2', {}, t('Choose a file')), h('p', { class: 'soft' }, t('Banks and other programs can save your entries as CSV or for Excel. Veil shows you everything before anything is written.')), field.element, h('div', { class: 'row' }, next)), place);
     void host.attempt(field.load);
@@ -136,7 +136,7 @@ export function createImport(host) {
     };
     const form = h('div', { class: 'stack fill' }, sheets.length > 1 && h('section', { class: 'card stack fill' }, pickField(host, { label: t('Which table?'), value: at, options: () => sheets.map((one, index) => ({ value: index, label: one.name, note: many(one.rows, '{n} row', '{n} rows') })), onChange: next => map(file, sheets, next, basics) }).element),
       h('section', { class: 'card stack fill' }, h('h2', { class: 'any-name' }, file.name), h('p', { class: 'soft' }, `${many(sheet.rows, '{n} row.', '{n} rows.')} ${t('Look whether Veil understood the columns.')}`), columns), h('section', { class: 'card stack fill' }, account.element, turned, orders, signs), problem,
-      h('div', { class: 'row' }, button({ label: t('Show what happens'), kind: 'primary', onClick: look }), button({ label: t('Another file'), onClick: begin })));
+      h('div', { class: 'row' }, button({ label: t('Show preview'), kind: 'primary', onClick: look }), button({ label: t('Another file'), onClick: begin })));
     fill(element, form);
     host.focusElement(/** @type {HTMLElement} */ (form.querySelector('button')));
   };
@@ -144,16 +144,16 @@ export function createImport(host) {
   // --- Then, what would happen ---
   /** @param {Record<string, unknown>} plan @param {Outcome} outcome @param {() => void} back */
   const check = (plan, outcome, back) => {
-    const again = host.switchField({ label: t('Bring them again'), help: t('Otherwise entries with the same day, amount and name are left out.'), checked: false });
-    const go = button({ label: outcome.ready ? many(outcome.ready, 'Bring {n} entry', 'Bring {n} entries') : t('Bring them'), icon: 'download', kind: 'primary', disabled: !outcome.ready, onClick: async () => {
+    const again = host.switchField({ label: t('Import again'), help: t('Otherwise entries with the same day, amount and name are left out.'), checked: false });
+    const go = button({ label: outcome.ready ? many(outcome.ready, 'Bring {n} entry', 'Import {n} entries') : t('Import'), icon: 'download', kind: 'primary', disabled: !outcome.ready, onClick: async () => {
       const place = h('div');
       fill(element, place);
       const mine = turn;
       try { const done = /** @type {Outcome} */ (await run('import/run', { ...plan, again: again.input.checked, write: true }, place)); if (mine === turn) finished(done); } catch (error) { failed(error); }
     } });
-    again.input.addEventListener('change', () => { const count = outcome.ready + (again.input.checked ? outcome.known : 0); go.disabled = !count; /** @type {HTMLElement} */ (go.querySelector('span:last-child') || go).textContent = many(count, 'Bring {n} entry', 'Bring {n} entries'); });
+    again.input.addEventListener('change', () => { const count = outcome.ready + (again.input.checked ? outcome.known : 0); go.disabled = !count; /** @type {HTMLElement} */ (go.querySelector('span:last-child') || go).textContent = many(count, 'Bring {n} entry', 'Import {n} entries'); });
     const { dayText } = host.days;
-    fill(element, h('section', { class: 'card stack fill' }, h('h2', { tabIndex: -1 }, t('What will happen')),
+    fill(element, h('section', { class: 'card stack fill' }, h('h2', { tabIndex: -1 }, t('Preview')),
       h('p', {}, many(outcome.ready, '{n} new entry.', '{n} new entries.'), outcome.known > 0 && ` ${many(outcome.known, '{n} is there already.', '{n} are there already.')}`, outcome.wrong > 0 && ` ${many(outcome.wrong, '{n} row cannot be read.', '{n} rows cannot be read.')}`),
       outcome.sample.length > 0 && h('div', { class: 'chart-scroll fn-sample' }, h('table', {}, h('thead', {}, h('tr', {}, [t('Day'), t('Who or what'), t('Amount')].map(head => h('th', { scope: 'col' }, head)))), h('tbody', {}, outcome.sample.map(one => h('tr', {}, h('td', {}, dayText(one.day, { day: 'numeric', month: 'short', year: 'numeric' })), h('td', { class: 'any-name' }, one.payee || one.category || KINDS[one.kind]), h('td', { class: 'fn-amount' }, `${one.kind === 'in' ? '+' : '−'}${money(one.amount, one.currency)}`)))))),
       outcome.accounts.length > 0 && h('p', { class: 'any-name' }, t`New accounts: ${outcome.accounts.join(', ')}`), outcome.categories.length > 0 && h('p', { class: 'any-name' }, t`New categories: ${outcome.categories.join(', ')}`),
@@ -165,7 +165,7 @@ export function createImport(host) {
   /** @param {Outcome} outcome */
   const finished = outcome => {
     const undo = button({ label: t('Take it back'), icon: 'undo-2', onClick: async () => {
-      if (!await host.ask({ title: t('Take these entries back?'), text: t('They are deleted again. Entries with a receipt stay.'), confirm: t('Take back') })) return;
+      if (!await host.ask({ title: t('Undo this import?'), text: t('They are deleted again. Entries with a receipt stay.'), confirm: t('Take back') })) return;
       if (await host.attempt(async () => { const { count } = await host.api('import/undo', { created: outcome.created }); host.toast(many(count, '{n} entry was deleted.', '{n} entries were deleted.')); })) begin();
     } });
     fill(element, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('circle-check'), many(outcome.ready, '{n} entry added', '{n} entries added')), h('div', { class: 'row' }, h('a', { class: 'button primary', href: '#/finances/entries', data: { first: '' } }, t('Look at them')), button({ label: t('Another file'), icon: 'download', onClick: begin }), undo)));

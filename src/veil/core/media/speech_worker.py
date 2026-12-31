@@ -181,9 +181,10 @@ def allow_work(seconds: int) -> None:
 
 
 class Listener:
-    def __init__(self, library: str, model: str, language: str, threads: int) -> None:
+    def __init__(self, library: str, model: str, language: str, threads: int, english: bool = False) -> None:
         self._library = load(library)
         self._threads = threads
+        self._english = english
         self._language = language.encode("ascii")
         if language != "auto" and self._library.whisper_lang_id(self._language) < 0:
             raise ValueError("The library does not know this language.")
@@ -210,6 +211,7 @@ class Listener:
         options.n_threads = self._threads
         options.best_of = 1  # Several attempts at once would need new threads, too.
         options.language = self._language
+        options.translate = self._english
         options.suppress_nst = True  # No “[Music]” and the like.
         options.print_progress = options.print_timestamps = False
         if silence:
@@ -268,7 +270,9 @@ def serve() -> None:
             if listener is None:
                 threads = max(1, min(int(task["threads"]), 64))
                 allow_work(WORK * threads)
-                listener = Listener(task["library"], task["model"], task["language"], threads)
+                listener = Listener(
+                    task["library"], task["model"], task["language"], threads, bool(task["english"])
+                )
                 lock()
                 answer({})
                 continue

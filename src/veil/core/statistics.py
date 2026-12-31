@@ -97,7 +97,7 @@ class Statistics:
 
     def opened(self, addon: str) -> None:
         if addon not in self._stands():
-            raise Problem("This addon does not exist any more.", status=404)
+            raise Problem("This addon no longer exists.", status=404)
         with self._lock:
             now = self._clock()
             if not self.counts or 0 <= now - self._last.get(addon, -PAUSE) < PAUSE:
@@ -172,7 +172,7 @@ class Statistics:
             raise Problem("Choose one of the ranges.")
         stand = self._stands().get(addon)
         if stand is None:
-            raise Problem("This addon does not exist any more.", status=404)
+            raise Problem("This addon no longer exists.", status=404)
         last = date.fromordinal(self._today())
         days = RANGES[span]
         first = last - timedelta(days=days - 1) if days else EVER
@@ -199,7 +199,7 @@ class Statistics:
     @staticmethod
     def _usual() -> tuple[Measure, ...]:
         """What Veil counts for every addon."""
-        return (Measure(OPENED, t("Opened"), private=True), Measure(DONE, t("Finished tasks"), private=True))
+        return (Measure(OPENED, t("Opened"), private=True), Measure(DONE, t("Completed tasks"), private=True))
 
     def _values(self, stand: Stand, measure: Measure, first: date, last: date) -> Mapping[date, float]:
         kind = COUNTED + measure.id if measure.counted else measure.id
@@ -279,7 +279,7 @@ class Statistics:
         database = sum(_size_of(data / f"veil.db{end}") for end in ("", "-wal", "-shm"))
         others = (
             ("database", t("Texts, lists and settings"), "database", t("What you write and choose, in one database"), database),
-            ("jobs", t("Finished tasks"), "list-checks", t("Files that are ready to be downloaded, also backups. They are deleted after a while"), meter.measure(folders.cache / "jobs")),
+            ("jobs", t("Completed tasks"), "list-checks", t("Files that are ready to be downloaded, also backups. They are deleted after a while"), meter.measure(folders.cache / "jobs")),
             ("previews", t("Previews"), "image", t("Small pictures that can be made again at any time"), meter.measure(folders.cache, without="jobs")),
         )  # fmt: skip
         items += [

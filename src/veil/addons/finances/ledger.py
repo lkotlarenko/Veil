@@ -117,7 +117,7 @@ class Ledger:
     def account(self, account: object) -> dict[str, Any]:
         rows = self._database.read("SELECT * FROM finances_accounts WHERE id = ?", key(account))
         if not rows:
-            raise Problem("This account is not there any more.", status=404, code="gone")
+            raise Problem("This account is no longer available.", status=404, code="gone")
         return dict(rows[0])
 
     def save_account(self, data: dict[str, Any]) -> int:
@@ -175,7 +175,7 @@ class Ledger:
         with self._database.transaction():
             old = next((row for row in self.categories() if row["id"] == key(data.get("id"))), None)
             if data.get("id") is not None and old is None:
-                raise Problem("This category is not there any more.", status=404, code="gone")
+                raise Problem("This category is no longer available.", status=404, code="gone")
             if any(row["name"].casefold() == name.casefold() and row["kind"] == kind and row is not old for row in self.categories()):  # fmt: skip
                 raise Problem("There is a category with this name already.")
             if old:
@@ -190,14 +190,14 @@ class Ledger:
     def remove_category(self, category: object) -> None:
         """Its entries stay, without a category."""
         if not self._database.write("DELETE FROM finances_categories WHERE id = ?", key(category)):
-            raise Problem("This category is not there any more.", status=404, code="gone")
+            raise Problem("This category is no longer available.", status=404, code="gone")
 
     def known_category(self, value: object, kind: str) -> int | None:
         if value is None:
             return None
         rows = self._database.read("SELECT id FROM finances_categories WHERE id = ? AND kind = ?", key(value), kind)  # fmt: skip
         if not rows:
-            raise Problem("This category is not there any more.", status=404, code="gone")
+            raise Problem("This category is no longer available.", status=404, code="gone")
         return int(rows[0]["id"])
 
     # --- Entries ---
@@ -205,7 +205,7 @@ class Ledger:
     def entry(self, entry: object) -> dict[str, Any]:
         rows = self._database.read(f"{_ENTRY} WHERE e.id = ?", key(entry))
         if not rows:
-            raise Problem("This entry is not there any more.", status=404, code="gone")
+            raise Problem("This entry is no longer available.", status=404, code="gone")
         return self._described(rows)[0]
 
     def _described(self, rows: Sequence[Any]) -> list[dict[str, Any]]:

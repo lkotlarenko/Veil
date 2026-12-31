@@ -35,11 +35,16 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "corners": ("theme", "sharp", "rounded", "pill"),
     "pattern": ("none", "tint", "dots", "lines", "squares"),
     "sidebar": ("device", "names", "wide", "icons", "auto"),
+    "surfaces": ("theme", "raised", "bordered", "flat"),
+    "motion": ("system", "full", "subtle", "less"),
+    "clock": ("language", "h12", "h23"),
+    "week": ("language", "monday", "sunday"),
 }
 TEXTS = {"title": 60, "subtitle": 140}
 LISTS = ("order", "pinned")
+SWITCHES = ("grouped", "descriptions")
 USUAL: dict[str, Any] = {
-    **{name: options[0] for name, options in CHOICES.items()}, **dict.fromkeys(TEXTS, ""), "grouped": True,
+    **{name: options[0] for name, options in CHOICES.items()}, **dict.fromkeys(TEXTS, ""), **dict.fromkeys(SWITCHES, True),
     "order": [], "pinned": [], "start": "", "widgets": [],
 }  # fmt: skip
 OWN = "veil"  # What Veil itself knows comes before a slash with this word.
@@ -174,7 +179,7 @@ def _problem(name: str, value: object) -> str | None:
     if name in TEXTS:
         fits = isinstance(value, str) and len(value) <= TEXTS[name] and value == one_line(value)
         return None if fits else t("This text can have up to {texts} characters.", texts=TEXTS[name])
-    if name == "grouped":
+    if name in SWITCHES:
         return None if isinstance(value, bool) else t("Choose on or off.")
     if name == "start":
         fits = isinstance(value, str)

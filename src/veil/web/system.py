@@ -20,9 +20,10 @@ from veil.core.i18n import languages, spoken
 from veil.core.job import SUCCEEDED, Job
 from veil.core.manifest import CATEGORIES
 from veil.core.media_types import KINDS, local_type
-from veil.core.routes import Call, FileReply, Receiver, Reply
+from veil.core.routes import Call, FileReply, Receiver, Reply, StreamReply
 from veil.core.routes import Route as AddonRoute
 from veil.core.shared import MAX_AT_ONCE
+from veil.security.requests import is_loopback
 from veil.security.tls import MAX_PEM
 from veil.web.exchange import Endpoint, Exchange
 
@@ -126,7 +127,7 @@ def get_subtitles(exchange: Exchange) -> dict[str, Any]:
 
 
 def get_cues(exchange: Exchange) -> dict[str, Any]:
-    return {"cues": exchange.app.subtitles.cues(exchange.text("ref"), exchange.text("track", 16))}
+    return {"cues": exchange.app.subtitles.cues(exchange.text("ref"), exchange.text("track", 20))}
 
 
 def get_animated(exchange: Exchange) -> dict[str, Any]:
@@ -240,6 +241,7 @@ def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = 
         data=exchange.data if data is None else data, params=exchange.params,
         byte_range=exchange.byte_range,
         state=exchange.app.addons.state_of(exchange.session.data, addon_id),
+        here=is_loopback(exchange.address),
     )  # fmt: skip
 
 
@@ -328,6 +330,23 @@ def job_file(job: Job) -> FileReply:
     if job.state != SUCCEEDED or not job.file:
         raise Problem("The file is not ready.", status=404)
     return FileReply(job.folder / job.file, local_type(job.file) or "application/zip", job.file)
+
+
+def get_job_entry(exchange: Exchange) -> StreamReply:
+    """Return one of the files in the finished ZIP of a job, without unpacking the others."""
+    job = find_job(exchange, exchange.params["id"])
+    entries, number = job.result.get("entries") or [], exchange.params["number"]
+    if job.state != SUCCEEDED or not job.file or not number.isdecimal() or len(number) > 4 or int(number) >= len(entries):  # fmt: skip
+        raise Problem("The file is not ready.", status=404)
+    import zipfile  # Only for this. Without it, Veil starts faster and smaller.
+
+    name = entries[int(number)]
+    try:
+        with zipfile.ZipFile(job.folder / job.file) as archive:
+            size, file = archive.getinfo(name).file_size, archive.open(name)
+    except (OSError, KeyError, zipfile.BadZipFile):
+        raise Problem("The file no longer exists.", status=404) from None
+    return StreamReply(200, local_type(name) or "application/octet-stream", file.read, file.close, lambda: None, length=size, download_name=name)  # fmt: skip
 
 
 def get_jobs(exchange: Exchange) -> dict[str, Any]:
@@ -445,6 +464,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/jobs", get_jobs),
     Endpoint("GET", "/api/jobs/{id}", get_job),
     Endpoint("GET", "/api/jobs/{id}/file", get_job_file),
+    Endpoint("GET", "/api/jobs/{id}/file/{number}", get_job_entry),
     Endpoint("POST", "/api/jobs/cancel", post_cancel_job),
     Endpoint("POST", "/api/jobs/hurry", post_hurry),
     Endpoint("GET", "/api/events", get_events),

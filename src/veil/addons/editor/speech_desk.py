@@ -35,7 +35,7 @@ MAX_PARTS = 500
 MAX_BODY = 128 * 1024
 LONGEST = 100 * 3600
 Key = tuple[str, int, int]
-_GONE = N("The text is not there any more. Write down what is said once more.")
+_GONE = N("The text is no longer available. Write down what is said once more.")
 
 
 @dataclass(frozen=True)

@@ -79,7 +79,7 @@ def post_block(exchange: Exchange) -> dict[str, Any]:
     if not exchange.app.is_owner:
         stand = exchange.app.addons.stands.get(exchange.text("addon", 40))
         if stand is None or stand.about.frame is None:
-            raise Problem("This addon does not exist any more.", status=404)
+            raise Problem("This addon no longer exists.", status=404)
         exchange.app.guests.stop(stand.id)
         return {}
     exchange.host.community.block(exchange.text("addon", 40), t("Its page did not open."))

@@ -1,6 +1,6 @@
 # For maintainers
 
-*This describes Veil 2.1.1.* Everything that you need to look after Veil, in one place.
+*This describes Veil 2.2.0.* Everything that you need to look after Veil, in one place.
 
 ## How Veil is built
 
@@ -36,7 +36,27 @@ Then this runs everything on this system. Nothing may be reported as skipped bec
 VEIL_TEST_TOOLS=~/veil-test-tools python scripts/check.py
 ```
 
+The quick checks run first and beside each other. Then `python -m tests.run` runs the tests in several processes, on half of the processors, and in one folder that it deletes at the end. On Linux, that folder is in `/var/tmp`, because `/tmp` is often in the memory. `python scripts/check.py page` only runs the tests in a browser, and `rest` all others. `VEIL_TEST_TOOLS` works here, too. The pages use the letters of `tests/fonts.conf`, which are the wide ones of GitHub.
+
 What only GitHub can tell: Windows and macOS (workflow **CI**), and finished installers on all four kinds of computers (workflow **Installers**).
+
+### How GitHub does it
+
+| What | When | Where |
+|---|---|---|
+| Style, types, translations | Every push | Linux |
+| All tests without a browser | Every push | Linux with every version of Python. Windows and macOS, in a few parts, only with the version that the installers contain |
+| All tests in a browser | Every push | Linux, in four parts |
+| Installers for Linux and Windows | A push that changes how they are made | Linux, Windows |
+| All four installers, built and tried once | A tag, or **Run workflow** | Linux, Windows, two kinds of Mac |
+
+- `python -m tests.run rest 1/2` takes one test after another in turns, so all parts take about equally long.
+- A newer push ends the run of an older one. Nothing ends a release.
+- Packages, the browser and the helper programs come from a cache. Its name contains the lists that lock them, so a change fetches them again. Releases and installers use no cache, because every job of the main branch could write into it.
+- Tests hash passwords with less work and do not force files to the disk, see `tests/conftest.py`. A test about passwords has the mark `real_passwords`. One that measures time or load has the mark `alone`, and runs after all others.
+- Never wait for a fixed time in a test. Wait for what has to happen, with `wait_for` or `expect`.
+
+A branch with a name such as `ci/try` runs **CI**, too. Use it to try out a change of the checks.
 
 ## Where the tests begin
 
@@ -72,7 +92,7 @@ Each part of Veil has a list of migrations, for example in `src/veil/addons/gall
 
 1. Raise the version in `src/veil/__init__.py`. The line at the top of the main documents has to name it, too, and `tests/test_docs.py` reminds you. Before you change that line, read whether the document is still right.
 2. Finish the notes in `CHANGELOG.md` and `src/veil/whats_new.json`.
-3. Push, and wait until **CI** and **Installers** are green for exactly this commit. Do not push anything else meanwhile, because that ends the running checks.
+3. Push, and wait until **CI** is green for exactly this commit. Do not push anything else meanwhile, because that ends the running checks. The tag then builds and tries the installers.
 4. Tag this commit with `v` and the version. A tag can never be moved.
 5. The workflow builds everything again and stops at the environment `release-signing`. Compare the version, the sizes and the checksums in **Describe the updates**, and only then approve it. Nobody but the owner can.
 6. Look at the release and at the website afterwards. If something failed, fix it and use the next number.

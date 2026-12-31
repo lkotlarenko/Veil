@@ -23,7 +23,16 @@ from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.job import Job, JobHandler
 from veil.core.media.ffmpeg import Info, Picture
 from veil.core.media.listening import Listening
-from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
+from veil.core.media.work import (
+    MAX_BYTES,
+    TIMEOUT,
+    Delivery,
+    attempt,
+    check_folder,
+    conclude,
+    new_row,
+    wanted_download,
+)
 from veil.core.media_types import type_for_name
 from veil.core.routes import Call, FileReply, Reply, Route, StreamReply
 
@@ -160,7 +169,11 @@ class FilmDesk:
         plans = self._plans(film)
         folder = call.text("folder", 64)
         check_folder(self.context, folder, sum(guess(plan, film)[1] for plan in plans))
-        params = {"film": {key: call.data[key] for key in _WANTED if key in call.data}, "folder": folder}
+        params = {
+            "film": {key: call.data[key] for key in _WANTED if key in call.data},
+            "folder": folder,
+            "download": wanted_download(call),
+        }
         params["subtitles"] = call.text("subtitles", 3)
         if params["subtitles"] not in ("", *WRITTEN):
             raise Problem("Choose a kind of subtitles.")
@@ -174,7 +187,7 @@ class FilmDesk:
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         film = clean_film({"details": params.get("details"), **params["film"]})  # Older jobs have it outside.
-        delivery = Delivery.open(self.context, job, params["folder"], INSIDE)
+        delivery = Delivery.open(self.context, job, params["folder"], INSIDE, params.get("download", ""))
         films = [film] if film.together else [replace(film, parts=(part,)) for part in film.parts]
         often = Counter(part.ref for part in film.parts)
         rows = []
@@ -258,12 +271,17 @@ class FilmDesk:
         (plan,) = self._plans(film)
         folder = call.text("folder", 64)
         check_folder(self.context, folder, 0)
-        params = {"part": call.data["part"], "format": form, "folder": folder}
+        params = {
+            "part": call.data["part"],
+            "format": form,
+            "folder": folder,
+            "download": wanted_download(call),
+        }
         title = t("Saving a picture of “{name}”", name=plan.sources[0].file.name)
         return {"job": self.context.submit("still", params, title=title, total=1).snapshot()}
 
     def run_still(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        delivery = Delivery.open(self.context, job, params["folder"], INSIDE)
+        delivery = Delivery.open(self.context, job, params["folder"], INSIDE, params.get("download", ""))
         row = new_row()
         with attempt(job, row) as work:
             (plan,) = self._plans(clean_film({"parts": [params["part"]], "format": "mp4"}), job)

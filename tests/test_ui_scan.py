@@ -252,7 +252,7 @@ def test_photos_of_other_tools_and_photos_that_were_left(open_page: OpenPage, br
     sent = browser.send("POST", f"/api/addons/scan/photo?document={document}", snap(), {"Content-Type": "application/octet-stream"})  # fmt: skip
     assert sent.status == 200
     page = open_page(f"#/scan/document/{document}")
-    expect(page.get_by_text("Only the photo so far")).to_be_visible()
+    expect(page.get_by_text("Photo only so far")).to_be_visible()
     page.get_by_role("button", name="Finish the photos").click()
     expect(page.get_by_text("Touch to change")).to_be_visible(timeout=30_000)
     expect(page.get_by_role("button", name="Finish the photos")).to_be_hidden()

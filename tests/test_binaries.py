@@ -391,7 +391,7 @@ def test_nothing_is_offered_that_cannot_work_here(shelf: Shelf, web: FakeWeb) ->
         ("linux-x64", "macos-arm64"), shelf.packages[0].sources["linux-x64"]))  # fmt: skip
     for computer, system, reason in (
         ("linux-x64", (2, 27), ""), ("linux-x64", (2, 41), ""), ("macos-arm64", (15, 1), ""),
-        ("linux-x64", (2, 17), "does not work with the version of Linux"), ("linux-x64", (), "version of Linux"),
+        ("linux-x64", (2, 17), "not compatible with the version of Linux"), ("linux-x64", (), "version of Linux"),
         ("macos-arm64", (14, 7, 1), "Demo needs macOS 15 or newer."), ("windows-arm64", (), "There is no copy of Demo"),
     ):  # fmt: skip
         binaries = shelf.open(computer, system)

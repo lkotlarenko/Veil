@@ -324,11 +324,11 @@ def check(parts: list[Part]) -> list[str]:
             file = folder / f"{language}.json"
             catalog = read(file)
             for name in catalog.keys() - {part.name for part in inside}:
-                found.append(f"{_shown(file)}: nobody uses the part “{name}”.")
+                found.append(f"{_shown(file)}: no one uses the part “{name}”.")
             for part in inside:
                 words = catalog.get(part.name, {})
                 for text in words.keys() - part.texts.keys():
-                    found.append(f"{_shown(file)}: nobody uses “{text}”. Run this script with --write.")
+                    found.append(f"{_shown(file)}: no one uses “{text}”. Run this script with --write.")
                 for text, place in part.texts.items():
                     translation = words.get(text)
                     if not translation:
@@ -342,7 +342,7 @@ def check(parts: list[Part]) -> list[str]:
                         found.append(f"{_shown(file)}: “{text}” is translated in another way somewhere else.")
         for file in (VEIL / "addons").glob(f"*/locales/{language}.json"):
             if file.parent not in _files(parts):
-                found.append(f"{_shown(file)}: nobody uses this file.")
+                found.append(f"{_shown(file)}: no one uses this file.")
     return found
 
 
@@ -360,7 +360,7 @@ def forgotten() -> list[str]:
         if file.is_relative_to(VEIL / "addons"):
             found += [(file, text, line) for text, line in forgotten_sentences(tree, problems)]
     return [
-        f"{_shown(file)}:{line}: “{text}” is not marked, so nobody can translate it."
+        f"{_shown(file)}:{line}: “{text}” is not marked, so no one can translate it."
         for file, text, line in found
     ]
 

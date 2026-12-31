@@ -8,9 +8,9 @@ import { addToPlaylist, clock, coverUrl, fileOf, heart, lasting, markPlaying, pi
 /** @type {[string, string, string][]} */
 export const KINDS = [['songs', t('Songs'), 'music'], ['albums', t('Albums'), 'disc-3'], ['artists', t('Artists'), 'mic-vocal'], ['genres', t('Genres'), 'tag'], ['places', t('Folders'), 'folder']];
 /** @type {[string, string][]} */
-const SONG_SORTS = [['title', t('Title')], ['artist', t('Artist')], ['newest', t('Added last')], ['plays', t('Played most')], ['longest', t('Longest')]];
+const SONG_SORTS = [['title', t('Title')], ['artist', t('Artist')], ['newest', t('Recently added')], ['plays', t('Most played')], ['longest', t('Longest')]];
 /** @type {[string, string][]} */
-const ALBUM_SORTS = [['title', t('Title')], ['artist', t('Artist')], ['year', t('Newest year')], ['newest', t('Added last')]];
+const ALBUM_SORTS = [['title', t('Title')], ['artist', t('Artist')], ['year', t('Newest year')], ['newest', t('Recently added')]];
 const KEY = 'veil.tunes.library';
 
 /** @typedef {import('./parts.js').Song} Song @typedef {import('./parts.js').Kit} Kit */
@@ -179,7 +179,7 @@ export function createSong(kit) {
   const begin = async () => {
     /** @type {Song | undefined} */
     const song = (await host.api('describe', { ids: [id] })).songs[0];
-    if (!song) { fill(element, host.emptyState({ icon: 'music', title: t('This song is not there any more') })); return; }
+    if (!song) { fill(element, host.emptyState({ icon: 'music', title: t('This song is no longer available') })); return; }
     const words = await host.api(`lyrics/${song.id}`).catch(() => null);
     /** @type {[string, string | number | false][]} */
     const facts = [[t('Artist'), song.artist], [t('Album'), song.album], [t('Genre'), song.genre], [t('Year'), song.year || ''], [t('Length'), clock(song.seconds)], [t('Played'), many(song.plays, 'once', '{n} times')], [t('Size'), host.sizeText(song.size)]];

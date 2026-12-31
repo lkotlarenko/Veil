@@ -5,24 +5,29 @@
 
 import { openDialog } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
-import { t } from '../kit/i18n.js';
+import { LOCALE, t } from '../kit/i18n.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { jobsButton } from './jobs.js';
 import { notificationsButton } from './notifications.js';
 import { settingsSign, signOf } from './sign.js';
 
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
-/** @typedef {{ mode: 'fixed' | 'smart', order: string[], hidden: string[], pinned: string[] }} BarChoices */
+/** @typedef {{ mode: 'fixed' | 'smart' | 'name', order: string[], hidden: string[], pinned: string[] }} BarChoices */
 
 export const ARRANGE = '#/settings/bar';
 const PLACE = 3.5; // How wide a place at the bottom is at least, measured in letters. A longer name gets more, or its tool waits in "More".
 const TIGHT = 3; // While something is going on, the places move together, so that no tool has to leave.
 const LEAST = 3;
 
-/** The addons in the bar, in order. @param {AddonList} list */
+const alphabet = new Intl.Collator(LOCALE, { sensitivity: 'base', numeric: true });
+
+/** The addons in the bar, in order. By name, pins still come first. @param {AddonList} list */
 export function inBar({ addons, bar }) {
   const rank = new Map(bar.order.map((id, at) => [id, at]));
-  return addons.filter(addon => addon.has_page && !bar.hidden.includes(addon.id)).sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  const there = addons.filter(addon => addon.has_page && !bar.hidden.includes(addon.id));
+  if (bar.mode !== 'name') return there.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  const pin = (/** @type {{ id: string }} */ { id }) => { const at = bar.pinned.indexOf(id); return at < 0 ? bar.pinned.length : at; };
+  return there.sort((a, b) => pin(a) - pin(b) || alphabet.compare(a.short_name, b.short_name));
 }
 
 /** @param {string} id @param {string} name @param {string} iconName @param {{ extra?: string, short?: string }} [more] */

@@ -146,7 +146,7 @@ class PaperStore:
     def source(self, source: object) -> dict[str, Any]:
         rows = self._database.read("SELECT * FROM docs_sources WHERE id = ?", source if isinstance(source, str) and _KEY.fullmatch(source) else "")  # fmt: skip
         if not rows or not self.place(rows[0]["id"]).is_file():
-            raise Problem("This PDF is not there any more.", status=404, code="gone")
+            raise Problem("This PDF is no longer available.", status=404, code="gone")
         return {**dict(rows[0]), "about": json.loads(rows[0]["about"])}
 
     def _sources(self, paper: int) -> list[dict[str, Any]]:
@@ -202,7 +202,7 @@ class PaperStore:
     def get(self, paper: object) -> dict[str, Any]:
         rows = self._database.read("SELECT * FROM docs_papers WHERE id = ?", number(paper))
         if not rows:
-            raise Problem("This PDF is not there any more.", status=404, code="gone")
+            raise Problem("This PDF is no longer available.", status=404, code="gone")
         row = dict(rows[0])
         row.pop("words")
         body = json.loads(row.pop("body"))

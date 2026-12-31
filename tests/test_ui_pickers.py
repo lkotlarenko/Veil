@@ -69,7 +69,7 @@ CHECK_LIST = r"""() => {
 def home(filled: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder = tmp_path / "home"
     for number in range(MANY):
-        long = " with a very long name that says what everybody did on that day" * (number % 7 == 0)
+        long = " with a very long name that says what everyone did on that day" * (number % 7 == 0)
         (folder / f"Folder {number}{long}").mkdir(parents=True)
     (folder / "Folder 150" / "Inside").mkdir()
     monkeypatch.setattr(picker, "places", lambda: [folder])
@@ -139,7 +139,7 @@ def test_a_file_among_many(open_page: OpenPage, filled: Application, tmp_path: P
         (tmp_path / "media" / f"more {number}.png").write_bytes(picture(number, 40, 30))
     filled.addons.addons["gallery"].index.scan(lambda: None, lambda seen: None)  # type: ignore[attr-defined]
     page = start(open_page, "#/converter", size, letters)
-    page.get_by_role("button", name="From the Gallery").click()
+    page.get_by_role("button", name="From Gallery").click()
     dialog = page.get_by_role("dialog")
     expect(dialog.locator(".pick").first).to_be_focused()
     straight(page)

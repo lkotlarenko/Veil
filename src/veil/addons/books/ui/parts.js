@@ -98,7 +98,7 @@ export function stars(host, value, changed) {
 export async function putOnShelf(host, books) {
   await host.attempt(async () => {
     const { shelves } = await host.api('shelves');
-    const chosen = await host.choose(t('Put on a shelf'), [{ value: 0, label: t('New shelf…'), icon: 'plus' }, ...shelves.map((/** @type {{ id: number, name: string, books: number }} */ shelf) => ({ value: shelf.id, label: shelf.name, note: bookCount(shelf.books), icon: 'library' }))]);
+    const chosen = await host.choose(t('Add to shelf'), [{ value: 0, label: t('New shelf…'), icon: 'plus' }, ...shelves.map((/** @type {{ id: number, name: string, books: number }} */ shelf) => ({ value: shelf.id, label: shelf.name, note: bookCount(shelf.books), icon: 'library' }))]);
     if (chosen === undefined) return;
     if (!chosen) {
       await host.askText({ title: t('New shelf'), label: t('Name'), confirm: t('Save'), maxLength: 120 }, async name => { await host.api('shelf/save', { name, books }); host.toast(t`On the shelf “${name.trim()}”.`); });

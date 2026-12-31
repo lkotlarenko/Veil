@@ -22,7 +22,7 @@ import { sampleOf } from './theme-tile.js';
 /** The parts, what they are for, and which of the measured pairs belong to them. */
 const PARTS = /** @type {const} */ ([
   ['accent', t('Accent'), t('Buttons, links and what is selected.'), [3, 4, 6]], ['surface', t('Background'), t('Behind everything. It also decides whether the theme is light or dark.'), [0]],
-  ['raised', t('Cards'), t('What lies on the background, such as cards and dialogs.'), [1, 5]], ['text', t('Text'), t('Everything you read.'), [0, 1, 2]],
+  ['raised', t('Cards'), t('Surfaces on top of the background, such as cards and dialogs.'), [1, 5]], ['text', t('Text'), t('Everything you read.'), [0, 1, 2]],
 ]);
 const MOST = 21; // The contrast between black and white.
 
@@ -99,7 +99,7 @@ export function themeEditor(start, { save, cancel }) {
   const meters = /** @type {Record<'accent' | 'surface' | 'raised' | 'text', HTMLDivElement>} */ (/** @type {Record<string, HTMLDivElement>} */ (Object.fromEntries(PARTS.map(([key]) => [key, h('div', { class: 'stack stack-tight fill' })]))));
   const fields = /** @type {Record<'accent' | 'surface' | 'raised' | 'text', ReturnType<typeof colourField>>} */ (Object.fromEntries(PARTS.map(([key, label, help]) => [key, colourField({ label, help, value: theme[key], changed: hex => { theme[key] = hex; show(); } })])));
   const round = sliderField({ label: t('Round corners'), min: 0, max: 200, step: 5, value: theme.roundness, usual: 100, text: value => `${number(value)} %`, changed: value => { theme.roundness = value; show(); } });
-  const strong = switchField({ label: t('Extra strong contrast'), help: t('Darker or lighter text and clear borders, for tired eyes and bright rooms.'), checked: theme.contrast === 'high', onChange: on => { theme.contrast = on ? 'high' : 'normal'; show(); } });
+  const strong = switchField({ label: t('Extra contrast'), help: t('Stronger text and clearer borders, for tired eyes and bright rooms.'), checked: theme.contrast === 'high', onChange: on => { theme.contrast = on ? 'high' : 'normal'; show(); } });
 
   // --- The easy way. Each choice makes the whole theme anew, except for the first look at one that is there already. ---
 
@@ -107,8 +107,8 @@ export function themeEditor(start, { save, cancel }) {
   const cook = change => { Object.assign(recipe, change); take(fromRecipe(recipe, theme.name, { density: theme.density })); };
   const own = /** @type {[string, string, string][]} */ (Object.entries(ACCENTS).map(([key, hex]) => [hex, hex, COLOUR_NAMES[key]]));
   const accents = swatches({ label: t('Main colour'), colours: own, value: recipe.accent, choose: accent => { mine.set(accent); cook({ accent }); } });
-  const mine = colourField({ label: t('Another main colour'), help: t('Any colour you like.'), value: recipe.accent, changed: accent => { accents.set(accent); cook({ accent }); } });
-  const tints = swatches({ label: t('A touch of colour in the background'), colours: [['', '', t('None')], ...own], value: recipe.tint, choose: tint => cook({ tint }) });
+  const mine = colourField({ label: t('Another main colour'), help: t('Pick any colour.'), value: recipe.accent, changed: accent => { accents.set(accent); cook({ accent }); } });
+  const tints = swatches({ label: t('Background tint'), colours: [['', '', t('None')], ...own], value: recipe.tint, choose: tint => cook({ tint }) });
   const bases = Object.entries(BASES).map(([key, { name: label }]) => {
     const look = sampleOf(fromRecipe({ ...recipe, base: /** @type {Recipe['base']} */ (key), tint: '', feel: 'normal' }, ''));
     const element = h('button', { type: 'button', class: 'theme-tile', 'aria-pressed': key === recipe.base, on: { click: () => {
@@ -119,14 +119,14 @@ export function themeEditor(start, { save, cancel }) {
   });
 
   const easy = h('div', { class: 'stack fill', data: { column: '' } }, name.element,
-    h('div', { class: 'field' }, h('span', { class: 'label' }, t('Start with')), h('div', { class: 'theme-bases', role: 'group', 'aria-label': t('Start with') }, bases)),
+    h('div', { class: 'field' }, h('span', { class: 'label' }, t('Start from')), h('div', { class: 'theme-bases', role: 'group', 'aria-label': t('Start from') }, bases)),
     accents.element, mine.element, tints.element,
     choiceField({ label: t('Corners'), options: CORNERS.map(([value, label]) => [String(value), label]), value: String(recipe.corners), onChange: value => { recipe.corners = Number(value); round.set(recipe.corners); theme.roundness = recipe.corners; show(); } }),
     choiceField({ label: t('Contrast'), options: [['soft', t('Soft')], ['normal', t('Normal')], ['strong', t('Strong')]], value: recipe.feel, onChange: feel => cook({ feel: /** @type {Recipe['feel']} */ (feel) }) }));
   const fine = h('details', { class: 'fine-tune' }, h('summary', {}, t('Fine-tune')), h('div', { class: 'stack fill' }, h('p', { class: 'soft small' }, t('Set every colour yourself. The bars show how well something can be read. A choice above sets the colours again.')),
     PARTS.map(([key]) => { fields[key].element.lastElementChild?.append(meters[key]); return fields[key].element; }), round.element,
-    choiceField({ label: t('Space between things'), options: [['comfortable', t('Comfortable')], ['compact', t('Compact')]], value: theme.density, onChange: value => { theme.density = /** @type {Theme['density']} */ (value); show(); } }), strong.element,
-    h('details', {}, h('summary', {}, t('How readable is it?')), h('p', { class: 'soft small' }, t('Text needs at least 4.5 : 1, borders 3 : 1.')), facts)));
+    choiceField({ label: t('Spacing'), options: [['comfortable', t('Comfortable')], ['compact', t('Compact')]], value: theme.density, onChange: value => { theme.density = /** @type {Theme['density']} */ (value); show(); } }), strong.element,
+    h('details', {}, h('summary', {}, t('Readability')), h('p', { class: 'soft small' }, t('Text needs at least 4.5 : 1, borders 3 : 1.')), facts)));
   const form = h('form', { class: 'theme-editor', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
     event.preventDefault();
     fill(problem);

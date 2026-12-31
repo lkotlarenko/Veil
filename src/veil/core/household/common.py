@@ -116,7 +116,7 @@ class Commons:
         }
         self._tell = tell
         self._addons = {addon.id: addon.together for addon in addons if addon.together is not None}
-        switch = Setting(SWITCH, "switch", t("For everybody"), default=False)
+        switch = Setting(SWITCH, "switch", t("For everyone"), default=False)
         self._settings = {
             name: Settings(database, store, f"household/{name}", (switch, *together.settings))
             for name, together in self._addons.items()

@@ -98,7 +98,7 @@ def test_every_tool_fits_and_is_in_line(open_page: OpenPage, media: Path, size: 
 @pytest.mark.parametrize("theme", ["Light", "Midnight", "own"])
 @SIZES
 def test_every_tool_is_readable_with_more_contrast_and_other_colours(open_page: OpenPage, media: Path, size: dict[str, Any], theme: str, request: pytest.FixtureRequest) -> None:  # fmt: skip
-    page = open_page("#/settings/general", **size)
+    page = open_page("#/settings/appearance", **size)
     if theme == "own":
         page.get_by_role("button", name="Make your own theme").click()
         page.get_by_label("Name", exact=True).fill("Plum")
@@ -154,7 +154,7 @@ def test_frames_are_changed_undone_and_exported(open_page: OpenPage, media: Path
     expect(cell(page, 2)).to_have_attribute("aria-pressed", "false")
     section(page, "Speed")
     expect(page.get_by_text("Times count for the 3 chosen frames.")).to_be_visible()
-    page.get_by_role("spinbutton", name="Seconds for each frame").fill("0.5")
+    page.get_by_role("spinbutton", name="Seconds per frame").fill("0.5")
     expect(cell(page, 4)).to_have_accessible_name(re.compile("0.5 s"))
     press(page, "Backwards")
     press(page, "Twice")
@@ -244,7 +244,7 @@ def test_a_part_of_a_video_becomes_a_moving_picture(open_page: OpenPage, filled:
     expect(page.locator(".ed-time").first).to_have_text(re.compile("of 0:02"), timeout=20_000)
     section(page, "Export")
     page.get_by_text("Make a moving picture", exact=True).click()
-    page.get_by_role("group", name="Frames each second").get_by_role("button", name="10", exact=True).click()
+    page.get_by_role("group", name="Frames per second").get_by_role("button", name="10", exact=True).click()
     look(page, "motion-reel")
     press(page, "Take the frames")
     page.wait_for_url("**/#/editor/moving", timeout=30_000)

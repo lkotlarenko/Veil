@@ -101,7 +101,7 @@ def test_it_is_arranged_right_here(open_page: OpenPage, filled: Application) -> 
     expect(page.get_by_role("heading", name="Pinned")).to_be_visible()
     assert names(page)[0] == "Math"
     expect(phone.get_by_role("heading", name="Pinned")).to_be_visible()  # Without a reload.
-    page.get_by_role("switch", name="In groups").click()
+    page.get_by_role("switch", name="Group by category").click()
     expect(page.get_by_role("heading", name="Browse")).to_have_count(0)
     page.get_by_role("button", name="Up: Boards").click()
     expect(page.locator(".addon-card .name").nth(1)).to_have_text("Boards")
@@ -135,19 +135,19 @@ def test_quick_clicks_all_count(open_page: OpenPage, filled: Application) -> Non
 def test_settings_change_every_device(open_page: OpenPage, filled: Application) -> None:
     page, other = open_page("#/settings/home"), open_page("")
     page.get_by_role("group", name="Greeting").get_by_role("button", name="My own").click()
-    page.get_by_role("textbox", name="Your greeting").fill("Hello, <b>sofa</b>")
-    page.get_by_role("textbox", name="Text below it").fill("What now?")
+    page.get_by_role("textbox", name="Greeting text").fill("Hello, <b>sofa</b>")
+    page.get_by_role("textbox", name="Subtitle").fill("What now?")
     page.get_by_role("button", name="Save").click()
     expect(other.get_by_role("heading", level=1)).to_have_text("Hello, <b>sofa</b>")
     expect(other.get_by_text("What now?")).to_be_visible()
     corner = "getComputedStyle(document.documentElement).getPropertyValue('--radius-3').trim()"
     before = other.evaluate(corner)
-    page.evaluate("location.hash = '#/settings/general'")
-    page.get_by_role("button", name="Very round").click()
-    expect(page.get_by_role("button", name="Very round")).to_have_attribute("aria-pressed", "true")
+    page.evaluate("location.hash = '#/settings/appearance'")
+    page.get_by_role("button", name="Rounded").click()
+    expect(page.get_by_role("button", name="Rounded")).to_have_attribute("aria-pressed", "true")
     page.evaluate("location.hash = '#/settings/navigation'")
     wait_for(lambda: other.evaluate(corner) == "2rem")
-    page.get_by_role("group", name="Navigation at the side").get_by_role("button", name="Only icons").click()
+    page.get_by_role("group", name="Sidebar").get_by_role("button", name="Compact icons only").click()
     expect(other.locator(".rail")).to_have_css("width", "72px")
     expect(other.get_by_role("link", name="Gallery").first).to_have_attribute("title", "Gallery")
     expect(other.get_by_role("button", name="Show or hide names")).to_be_hidden()
@@ -170,8 +170,8 @@ def test_the_greeting_knows_the_time(open_page: OpenPage, filled: Application) -
 
 def test_veil_begins_where_somebody_wants(open_page: OpenPage, filled: Application) -> None:
     page = open_page("#/settings/home")
-    page.get_by_label("When Veil opens, begin with").select_option("Notes")
-    expect(page.get_by_label("When Veil opens, begin with")).to_have_value("notes")
+    page.get_by_label("Start page").select_option("Notes")
+    expect(page.get_by_label("Start page")).to_have_value("notes")
     fresh = open_page("")
     expect(fresh.get_by_role("heading", name="Notes", level=1)).to_be_visible()
     fresh.get_by_role("link", name="Home").first.click()
@@ -219,7 +219,7 @@ def test_nothing_is_asked_while_nothing_happens(open_page: OpenPage, filled: App
     page.on("request", lambda request: asked.append(request.url))
     filled.events.publish("addon:cards", {})
     page.wait_for_timeout(400)
-    assert asked == [], "nobody wants a summary"
+    assert asked == [], "no one wants a summary"
     filled.home.change({"widgets": WIDGETS})
     page.reload()
     expect(page.locator(".glance")).to_have_count(4)
@@ -239,7 +239,7 @@ def test_everything_with_a_gamepad(open_page: OpenPage, filled: Application) -> 
     pad.walk_to("Arrange")
     pad.press("A")
     expect(page.get_by_role("button", name="Done")).to_be_focused()
-    pad.walk_to("Only icons")
+    pad.walk_to("Icons only")
     pad.press("A")
     expect(page.locator(".home")).to_have_attribute("data-layout", "minimal")
     pad.walk_to("Up: Drop")
@@ -271,7 +271,7 @@ def test_favourite_tools_are_ready_before_somebody_opens_them(
     filled: Application, open_page: OpenPage
 ) -> None:
     page = open_page("#/settings/navigation")
-    switch = page.get_by_role("switch", name="Get my favourite tools ready")
+    switch = page.get_by_role("switch", name="Preload my most used tools")
     switch.click()
     expect(page.get_by_text("Veil first has to learn")).to_be_visible()
     filled.own.statistics.opened("math")
@@ -280,3 +280,42 @@ def test_favourite_tools_are_ready_before_somebody_opens_them(
     with page.expect_request(lambda request: "/addons/math/index.js" in request.url):
         page.goto(page.url.split("#")[0])
     assert not any("/addons/cards/index.js" in url for url in seen)
+
+
+def test_the_clock_and_the_week_hold_on_every_device(open_page: OpenPage, filled: Application) -> None:
+    said = """Promise.all([import('/kit/i18n.js'), import('/kit/days.js')]).then(([{ LOCALE }]) =>
+      [new Date(2026, 0, 1, 15, 5).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' }), document.querySelector('[data-weekday]')?.textContent || ''])"""
+    page = open_page("#/settings/general")
+    assert "PM" in page.evaluate(said)[0]
+    page.get_by_role("group", name="Time format").get_by_role("button", name="24-hour").click()
+    wait_for(lambda: filled.home.public()["clock"] == "h23")
+    page.wait_for_load_state()
+    expect(page.get_by_role("button", name="24-hour")).to_have_attribute("aria-pressed", "true")
+    page.wait_for_timeout(500)  # The page loads once more with the new choice.
+    wait_for(lambda: page.evaluate(said)[0] == "15:05")
+    page.get_by_role("group", name="First day of the week").get_by_role("button", name="Monday").click()
+    wait_for(lambda: filled.home.public()["week"] == "monday")
+    other = open_page("#/calendar")  # A new device loads once more, and then writes times the same way.
+    wait_for(lambda: other.evaluate(said)[0] == "15:05")
+    expect(other.locator(".ca-names span").first).to_have_text("Mon")
+    filled.home.change({"week": "sunday"})
+    other.reload()
+    expect(other.locator(".ca-names span").first).to_have_text("Sun")
+
+
+def test_cards_without_descriptions_and_in_another_style(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("")
+    card = page.locator(".addon-card").first
+    expect(card).to_contain_text("View, sort and find")
+    filled.home.change({"descriptions": False, "surfaces": "flat", "motion": "subtle"})
+    page.reload()
+    expect(page.locator(".addon-card").first).to_have_text("Gallery")
+    html = page.locator("html")
+    expect(html).to_have_attribute("data-surfaces", "flat")
+    expect(html).to_have_attribute("data-motion", "subtle")
+    expect(page.locator(".addon-card").first).to_have_css("box-shadow", "none")
+    for surfaces in ("raised", "bordered", "flat"):
+        filled.home.change({"surfaces": surfaces})
+        page.reload()
+        expect(html).to_have_attribute("data-surfaces", surfaces)
+        assert page.evaluate(CHECK_DESIGN) == []

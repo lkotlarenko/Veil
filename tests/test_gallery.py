@@ -296,6 +296,26 @@ def preview(browser: Browser, name: str, kind: str = "thumb") -> Any:
     return browser.get(item[kind]) if item[kind] else None
 
 
+def test_a_picture_that_is_repaired_meanwhile_is_not_forgotten(
+    veil: Application, browser: Browser, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While Veil still tries to read the broken file, somebody puts a good one in its place."""
+    add(media, "bad.png", b"not a picture")
+    open_gallery(browser, veil)
+    read = gallery.previews.get
+
+    def slow(*args: Any, **more: Any) -> Any:
+        found = read(*args, **more)
+        monkeypatch.setattr(gallery.previews, "get", read)
+        add(media, "bad.png", picture(3))
+        scan(gallery)
+        return found
+
+    monkeypatch.setattr(gallery.previews, "get", slow)
+    assert preview(browser, "bad").status == 404
+    assert preview(browser, "bad").status == 200
+
+
 def test_previews_are_small_turned_and_kept(veil: Application, browser: Browser, media: Path) -> None:
     turned = Image.Exif()
     turned[0x0112] = 6

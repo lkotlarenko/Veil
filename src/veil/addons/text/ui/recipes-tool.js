@@ -78,7 +78,7 @@ export function recipesTool(desk) {
     return h('li', {}, h('button', { type: 'button', class: 'folder grow', disabled: !known, on: { click: () => run(recipe) } }, host.icon('play'), h('span', { class: 'grow stack stack-none' }, h('strong', {}, recipe.name), h('span', { class: 'soft small' }, known ? recipe.steps.map(step => OPS[step.do].name).join(' → ') : t('This recipe needs a newer Veil.')))),
       own ? [known && button({ label: t('Change'), about: recipe.name, icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => edit(recipe, false) }),
         button({ label: t('Delete'), about: recipe.name, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: async () => { if (await host.ask({ title: t`Delete “${recipe.name}”?`, text: t('Your texts stay as they are.'), confirm: t('Delete') }) && await host.attempt(() => desk.prefer({ recipes: desk.prefs().recipes.filter(item => item.id !== recipe.id) }))) { draw(); host.focusElement(make); } } })]
-        : button({ label: t('Make an own one from'), about: recipe.name, icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => edit(recipe, true) }));
+        : button({ label: t('Create your own from'), about: recipe.name, icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => edit(recipe, true) }));
   };
   const make = button({ label: t('New recipe'), icon: 'plus', onClick: () => {
     if (desk.prefs().recipes.length >= MOST) { host.toast(t`Veil keeps up to ${MOST} recipes. Delete one first.`, { problem: true }); return; }
@@ -87,7 +87,7 @@ export function recipesTool(desk) {
   const draw = () => {
     const own = desk.prefs().recipes;
     fill(list, own.length > 0 && h('section', { class: 'stack stack-tight fill' }, h('h3', {}, many(own.length, 'Your recipe', 'Your recipes')), h('ul', { class: 'tx-tools' }, own.map(recipe => row(recipe, true)))),
-      h('section', { class: 'stack stack-tight fill' }, h('h3', {}, t('Ready to use')), h('ul', { class: 'tx-tools' }, READY.map(recipe => row(recipe, false)))));
+      h('section', { class: 'stack stack-tight fill' }, h('h3', {}, t('Built-in recipes')), h('ul', { class: 'tx-tools' }, READY.map(recipe => row(recipe, false)))));
   };
   draw();
   return { element: h('div', { class: 'stack fill' }, h('p', { class: 'soft small' }, t('A recipe does several things one after the other, with everything or only with the marked part.')), h('div', {}, make), list), update: () => {} };

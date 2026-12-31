@@ -13,7 +13,7 @@ import { manyField } from './many-field.js';
 import { setupCard } from './programs.js';
 
 /** @typedef {{ id: string, name: string, help: string, here?: boolean }} Choice */
-/** @typedef {{ models: Choice[], styles: Choice[], languages: { id: string, name: string }[], chosen: { style: string, language: string, model: string } }} CaptionOptions what ``Captions.options`` in core/captions/center.py returns */
+/** @typedef {{ models: Choice[], styles: Choice[], details: { id: string, name: string }[], languages: { id: string, name: string }[], chosen: { style: string, language: string, model: string, detail: string, own: string } }} CaptionOptions what ``Captions.options`` in core/captions/center.py returns */
 /** @typedef {{ style: string, language: string, text: string, model: string, locked: boolean, changed: number }} Caption */
 /** @typedef {Pick<import('../shell/host.js').Host, 'api' | 'watchJob'>} Host */
 
@@ -26,19 +26,29 @@ async function setup(ready, left) {
   return card && [card, h('p', { class: 'soft small' }, t('You can also use a program on another computer or a cloud that describes pictures.'), ' ', h('a', { href: '#/settings/services', on: { click: left } }, t('Connect a service')))];
 }
 
-/** Choose the language and the model. @param {Host} host @param {CaptionOptions} options @returns {Promise<CaptionOptions>} what is chosen afterwards */
+/** @param {CaptionOptions} options @param {(detail: string) => void} onChange */
+const detailField = ({ details, chosen }, onChange) => choiceField({ label: t('How much detail'), value: chosen.detail, options: details.map(({ id, name }) => /** @type {[string, string]} */ ([id, name])), onChange });
+
+/** Choose the language, the model and how much it writes. @param {Host} host @param {CaptionOptions} options @returns {Promise<CaptionOptions>} what is chosen afterwards */
 async function openOptions(host, options) {
   let now = options;
   const problem = h('p', { class: 'problem', role: 'alert' });
   const help = h('p', { class: 'soft small', role: 'status' });
   /** @param {Record<string, string>} change */
   const save = async change => { fill(problem); try { now = await host.api('captions/options', change); say(); } catch (error) { fill(problem, explain(error)); } };
+  const own = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'input', rows: 3, maxLength: 1000, 'aria-label': t('Custom prompt'), placeholder: t('For example: Describe the clothes and the hair of every person.') }));
+  own.value = now.chosen.own;
   const say = () => fill(help, now.models.find(({ id }) => id === now.chosen.model)?.help || '');
   say();
-  const dialog = openDialog({ title: t('Language and model'), content: [
+  const dialog = openDialog({ title: t('Language, model and detail'), content: [
     manyField({ label: t('Language of the text'), one: true, first: true, chosen: [now.chosen.language], onChange: ([language]) => { void save({ language }); }, options: now.languages.map(({ id, name }) => ({ value: id, label: name })) }),
     now.models.length > 0 && manyField({ label: t('Model'), one: true, chosen: [now.chosen.model], onChange: ([model]) => { void save({ model }); }, options: now.models.map(({ id, name }) => ({ value: id, label: name })) }),
-    help, h('p', { class: 'small' }, h('a', { href: '#/settings/advanced', on: { click: () => dialog.close() } }, t('Set up more models'))), problem,
+    help,
+    detailField(now, detail => { void save({ detail }); }),
+    h('details', { class: 'captions-own' }, h('summary', {}, t('Custom prompt')), h('div', { class: 'stack stack-tight fill' }, own,
+      h('p', { class: 'soft small' }, t('The model gets this prompt instead of the one from Veil. Search words keep their own prompt. Leave it empty to use the default.')),
+      h('div', {}, button({ label: t('Use this prompt'), onClick: async () => { await save({ own: own.value }); own.value = now.chosen.own; if (!problem.childElementCount && !problem.textContent) toast(now.chosen.own ? t('Your prompt is used from now on.') : t('Veil uses its default prompt again.')); } })))),
+    h('p', { class: 'small' }, h('a', { href: '#/settings/advanced', on: { click: () => dialog.close() } }, t('Set up more models'))), problem,
     h('div', { class: 'dialog-actions' }, button({ label: t('Done'), kind: 'primary', onClick: () => dialog.close() }))] });
   dialog.body.classList.add('fill');
   await dialog.closed;
@@ -67,7 +77,7 @@ const summary = ({ written, skipped, failed }) => [
 /**
  * Ask how to describe many pictures, and begin. ``send`` starts the job of the addon. A ``count`` of 0 means everything that is shown.
  * @param {Host} host
- * @param {{ count: number, send: (choice: { style: string, language: string, model: string, again: boolean }) => Promise<{ job: import('../kit/events.js').Job }> }} work
+ * @param {{ count: number, send: (choice: { style: string, language: string, model: string, detail: string, again: boolean }) => Promise<{ job: import('../kit/events.js').Job }> }} work
  * @returns {Promise<boolean>} whether it began
  */
 export async function describeMany(host, { count, send }) {
@@ -81,24 +91,25 @@ export async function describeMany(host, { count, send }) {
   const say = () => {
     const { chosen, models, languages } = /** @type {CaptionOptions} */ (options);
     const model = models.find(({ id }) => id === chosen.model);
-    fill(facts, t`Language: ${languages.find(({ id }) => id === chosen.language)?.name || ''}. Model: ${model?.name || ''}.`, ' ', !model?.here && t('Every picture is sent to this service.'));
+    fill(facts, t`Language: ${languages.find(({ id }) => id === chosen.language)?.name || ''}. Model: ${model?.name || ''}.`, ' ', chosen.own && [t('Your custom prompt is used.'), ' '], !model?.here && t('Every picture is sent to this service.'));
   };
   say();
   const go = button({ label: t('Describe'), icon: 'captions', kind: 'primary', onClick: async () => {
     go.disabled = true;
     fill(problem);
     try {
-      const { language, model } = /** @type {CaptionOptions} */ (options).chosen;
-      const { job } = await send({ style, language, model, again });
+      const { language, model, detail } = /** @type {CaptionOptions} */ (options).chosen;
+      const { job } = await send({ style, language, model, detail, again });
       begun = true;
       const stop = host.watchJob(job, now => { if (isFinished(now)) { stop(); if (now.state === 'succeeded') toast(summary(/** @type {any} */ (now.result))); } });
       dialog.close();
       toast(t('Veil describes the pictures while the computer has time. You can go on in the meantime.'));
     } catch (error) { fill(problem, explain(error)); go.disabled = false; go.focus(); }
   } });
-  const change = button({ label: t('Language and model'), icon: 'languages', onClick: async () => { options = await openOptions(host, /** @type {CaptionOptions} */ (options)); say(); change.focus(); } });
+  const change = button({ label: t('Language, model and detail'), icon: 'languages', onClick: async () => { options = await openOptions(host, /** @type {CaptionOptions} */ (options)); say(); change.focus(); } });
   const dialog = openDialog({ title: count ? many(count, 'Describe {n} picture', 'Describe {n} pictures') : t('Describe all pictures that are shown'), content: [
     manyField({ label: t('Kind of text'), one: true, first: true, chosen: [style], onChange: ([next]) => { style = next; }, options: options.styles.map(({ id, name, help }) => ({ value: id, label: name, note: help })) }),
+    detailField(options, detail => { void host.api('captions/options', { detail }).then(now => { options = now; say(); }, error => fill(problem, explain(error))); }),
     choiceField({ label: t('Pictures that have such a text already'), value: '', options: [['', t('Skip them')], ['again', t('Write it again')]], onChange: value => { again = !!value; } }),
     h('p', { class: 'soft small' }, t('What you wrote or locked yourself always stays.')), facts, h('div', {}, change), problem, h('div', { class: 'dialog-actions' }, go)] });
   dialog.body.classList.add('fill');
@@ -163,9 +174,9 @@ export function captionPanel(host, { id, signal }) {
   };
 
   const edit = () => {
-    const field = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'input', rows: 4, maxLength: 2000, 'aria-label': style === NOTE ? t('My note') : t('Description') }));
+    const field = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'input', rows: 4, maxLength: 4000, 'aria-label': style === NOTE ? t('My note') : t('Description') }));
     field.value = present()?.text || '';
-    fill(body, field, style === 'tags' && h('p', { class: 'soft small' }, t('Up to 12 words, with commas between them.')), h('div', { class: 'row' },
+    fill(body, field, style === 'tags' && h('p', { class: 'soft small' }, t('Up to 30 words, with commas between them.')), h('div', { class: 'row' },
       button({ label: t('Save'), kind: 'primary', onClick: () => attempt(async () => { await save(field.value, true); drawAgain('edit'); }) }),
       button({ label: t('Cancel'), onClick: () => drawAgain('edit') })));
     field.focus();
@@ -209,7 +220,7 @@ export function captionPanel(host, { id, signal }) {
         one && act('copy', { label: t('Copy'), icon: 'copy', onClick: () => { void copyText(one.text); } }),
         act('edit', { label: one ? t('Edit') : t('Write it myself'), icon: 'pencil', onClick: edit }),
         one && byModel && act('lock', { label: one.locked ? t('Unlock') : t('Lock'), icon: 'lock', onClick: () => attempt(async () => { await save(one.text, !one.locked); drawAgain('lock'); }) }),
-        byModel && options.models.length > 0 && act('options', { label: t('Language and model'), icon: 'languages', onClick: async () => { options = await openOptions(host, /** @type {CaptionOptions} */ (options)); drawAgain('options'); } })));
+        byModel && options.models.length > 0 && act('options', { label: t('Language, model and detail'), icon: 'languages', onClick: async () => { options = await openOptions(host, /** @type {CaptionOptions} */ (options)); drawAgain('options'); } })));
   };
 
   const load = async () => { ({ captions } = await host.api('captions/about', { id: item })); };

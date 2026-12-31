@@ -302,7 +302,7 @@ def test_the_program_is_offered_first(open_page: OpenPage, browser: Browser, fil
     page.get_by_role("button", name="Recognise text").click()
     dialog = page.get_by_role("dialog", name="Recognise text")
     expect(dialog).to_contain_text("Everything is read on this computer.")
-    if dialog.get_by_role("heading", name="Something is missing").count():
+    if dialog.get_by_role("heading", name="Setup needed").count():
         return  # No copy for this computer: it says so.
     expect(dialog.locator(".chip[aria-pressed=true]")).to_contain_text(["Portuguese"])
     expect(dialog).to_contain_text("Veil can download Tesseract and Portuguese now")

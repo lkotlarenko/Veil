@@ -10,10 +10,10 @@ import { dragToMove } from './order.js';
 /** @type {Record<string, string>} */
 export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', book: 'book-open', folder: 'folder' };
 
-/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string, turn?: number, thumbs?: string[], mark?: string, markLabel?: string, moving?: string }} Tile ``selected`` is only given while files are being selected.
+/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string, turn?: number, thumbs?: string[], length?: string, mark?: string, markLabel?: string, moving?: string }} Tile ``selected`` is only given while files are being selected.
  * ``note`` is a short text on the picture, and ``noteLabel`` what a screen reader says instead. ``turn`` is how far the picture is turned, in degrees.
  * ``thumbs`` are up to four pictures side by side, for something that holds others. ``mark`` is a short word such as “GIF” in the corner.
- * ``moving`` is a picture that moves. It is shown instead of ``thumb`` while somebody points at the tile or has the focus on it. */
+ * ``length`` is how long a video lasts. ``moving`` is a picture that moves. It is shown instead of ``thumb`` while somebody points at the tile or has the focus on it. */
 
 const GAP = 6;
 /** Rows that are kept ready above and below. */
@@ -62,9 +62,9 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
 
   /** @param {number} index */
   const create = index => {
-    const { name, thumb, kind, saved, selected, note, noteLabel, turn, thumbs = [], mark, markLabel, moving } = tile(index);
+    const { name, thumb, kind, saved, selected, note, noteLabel, turn, thumbs = [], length = '', mark, markLabel, moving } = tile(index);
     const picture = (/** @type {string} */ src) => h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src } });
-    const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${mark ? `, ${markLabel || mark}` : ''}${saved ? `, ${t('saved')}` : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
+    const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${mark ? `, ${markLabel || mark}` : ''}${saved ? `, ${t('saved')}` : ''}${noteLabel ? `, ${noteLabel}` : ''}${length ? `, ${length}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
       click: () => { setActive(index); open(index); },
       focus: () => { setActive(index); if (moving && !selected) move(button, moving); },
       blur: () => rest(button),
@@ -77,7 +77,8 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     h('span', { class: `name ${titled ? '' : 'cut'}` }, name),
     note && h('span', { class: 'note' }, note),
     selected && h('span', { class: 'chosen' }, icon('circle-check')),
-    h('span', { class: 'badges' }, mark && h('span', { class: 'badge mark' }, mark), kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
+    h('span', { class: 'badges' }, mark && h('span', { class: 'badge mark' }, mark), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
+    if (kind === 'video') button.append(h('span', { class: 'play' }, icon('play', 'icon-filled')), ...(length ? [h('span', { class: 'length' }, length)] : []));
     if (turn) button.querySelector('img')?.style.setProperty('rotate', `${turn}deg`);
     if (moved) button.draggable = true;
     place(button, index);

@@ -39,7 +39,7 @@ export function createStudy(host, setTitle) {
   let sounds = [];
 
   const counts = h('p', { class: 'cd-counts grow', role: 'status' });
-  const undo = button({ label: t('Take back the last answer'), icon: 'undo-2', iconOnly: true, kind: 'quiet', onClick: () => { void takeBack(); } });
+  const undo = button({ label: t('Undo last answer'), icon: 'undo-2', iconOnly: true, kind: 'quiet', onClick: () => { void takeBack(); } });
   const replay = button({ label: t('Play the sounds again'), icon: 'volume-2', iconOnly: true, kind: 'quiet', onClick: () => player.play(sounds) });
   const more = button({ label: t('More for this card'), icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(); } });
   const sign = h('span');
@@ -101,10 +101,10 @@ export function createStudy(host, setTitle) {
     const text = !later.cards ? t('There are no cards here yet, or all of them are paused or wait until tomorrow.')
       : later.wait ? t`The next card comes back in ${duration(later.wait)}.`
         : later.new || later.review ? t`You reached the limit of today. ${many(later.new + later.review, '{n} card waits', '{n} cards wait')} for the next days. You can change the limit in the options of the deck.`
-          : t('Nothing is due any more. Veil shows each card again right before you would forget it.');
+          : t('Nothing else is due. Veil shows each card again right before you would forget it.');
     const empty = host.emptyState({ icon: later.cards ? 'circle-check' : 'layers', title: later.cards ? t('Done for now') : t('Nothing to learn here'), text,
       action: later.cards ? { label: t('Back to the decks'), run: () => host.go('') } : { label: t('Add a card'), icon: 'plus', run: () => host.go(`add/${deck}`) } });
-    if (state.undo) empty.append(button({ label: t('Take back the last answer'), icon: 'undo-2', onClick: () => { void takeBack(); } }));
+    if (state.undo) empty.append(button({ label: t('Undo last answer'), icon: 'undo-2', onClick: () => { void takeBack(); } }));
     fill(end, empty);
     if (shown) /** @type {HTMLElement} */ (empty.querySelector('button')).focus();
   };
@@ -157,7 +157,7 @@ export function createStudy(host, setTitle) {
     const line = parts => parts.map(([kind, text]) => (kind === 'same' ? h('span', {}, text) : h(kind === 'wrong' ? 'del' : 'ins', { class: `cd-${kind}` }, text)));
     return h('div', { class: 'cd-compare' }, compared.right
       ? h('p', { class: 'cd-green row' }, icon('check'), h('span', {}, h('span', { class: 'hidden-label' }, `${t('Right:')} `), compared.typed.map(([, text]) => text).join('')))
-      : [h('p', { class: 'small soft' }, t('You wrote')), h('p', { class: 'cd-line' }, compared.typed.length ? line(compared.typed) : '–'), h('p', { class: 'small soft' }, t('Right is')), h('p', { class: 'cd-line' }, line(compared.wanted))]);
+      : [h('p', { class: 'small soft' }, t('Your answer')), h('p', { class: 'cd-line' }, compared.typed.length ? line(compared.typed) : '–'), h('p', { class: 'small soft' }, t('Correct answer')), h('p', { class: 'cd-line' }, line(compared.wanted))]);
   };
 
   /** @param {number} rate */
@@ -177,7 +177,7 @@ export function createStudy(host, setTitle) {
   const takeBack = () => alone(async () => {
     if (!state?.undo) return;
     const back = await host.api('undo', {});
-    host.toast(t('The last answer was taken back.'));
+    host.toast(t('The last answer was undone.'));
     if (deck !== back.deck && !(await host.api('overview')).decks.some((/** @type {any} */ item) => item.id === deck)) deck = back.deck;
     await load(back.card);
   });

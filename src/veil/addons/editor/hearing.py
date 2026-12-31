@@ -36,5 +36,5 @@ def window(parts: Iterable[tuple[float, float, float]], at: float) -> list[tuple
 def heard_file(context: AddonContext, call: Call, kind: str) -> FileReply:
     job = context.job(call.text("job", 64))
     if job is None or job.kind != kind or job.state != SUCCEEDED or not job.file:
-        raise Problem("This is not there any more. Try it again.", status=404)
+        raise Problem("This is no longer available. Try it again.", status=404)
     return FileReply(job.folder / job.file, "audio/wav")

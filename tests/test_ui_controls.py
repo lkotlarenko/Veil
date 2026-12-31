@@ -42,10 +42,10 @@ SHOW = """() => { const main = document.querySelector('main'); main.innerHTML = 
 
 def show(open_page: OpenPage, theme: str, **options: Any) -> Any:
     page = open_page("#/nothing", **options)
-    expect(page.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
+    expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
     page.evaluate("theme => localStorage.setItem('veil.prefs', JSON.stringify({ theme }))", theme)
     page.reload()
-    expect(page.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
+    expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
     page.evaluate(SHOW.replace(" style=", " data-style="))
     # A strict policy forbids styles inside the page, but not a script that sets them.
     page.evaluate(
@@ -163,7 +163,7 @@ def test_a_gamepad_goes_through_a_list_of_choices(open_page: OpenPage) -> None:
     page = show(open_page, "light")
     page.context.add_init_script(FAKE_PAD)
     page.reload()
-    expect(page.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
+    expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
     page.evaluate(SHOW.replace(" style=", " data-style="))
     page.evaluate(
         "document.querySelector('#select').addEventListener('change', () => { window.told = true; })"
@@ -191,7 +191,7 @@ def test_a_mouse_gets_a_scrollbar_of_the_theme(chromium: Any, browser: Browser, 
         page.goto(address + "#/nothing")
         page.evaluate("theme => localStorage.setItem('veil.prefs', JSON.stringify({ theme }))", theme)
         page.reload()
-        expect(page.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
+        expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
         page.evaluate(
             """() => { const box = document.createElement('div'); box.id = 'scroll'; box.innerHTML = '<p>long</p>'; document.querySelector('main').prepend(box);
               Object.assign(box.style, { height: '200px', width: '200px', overflow: 'auto' }); Object.assign(box.firstChild.style, { height: '900px', width: '900px' }); }"""

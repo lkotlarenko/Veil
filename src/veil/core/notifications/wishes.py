@@ -21,7 +21,7 @@ SCHEMA = (
     Setting(
         "gaming",
         "choice",
-        N("While somebody plays or records"),
+        N("While someone plays or records"),
         default=PLANNED,
         choices=(PLANNED, NOTHING, ALL),
     ),

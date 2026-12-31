@@ -1,16 +1,19 @@
 {
  "page": {
-  "Go on": "Continuar",
+  "Continue": "Continuar",
   "Search in names and texts": "Buscar en nombres y textos",
+  "Make subtitles for all videos": "Crear subtítulos para todos los videos",
   "Describe all of them": "Describir todas",
-  "New pictures": "Imágenes nuevas",
-  "Everything is done on this computer, unless you connect a service for it. Your pictures are not changed.": "Todo se hace en este equipo, salvo que conectes un servicio para ello. Tus imágenes no se modifican.",
-  "Your pictures": "Tus imágenes",
+  "New pictures and videos": "Imágenes y videos nuevos",
+  "Veil describes them in words, and writes subtitles for videos. Everything is done on this computer, unless you connect a service for it. Your files are not changed.": "Veil los describe con palabras y escribe subtítulos para los videos. Todo se hace en esta computadora, a menos que conectes un servicio para ello. Tus archivos no se modifican.",
+  "Your pictures and videos": "Tus imágenes y videos",
   "{n} pictures": {
    "one": "{n} imagen",
    "other": "{n} imágenes"
   },
   "No pictures yet.": "Todavía no hay imágenes.",
+  "Video with subtitles": "Video con subtítulos",
+  "Video": "Video",
   "No text yet": "Todavía sin texto",
   "{n} files could not be opened.": {
    "one": "No se pudo abrir {n} archivo.",
@@ -19,24 +22,30 @@
   "Remove from this page": "Quitar de esta página",
   "Removed. What is written about it stays with the picture.": "Quitada. Lo que se escribió sobre ella se queda con la imagen.",
   "All pictures": "Todas las imágenes",
-  "This picture is not here any more": "Esta imagen ya no está aquí"
+  "This picture is no longer here": "Esta imagen ya no está aquí"
  },
  "program": {
   "Pictures in Caption": "Imágenes en Leyendas",
   "Texts written for pictures": "Textos escritos para imágenes",
+  "Subtitles written for videos": "Subtítulos escritos para videos",
+  "Only videos can have subtitles.": "Solo los videos pueden tener subtítulos.",
+  "Veil does not have this video any more. Choose it once more.": "Veil ya no tiene este video. Elígelo otra vez.",
   "Choose at least one picture.": "Elige al menos una imagen.",
   "Getting the pictures ready": "Preparando las imágenes",
   "Pictures with a text": "Imágenes con texto",
-  "Texts in all": "Textos en total",
+  "Total texts": "Total de textos",
+  "Videos with subtitles": "Videos con subtítulos",
   "Written or locked by you": "Escritos o bloqueados por ti",
-  "This picture is not here any more.": "Esta imagen ya no está aquí.",
+  "Translated subtitles": "Subtítulos traducidos",
+  "This picture is no longer here.": "Esta imagen ya no está aquí.",
   "Caption keeps up to {most} pictures. Remove some first.": "Leyendas guarda hasta {most} imágenes. Quita algunas primero.",
   "Caption": "Leyendas",
-  "Describe pictures in words: short sentences, alternative texts for posts, and words to search for.": "Describe imágenes con palabras: frases cortas, textos alternativos para publicaciones y palabras para buscar.",
+  "Describe pictures in words, and write subtitles for videos: in the language that is spoken, or translated.": "Describe imágenes con palabras y escribe subtítulos para videos: en el idioma que se habla o traducidos.",
+  "Choose a video to get its subtitles. The Gallery makes them, too: open a video and choose “Subtitles”.": "Elige un video para obtener sus subtítulos. La Galería también los crea: abre un video y elige “Subtítulos”.",
   "Texts belong to the content of a picture. They are still there after you rename or move it, and the Gallery knows them, too.": "Los textos pertenecen al contenido de una imagen. Siguen ahí después de renombrarla o moverla, y la Galería también los conoce.",
   "What you write or lock yourself is never overwritten.": "Lo que escribes o bloqueas tú nunca se sobrescribe.",
   "A short sentence helps to find a picture again. An alternative text is made for posts and websites.": "Una frase corta ayuda a encontrar de nuevo una imagen. Un texto alternativo está hecho para publicaciones y sitios web.",
-  "captions alt text describe image recognition accessibility": "leyendas texto alternativo describir imagen reconocimiento accesibilidad",
-  "Describe in words": "Describir con palabras"
+  "captions alt text describe image recognition accessibility subtitles translate speech": "texto alternativo describir reconocimiento de imágenes accesibilidad subtítulos traducir voz",
+  "Describe or subtitle": "Describir o subtitular"
  }
 }

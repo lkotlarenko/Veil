@@ -55,12 +55,12 @@ def look_at_all(page: Any) -> None:
     start = page.evaluate("location.href").split("#")[0]
     main = page.locator("main")
     for place, seen in (("today", "How are you?"), ("day/2026-03-04", "How was this day?"), ("body", "Resting pulse"), ("habits", "Smoking"), ("habit/1", "Why it matters to you"),
-                        ("habit/2", "The last four weeks"), ("trends/weight", "Average of 7 days"), ("trends/water", "Days with a value"), ("import", "Save your data")):  # fmt: skip
+                        ("habit/2", "The last four weeks"), ("trends/weight", "Average of 7 days"), ("trends/water", "Days with a value"), ("import", "Export your data")):  # fmt: skip
         page.goto(f"{start}#/health/{place}")
         expect(main.get_by_text(seen).first).to_be_visible()
         assert page.evaluate(CHECK_DESIGN) == [], place
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), place
-    for place, name in (("today", "Goal and cups"), ("today", "Another amount"), ("today", "Own trackers"), ("body", "Write down"), ("body", "Range"),
+    for place, name in (("today", "Goal and cups"), ("today", "Another amount"), ("today", "Custom trackers"), ("body", "Add entry"), ("body", "Range"),
                         ("habits", "Add a habit"), ("habit/1", "I have a craving"), ("habit/1", "Start again")):  # fmt: skip
         page.goto(f"{start}#/health/{place}")
         main.get_by_role("button", name=name, exact=True).click()
@@ -128,9 +128,9 @@ def test_a_check_in_takes_a_few_taps(open_page: OpenPage, health: HealthAddon) -
     good.click()
     expect(good).to_have_attribute("aria-pressed", "true")
     expect(good).to_be_focused()  # Also after the page was drawn again.
-    page.get_by_role("button", name="Half an hour more").click()
+    page.get_by_role("button", name="30 minutes more").click()
     expect(page.get_by_text("7 h 30 min")).to_be_visible()
-    page.get_by_role("button", name="Half an hour more").click()
+    page.get_by_role("button", name="30 minutes more").click()
     expect(page.get_by_text("8 h", exact=True)).to_be_visible()
     page.get_by_label("Note").fill("A long walk")
     page.get_by_role("group", name="Energy").get_by_role("button", name="4 of 5").click()
@@ -142,7 +142,7 @@ def test_a_check_in_takes_a_few_taps(open_page: OpenPage, health: HealthAddon) -
     good.click()
     expect(good).to_have_attribute("aria-pressed", "false")
 
-    page.get_by_role("button", name="Own trackers").click()
+    page.get_by_role("button", name="Custom trackers").click()
     page.get_by_role("dialog").get_by_label("Name").fill("Pages")
     page.get_by_role("dialog").get_by_role("button", name="A number").click()
     page.get_by_role("dialog").get_by_role("button", name="Save").click()
@@ -155,7 +155,7 @@ def test_a_check_in_takes_a_few_taps(open_page: OpenPage, health: HealthAddon) -
 def test_weight_in_pounds(open_page: OpenPage, health: HealthAddon) -> None:
     health.context.settings.set("weight_unit", "Pounds and inches")
     page = open_page("#/health/body", **DESKTOP)
-    page.get_by_role("button", name="Write down").click()
+    page.get_by_role("button", name="Add entry").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Weight (lb)").fill("oops")
     dialog.get_by_role("button", name="Save").click()
@@ -180,7 +180,7 @@ def test_starting_again_keeps_the_days_before(open_page: OpenPage, health: Healt
     dialog = page.get_by_role("dialog")
     expect(dialog.get_by_text("A walk")).to_be_visible()
     dialog.get_by_role("button", name="Stress").click()
-    dialog.get_by_role("button", name="Write down").click()
+    dialog.get_by_role("button", name="Add entry").click()
     expect(main.get_by_text("You got through one.")).to_be_visible()
     main.get_by_role("button", name="Start again").click()
     expect(dialog.get_by_text("You managed 7 days.")).to_be_visible()
@@ -213,15 +213,15 @@ def test_data_comes_in_and_goes_back(open_page: OpenPage, health: HealthAddon, t
     with page.expect_file_chooser() as chooser:
         main.get_by_role("button", name="From this device").click()
     chooser.value.set_files(table)
-    main.get_by_role("button", name="Go on").click()
+    main.get_by_role("button", name="Continue").click()
     expect(main.get_by_text("New in “scale.csv”")).to_be_visible()
     assert health.diary.newest() == {}  # Looking writes nothing.
-    main.get_by_role("button", name="Bring all of it").click()
+    main.get_by_role("button", name="Import everything").click()
     expect(main.get_by_text("Your data is here")).to_be_visible()
     assert health.diary.newest()["weight"]["value"] == 80.1
     main.get_by_role("button", name="Take it back").click()
     page.get_by_role("dialog").get_by_role("button", name="Take back").click()
-    expect(main.get_by_role("button", name="Go on")).to_be_visible()
+    expect(main.get_by_role("button", name="Continue")).to_be_visible()
     assert health.diary.newest() == {}
 
 
@@ -264,8 +264,8 @@ def test_the_export_of_a_phone_comes_through_drop(
     """A phone puts its export into Drop. On the computer, Health finds it there."""
     put(browser, "export.xml", b'<?xml version="1.0"?><HealthData><Record type="HKQuantityTypeIdentifierBodyMass" unit="kg" startDate="2026-03-01 08:00:00 +0100" value="80.5"/></HealthData>')  # fmt: skip
     page = open_page("#/health/import", **DESKTOP)
-    page.get_by_role("button", name="From the Drop").click()
+    page.get_by_role("button", name="From Drop").click()
     page.get_by_role("dialog").get_by_text("export.xml").click()
     page.get_by_role("dialog").get_by_role("button", name="Use").click()
-    page.get_by_role("button", name="Go on").click()
+    page.get_by_role("button", name="Continue").click()
     expect(page.get_by_text("New in “export.xml”")).to_be_visible()

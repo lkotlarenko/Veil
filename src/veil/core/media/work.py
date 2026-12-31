@@ -47,6 +47,17 @@ class NotNeeded(Exception):
     """The file is better left as it is. The text tells the user why."""
 
 
+ZIP, EACH = "zip", "each"
+
+
+def wanted_download(call: Call) -> str:
+    """Return how the results are downloaded, also next to a folder: as one ZIP file, one by one, or not at all."""
+    chosen = call.text("download", 8)
+    if chosen not in {"", ZIP, EACH}:
+        raise Problem("Choose where the results go.")
+    return chosen
+
+
 Make = Callable[[Job, InputFile, Path, dict[str, Any], Callable[[float], None]], Made]
 
 
@@ -58,14 +69,17 @@ class Delivery:
     job: Job
     folder: SharedFolder | None
     target: Path
+    download: str = ""  # What ``wanted_download`` returned.
     names: list[str] = field(default_factory=list)
     _used: set[str] = field(default_factory=set)
 
     @classmethod
-    def open(cls, context: AddonContext, job: Job, folder_id: str, inside: str) -> Delivery:
+    def open(
+        cls, context: AddonContext, job: Job, folder_id: str, inside: str, download: str = ""
+    ) -> Delivery:
         """``inside`` is the folder that Veil makes in the chosen one."""
         if not folder_id:
-            return cls(context, job, None, private_folder(job.folder / "ready"))
+            return cls(context, job, None, private_folder(job.folder / "ready"), download)
         folder = context.shared.find(folder_id)
         try:
             target = folder_inside(folder.path, inside)
@@ -74,7 +88,12 @@ class Delivery:
         if target is None:
             raise Problem(t("Veil cannot write into “{name}”. Choose another folder.", name=folder.name))
         clean_up(target)
-        return cls(context, job, folder, target)
+        return cls(context, job, folder, target, download)
+
+    @property
+    def _ready(self) -> Path:
+        """Where the files for a download wait."""
+        return self.target if self.folder is None else private_folder(self.job.folder / "ready")
 
     def check_room(self, needed: int) -> None:
         if not has_room(self.target, needed) or not has_room(self.job.folder, needed):
@@ -89,7 +108,10 @@ class Delivery:
         else:
             self.check_room(made.stat().st_size)
             name = self._copy(made, name)
-            self.job.forget_bytes(made.stat().st_size)
+            if self.download:
+                made.replace(self._ready / name)  # The name is free there, too, because it was in the folder.
+            else:
+                self.job.forget_bytes(made.stat().st_size)
             self.context.shared.added(self.folder, [self.target / name])
         self.names.append(name)
         return name
@@ -105,25 +127,26 @@ class Delivery:
         return save_free(self.target, name, fill)
 
     def finish(self, zip_name: str) -> None:
-        """Offer the results as a download if they did not go into a folder."""
-        if self.folder is not None or not self.names:
+        """Offer the results as a download if they did not go into a folder, or if somebody wants both."""
+        if (self.folder is not None and not self.download) or not self.names:
             return
+        ready = self._ready
         if len(self.names) == 1:
             self.job.file = self.names[0]
-            (self.target / self.job.file).replace(self.job.folder / self.job.file)
+            (ready / self.job.file).replace(self.job.folder / self.job.file)
         else:
             with zipfile.ZipFile(self.job.folder / zip_name, "x", zipfile.ZIP_STORED) as archive:
                 for name in self.names:
                     with (
-                        (self.target / name).open("rb") as file,
+                        (ready / name).open("rb") as file,
                         archive.open(name, "w", force_zip64=True) as out,
                     ):
                         while chunk := file.read(CHUNK):
                             self.job.check()
                             out.write(chunk)
-                    (self.target / name).unlink()
+                    (ready / name).unlink()
             self.job.file = zip_name
-        shutil.rmtree(self.target, ignore_errors=True)
+        shutil.rmtree(ready, ignore_errors=True)
         size = (self.job.folder / self.job.file).stat().st_size
         self.job.forget_bytes(self.job.size - size)
 
@@ -170,7 +193,11 @@ def conclude(delivery: Delivery, rows: list[dict[str, Any]], inside: str) -> dic
             rows[0]["note"] if len(rows) == 1 else "None of the files could be used. They may be damaged."
         )
     delivery.finish(f"{inside}.zip")
-    return {"files": rows, "folder": delivery.folder.name if delivery.folder else "", "inside": inside}
+    zipped = delivery.job.file == f"{inside}.zip" and len(delivery.names) > 1
+    return {
+        "files": rows, "folder": delivery.folder.name if delivery.folder else "", "inside": inside, "download": delivery.download,
+        "entries": delivery.names if zipped else [],  # These can also be downloaded one by one, see ``job_entry``.
+    }  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -193,11 +220,16 @@ class FileTool:
         folder_id = call.text("folder", 64)
         check_folder(self.context, folder_id, needed)
         what = f"“{files[0].name}”" if len(files) == 1 else many(len(files), "{n} file", "{n} files")
-        params = {"files": [file.ref for file in files], "folder": folder_id, "options": options}
+        params = {
+            "files": [file.ref for file in files],
+            "folder": folder_id,
+            "download": wanted_download(call),
+            "options": options,
+        }
         return self.context.submit(self.kind, params, title=t(self.verb, what=what), total=len(files))
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        delivery = Delivery.open(self.context, job, params["folder"], self.inside)
+        delivery = Delivery.open(self.context, job, params["folder"], self.inside, params.get("download", ""))
         rows: list[dict[str, Any]] = []
         for number, ref in enumerate(params["files"][:MAX_FILES]):
             job.check()

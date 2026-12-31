@@ -39,7 +39,7 @@ def look(page: Any, name: str) -> None:
 
 def write_down(page: Any) -> None:
     section(page, "Speech")
-    page.get_by_role("button", name="Write down what is said").click()
+    page.get_by_role("button", name="Transcribe speech").click()
     page.get_by_role("dialog").get_by_role("button", name="Start").click()
     expect(page.get_by_role("list", name="What is said").get_by_role("listitem")).to_have_count(
         2, timeout=30_000
@@ -109,7 +109,7 @@ def test_the_window_for_subtitles_can_make_them(open_page: OpenPage, clips: Path
     ready(page)
     page.get_by_role("group", name="Video").get_by_role("button", name="Subtitles").click()
     page.get_by_role("dialog").get_by_role("button", name="Make them from speech").click()
-    page.get_by_role("dialog", name="Write down what is said").get_by_role("button", name="Start").click()
+    page.get_by_role("dialog", name="Transcribe speech").get_by_role("button", name="Start").click()
     expect(page.locator(".subtitle-lines")).to_have_text(re.compile("^Hello"), timeout=30_000)
 
 
@@ -118,12 +118,12 @@ def test_it_is_stopped_and_found_again_after_loading(open_page: OpenPage, clips:
     from_gallery(page, "clip one")
     ready(page)
     section(page, "Speech")
-    page.get_by_role("button", name="Write down what is said").click()
+    page.get_by_role("button", name="Transcribe speech").click()
     page.get_by_role("dialog").get_by_role("button", name="Start").click()
     panel = page.locator(".ed-panel")
     panel.get_by_role("button", name="Stop").click()
-    expect(panel.get_by_role("button", name="Write down what is said")).to_be_visible(timeout=20_000)
-    panel.get_by_role("button", name="Write down what is said").click()
+    expect(panel.get_by_role("button", name="Transcribe speech")).to_be_visible(timeout=20_000)
+    panel.get_by_role("button", name="Transcribe speech").click()
     page.get_by_role("dialog").get_by_role("button", name="Start").click()
     expect(panel.get_by_role("button", name="Stop")).to_be_visible()
     page.reload()
@@ -150,7 +150,7 @@ def test_a_long_sound_is_shown_in_pages(open_page: OpenPage, filled: Any, tmp_pa
     page = open_page("#/gallery", **size)
     sounds_from_gallery(page, "talk one")
     section(page, "Speech")
-    page.get_by_role("button", name="Write down what is said").click()
+    page.get_by_role("button", name="Transcribe speech").click()
     page.get_by_role("dialog").get_by_role("button", name="Start").click()
     entries = page.get_by_role("list", name="What is said").get_by_role("listitem")
     expect(entries).to_have_count(20, timeout=30_000)
@@ -175,7 +175,7 @@ def test_speech_with_nothing_but_a_gamepad(open_page: OpenPage, clips: Path) -> 
     pad.go_to("Trim", ("DOWN", "RIGHT", "UP"))
     pad.press("RB", "RB", "RB", "RB")
     assert pad.focused() == "Speech"
-    pad.go_to("Write down what is said")
+    pad.go_to("Transcribe speech")
     pad.press("A")
     pad.go_to("Start")
     pad.press("A")

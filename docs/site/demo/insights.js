@@ -30,17 +30,17 @@ const INSIGHTS = {
     const reached = goal > 0 ? [{ title: t('Goal for {year}', { year: now }), parts: [{ label: t('Books finished'), part: done / goal, value: `${number(done)} / ${number(goal)}` }] }] : [];
     const columns = month.columns.map((/** @type {any} */ { name, seconds }) => ({ name, value: Math.round(seconds / 60) }));
     return {
-      numbers: [{ label: t('Days in a row'), value: number(month.streak) }],
-      rankings: [...reached, { title: t('Books read most'), parts: shares(year.books.map((/** @type {any} */ { title, seconds }) => ({ name: title, seconds }))) }, { title: t('Authors read most'), parts: shares(year.authors) }].filter(({ parts }) => parts.length),
+      numbers: [{ label: t('Streak in days'), value: number(month.streak) }],
+      rankings: [...reached, { title: t('Most read books'), parts: shares(year.books.map((/** @type {any} */ { title, seconds }) => ({ name: title, seconds }))) }, { title: t('Most read authors'), parts: shares(year.authors) }].filter(({ parts }) => parts.length),
       measures: [{ id: 'read', label: t('Reading time'), unit: 'min', path: 'statistics', values: Object.fromEntries(columns.filter((/** @type {any} */ one) => one.value).map((/** @type {any} */ { name, value }) => [name, value])) }],
-      habit: month.seconds > 0 && { numbers: [{ label: t('Read in 30 days'), value: long(month.seconds) }, { label: t('Finished in {year}', { year: now }), value: number(done) }, { label: t('Days in a row'), value: number(month.streak) }],
+      habit: month.seconds > 0 && { numbers: [{ label: t('Read in 30 days'), value: long(month.seconds) }, { label: t('Finished in {year}', { year: now }), value: number(done) }, { label: t('Streak in days'), value: number(month.streak) }],
         columns: { title: t('Minutes of reading each day'), unit: '', most: null, points: columns }, parts: reached.map(({ title, parts }) => ({ ...parts[0], label: title })) },
     };
   },
   docs: async () => {
     const { items } = await ask(docs, 'list');
     const count = (/** @type {string} */ type) => number(items.filter((/** @type {any} */ item) => item.type === type).length);
-    return { numbers: [{ label: t('Documents in all'), value: count('document') }, { label: t('PDFs in all'), value: count('paper') }], rankings: [], measures: [] };
+    return { numbers: [{ label: t('Total documents'), value: count('document') }, { label: t('Total PDFs'), value: count('paper') }], rankings: [], measures: [] };
   },
   finances: async () => {
     const { budgets, goals, categories } = await ask(finances, 'plans');
@@ -53,11 +53,11 @@ const INSIGHTS = {
     const { streak, goal, habits } = await ask(health, 'day');
     const daily = async (/** @type {string} */ what) => Object.fromEntries((await ask(health, 'trends', { what, days: '365' })).points.map((/** @type {any} */ { day, value }) => [day, what === 'water' ? value / 1000 : value]));
     const [water, sleep, mood, energy] = await Promise.all(['water', 'sleep', 'mood', 'energy'].map(daily));
-    const longest = habits.length ? [{ label: t('Longest present streak'), value: many(Math.max(...habits.map((/** @type {any} */ habit) => habit.days)), 'One day', '{n} days') }] : [];
+    const longest = habits.length ? [{ label: t('Longest current streak'), value: many(Math.max(...habits.map((/** @type {any} */ habit) => habit.days)), 'One day', '{n} days') }] : [];
     const checked = Object.keys({ ...mood, ...sleep }).filter(day => day > addDays(today(), -30)).length;
     const inARow = { label: t('Days in a row with enough water'), value: number(streak.now) };
     return {
-      numbers: [{ label: t('Days with enough water'), value: number(Object.values(water).filter(value => value >= goal / 1000).length) }, inARow, { label: t('Longest time in a row'), value: many(streak.longest, 'One day', '{n} days') }, ...longest], rankings: [],
+      numbers: [{ label: t('Days with enough water'), value: number(Object.values(water).filter(value => value >= goal / 1000).length) }, inARow, { label: t('Longest streak'), value: many(streak.longest, 'One day', '{n} days') }, ...longest], rankings: [],
       measures: [{ id: 'water', label: t('Water'), unit: 'l', digits: 1, path: 'trends/water', values: water }, { id: 'sleep', label: t('Sleep'), unit: 'h', most: 24, mean: true, digits: 1, path: 'trends/sleep', values: sleep },
         { id: 'mood', label: t('Mood'), most: 5, mean: true, digits: 1, path: 'trends/mood', values: mood }, { id: 'energy', label: t('Energy'), most: 5, mean: true, digits: 1, path: 'trends/energy', values: energy }],
       habit: { numbers: [inARow, { label: t('Check-ins in the last 30 days'), value: number(checked) }, ...longest], parts: [],

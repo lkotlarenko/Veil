@@ -341,7 +341,7 @@ class Told:
     def pack(self, item: str) -> Parcel:
         rows = self._database.read("SELECT * FROM community_shared WHERE addon = ? AND got = 0 AND id = ?", self._addon, item)  # fmt: skip
         if not rows:
-            raise Problem("This is not there any more.", status=404)
+            raise Problem("This is no longer available.", status=404)
         return Parcel({"title": rows[0]["title"], "data": json.loads(rows[0]["about"])["data"]})
 
     def unpack(self, parcel: Parcel, name: str) -> None:

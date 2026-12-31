@@ -18,7 +18,7 @@ import { slug } from './settings-map.js';
 /** @param {{ list: () => AddonList, use: (next: AddonList) => void }} shell */
 export function welcomePage({ list, use }) {
   const face = h('div', { class: 'row portrait-row' });
-  const steps = h('ul', { class: 'first-steps', 'aria-label': t('Good first steps') });
+  const steps = h('ul', { class: 'first-steps', 'aria-label': t('Getting started') });
   /** What this page did already. @type {Set<string>} */
   const done = new Set();
   let stopped = false;
@@ -50,7 +50,7 @@ export function welcomePage({ list, use }) {
       { icon: 'smartphone', title: t('Connect a phone'), text: t('Use Veil on your phone, tablet or TV in the same Wi-Fi.'), done: network.enabled, run: () => attempt(async () => { await (await import('./connect.js')).openConnect(() => { void draw(); }); }) },
       desktop.state !== 'unavailable' && { icon: 'monitor', title: t('Put Veil on the desktop'), text: t('An icon that opens Veil on this computer.'), done: desktop.state === 'on', run: () => attempt(async () => { await api('/api/desktop-icon', { enabled: true }); toast(t('The icon is on the desktop.')); await draw(); }) },
       (way === 'offer' || done.has('app')) && { icon: 'download', title: t('Use Veil as an app'), text: t('With its own window, like any other program.'), done: way === 'app' || done.has('app'), run: () => attempt(async () => { if (await install()) done.add('app'); await draw(); }) },
-      { icon: 'archive', title: t('Bring back a backup'), text: t('If you used Veil before, or on another computer.'), run: go('backup/restore') },
+      { icon: 'archive', title: t('Restore a backup'), text: t('If you used Veil before, or on another computer.'), run: go('backup/restore') },
     ];
     const at = [...steps.children].findIndex(item => item.contains(document.activeElement));
     fill(steps, all.filter(step => !!step).map(({ icon: sign, title, text, run, done: ready }) => h('li', {}, h('button', { type: 'button', class: 'first-step', on: { click: run } },
@@ -61,7 +61,7 @@ export function welcomePage({ list, use }) {
   drawFace();
   const element = h('div', { class: 'welcome stack' }, h('header', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, t`Welcome, ${list().person.name}`), h('p', { class: 'soft' }, t('Veil is ready. You can do these things now or later. All of them are in the settings, too.'))),
     h('section', { class: 'card stack fill' }, h('h2', {}, t('Your picture')), face),
-    h('section', { class: 'card stack fill' }, h('h2', {}, t('Good first steps')), steps),
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('Getting started')), steps),
     h('div', {}, button({ label: t('Start using Veil'), icon: 'house', kind: 'primary', first: true, onClick: () => { location.hash = '#/'; } })));
   return { element, load: draw, stop: () => { stopped = true; onOffer(null); } };
 }

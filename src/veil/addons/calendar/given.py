@@ -85,7 +85,7 @@ class SharedEvents(AboutCalendar, Addon):
             shown = self.shared_item(kind, item)
             if shown is None or shown.version != version:
                 raise Problem(
-                    "Somebody has just changed this event. Look at it again, and then change it.", status=409
+                    "Someone has just changed this event. Look at it again, and then change it.", status=409
                 )
             old = self.book.detail(_number(item), "")
             new = {**{one.name: one.value for one in shown.fields}, **values}

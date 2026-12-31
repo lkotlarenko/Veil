@@ -142,7 +142,7 @@ def test_cards_are_written_learned_and_taken_back(
     expect(page.locator(".cd-wrong")).to_have_text("a")
     expect(page.locator(".cd-missing")).to_have_text("ã")
     check("compared")
-    press(page, "Take back the last answer")
+    press(page, "Undo last answer")
     expect(face(page)).to_have_text("What is water?")
     press(page, "Show answer")
     rate(page, "Easy").click()
@@ -158,7 +158,7 @@ def test_cards_are_written_learned_and_taken_back(
     # The other card of the same text waits until tomorrow.
     expect(page.get_by_role("heading", name="Done for now")).to_be_visible()
     check("done")
-    press(page, "Take back the last answer")
+    press(page, "Undo last answer")
     expect(page.locator(".cd-gap")).to_be_visible()
 
 
@@ -396,7 +396,7 @@ def test_a_damaged_package_is_explained(open_page: OpenPage, tmp_path: Path) -> 
     dialog.get_by_role("button", name="Import", exact=True).click()
     expect(dialog.locator("p", has_text=re.compile("damaged|not a package"))).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
-    dialog.locator(".button.primary", has_text="Close").click()
+    dialog.locator(".button.primary", has_text="Done").click()
     expect(page.get_by_role("dialog")).to_have_count(0)
 
 
@@ -416,7 +416,7 @@ def test_finding_and_changing_many(open_page: OpenPage, cards: Cards, size: dict
     press(page, "Show more")
     expect(rows).to_have_count(71)
     expect(page.get_by_role("button", name="Show more")).to_be_hidden()
-    search = page.get_by_role("searchbox", name="Search in all cards")
+    search = page.get_by_role("searchbox", name="Search all cards")
     search.fill("word 1")
     expect(rows).to_have_count(16)
     search.fill("")
@@ -489,7 +489,7 @@ def test_a_deck_with_own_options(open_page: OpenPage, cards: Cards) -> None:
     page = open_page("#/cards", expect="400")
     page.get_by_role("button", name="More for Words").click()
     press(page, "Learning options")
-    page.get_by_text("Own options for this deck").click()
+    page.get_by_text("Custom options for this deck").click()
     assert page.evaluate(CHECK_DESIGN) == []
     press(page, "10 cards")
     page.get_by_role("textbox", name="Steps for new cards").fill("soon")
@@ -548,7 +548,7 @@ def test_two_devices_learn_together(open_page: OpenPage, cards: Cards) -> None:
     rate(phone, "Easy").click()
     expect(face(phone)).to_have_text("two")
     expect(face(computer)).to_have_text("two")
-    press(phone, "Take back the last answer")
+    press(phone, "Undo last answer")
     expect(face(phone)).to_contain_text("one")
     expect(computer.locator(".cd-count.new")).to_contain_text("3")
 

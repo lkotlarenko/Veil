@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
+from veil.core.captions.spoken import TABLE, SpeechStore
 from veil.core.captions.words import MAX_TAG, MAX_TAGS, MAX_TEXT, NOTE, STYLES, TAGS, split_tags
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
@@ -25,6 +26,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         "CREATE INDEX caption_files_by_print ON caption_files (print)",
         "CREATE INDEX caption_files_by_stamp ON caption_files (stamp)",
     ),
+    (TABLE,),
 )
 PIECE = 1024**2
 WHOLE = 16 * PIECE  # Of larger files, only the beginning, the middle and the end are read.
@@ -62,6 +64,7 @@ class CaptionStore:
     def __init__(self, database: Database, clock: Callable[[], float] = time.time) -> None:
         self._database = database
         self._clock = clock
+        self.spoken = SpeechStore(database, clock)
 
     # --- Which file has which content ---
 
@@ -108,12 +111,13 @@ class CaptionStore:
         return count
 
     def is_empty(self) -> bool:
-        return not self._database.read("SELECT 1 FROM captions LIMIT 1")
+        return not self._database.read("SELECT 1 FROM captions LIMIT 1") and self.spoken.is_empty()
 
     # --- The words ---
 
     def has_any(self, print_: str) -> bool:
-        return bool(self._database.read("SELECT 1 FROM captions WHERE print = ? LIMIT 1", print_))
+        """Tell whether a description or subtitles belong to this content."""
+        return bool(self._database.read("SELECT 1 FROM captions WHERE print = ? UNION ALL SELECT 1 FROM caption_speech WHERE print = ? LIMIT 1", print_, print_))  # fmt: skip
 
     def all(self, print_: str) -> list[dict[str, Any]]:
         """Return everything that is known about one content, the newest first."""
@@ -175,20 +179,26 @@ class CaptionStore:
         if not words:
             return {}
         # Every word may be in another text of the same picture.
-        each = " AND ".join("EXISTS (SELECT 1 FROM captions AS c WHERE c.print = f.print AND instr(c.search, ?))" for _ in words)  # fmt: skip
+        each = " AND ".join(
+            "(EXISTS (SELECT 1 FROM captions AS c WHERE c.print = f.print AND instr(c.search, ?))"
+            " OR EXISTS (SELECT 1 FROM caption_speech AS s WHERE s.print = f.print AND instr(s.search, ?)))" for _ in words
+        )  # fmt: skip
         plain = [_plain(word) for word in words]
         rows = self._database.read(
-            f"SELECT f.item AS item, (SELECT text FROM captions AS c WHERE c.print = f.print ORDER BY instr(c.search, ?) = 0, c.style = '{TAGS}',"  # noqa: S608 - only question marks and a constant
+            f"SELECT f.item AS item, f.print AS print, (SELECT text FROM captions AS c WHERE c.print = f.print ORDER BY instr(c.search, ?) = 0, c.style = '{TAGS}',"  # noqa: S608 - only question marks and a constant
             f" c.changed DESC LIMIT 1) AS text FROM caption_files AS f WHERE f.source = ? AND {each} LIMIT ?",
-            plain[0], source, *plain, limit,
+            plain[0], source, *(word for word in plain for _ in range(2)), limit,
         )  # fmt: skip
-        return {str(row["item"]): str(row["text"]) for row in rows}
+        return {
+            str(row["item"]): str(row["text"] or self.spoken.line_with(row["print"], plain)) for row in rows
+        }
 
     def items_with(self, source: str, word: str) -> list[str]:
         """Return the files of an addon with this word in one of their descriptions."""
         rows = self._database.read(
-            "SELECT item FROM caption_files WHERE source = ? AND print IN (SELECT print FROM captions WHERE instr(search, ?) > 0)",
-            source, _plain(word),
+            "SELECT item FROM caption_files WHERE source = ? AND print IN (SELECT print FROM captions WHERE instr(search, ?) > 0"
+            " UNION SELECT print FROM caption_speech WHERE instr(search, ?) > 0)",
+            source, _plain(word), _plain(word),
         )  # fmt: skip
         return [str(row["item"]) for row in rows]
 

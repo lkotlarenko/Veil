@@ -424,7 +424,6 @@ def test_the_text_never_leaves_the_browser(open_page: OpenPage) -> None:
     page = open_page("#/text")
     sent: list[str] = []
     page.on("request", lambda request: sent.append(f"{request.method} {request.url} {request.post_data}"))
-    kept = page.evaluate("() => JSON.stringify([localStorage, sessionStorage])")
     write(page, "my secret\u200b text")
     press(page, "Clean the text")
     for name in ("Clean up", "Letters", "Find", "Compare", "Convert"):
@@ -437,7 +436,12 @@ def test_the_text_never_leaves_the_browser(open_page: OpenPage) -> None:
         line for line in sent if not (line.startswith("POST http://127.0.0.1:") and line.endswith(opened))
     ]
     assert not [line for line in sent if "secret" in line or not line.startswith("GET")]
-    assert page.evaluate("() => JSON.stringify([localStorage, sessionStorage])") == kept
+    # Only the look of the page is kept in the browser.
+    assert page.evaluate("() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]") in (
+        [],
+        ["veil.prefs"],
+    )
+    assert "secret" not in page.evaluate("() => JSON.stringify([localStorage, sessionStorage])")
 
 
 def test_nothing_but_a_gamepad(open_page: OpenPage) -> None:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import re
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -132,7 +133,7 @@ def test_a_batch_goes_from_the_gallery_through_the_editor_and_back(
     page.get_by_role("button", name=re.compile("^PNG")).click()
     unfold(page, "Size")
     unfold(page, "Details inside the file")
-    page.get_by_role("button", name="Own size").click()
+    page.get_by_role("button", name="Custom size").click()
     page.get_by_label("Width up to").fill("300")
     expect(page.get_by_text("This picture gets 300 × 300 pixels.", exact=False)).to_be_visible()
     expect(page.get_by_role("switch", name="Remove all details")).to_be_checked()
@@ -155,6 +156,45 @@ def test_a_batch_goes_from_the_gallery_through_the_editor_and_back(
     page.get_by_role("button", name="Open Gallery").click()
     page.get_by_role("searchbox").fill("trip one.png")
     expect(page.get_by_role("button", name="trip one.png")).to_be_visible()
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_exports_are_downloaded_saved_or_both(open_page: OpenPage, media: Path, size: dict[str, Any]) -> None:
+    page = open_page("#/gallery", **size)
+    from_gallery(page, "trip one", "trip two")
+    section(page, "Export")
+    ways = page.get_by_role("group", name="Save results to")
+    expect(ways.get_by_role("button", name="Save to folder")).to_have_attribute("aria-pressed", "true")
+    ways.get_by_role("button", name="Both").click()
+    expect(ways.get_by_role("button", name="Both")).to_be_focused()
+    expect(page.get_by_role("group", name="Several files").get_by_role("button", name="One ZIP file")).to_have_attribute("aria-pressed", "true")  # fmt: skip
+    assert page.evaluate(CHECK_DESIGN) == []
+    with page.expect_download() as given:
+        page.get_by_role("button", name="Export 2 pictures").click()
+    with zipfile.ZipFile(given.value.path()) as archive:
+        assert archive.namelist() == ["trip one.jpg", "trip two.jpg"]
+        assert archive.read("trip one.jpg") == (media / "Edited" / "trip one.jpg").read_bytes()
+    assert page.evaluate(CHECK_DESIGN) == []
+    with page.expect_download() as single:
+        page.get_by_role("button", name="Download: trip two.jpg").click()
+    assert single.value.suggested_filename == "trip two.jpg"
+    page.get_by_role("button", name="Keep editing").click()
+
+    # Only to this device, one by one. The choice is still there after loading the page again.
+    section(page, "Export")
+    ways.get_by_role("button", name="Download now").click()
+    page.get_by_role("button", name="Separately").click()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.reload()
+    section(page, "Export")
+    expect(page.get_by_role("button", name="Separately")).to_have_attribute("aria-pressed", "true")
+    names: list[str] = []
+    page.on("download", lambda file: names.append(file.suggested_filename))
+    page.get_by_role("button", name="Export 2 pictures").click()
+    expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=20_000)
+    page.wait_for_timeout(1500)
+    assert sorted(names) == ["trip one.jpg", "trip two.jpg"]
+    assert len(list((media / "Edited").iterdir())) == 2
 
 
 def test_every_step_can_be_taken_back(open_page: OpenPage, media: Path) -> None:
@@ -191,7 +231,7 @@ def test_every_step_can_be_taken_back(open_page: OpenPage, media: Path) -> None:
     page.get_by_role("button", name="Paste edits").click()
     expect(page.get_by_role("slider", name="Fade")).to_have_value("50")
     assert sorted(recipe["fade"] for recipe in edits(page)["own"].values()) == [50, 50]
-    page.get_by_role("button", name="Drop them").click()
+    page.get_by_role("button", name="Discard them").click()
     expect(page.get_by_role("slider", name="Fade")).to_have_value("0")
     page.get_by_role("group", name="Pictures").get_by_role(
         "button", name="trip one.jpg, with own edits"
@@ -366,7 +406,7 @@ def test_everything_works_with_nothing_but_a_gamepad(open_page: OpenPage, media:
     pad.go_to("Compressor", ("DOWN",))
     pad.go_to("Editor", ("RIGHT", "DOWN"))
     pad.press("A")
-    expect(page.get_by_role("button", name="From the Gallery")).to_be_focused()
+    expect(page.get_by_role("button", name="From Gallery")).to_be_focused()
     pad.press("A")
     expect(page.get_by_role("dialog")).to_be_visible()
     pad.go_to("Search by name", ("UP",))

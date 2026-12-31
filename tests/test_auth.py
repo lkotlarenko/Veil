@@ -20,6 +20,8 @@ from veil.security.auth import (
     check_new_password,
 )
 
+pytestmark = pytest.mark.real_passwords
+
 
 class Clock:
     def __init__(self) -> None:
@@ -200,7 +202,7 @@ def test_guesses_count_for_each_person() -> None:
         assert limiter.begin("192.168.1.5", "ben") == 0
         limiter.succeed("192.168.1.5", "ben")
     assert limiter.begin("192.168.1.5", "anna") > 0
-    assert limiter.begin("192.168.1.5", "ben") == 0, "guessing one password does not lock out somebody else"
+    assert limiter.begin("192.168.1.5", "ben") == 0, "guessing one password does not lock out someone else"
 
 
 def test_nobody_pushes_out_the_sessions_of_somebody_else() -> None:
@@ -247,7 +249,7 @@ def test_a_right_password_does_not_forget_the_guesses_of_others() -> None:
     assert limiter.begin("192.168.1.10", "anna") == 0, "her new phone"
     limiter.succeed("192.168.1.10", "anna")
     allowed = sum(limiter.begin(f"10.0.1.{n}", "anna") == 0 for n in range(50))
-    assert allowed == 1, "logging in does not open the door for the guesses of somebody else"
+    assert allowed == 1, "logging in does not open the door for the guesses of someone else"
 
 
 def test_knowing_one_password_does_not_open_the_way_to_others() -> None:

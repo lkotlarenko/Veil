@@ -6,12 +6,13 @@ import { emptyState } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
 import { addonsPart } from './settings-addons.js';
-import { lookCards } from './settings-appearance.js';
+import { appearancePart } from './settings-appearance.js';
 import { backupPart } from './settings-backup.js';
 import { gamepadPart } from './settings-gamepad.js';
 import { navigationPart, shapeCard } from './settings-home.js';
+import { languageCard } from './settings-language.js';
 import { usersPart } from './settings-users.js';
-import { findSettings, MOVED, sectionsFor, slug } from './settings-map.js';
+import { findSettings, GROUPS, MOVED, sectionsFor, slug } from './settings-map.js';
 import { notificationsPart } from './settings-notifications.js';
 import { advancedPart, programCards } from './settings-program.js';
 import { securityPart } from './settings-security.js';
@@ -32,7 +33,7 @@ const ORDERS = { connect: 'security', uninstall: 'advanced' };
 const WIDE = 48;
 
 /** @type {(list: AddonList) => HTMLElement} */
-const awayPart = ({ demo }) => h('div', { class: 'stack fill' }, emptyState({ icon: 'monitor', title: t('This is part of the desktop app'), text: t('There you connect your phone, set a password, install updates and add tools by other people. In this demo you can change how Veil looks.'),
+const awayPart = ({ demo }) => h('div', { class: 'stack fill' }, emptyState({ icon: 'monitor', title: t('This is part of the desktop app'), text: t('In the desktop app you can connect your phone, set a password, install updates and add third-party tools. In this demo you can change how Veil looks.'),
   action: { label: t('Get Veil'), icon: 'download', run: () => { location.assign(demo?.href || ''); } } }),
   h('p', { class: 'empty' }, h('a', { href: '#/settings/studio' }, t('See how addons are made'))));
 
@@ -68,22 +69,23 @@ function studioPart({ demo, version }) {
 function createRail(list) {
   const input = h('input', { class: 'input', type: 'search', placeholder: t('Search the settings'), 'aria-label': t('Search the settings'), autocomplete: 'off', spellcheck: false, on: { input: () => draw() } });
   const found = h('div', { class: 'stack stack-tight fill', role: 'status' });
-  const items = sectionsFor(list()).map(({ id, name, icon: sign, text, cards }) => {
+  const items = sectionsFor(list()).map(({ id, name, icon: sign, text, cards, group }) => {
     const inner = h('ul', { id: `cards-${id}`, hidden: true }, cards.map(({ title }) => h('li', {}, h('a', { class: 'rail-card', href: `#/settings/${id}/${slug(title)}` }, title))));
     const toggle = button({ label: t`What is in ${name}`, icon: 'chevron-down', iconOnly: true, kind: 'quiet', onClick: () => open(!inner.hidden) });
     const open = (/** @type {boolean} */ closed) => { inner.hidden = closed; toggle.setAttribute('aria-expanded', String(!closed)); };
     toggle.setAttribute('aria-controls', inner.id);
     open(true);
     const link = h('a', { class: 'rail-part', href: `#/settings/${id}`, 'aria-label': name, 'aria-describedby': `about-${id}` }, icon(sign), h('span', { class: 'grow' }, h('span', { class: 'name' }, name), h('span', { class: 'soft small about', id: `about-${id}` }, text)));
-    return { id, open, link, element: h('li', {}, h('div', { class: 'rail-line' }, link, toggle), inner) };
+    return { id, open, link, group, element: h('li', {}, h('div', { class: 'rail-line' }, link, toggle), inner) };
   });
-  const parts = h('ul', { class: 'rail-parts' }, items.map(item => item.element));
+  const parts = h('div', { class: 'rail-groups' }, GROUPS.map(({ id, name }) => ({ id, name, inside: items.filter(item => item.group === id) })).filter(({ inside }) => inside.length)
+    .map(({ id, name, inside }) => h('section', { 'aria-labelledby': `group-${id}` }, h('h2', { class: 'rail-title', id: `group-${id}` }, name), h('ul', { class: 'rail-parts' }, inside.map(item => item.element)))));
   const draw = () => {
     const query = input.value.trim();
     parts.hidden = !!query;
     const places = findSettings(list(), query);
     fill(found, !query ? null : places.length ? h('ul', { class: 'rail-parts' }, places.map(place => h('li', {}, h('a', { class: 'rail-part found', href: `#/settings/${place.path}`, on: { click: () => { input.value = ''; draw(); } } }, icon(place.icon), h('span', { class: 'grow' }, h('span', { class: 'name' }, place.title), h('span', { class: 'soft small about' }, place.where))))))
-      : h('p', { class: 'soft' }, t('Nothing has this name. Try another word.')));
+      : h('p', { class: 'soft' }, t('No matches. Try another word.')));
   };
   return {
     element: h('nav', { class: 'settings-rail', 'aria-label': t('Parts of the settings'), data: { region: 'parts' } }, h('div', { class: 'search' }, icon('search'), input), found, parts),
@@ -127,15 +129,14 @@ function reveal(place, [card, ...rest]) {
 export function settingsPage(list, shell) {
   const homeShell = { list, use: shell.use };
   const generalPart = () => {
-    const look = lookCards(list(), shapeCard(homeShell));
     const program = list().demo ? null : programCards(list());
-    return { element: h('div', { class: 'settings-part' }, look.elements, program?.elements), stop: () => { look.stop(); program?.stop(); } };
+    return { element: h('div', { class: 'settings-part' }, languageCard(homeShell), program?.elements), stop: () => { program?.stop(); } };
   };
   const charts = () => `kit/chart.css?v=${list().version}`;
   /** @type {Record<string, () => Part>} */
   const all = {
     credits: () => laterPart('', async () => { const { creditsPart } = await import('./credits.js'); return () => creditsPart(list()); }),
-    general: generalPart, users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
+    general: generalPart, appearance: () => appearancePart(shapeCard(homeShell)), users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
     backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
     [STATISTICS]: () => laterPart(charts(), async () => (await import('./statistics.js')).statisticsPart),
@@ -152,7 +153,10 @@ export function settingsPage(list, shell) {
   const title = h('h1', { tabIndex: -1 }, t('Settings'));
   const back = h('a', { class: 'button quiet icon-only', href: '#/settings', 'aria-label': t('All settings'), title: t('All settings') }, icon('arrow-left'));
   const place = h('div', { class: 'settings-place', data: { region: 'part' } });
-  const element = h('div', { class: 'settings' }, h('div', { class: 'row settings-head' }, back, title), h('div', { class: 'settings-body' }, rail.element, place));
+  const partTitle = h('h2', {});
+  const partText = h('p', { class: 'soft' });
+  const partHead = h('header', { class: 'settings-about' }, partTitle, partText);
+  const element = h('div', { class: 'settings' }, h('div', { class: 'row settings-head' }, back, title), h('div', { class: 'settings-body' }, rail.element, h('div', { class: 'settings-main' }, partHead, place)));
 
   const measure = () => { const now = element.clientWidth >= WIDE * parseFloat(getComputedStyle(document.documentElement).fontSize); const changed = now !== wide; wide = now; return changed; };
   const size = new ResizeObserver(() => { if (element.isConnected && measure()) draw(); });
@@ -165,12 +169,16 @@ export function settingsPage(list, shell) {
     rail.element.hidden = !wide && !!name;
     back.hidden = wide || !name;
     title.textContent = name === HEALTH ? t('Server health') : wide || !section ? t('Settings') : section.name;
+    partHead.hidden = !section || INNER.includes(name);
+    partTitle.hidden = !wide; // On a phone, it is the title of the page.
+    partTitle.textContent = section?.name || '';
+    partText.textContent = section?.text || '';
     rail.mark(section?.id || '');
     stopLooking();
     if (name !== current) {
       part?.stop?.();
       current = name;
-      part = !name ? null : list().demo && !['general', 'navigation', 'gamepad', 'statistics', 'credits', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
+      part = !name ? null : list().demo && !['general', 'appearance', 'navigation', 'gamepad', 'statistics', 'credits', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
       fill(place, part?.element);
     }
     const inside = name === STUDIO || name === STATISTICS;
@@ -184,7 +192,7 @@ export function settingsPage(list, shell) {
   const show = wanted => {
     const order = ORDERS[wanted];
     const [first, ...rest] = wanted.split('/');
-    path = order || MOVED[wanted] || (rest.length && MOVED[first] ? [MOVED[first], ...rest].join('/') : wanted);
+    path = order || MOVED[wanted] || (rest.length && (MOVED[`${first}/${rest[0]}`] || MOVED[first]) ? [MOVED[`${first}/${rest[0]}`] || MOVED[first], ...rest.slice(MOVED[`${first}/${rest[0]}`] ? 1 : 0)].join('/') : wanted);
     measure();
     draw();
     size.observe(element);

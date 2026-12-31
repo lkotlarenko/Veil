@@ -12,7 +12,7 @@ from typing import Any
 
 from veil.addons.booru.about import AboutBooru
 from veil.addons.booru.adapters.base import RATING_FILTERS
-from veil.addons.booru.adding import add_handler, clean_urls
+from veil.addons.booru.adding import Access, add_handler, clean_urls, key_handler
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceError, normalize_search_tags
 from veil.addons.booru.discovery import discover_booru_source
@@ -39,6 +39,7 @@ class BooruAddon(AboutBooru, Addon):
         super().__init__(context)
         self.sources = SourceStore(context, self.min_interval)
         self.library = Library(context.database)
+        self._access = Access()
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -46,6 +47,7 @@ class BooruAddon(AboutBooru, Addon):
             Route("GET", "sources", lambda call: {"sources": self.sources.public()}),
             Route("POST", "sources/add", self.add_sources),
             Route("POST", "sources/remove", self.remove_source),
+            Route("GET", "sources/access", lambda call: self.sources.access(call.text("id", 64))),
             Route("POST", "sources/key", self.set_key),
             Route("GET", "library", self.get_library),
             Route("POST", "library/save", self.save, MAX_LIST_BODY),
@@ -67,7 +69,9 @@ class BooruAddon(AboutBooru, Addon):
             "add": add_handler(
                 self.sources,
                 lambda url, progress: discover_booru_source(self.context.outbound, url, progress),
+                self._access,
             ),
+            "key": key_handler(self.sources, self._access),
             "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
             "keep": JobHandler(run=self._run_keep, parallel=2, timeout=2 * 3600.0, resume=True, keep=900.0),
         }
@@ -90,7 +94,13 @@ class BooruAddon(AboutBooru, Addon):
 
     def add_sources(self, call: Call) -> Reply:
         urls = clean_urls(call.data.get("urls", ""))
-        job = self.context.submit("add", {"urls": urls}, title="Add sources", total=len(urls))
+        user_id, api_key = call.text("user_id", 600), call.text("api_key", 600)
+        params: dict[str, Any] = {"urls": urls}
+        if user_id.strip() or api_key.strip():
+            if len(urls) > 1:
+                raise Problem("A key belongs to one site. Add this site alone.")
+            params["ticket"] = self._access.give(*self.sources.check_access(user_id, api_key))
+        job = self.context.submit("add", params, title="Add sources", total=len(urls))
         return {"job": job.snapshot()}
 
     def remove_source(self, call: Call) -> Reply:
@@ -100,9 +110,14 @@ class BooruAddon(AboutBooru, Addon):
         return {"removed": source_id, "sources": self.sources.public()}
 
     def set_key(self, call: Call) -> Reply:
-        self.sources.set_credentials(
-            call.text("id", 64), call.text("user_id", 600), call.text("api_key", 600)
-        )
+        """Save or delete the key of a source. A site that also works without one is asked first."""
+        source, user_id, api_key = call.text("id", 64), call.text("user_id", 600), call.text("api_key", 600)
+        if call.data.get("clear") is True:
+            self.sources.forget_key(source)
+        elif not self.sources.set_credentials(source, user_id, api_key):
+            params = {"id": source, "ticket": self._access.give(user_id, api_key)}
+            job = self.context.submit("key", params, title="Checking the key")
+            return {"job": job.snapshot(), "sources": self.sources.public()}
         return {"sources": self.sources.public()}
 
     # --- What the user keeps ---

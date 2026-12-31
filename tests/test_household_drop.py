@@ -57,7 +57,7 @@ def test_it_does_not_exist_before_the_owner_wants_it(
         assert person.get(f"{OWN}/files").json["household"] is False
         assert person.get(f"{SHARED}/files").status == 404
         assert person.post(f"{SHARED}/start", {"name": "a", "size": 1}).status == 404
-    assert not (veil.folders.household / "shared").exists(), "nothing is made for something that nobody uses"
+    assert not (veil.folders.household / "shared").exists(), "nothing is made for something that no one uses"
     assert switch(anna.browser, on=True).status == 403
 
 

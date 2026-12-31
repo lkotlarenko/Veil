@@ -38,6 +38,8 @@ export const weekday = day => new Date(read(day)).getUTCDay();
 /** Where a week begins for the person at this device, from 0 for Sunday to 6. */
 function weekStart() {
   try {
+    const chosen = /-fw-(mon|sun)/.exec(LOCALE)?.[1];
+    if (chosen) return chosen === 'sun' ? 0 : 1;
     const locale = /** @type {any} */ (new Intl.Locale(LOCALE));
     return ((locale.getWeekInfo?.() || locale.weekInfo)?.firstDay ?? 1) % 7;
   } catch { return 1; }

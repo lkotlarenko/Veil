@@ -59,7 +59,7 @@ export function notificationsPart(list, changed) {
 
   /** @param {Options} options */
   const mainSection = ({ on }) => section(t('Notifications'), 'bell',
-    h('p', { class: 'soft' }, t('Veil can tell you when a long task is done, when a backup did not work, or when it is time for something. Nothing of this leaves your own devices, and while it is off, nothing runs for it.')),
+    h('p', { class: 'soft' }, t('Veil can tell you when a long task is done, when a backup failed, or when it is time for something. None of this leaves your own devices, and while it is off, nothing runs for it.')),
     switchField({ label: t('Notifications'), help: t('A bell appears in the navigation. The list behind it is the same on all your devices.'), checked: on, onChange: next => { void set({ on: next }); } }).element);
 
   /** @param {Options} options */
@@ -68,7 +68,7 @@ export function notificationsPart(list, changed) {
     const browser = switchField({ label: t('Messages in this browser'), checked: alertsOn(), disabled: !!reason && !alertsOn(),
       help: reason || t('Only for this device. They appear while Veil is open in the background, not while you look at it. Phones often stop pages in the background, so do not rely on it there.'),
       onChange: next => { void attempt(async () => { try { await (next ? allowAlerts() : stopAlerts()); } finally { shown.delete(where); await load(); } }); } });
-    return section(t('Where'), 'monitor',
+    return section(t('Delivery'), 'monitor',
       !list().person.owner ? h('p', { class: 'soft' }, t('Your notifications are only for you. They never appear on the screen of the computer that runs Veil.'))
         : computer.works ? switchField({ label: t('Messages on the computer that runs Veil'), help: t('They also appear while no browser is open.'), checked: host, onChange: next => { void set({ host: next }); } }).element
         : h('p', { class: 'soft' }, t('The computer that runs Veil has no program that shows messages. The list and your browsers work all the same.')),
@@ -118,7 +118,7 @@ export function notificationsPart(list, changed) {
       if (topic.help) field.append(h('span', { class: 'soft small' }, topic.help));
       return field;
     };
-    const hide = () => switchField({ label: t('Hide sensitive details'), help: t('Outside of Veil, such as on a locked phone or on the screen of the computer, a message then only says a few calm words, and not which tool it comes from.'),
+    const hide = () => switchField({ label: t('Hide sensitive details'), help: t('Outside of Veil, such as on a locked phone or on the screen of the computer, a message then only says that there is something new, not which tool it comes from.'),
       checked: source.hides, onChange: hides => { void change('hide', { source: source.id, hides }); } }).element;
     return h('li', {}, h('div', { class: 'stack fill grow' },
       switchField({ label: source.name, help: source.on ? '' : several ? source.topics.map(topic => topic.label).join(' · ') : first.label, checked: source.on, onChange: enabled => { void change('topic', { source: source.id, topic: '', enabled }); } }).element,
@@ -127,7 +127,7 @@ export function notificationsPart(list, changed) {
   };
 
   /** @param {Options} options */
-  const whatSection = ({ sources }) => section(t('What'), 'list-checks',
+  const whatSection = ({ sources }) => section(t('Notification types'), 'list-checks',
     h('p', { class: 'soft' }, t('Choose for each tool what it may tell you. “Pop up” appears on your screens, “Only in the list” waits quietly behind the bell.')), h('ul', { class: 'list' }, sources.map(sourceItem)));
 
   /** @param {Options} options */

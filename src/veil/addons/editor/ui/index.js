@@ -117,12 +117,12 @@ export default function start(host) {
 
   // --- Results ---
 
-  /** @param {Job} job @param {Kind} kind */
-  function follow(job, kind) {
+  /** @param {Job} job @param {Kind} kind @param {boolean} [quiet] */
+  function follow(job, kind, quiet = false) {
     const again = () => { work.hidden = true; delete work.dataset.job; fill(work); void show(only(field.files(), kind).length ? kinds[kind].page : ''); };
     const other = kind === 'image' ? t('Other pictures') : t('Other files');
     work.dataset.job = job.id;
-    const { element } = host.resultCard(job, { owner: spaces[kind].owner, back: again, more: [{ label: t('Keep editing'), run: again }, { label: other, run: () => { framed.clear(); field.set([]); host.go(''); again(); } }] });
+    const { element } = host.resultCard(job, { quiet, owner: spaces[kind].owner, back: again, more: [{ label: t('Keep editing'), run: again }, { label: other, run: () => { framed.clear(); field.set([]); host.go(''); again(); } }] });
     fill(work, element);
     work.hidden = false;
     for (const space of Object.values(spaces)) space.close();
@@ -190,7 +190,7 @@ export default function start(host) {
         motion.setOptions(frames, options.presets);
       } else await Promise.all([field.load(), pictures.load(), film.load(), sound.load(), motion.load()]);
       const running = ['export', 'film', 'sound', 'details', 'motion'].map(kind => host.runningJob(kind)).find(Boolean);
-      if (running && !work.dataset.job) { follow(running, running.kind === 'motion' ? 'motion' : running.kind === 'film' ? 'video' : running.kind === 'sound' ? 'audio' : running.kind === 'export' ? 'image' : KINDS.find(kind => only(field.files(), kind).length) || 'image'); return; }
+      if (running && !work.dataset.job) { follow(running, running.kind === 'motion' ? 'motion' : running.kind === 'film' ? 'video' : running.kind === 'sound' ? 'audio' : running.kind === 'export' ? 'image' : KINDS.find(kind => only(field.files(), kind).length) || 'image', true); return; }
       if (!work.dataset.job) await show(path);
     },
     receive: async given => {

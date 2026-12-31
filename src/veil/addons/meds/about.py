@@ -42,7 +42,7 @@ class AboutMeds(Described):
             REFILLS, N("Refills"), N("The day on which a supply will run low, if you keep to your schedule.")
         ),
     )
-    measures = (Measure("taken", N("Taken doses"), "%", 100, mean=True, path="history"),)
+    measures = (Measure("taken", N("Doses taken"), "%", 100, mean=True, path="history"),)
     tells_figures = True
     can_search = True
 

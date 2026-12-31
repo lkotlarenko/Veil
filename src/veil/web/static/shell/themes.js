@@ -82,7 +82,7 @@ export function themeStudio() {
     const tiles = h('div', { class: 'themes', role: 'group', 'aria-label': t('Themes'), on: { click: (/** @type {MouseEvent} */ event) => {
       const chosen = /** @type {HTMLElement} */ (event.target).closest('button')?.dataset.theme;
       if (chosen) choose(chosen);
-    } } }, tile('system', t('Like this device'), [PRESETS.light, PRESETS.dark]), Object.entries(PRESETS).map(([key, theme]) => tile(key, theme.name, [theme])));
+    } } }, tile('system', t('Match this device'), [PRESETS.light, PRESETS.dark]), Object.entries(PRESETS).map(([key, theme]) => tile(key, theme.name, [theme])));
     const mineTiles = own.length > 0 && h('div', { class: 'themes', role: 'group', 'aria-label': t('Your themes'), on: { click: (/** @type {MouseEvent} */ event) => {
       const chosen = /** @type {HTMLElement} */ (event.target).closest('button')?.dataset.theme;
       if (chosen) choose(chosen);
@@ -93,13 +93,13 @@ export function themeStudio() {
         button({ label: t('Copy'), icon: 'copy', onClick: () => edit({ ...mine.theme, name: `${mine.theme.name} 2`.slice(0, 40) }) }),
         button({ label: t('Save as a file'), icon: 'download', onClick: () => saveFile(mine.theme, about) }),
         button({ label: t('Delete'), icon: 'trash', kind: 'danger', onClick: () => { void attempt(async () => {
-          if (!await ask({ title: t`Delete ${mine.theme.name}?`, text: t('Devices that use this theme go back to the usual colours.'), confirm: t('Delete') })) return;
+          if (!await ask({ title: t`Delete ${mine.theme.name}?`, text: t('Devices that use this theme go back to the default colours.'), confirm: t('Delete') })) return;
           take(await api('/api/themes/remove', { id: mine.id }));
           choose('system');
         }); } })),
       h('div', { class: 'row' }, button({ label: t('Make your own theme'), icon: 'plus', kind: 'primary', onClick: () => edit({ ...base, name: '' }) }),
         button({ label: t('Open a theme file'), icon: 'folder', onClick: () => { void openFiles(file); } }), file),
-      h('p', { class: 'soft small' }, t('The choice applies only to this device. The themes you make are there on all your devices.'))));
+      h('p', { class: 'soft small' }, t('The selected theme applies to this device only. Themes that you create are available on all your devices.'))));
   };
   const load = () => attempt(async () => { take(await api('/api/themes')); draw(); });
   draw();

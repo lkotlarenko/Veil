@@ -10,6 +10,7 @@ import ipaddress
 import json
 import socket
 import ssl
+import struct
 import sys
 import threading
 import time
@@ -255,6 +256,9 @@ class Browser:
             )
             response = connection.getresponse()
             reply = Reply(response.status, response.headers, response.read())
+            if sys.platform == "win32" and connection.sock and not self._line:
+                # Everything arrived, so the port may be used again at once instead of after two minutes.
+                connection.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("HH", 1, 0))
         if cookie := reply.headers.get("Set-Cookie"):
             self.cookie = cookie.split(";", 1)[0]
         return reply

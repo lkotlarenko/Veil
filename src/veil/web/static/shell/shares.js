@@ -55,7 +55,7 @@ export async function shareDialog({ addon, kind, item, title }) {
   const save = button({ label: t('Save'), kind: 'primary', onClick: async () => {
     try {
       await api('/api/shares/give', { ...about, people: Object.fromEntries(wanted) });
-      toast([...wanted.values()].some(Boolean) ? t('Shared. The others see it as soon as they accept it.') : t('Nobody else sees it any more.'));
+      toast([...wanted.values()].some(Boolean) ? t('Shared. The others see it as soon as they accept it.') : t('No one else sees it any more.'));
       dialog.close();
     } catch (error) { fill(problem, explain(error)); }
   } });
@@ -65,10 +65,10 @@ export async function shareDialog({ addon, kind, item, title }) {
     return h('li', {}, avatar(person), h('div', { class: 'grow stack stack-tight fill' }, field, share && !share.accepted && h('p', { class: 'soft small' }, t`${person.name} has not accepted it yet.`)));
   });
   const dialog = openDialog({ title: t`Share “${title}”`, content: people.length ? [
-    h('p', { class: 'soft' }, t('It stays yours, and you can take it back at any time. Whoever may look at something can also remember or photograph it.')),
+    h('p', { class: 'soft' }, t('It stays yours, and you can take it back at any time. Remember that anyone who can view something can also copy it.')),
     h('ul', { class: 'list' }, rows), problem,
     h('div', { class: 'dialog-actions' }, button({ label: t('Cancel'), onClick: () => dialog.close() }), save)]
-    : [h('p', {}, t('Nobody else uses this Veil yet. The owner can add people in the settings under “Users”.'))] });
+    : [h('p', {}, t('No one else uses this Veil yet. The owner can add people in the settings under “Users”.'))] });
   await dialog.closed;
 }
 
@@ -109,7 +109,7 @@ function overview({ list }) {
   /** @param {Share} share */
   const mine = share => h('li', {}, icon(signOf(list(), share.addon)), h('div', { class: 'grow' }, h('p', { class: 'any-name' }, share.title),
     h('p', { class: 'soft small' }, [t`For ${share.who.name}`, MODES[share.mode], share.accepted ? '' : t('not accepted yet')].filter(Boolean).join(' · '))),
-  button({ label: t`Stop sharing “${share.title}” with ${share.who.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void attempt(async () => { show(await api('/api/shares/end', { id: share.id })); toast(t`${share.who.name} does not see it any more.`); }); } }));
+  button({ label: t`Stop sharing “${share.title}” with ${share.who.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void attempt(async () => { show(await api('/api/shares/end', { id: share.id })); toast(t`${share.who.name} can no longer see it.`); }); } }));
   /** @param {Share} share */
   const theirs = share => h('li', {}, icon(signOf(list(), share.addon)), h('a', { class: 'grow', href: `#/shared/${share.id}` }, h('p', { class: 'any-name' }, share.title),
     h('p', { class: 'soft small' }, [t`From ${share.who.name}`, MODES[share.mode], dayOf(share.created)].join(' · '))), icon('chevron-right'));
@@ -123,14 +123,14 @@ function overview({ list }) {
     waiting.hidden = !open.length;
     fill(waiting, wide(t('Waiting for you'), 'inbox', h('ul', { class: 'list' }, open.map(share => offer(share, show, list())))));
     fill(got, wide(t('Shared with you'), 'users', accepted.length ? h('ul', { class: 'list things' }, accepted.map(theirs)) : h('p', { class: 'soft' }, t('Nothing yet. What others share with you appears here.'))));
-    fill(given, wide(t('Shared by you'), 'share-2', shares.given.length ? h('ul', { class: 'list' }, shares.given.map(mine)) : h('p', { class: 'soft' }, t('Nothing yet. Look for “Share with somebody” at a note, an album, a file in Drop, a deck of cards or an event.'))));
+    fill(given, wide(t('Shared by you'), 'share-2', shares.given.length ? h('ul', { class: 'list' }, shares.given.map(mine)) : h('p', { class: 'soft' }, t('Nothing yet. Look for “Share with someone” at a note, an album, a file in Drop, a deck of cards or an event.'))));
     if (focused) /** @type {HTMLElement | null} */ (inside.querySelector('a, button'))?.focus();
   };
   fill(inside, waiting, got, given);
   const load = async () => { show(await api('/api/shares')); };
   void attempt(load);
   const stop = onNews('shares', () => { load().catch(() => {}); });
-  return { element: h('div', { class: 'tool' }, h('h1', { tabIndex: -1 }, t('Shared things')), h('p', { class: 'soft' }, t('Everybody only sees what somebody shared with them on purpose.')), inside), stop };
+  return { element: h('div', { class: 'tool' }, h('h1', { tabIndex: -1 }, t('Shared things')), h('p', { class: 'soft' }, t('Everyone only sees what someone deliberately shared with them.')), inside), stop };
 }
 
 /** Copy a note, a deck or an event. The answer comes when it is done. @param {string} id @param {AddonList} list */

@@ -23,16 +23,16 @@ export function createListen(kit, listOf) {
     const albums = (/** @type {any[]} */ list) => list.map(album => tile(kit, { name: album.name, note: album.artist, picture: pictureOf(kit, coverUrl(kit, album.cover ? { id: album.cover, version: album.version } : null), 'disc-3'), open: () => host.go(`album/${album.id}`) }));
     const episodes = found.episodes.map((/** @type {import('./parts.js').Episode} */ episode) => tile(kit, {
       name: episode.title, note: t`${episode.show_title} · ${clock(Math.max(0, episode.seconds - episode.position))} left`, picture: pictureOf(kit, showPicture(host, episode), 'podcast'),
-      about: t`Go on with ${episode.title}`, open: () => { void player.playEpisode(episode); host.go('now'); },
+      about: t`Continue with ${episode.title}`, open: () => { void player.playEpisode(episode); host.go('now'); },
     }));
     const some = mixes.length || found.lately.length || found.newest.length || episodes.length;
     const play = (/** @type {number} */ index) => { player.know(found.songs); void player.playSongs(found.songs.map((/** @type {{ id: number }} */ song) => song.id), index); };
     fill(element,
       h('div', { class: 'row' }, button({ label: t('Shuffle everything'), icon: 'shuffle', kind: 'primary', onClick: () => { void host.attempt(async () => { const { ids } = await host.api('ids'); await player.playSongs(ids, Math.floor(Math.random() * ids.length), { mix: true }); }); } }),
         button({ label: t('Favorites'), icon: 'heart', onClick: () => host.go('songs/loved') }),
-        found.streak > 1 && h('span', { class: 'pill' }, host.icon('flame'), many(found.streak, 'One day in a row', '{n} days in a row'))),
-      shelf(t('Go on listening'), episodes), shelf(t('Made for you'), mixes), shelf(t('Heard lately'), albums(found.lately)), shelf(t('New here'), albums(found.newest)),
-      found.songs.length > 0 && h('section', { class: 'stack stack-tight fill' }, h('h2', {}, t('New here')), listOf(found.songs, play)),
+        found.streak > 1 && h('span', { class: 'pill' }, host.icon('flame'), many(found.streak, 'One day in a row', '{n}-day streak'))),
+      shelf(t('Continue listening'), episodes), shelf(t('Made for you'), mixes), shelf(t('Recently played'), albums(found.lately)), shelf(t('New in your library'), albums(found.newest)),
+      found.songs.length > 0 && h('section', { class: 'stack stack-tight fill' }, h('h2', {}, t('New in your library')), listOf(found.songs, play)),
       !some && h('p', { class: 'soft' }, t('Albums and mixes appear here as soon as there are some songs with their names in the files.')));
   };
   const live = host.live(() => host.api('home'), draw);

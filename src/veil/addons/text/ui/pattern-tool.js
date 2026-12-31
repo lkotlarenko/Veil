@@ -24,7 +24,7 @@ export function patternTool(desk) {
   instead.input.classList.add('tx-other');
   const exact = host.switchField({ label: t('Same capital letters'), checked: false, onChange: later });
   const dot = host.switchField({ label: t('A dot also finds new lines'), checked: false, onChange: later });
-  const once = host.switchField({ label: t('Everything only once'), checked: true });
+  const once = host.switchField({ label: t('Remove duplicates'), checked: true });
   const quick = h('div', { class: 'row' }, QUICK.map(({ name, find: pattern }) => button({ label: name, kind: 'tx-chip', onClick: () => { find.input.value = pattern; void run(); } })));
   const status = h('p', { role: 'status' });
   const seen = h('pre', { class: 'tx-seen', tabIndex: 0, role: 'region', 'aria-label': t('The beginning of your text with everything that was found') });

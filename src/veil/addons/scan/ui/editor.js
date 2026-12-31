@@ -11,7 +11,7 @@ import { WHOLE } from './find.js';
 /** @typedef {import('./flatten.js').Recipe} Recipe */
 /** @typedef {import('./document.js').Page} Page */
 
-const LOOKS = /** @type {[import('./flatten.js').Look, string][]} */ ([['colour', t('Colour')], ['grey', t('Grey')], ['black', t('Black and white')], ['photo', t('Like the photo')]]);
+const LOOKS = /** @type {[import('./flatten.js').Look, string][]} */ ([['colour', t('Colour')], ['grey', t('Grey')], ['black', t('Black and white')], ['photo', t('Same as photo')]]);
 const PREVIEW = 900;
 const PAUSE = 80;
 

@@ -40,13 +40,13 @@ export function createExchange(host) {
     stop();
     /** @type {InputFile[]} */
     let files = [];
-    const next = button({ label: t('Go on'), kind: 'primary', disabled: true, onClick: () => guarded(() => look(files[0])) });
+    const next = button({ label: t('Continue'), kind: 'primary', disabled: true, onClick: () => guarded(() => look(files[0])) });
     const field = host.fileField({ kinds: ['export', 'table', 'text'], endings: ['.zip', '.xml', '.csv', '.xlsx', '.json'], most: 1, changed: chosen => { files = chosen; next.disabled = !files.length; } });
-    fill(place, h('section', { class: 'card stack fill' }, h('h2', {}, t('Bring data')), h('p', { class: 'soft' }, t('Veil shows you what is in the file before anything is written. The file stays on your computer.')), field.element, h('div', { class: 'row' }, next),
+    fill(place, h('section', { class: 'card stack fill' }, h('h2', {}, t('Import data')), h('p', { class: 'soft' }, t('Veil shows you what is in the file before anything is written. The file stays on your computer.')), field.element, h('div', { class: 'row' }, next),
       h('details', { class: 'hl-more' }, h('summary', {}, t('From an iPhone')), h('ol', { class: 'stack stack-tight' }, [t('Open the Health app and tap your picture at the top.'), t('Tap “Export All Health Data”. This can take some minutes.'), t('Save the file, or send it to this computer with Drop. Then choose the .zip file here.')].map(text => h('li', {}, text)))),
       h('details', { class: 'hl-more' }, h('summary', {}, t('From Android')), h('ol', { class: 'stack stack-tight' }, [t('Open the settings of the phone and look for “Health Connect”.'), t('Under “Backup and restore” or “Manage data”, export the data.'), t('Bring the .zip file to this computer, for example with Drop, and choose it here.')].map(text => h('li', {}, text)))),
       h('details', { class: 'hl-more' }, h('summary', {}, t('From a table')), h('p', {}, t('The table needs a column with the day. Name the others after what they hold, such as “Weight (kg)”, “Water (ml)”, “Sleep” or “Mood”.')))),
-    h('section', { class: 'card stack fill' }, h('h2', {}, t('Save your data')), h('p', { class: 'soft' }, t('It belongs to you. Take it to another program or to your doctor whenever you like.')), h('ul', { class: 'list' }, FORMATS.map(([format, name, about]) => h('li', {}, h('span', { class: 'grow hl-two' }, h('strong', {}, name), h('span', { class: 'soft small' }, about)), button({ label: t`Save: ${name}`, icon: 'download', iconOnly: true, onClick: () => guarded(() => save(format)) }))))));
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('Export your data')), h('p', { class: 'soft' }, t('It belongs to you. Take it to another program or to your doctor whenever you like.')), h('ul', { class: 'list' }, FORMATS.map(([format, name, about]) => h('li', {}, h('span', { class: 'grow hl-two' }, h('strong', {}, name), h('span', { class: 'soft small' }, about)), button({ label: t`Save: ${name}`, icon: 'download', iconOnly: true, onClick: () => guarded(() => save(format)) }))))));
     void host.attempt(field.load);
   }
 
@@ -63,7 +63,7 @@ export function createExchange(host) {
   /** @param {Outcome} outcome */
   const contents = outcome => {
     const basics = /** @type {import('./parts.js').Basics} */ (/** @type {unknown} */ ({ trackers: [] }));
-    const name = (/** @type {string} */ what) => (what === 'own' ? t('Own trackers') : what === 'note' ? t('Notes') : nameOf(basics, what).label);
+    const name = (/** @type {string} */ what) => (what === 'own' ? t('Custom trackers') : what === 'note' ? t('Notes') : nameOf(basics, what).label);
     const order = ['water', 'sleep', 'mood', 'energy', ...Object.keys(METRICS), 'own', 'note'];
     return h('ul', { class: 'list' }, order.filter(what => outcome.new[what]).map(what => h('li', {}, h('span', { class: 'grow' }, name(what)), h('strong', {}, number(outcome.new[what])))),
       outcome.habits.length > 0 && h('li', {}, h('span', { class: 'grow' }, t('Habits')), h('strong', {}, number(outcome.habits.length))));
@@ -75,7 +75,7 @@ export function createExchange(host) {
     const outcome = /** @type {Outcome} */ ((await run('import', { file: file.ref, write: false })).result);
     const count = Object.values(outcome.new).reduce((all, one) => all + one, 0) + outcome.habits.length;
     const day = (/** @type {string} */ text) => host.days.dayText(text, { day: 'numeric', month: 'long', year: 'numeric' });
-    const go = button({ label: t('Bring all of it'), icon: 'download', kind: 'primary', disabled: !count, onClick: () => guarded(() => write(file)) });
+    const go = button({ label: t('Import everything'), icon: 'download', kind: 'primary', disabled: !count, onClick: () => guarded(() => write(file)) });
     fill(place, h('section', { class: 'card stack fill' }, h('h2', { tabIndex: -1, class: 'any-name' }, count ? t`New in “${file.name}”` : t`Nothing new in “${file.name}”`), outcome.first && h('p', {}, t`From ${day(outcome.first)} to ${day(outcome.last)}`), count > 0 && contents(outcome),
       outcome.known > 0 && h('p', { class: 'soft' }, many(outcome.known, 'One entry is there already.', '{n} entries are there already.')), outcome.skipped > 0 && h('p', { class: 'soft' }, many(outcome.skipped, 'Veil does not understand one entry and leaves it out.', 'Veil does not understand {n} entries and leaves them out.')),
       !outcome.whole && h('p', { class: 'problem' }, t('The file is damaged and breaks off. Veil found what comes before that.')), outcome.more && h('p', { class: 'problem' }, t('There is more in the file than Veil can keep. The rest is left out.')),
@@ -88,7 +88,7 @@ export function createExchange(host) {
     turn += 1;
     const outcome = /** @type {Outcome} */ ((await run('import', { file: file.ref, write: true })).result);
     const undo = button({ label: t('Take it back'), icon: 'undo-2', onClick: async () => {
-      if (!await host.ask({ title: t('Take this import back?'), text: t('Everything that came from the file is deleted again, also habits and trackers that it made.'), confirm: t('Take back') })) return;
+      if (!await host.ask({ title: t('Undo this import?'), text: t('Everything that came from the file is deleted again, also habits and trackers that it made.'), confirm: t('Take back') })) return;
       if (await host.attempt(() => host.api('import/undo', { batch: outcome.batch, trackers: outcome.trackers, habits: outcome.habits }))) { host.toast(t('It is gone again.')); begin(); }
     } });
     fill(place, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('circle-check'), t('Your data is here')), contents(outcome), h('div', { class: 'row' }, h('a', { class: 'button primary', href: '#/health/trends', data: { first: '' } }, t('Look at the trends')), undo, button({ label: t('Another file'), onClick: begin }))));

@@ -66,14 +66,14 @@ on a phone, a tablet, a TV or the computer itself.
 | **Cards** | Learning with cards that come back right before you would forget them. Pictures, sound, gaps and typed answers. Opens and makes packages for Anki |
 | **Kana** | Teaches the Japanese scripts hiragana and katakana: strokes in their order, drawing, memory aids, a voice that always works, reviews in time, loanwords, sentences and typing. Makes cards for Cards |
 | **Math** | Rule of three, percentages, units, equations, statistics, money and dates, each step explained. And a calculator with a history |
-| **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
+| **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get, and shows how much of the picture is lost before you start. H.264, HEVC, AV1 and VP9, also with the graphics card |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG, or a video into a GIF |
 | **Fetch** | Downloads many files from links: in the background, over several connections, with pauses, checksums and unpacking |
 | **Notes** | Share a text, link, screenshot or photo with every device at once, and keep notes with pictures, lists to tick off and voice memos, which Veil can write down for you |
 | **Docs** | Writes documents with tables, pictures and older versions, opens and makes Word and OpenDocument files. Puts texts, pictures and signatures on PDFs, and fills in forms |
 | **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
-| **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them |
+| **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them. Writes and translates subtitles for videos, too |
 | **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |
 | **Guide** | Explains all of this inside Veil: every tool with tips, first steps, ways through several tools, and your keys and buttons |
@@ -132,7 +132,7 @@ Veil opens in your browser and asks you to choose a password. If you forget it, 
 stops and restarts Veil. To start it together with your computer, switch on **Start
 automatically at login** there.
 
-**Updates** are under **Settings**, **General & Appearance**. There you can also hide the icon and change the port. If a new version does not work, Veil goes back to the old one by itself.
+**Updates** are under **Settings**, **General**. There you can also hide the icon. The port is under **Advanced**. If a new version does not work, Veil goes back to the old one by itself.
 
 **To remove Veil,** choose **Uninstall Veil** under **Settings**, **Advanced**. It offers a backup first and asks whether to keep your
 settings. Your pictures and videos always stay.

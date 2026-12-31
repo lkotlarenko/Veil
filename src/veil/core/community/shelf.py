@@ -152,7 +152,7 @@ class Writing:
 
     def write(self, data: bytes) -> None:
         if self._file.closed:
-            raise Problem("This file is not being written any more.", status=404)
+            raise Problem("This file is no longer being written.", status=404)
         if self.size + len(data) > MAX_FILE or (self._expected and self.size + len(data) > self._expected):
             raise Problem("This file is larger than it may be.", status=413)
         self._library.make_room(self, len(data))
@@ -220,7 +220,7 @@ class Library:
         found = self.about(addon, file_id)
         path = resolve_inside(self._folder / addon, found["id"])
         if path is None:
-            raise Problem(t("“{name}” is not there any more.", name=found["name"]), status=404)
+            raise Problem(t("“{name}” is no longer available.", name=found["name"]), status=404)
         return path
 
     # --- Changing ---
@@ -244,7 +244,7 @@ class Library:
         with self._lock:
             found = self._writing.get(str(file_id))
         if found is None or found.addon != addon:
-            raise Problem("This file is not being written any more.", status=404)
+            raise Problem("This file is no longer being written.", status=404)
         return found
 
     def make_room(self, writing: Writing, more: int) -> None:
@@ -260,7 +260,7 @@ class Library:
     def arrived(self, writing: Writing, path: Path) -> dict[str, Any]:
         with self._lock:
             if self._writing.pop(writing.id, None) is None:
-                raise Problem("This file is not being written any more.", status=404)
+                raise Problem("This file is no longer being written.", status=404)
             path.replace(path.with_suffix(""))
             created = max(time.time(), (self._database.read("SELECT MAX(created) AS n FROM community_files")[0]["n"] or 0) + 0.001)  # fmt: skip
             self._database.write(

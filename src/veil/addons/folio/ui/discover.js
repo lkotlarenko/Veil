@@ -4,6 +4,7 @@
 
 import { t } from '../../kit/i18n.js';
 import { allowExtensions, languageNames, removeExtension, signOf } from './extensions.js';
+import { searchForm } from './everywhere.js';
 import { openOptions } from './options.js';
 
 /** @typedef {{ id: string, name: string, host: string, user: string, url: string }} Feed */
@@ -38,6 +39,8 @@ export function createDiscover(host) {
   const { h, fill, icon, button } = host;
   const list = h('div', { class: 'stack fill' });
   const sites = h('div', { class: 'stack fill' });
+  const finder = searchForm(host);
+  finder.field.dataset.key = 'find';
   const element = h('div', { class: 'stack fill' }, list, sites);
 
   const add = async () => { const id = await editFeed(host); if (id) host.go(`feed/${id}`); };
@@ -46,7 +49,7 @@ export function createDiscover(host) {
     const chosen = await host.choose(feed.name, [{ value: 'open', label: t('Open'), icon: 'compass' }, { value: 'edit', label: t('Change'), icon: 'pencil' }, { value: 'remove', label: t('Remove'), icon: 'trash', danger: true }]);
     if (chosen === 'open') { host.go(`feed/${feed.id}`); return; }
     if (chosen === 'edit') await editFeed(host, feed);
-    else if (chosen === 'remove' && await host.ask({ title: t`Remove “${feed.name}”?`, text: t('What you added to your library stays there, and so do your downloads. Only what is not downloaded cannot be read any more.'), confirm: t('Remove') })) await host.attempt(() => host.api('feed-remove', { id: feed.id }));
+    else if (chosen === 'remove' && await host.ask({ title: t`Remove “${feed.name}”?`, text: t('What you added to your library stays there, and so do your downloads. Chapters that are not downloaded can no longer be read.'), confirm: t('Remove') })) await host.attempt(() => host.api('feed-remove', { id: feed.id }));
     if (chosen) await load();
   };
   /** @param {import('./extensions.js').Extension} extension */
@@ -64,6 +67,7 @@ export function createDiscover(host) {
     allow.dataset.key = 'extensions';
     fill(sites, h('div', { class: 'row row-apart' }, h('h2', {}, t('Sites')), allowed ? manage : allow),
       (!allowed || !items.length) && h('p', { class: 'soft' }, t('Extensions teach Folio to read from other sites. They are made by other people, and Veil comes without any.')),
+      allowed && items.filter(item => item.search).length > 1 && finder.element,
       allowed && h('ul', { class: 'fo-chapters' }, items.map(extension => h('li', { class: 'fo-chapter' },
         h('button', { type: 'button', class: 'fo-open', data: { key: `site-${extension.id}` }, on: { click: () => host.go(`site/${encodeURIComponent(extension.id)}`) } }, signOf(host, extension), h('span', { class: 'fo-text' }, h('strong', { class: 'any-name' }, extension.name), h('span', { class: 'soft small cut' }, languageNames(extension.languages)))),
         button({ label: t`More for ${extension.name}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void siteMenu(extension); } })))));

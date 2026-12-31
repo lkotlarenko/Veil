@@ -28,14 +28,14 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutCards(Described):
-    migrations = Later(2, _tables)
+    migrations = Later(3, _tables)
     own_files = (OwnFiles("media", N("Pictures and sounds of cards")),)
     notifies = (
         Topic(
             DAILY,
             N("Daily reminder"),
             N(
-                "How many cards wait and how long they take, on the days that you choose. If nothing waits, nobody is disturbed."
+                "How many cards wait and how long they take, on the days that you choose. If nothing waits, no one is disturbed."
             ),
             settings=("remind_at", "remind_days", "remind_least"),
         ),

@@ -20,7 +20,7 @@ import { choices } from './sections.js';
 
 const INSIDE = t('Edited');
 /** @type {[string, string][]} */
-const SIZES = [['0', t('As it is')], ['1080', '1080'], ['720', '720'], ['480', '480'], ['320', '320']];
+const SIZES = [['0', t('Unchanged')], ['1080', '1080'], ['720', '720'], ['480', '480'], ['320', '320']];
 
 /**
  * @param {Host} host
@@ -66,10 +66,10 @@ export function speedSection(host, { time, rate, faster, reverse, boomerang, pla
   const { h, button } = host;
   /** @param {Event} event @param {number} low @param {number} high @param {(value: number) => void} use */
   const read = (event, low, high, use) => { const value = Number(/** @type {HTMLInputElement} */ (event.target).value); if (value >= low && value <= high) use(value); };
-  const seconds = host.textField({ label: t('Seconds for each frame'), type: 'number', inputMode: 'decimal', min: SHORTEST / 1000, max: LONGEST / 1000, step: 0.01, steps: true, placeholder: t('Different'), on: { input: (/** @type {Event} */ event) => read(event, SHORTEST / 1000, LONGEST / 1000, value => time(value * 1000)) } });
-  const each = host.textField({ label: t('Frames each second'), type: 'number', inputMode: 'decimal', min: 1, max: 1000 / SHORTEST, step: 1, steps: true, placeholder: t('Different'), on: { input: (/** @type {Event} */ event) => read(event, 0.02, 1000 / SHORTEST, rate) } });
+  const seconds = host.textField({ label: t('Seconds per frame'), type: 'number', inputMode: 'decimal', min: SHORTEST / 1000, max: LONGEST / 1000, step: 0.01, steps: true, placeholder: t('Different'), on: { input: (/** @type {Event} */ event) => read(event, SHORTEST / 1000, LONGEST / 1000, value => time(value * 1000)) } });
+  const each = host.textField({ label: t('Frames per second'), type: 'number', inputMode: 'decimal', min: 1, max: 1000 / SHORTEST, step: 1, steps: true, placeholder: t('Different'), on: { input: (/** @type {Event} */ event) => read(event, 0.02, 1000 / SHORTEST, rate) } });
   let own = false;
-  const times = choices(host, { label: t('How often it plays'), options: [['0', t('Without end')], ['1', t('Once')], ['2', t('Twice')], ['3', '3 times'], ['own', t('Other')]], choose: key => {
+  const times = choices(host, { label: t('Repetitions'), options: [['0', t('Endless')], ['1', t('Once')], ['2', t('Twice')], ['3', '3 times'], ['own', t('Other')]], choose: key => {
     own = key === 'own';
     if (own) { number.element.hidden = false; times.set('own'); number.input.focus(); } else plays(Number(key));
   } });
@@ -80,7 +80,7 @@ export function speedSection(host, { time, rate, faster, reverse, boomerang, pla
   return {
     element: h('div', { class: 'stack fill' }, about, h('div', { class: 'ed-pairs' }, seconds.element, each.element),
       h('div', { class: 'ed-pairs' }, button({ label: t('Half as fast'), icon: 'gauge', onClick: () => faster(0.5) }), button({ label: t('Twice as fast'), icon: 'zap', onClick: () => faster(2) })),
-      h('div', { class: 'ed-pairs' }, button({ label: t('Backwards'), icon: 'arrow-left-right', onClick: reverse }), button({ label: t('Forth and back'), icon: 'repeat', onClick: boomerang })),
+      h('div', { class: 'ed-pairs' }, button({ label: t('Backwards'), icon: 'arrow-left-right', onClick: reverse }), button({ label: t('Boomerang'), icon: 'repeat', onClick: boomerang })),
       times.element, number.element),
     update: ({ steps, plays: count, picked, several, chosen }) => {
       const some = several && chosen > 0;
@@ -115,10 +115,10 @@ export function motionExport(host, { ask, size: edge, resize, started, first, fi
   const size = choices(host, { label: t('Longest side in pixels'), options: SIZES, choose: key => resize(Number(key)) });
   const skip = choices(host, { label: t('Frames in the file'), options: [['1', t('All')], ['2', t('Every second')], ['3', t('Every third')]], choose: key => { every = key; skip.set(key); tell(); } });
   const amount = choices(host, { label: t('Colours'), options: [['256', '256'], ['128', '128'], ['64', '64'], ['32', '32'], ['16', '16']], choose: key => { colours = key; amount.set(key); } });
-  const mix = choices(host, { label: t('Mix missing colours'), options: [['fine', t('Finely')], ['pattern', t('As a pattern')], ['none', t('Not at all')]], choose: key => { dither = key; mix.set(key); } });
+  const mix = choices(host, { label: t('Dithering'), options: [['fine', t('Finely')], ['pattern', t('Pattern')], ['none', t('None')]], choose: key => { dither = key; mix.set(key); } });
   const quality = host.sliderField({ label: t('Quality'), min: 30, max: 100, value: 82, usual: 82, text: value => `${value} %`, changed: () => {} });
-  const folder = host.folderField({ inside: INSIDE });
-  const details = createDetails(host, { first, files, fits: name => name !== 'artist' && name !== 'album', remove: true, folder: () => folder.value()?.id || '', started, changed: () => {},
+  const folder = host.folderField({ inside: INSIDE, both: true });
+  const details = createDetails(host, { first, files, fits: name => name !== 'artist' && name !== 'album', remove: true, where: folder.question, started, changed: () => {},
     note: t('A moving picture that you export never has details. Here you can look at those of the original, and save a copy that has others or none.') });
   const about = h('p', { class: 'soft small', role: 'status' });
   const go = button({ label: t('Export'), icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
@@ -131,7 +131,7 @@ export function motionExport(host, { ask, size: edge, resize, started, first, fi
     if (chosen()?.film && !await checkProgram()) { host.focusElement(/** @type {HTMLElement} */ (setup.querySelector('button') || go)); return; }
     go.disabled = true;
     try {
-      const { job } = await host.api('motion/start', { ...ask(), format, every: Number(every), colours: Number(colours), dither, quality: Number(quality.input.value), folder: folder.value()?.id || '' });
+      const { job } = await host.api('motion/start', { ...ask(), format, every: Number(every), colours: Number(colours), dither, quality: Number(quality.input.value), ...folder.question() });
       started(job);
     } catch (error) { host.toast(host.explain(error), { problem: true }); } finally { go.disabled = false; }
   };
@@ -152,7 +152,7 @@ export function motionExport(host, { ask, size: edge, resize, started, first, fi
   return {
     element: h('div', { class: 'stack fill' }, list, setup, h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Where the result goes')), folder.element),
       fold(host, t('Size and quality'), size.element, skip.element, reduced, quality.element), details.element, about, h('div', {}, go), h('p', { class: 'soft small' }, t('Your original files always stay as they are.'))),
-    load: folder.load, owner: folder.owner, folder: () => folder.value()?.id || '',
+    load: folder.load, owner: folder.owner, where: folder.question,
     /** @param {Format[]} next */
     setFormats: next => {
       formats = next;
@@ -178,7 +178,7 @@ export function reelPart(host, { part, made }) {
   let edge = '480';
   let rate = '15';
   const size = choices(host, { label: t('Longest side in pixels'), options: SIZES.slice(1), choose: key => { edge = key; size.set(key); } });
-  const each = choices(host, { label: t('Frames each second'), options: [['10', '10'], ['15', '15'], ['25', '25'], ['30', '30']], choose: key => { rate = key; each.set(key); } });
+  const each = choices(host, { label: t('Frames per second'), options: [['10', '10'], ['15', '15'], ['25', '25'], ['30', '30']], choose: key => { rate = key; each.set(key); } });
   size.set(edge);
   each.set(rate);
   const progress = h('div', { class: 'fill' });
@@ -188,7 +188,7 @@ export function reelPart(host, { part, made }) {
       const { ref, from, to } = part();
       const { job } = await host.api('motion/reel', { file: ref, from, to, edge: Number(edge), rate: Number(rate) });
       const stop = host.watchJob(job, news => {
-        host.fill(progress, h('p', { class: 'soft small', role: 'status' }, t('Taking the frames. You find this in Tasks, too.')));
+        host.fill(progress, h('p', { class: 'soft small', role: 'status' }, t('Taking the frames. You can also follow this in Tasks.')));
         if (!['succeeded', 'failed', 'cancelled'].includes(news.state)) return;
         stop();
         go.disabled = false;

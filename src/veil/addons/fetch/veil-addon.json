@@ -59,7 +59,7 @@
     {
       "name": "files_at_once",
       "kind": "number",
-      "label": "Files at the same time",
+      "label": "Simultaneous downloads",
       "minimum": 1,
       "maximum": 6,
       "default": 3
@@ -67,7 +67,7 @@
     {
       "name": "connections",
       "kind": "number",
-      "label": "Connections for each file",
+      "label": "Connections per file",
       "minimum": 1,
       "maximum": 8,
       "default": 4,
@@ -76,10 +76,10 @@
     {
       "name": "speed",
       "kind": "number",
-      "label": "Highest speed",
+      "label": "Speed limit",
       "minimum": 0,
       "maximum": 1000000,
-      "unit": "KB a second",
+      "unit": "KB/s",
       "default": 0,
       "help": "0 means as fast as possible. 1,000 KB are 1 MB."
     }

@@ -80,7 +80,7 @@ export function createCorners(host, { changed }) {
     hold(-1);
     return true;
   });
-  host.showPrompts(stage, [[['south'], t('Take or let go')], [['east'], t('Back')]]);
+  host.showPrompts(stage, [[['south'], t('Pick up or drop')], [['east'], t('Back')]]);
   return {
     element: stage,
     /** @param {string} address */

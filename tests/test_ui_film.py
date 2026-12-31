@@ -269,7 +269,7 @@ def test_pictures_and_videos_are_chosen_together(open_page: OpenPage, clips: Pat
     expect(page.locator("video")).to_be_visible()
     page.get_by_role("button", name="Add videos").click()
     dialog = page.get_by_role("dialog", name="Add videos")
-    dialog.get_by_role("button", name="From the Gallery").click()
+    dialog.get_by_role("button", name="From Gallery").click()
     page.get_by_role("button", name=re.compile("^clip two")).click()
     page.get_by_role("button", name="Use 1 file").click()
     dialog.get_by_role("button", name="Add these videos").click()

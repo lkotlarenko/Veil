@@ -291,6 +291,8 @@ def test_in_the_end_nothing_is_left_that_wakes_up(fresh: tuple[Application, Brow
     app.change_rest({"rest": "Never"})
     wait_for(lambda: not app.lifecycle.waits or app.lifecycle._sleeper)
     app.change_rest({"rest": "Balanced"})
+    # An answer arrives a moment before the addon is let go.
+    wait_for(lambda: not app.own.addons.stands["math"]._users)
     assert app.lifecycle.rest(everything=True) >= 5
     app.lifecycle.look()
     alarms = app.own.addons.next_time(600.0)
@@ -368,7 +370,7 @@ def test_the_page_about_the_computer_belongs_to_the_owner(
     shown = browser.get("/api/computer").json
     assert {item["id"] for item in shown["addons"]} == set(veil.addons.stands)
     assert [(item["name"], item["count"]) for item in shown["devices"]] == [("Owner", 1), ("Anna", 1)]
-    assert "notes" not in str(shown["people"]), "what somebody uses is nobody else's business"
+    assert "notes" not in str(shown["people"]), "what someone uses is no one else's business"
     for method, path in (
         ("GET", ""),
         ("GET", "/now"),

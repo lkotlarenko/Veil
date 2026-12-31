@@ -11,7 +11,8 @@ import hashlib
 import json
 import tempfile
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from veil.addons.cards.decks import Decks
@@ -56,7 +57,7 @@ class Receiver:
                 self._notes.check_room(len(cards))
                 for card in cards:
                     back = f"{card.back}\n\n![]({pictures[card.key]})" if card.key in pictures else card.back
-                    count[self._one(f"{source}:{card.key}", deck_id, (card.front, back), card.tags)] += 1
+                    count[self.one(f"{source}:{card.key}", deck_id, (card.front, back), card.tags)] += 1
         finally:
             self._media.forget(new_files)  # Only those that no card uses.
         return KeptCards(**count)
@@ -74,14 +75,21 @@ class Receiver:
                         new.append(names[card.key])
         return names
 
-    def _one(self, guid: str, deck_id: int, fields: tuple[str, str], tags: Sequence[str]) -> str:
+    @contextmanager
+    def saving(self, most: int) -> Iterator[None]:
+        """Several calls of ``one`` that are saved together."""
+        with self._database.transaction():
+            self._notes.check_room(most)
+            yield
+
+    def one(self, guid: str, deck_id: int, fields: tuple[str, str], tags: Sequence[str], *, html: bool = False) -> str:  # fmt: skip
         """Keep one card. Return which number of ``KeptCards`` it belongs to."""
         rows = self._database.read(
             "SELECT id, fields, tags, text, home FROM cards_notes LEFT JOIN cards_received ON note = id WHERE guid = ?",
             guid,
         )
         if not rows:
-            written = write(self._notes.model(BASIC), fields, False, tags)
+            written = write(self._notes.model(BASIC), fields, html, tags)
             note_id = self._notes.insert(guid, BASIC, written, self._clock())
             for number in written.cards:
                 self._notes.insert_card(note_id, deck_id, number)
@@ -100,7 +108,7 @@ class Receiver:
         changed = note["text"] != _mark(fields)
         if changed:
             own_tags = {*note["tags"].split(), *tags}
-            self._notes.update(note["id"], write(self._notes.model(BASIC), fields, False, sorted(own_tags)))
+            self._notes.update(note["id"], write(self._notes.model(BASIC), fields, html, sorted(own_tags)))
         self._remember(note["id"], fields, home)
         return "changed" if changed or moved else "same"
 

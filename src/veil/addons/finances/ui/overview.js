@@ -21,7 +21,7 @@ export function createOverview(host) {
     learnDigits(state);
     if (!state.accounts.length) {
       fill(element, host.emptyState({ icon: 'wallet', title: t('Begin with an account'), text: t('Such as your bank account or the cash in your purse, with what is on it today. Everything stays on this computer.'), action: { label: t('Add an account'), icon: 'plus', run: () => { void addAccount(state); } } }),
-        h('p', { class: 'row' }, h('a', { class: 'button', href: '#/finances/import' }, icon('download'), t('Bring entries from another program'))));
+        h('p', { class: 'row' }, h('a', { class: 'button', href: '#/finances/import' }, icon('download'), t('Import entries from another program'))));
       return;
     }
     const open = state.accounts.filter(one => !one.archived);
@@ -34,12 +34,12 @@ export function createOverview(host) {
         const sum = open.filter(one => one.currency === currency).reduce((all, one) => all + one.balance, 0);
         const now = state.months[currency].at(-1);
         return h('section', { class: 'card fn-tile', 'aria-label': t`All accounts in ${currency}` }, h('span', { class: 'soft small' }, state.used.length > 1 ? t`All accounts in ${currency}` : t('All accounts')), h('strong', { class: `fn-sum ${sum < 0 ? 'fn-less' : ''}` }, money(sum, currency)),
-          now && h('span', { class: 'fn-month small' }, h('span', {}, t`Came in ${month}: ${money(now.in, currency)}`), h('span', {}, t`Spent in ${month}: ${money(now.out, currency)}`)));
+          now && h('span', { class: 'fn-month small' }, h('span', {}, t`Income in ${month}: ${money(now.in, currency)}`), h('span', {}, t`Spent in ${month}: ${money(now.out, currency)}`)));
       })),
       state.coming.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('What comes next')), h('ul', { class: 'list fn-list' }, state.coming.slice(0, 5).map(due => dueRow(host, state, due, () => live.reload()))), state.coming.length > 5 && h('p', {}, h('a', { href: '#/finances/plans' }, many(state.coming.length - 5, '{n} more', '{n} more')))),
       state.budgets.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('Budgets')), h('ul', { class: 'bars' }, state.budgets.map(budget => budgetRow(host, state, budget)))),
       h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Accounts')), button({ label: t('Add an account'), icon: 'plus', onClick: () => addAccount(state) })), h('ul', { class: 'list fn-list' }, open.map(row)),
-        old.length > 0 && h('details', {}, h('summary', {}, t`Put away (${old.length})`), h('ul', { class: 'list fn-list' }, old.map(row)))),
+        old.length > 0 && h('details', {}, h('summary', {}, t`Archived (${old.length})`), h('ul', { class: 'list fn-list' }, old.map(row)))),
       h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('Newest entries')), state.newest.length ? h('ul', { class: 'list fn-list' }, state.newest.map(entry => entryRow(host, state, entry, { day: true }))) : h('p', { class: 'soft' }, t('Nothing here yet.')), h('p', {}, h('a', { href: '#/finances/entries' }, t('All entries')))));
   };
   const live = host.live(async () => (await Promise.all([host.api('overview'), host.charts()]))[0], state => keepingFocus(element, () => draw(/** @type {State} */ (state))));

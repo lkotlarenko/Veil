@@ -188,3 +188,40 @@ def test_a_job_that_calls_a_workflow_passes_on_the_rights_that_it_needs() -> Non
     }
     granted = set(re.findall(r"^      ([\w-]+: read)\b", job("release.yml", "installers"), re.MULTILINE))
     assert wanted == granted == {"contents: read", "actions: read"}
+
+
+def test_nothing_from_a_cache_gets_into_a_release() -> None:
+    """Every job of the main branch can write into the cache, also one that runs the tests."""
+    for name in ("release.yml", "installers.yml", "ytdlp-manifest.yml", "pages.yml"):
+        text = next(path for path in WORKFLOWS if path.name == name).read_text("utf-8")
+        assert "actions/cache" not in text and not re.search(r"^\s+cache:", text, re.MULTILINE), name
+
+
+def test_slow_computers_test_the_python_of_the_installers() -> None:
+    tested = set(re.findall(r'python: "([\d.]+)"', job("ci.yml", "computers")))
+    built = {
+        version
+        for name in ("linux", "windows", "macos")
+        for version in re.findall(r'python-version: "([\d.]+)"', job("installers.yml", name))
+    }
+    assert len(built) == 1 and tested == built
+
+
+def test_a_newer_push_stops_an_older_run_but_never_a_release() -> None:
+    texts = {path.name: path.read_text("utf-8") for path in WORKFLOWS}
+    assert "  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n" in texts["ci.yml"]
+    assert "cancel-in-progress: false\n" in texts["release.yml"]
+    assert "cancel-in-progress: ${{ github.ref_type == 'branch' }}\n" in texts["installers.yml"]
+
+
+def test_no_part_of_the_tests_is_left_out() -> None:
+    ci = next(path for path in WORKFLOWS if path.name == "ci.yml").read_text("utf-8")
+    found: dict[str, set[int]] = {}
+    for part, parts in re.findall(r"\b(\d)/(\d)\b", ci):
+        found.setdefault(parts, set()).add(int(part))
+    assert found and all(have == set(range(1, int(parts) + 1)) for parts, have in found.items())
+    needed = re.search(r"needs: \[(.*)\]", job("ci.yml", "passed"))
+    assert needed
+    names = set(needed[1].split(", "))
+    assert names == set(jobs_of(next(path for path in WORKFLOWS if path.name == "ci.yml"))) - {"passed", "dependencies"}  # fmt: skip
+    assert job("ci.yml", "passed").count("success") == len(names)

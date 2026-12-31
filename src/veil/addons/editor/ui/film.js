@@ -170,7 +170,7 @@ export function createFilm(host, { started, add, lost, named, made: framed }) {
     speech,
     export: output,
   };
-  const scope = choices(host, { label: t('Changes count for'), options: [['all', t('All parts')], ['one', t('Only this one')]], choose: key => { forAll = key === 'all'; update(); } });
+  const scope = choices(host, { label: t('Apply changes to'), options: [['all', t('All parts')], ['one', t('Only this one')]], choose: key => { forAll = key === 'all'; update(); } });
   const bench = createBench(host, {
     sections: SECTIONS, first: 'cut', parts: sections, steps: history, above: [scope.element], compared: () => update(),
     opened: section => { if (section === 'shape') player.pause(); update(); },

@@ -80,7 +80,7 @@ function fieldFor(host, filter, mine, change) {
       let index = mine.index ?? filter.index;
       let ascending = mine.ascending ?? filter.ascending;
       return h('div', { class: 'stack stack-tight fill' }, pickField(host, { label: title || t('Sort by'), options: filter.options.map((name, at) => [String(at), name]), value: String(index), onChange: value => { index = Number(value); change({ index, ascending }); } }),
-        filter.turns && host.switchField({ label: t('The other way round'), checked: ascending, onChange: value => { ascending = value; change({ index, ascending }); } }).element);
+        filter.turns && host.switchField({ label: t('Reverse order'), checked: ascending, onChange: value => { ascending = value; change({ index, ascending }); } }).element);
     }
     case 'check': {
       const value = mine.value ?? filter.value;

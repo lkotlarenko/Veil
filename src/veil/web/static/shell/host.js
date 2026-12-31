@@ -208,6 +208,16 @@ export function createHost(addon, root, shell) {
         /** @param {Parameters<typeof describeMany>[1]} work */ many: work => describeMany(host, work),
       };
     },
+    /** Subtitles that Veil makes, for an addon with a ``SpeechDesk``: see components/spoken.js. */
+    spoken: async () => {
+      const [{ spokenPanel, subtitleMany, subtitleOpened }, { askSubtitles }] = await Promise.all([import('../components/spoken.js'), import('../components/subtitle-dialog.js')]);
+      return {
+        /** @param {Parameters<typeof spokenPanel>[1]} video */ panel: video => spokenPanel(host, video),
+        /** @param {Parameters<typeof subtitleOpened>[1]} video */ opened: video => subtitleOpened(host, video),
+        /** Only ask how. @param {Parameters<typeof askSubtitles>[1]} work */ choose: work => askSubtitles(host, work),
+        /** @param {Parameters<typeof subtitleMany>[1]} work */ many: work => subtitleMany(host, work),
+      };
+    },
     /** Put the finished file of an own job into another addon. The addon needs the route ``keep``. @param {{ id: string }} job */
     keepJob: job => keepJob(base, job),
     /** The finished file of an own job, as if somebody had chosen it. @param {import('../kit/events.js').Job} job */

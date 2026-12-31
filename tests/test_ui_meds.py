@@ -65,7 +65,7 @@ def test_every_page_is_easy_to_read(open_page: OpenPage, meds: MedsAddon, theme:
         meds.log.write({"medicine": first, "slot": f"2026-03-0{day}T08:00", "state": state, "note": "A reason"})  # fmt: skip
     page = open_page("#/meds", color_scheme=theme, **size)
     for place, seen in (
-        ("today", "When needed"), ("day/2026-03-05", "A reason"), ("medicines", "Not taken any more"), (f"medicine/{first}", "It is time to get more."), (f"edit/{first}", "Remind me"),
+        ("today", "When needed"), ("day/2026-03-05", "A reason"), ("medicines", "No longer taken"), (f"medicine/{first}", "It is time to get more."), (f"edit/{first}", "Remind me"),
         ("history", "Month by month"), ("summary", "Written down by"),
     ):  # fmt: skip
         page.goto(page.url.split("#")[0] + f"#/meds/{place}")
@@ -81,7 +81,7 @@ def test_the_first_medicine(open_page: OpenPage, meds: MedsAddon) -> None:
     page.get_by_role("button", name="Save").click()
     expect(page.get_by_role("alert").filter(has_text="Enter the name")).to_be_visible()
     page.get_by_label("Name", exact=True).fill("Amoxicillin")
-    page.get_by_label("Dose of one piece").fill("0.125")
+    page.get_by_label("Strength per unit").fill("0.125")
     page.get_by_role("button", name="Capsule").click()
     page.get_by_role("button", name="Purple").click()
     page.get_by_role("button", name=re.compile("^Time 1")).click()
@@ -104,7 +104,7 @@ def test_the_first_medicine(open_page: OpenPage, meds: MedsAddon) -> None:
     assert page.evaluate(CHECK_DESIGN) == []
     dialog.get_by_role("button", name="Next month").click()
     dialog.get_by_role("button", name="Friday, April 10, 2026").click()
-    page.get_by_role("switch", name="Count what is left").check()
+    page.get_by_role("switch", name="Track remaining supply").check()
     page.get_by_role("spinbutton", name="How many you have").fill("30")
     assert page.evaluate(CHECK_DESIGN) == []
     page.get_by_role("button", name="Save").click()
@@ -122,13 +122,13 @@ def test_a_day_is_ticked_and_corrected(open_page: OpenPage, meds: MedsAddon) -> 
     add(meds, stock=10)
     add(meds, "Vitamin D", form="drops")
     page, other = open_page("#/meds", **DESKTOP), open_page("#/meds", **PHONE)
-    expect(page.get_by_text("0 of 4 ticked.")).to_be_visible()
+    expect(page.get_by_text("0 of 4 confirmed.")).to_be_visible()
     page.get_by_role("button", name="Taken: Ibuprofen").first.click()
     expect(dose(page, "Ibuprofen")).to_contain_text("Taken at 8:00 AM")
     expect(dose(other, "Ibuprofen")).to_contain_text("Taken at 8:00 AM")  # Without a reload.
     assert page.evaluate("document.activeElement.textContent") == "Undo"
     page.keyboard.press("Enter")
-    expect(page.get_by_text("0 of 4 ticked.")).to_be_visible()
+    expect(page.get_by_text("0 of 4 confirmed.")).to_be_visible()
     assert meds.cabinet.active()[0].stock == 10
 
     page.get_by_role("button", name="Something else: Ibuprofen").first.click()
@@ -137,13 +137,13 @@ def test_a_day_is_ticked_and_corrected(open_page: OpenPage, meds: MedsAddon) -> 
     page.keyboard.press("Enter")
     expect(dose(page, "Ibuprofen")).to_contain_text("Taken late at 9:45 AM")
     page.get_by_role("button", name="Something else: Vitamin D").first.click()
-    page.get_by_role("button", name="Left out").click()
+    page.get_by_role("button", name="Skipped").click()
     page.get_by_label("Reason").fill("Forgot to buy it")
     page.keyboard.press("Enter")
-    expect(dose(page, "Vitamin D")).to_contain_text("Left out")
+    expect(dose(page, "Vitamin D")).to_contain_text("Skipped")
     expect(dose(page, "Vitamin D")).to_contain_text("“Forgot to buy it”")
     page.get_by_role("button", name="All taken: 8:00 PM").click()
-    expect(page.get_by_text("Everything is ticked.")).to_be_visible()
+    expect(page.get_by_text("Everything is confirmed.")).to_be_visible()
     page.get_by_role("button", name="Day before").click()
     expect(page.get_by_role("heading", name="Sunday, March 8, 2026")).to_be_visible()
     expect(dose(page, "Ibuprofen")).to_contain_text("Missed")
@@ -187,10 +187,10 @@ def test_the_page_of_a_medicine(open_page: OpenPage, meds: MedsAddon, tmp_path: 
     page.get_by_role("button", name="Use this photo").click()
     expect(page.get_by_role("img", name="Photo of Ibuprofen")).to_be_visible()
     wait_for(lambda: page.evaluate("document.querySelector('.md-photo').naturalWidth") == 800)
-    page.get_by_role("button", name="Put away").click()
-    expect(page.get_by_text("You do not take this any more.")).to_be_visible()
+    page.get_by_role("button", name="Archive").click()
+    expect(page.get_by_text("You no longer take this.")).to_be_visible()
     page.get_by_role("button", name="Take it again").click()
-    expect(page.get_by_role("button", name="Put away")).to_be_visible()
+    expect(page.get_by_role("button", name="Archive")).to_be_visible()
     page.get_by_role("button", name="Delete").click()
     page.get_by_role("dialog").get_by_role("button", name="Delete").click()
     expect(page.get_by_text("Nothing here yet.")).to_be_visible()
@@ -234,7 +234,7 @@ def test_something_that_is_taken_every_ten_days(open_page: OpenPage, meds: MedsA
     page = open_page("#/meds/edit/new", **PHONE)
     page.get_by_label("Name", exact=True).fill("Vitamin D")
     page.get_by_role("button", name="Every few days").click()
-    page.get_by_role("spinbutton", name="Every how many days").fill("10")
+    page.get_by_role("spinbutton", name="Interval in days").fill("10")
     expect(page.get_by_text("Mar 9, Mar 19, Mar 29 and so on")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
     page.get_by_role("button", name="Save").click()
@@ -269,7 +269,7 @@ def test_the_history_can_be_searched_for_what_was_missed(open_page: OpenPage, me
     meds.log.write({"medicine": medicine, "slot": "2026-03-05T08:00", "state": "skipped", "note": "Was ill"})
     page = open_page("#/meds/history", **PHONE)
     expect(page.get_by_role("heading", name="Your pattern")).to_be_visible()
-    page.get_by_role("group", name="What to show").get_by_role("button", name="Left out").click()
+    page.get_by_role("group", name="What to show").get_by_role("button", name="Skipped").click()
     days = page.locator(".md-dose")
     expect(days).to_have_count(1)
     expect(days).to_contain_text("Was ill")
@@ -362,3 +362,68 @@ def test_amounts_and_units_speak_the_language_of_the_page(open_page: OpenPage, m
     expect(page.locator("main")).not_to_contain_text("1 tomadas")
     page.evaluate("location.hash = '#/meds/edit/2'")
     expect(page.get_by_role("group", name="Unidad").get_by_role("button", name="UI")).to_have_attribute("aria-pressed", "true")  # fmt: skip
+
+
+PASTE = """name => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600; canvas.height = 300;
+    canvas.getContext('2d').fillRect(0, 0, 600, 300);
+    canvas.toBlob(blob => {
+        const data = new DataTransfer();
+        data.items.add(new File([blob], name, { type: 'image/png' }));
+        const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data });
+        document.querySelector('.md-page form input').dispatchEvent(event);
+    });
+}"""
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_the_photo_is_a_part_of_the_form(open_page: OpenPage, meds: MedsAddon, tmp_path: Path, size: dict[str, Any]) -> None:  # fmt: skip
+    folder = meds.context.storage / "photos"
+    Image.new("RGB", (800, 600), "teal").save(tmp_path / "box.png")
+    page = open_page("#/meds/edit/new", expect="Failed to load resource", **size)
+    page.get_by_label("Name", exact=True).fill("Vitamin C")
+    page.evaluate(PASTE, "pasted.png")
+    expect(page.get_by_text("pasted.png")).to_be_visible()
+    wait_for(lambda: page.evaluate("document.querySelector('.thumb img')?.naturalWidth") == 600)
+    assert page.evaluate(CHECK_DESIGN) == [], "form"
+
+    # When only the photo fails, the medicine is not added twice.
+    page.route("**/api/addons/meds/photo", lambda route: route.abort(), times=1)
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("alert").filter(has_text=re.compile(r"\w"))).to_be_visible()
+    page.get_by_role("button", name="Save", exact=True).click()
+    wait_for(lambda: [bool(one.photo) for one in meds.cabinet.all() if one.name == "Vitamin C"] == [True])
+    (medicine,) = [one for one in meds.cabinet.all() if one.name == "Vitamin C"]
+
+    meds.cabinet._database.write("UPDATE meds_plans SET since = '2026-03-02T00:00'")
+
+    # The list and the day show it, and one press makes it large.
+    for place in ("medicines", "today"):
+        page.evaluate(f"location.hash = '#/meds/{place}'")
+        page.get_by_role("button", name="Show the photo of Vitamin C").first.click()
+        large = page.locator(".viewer img").first
+        expect(large).to_be_visible()
+        wait_for(lambda large=large: large.evaluate("image => image.naturalWidth") == 600)  # type: ignore[misc]
+        page.keyboard.press("Escape")
+        expect(page.locator(".viewer")).to_have_count(0)
+        assert page.evaluate(CHECK_DESIGN) == [], place
+
+    # Another one replaces it, and nothing is left of the old one.
+    page.evaluate(f"location.hash = '#/meds/edit/{medicine.id}'")
+    expect(page.get_by_text("This is its photo.")).to_be_visible()
+    with page.expect_file_chooser() as chooser:
+        page.get_by_role("button", name="From this device").click()
+    chooser.value.set_files(tmp_path / "box.png")
+    expect(page.get_by_text("box.png")).to_be_visible()
+    page.get_by_role("button", name="Save", exact=True).click()
+    wait_for(lambda: meds.cabinet.get(medicine.id).photo not in ("", medicine.photo))
+    assert [file.stem for file in folder.iterdir()] == [meds.cabinet.get(medicine.id).photo]
+
+    page.evaluate("location.hash = '#/meds/medicines'")
+    expect(page.locator(".md-list")).to_be_visible()
+    page.evaluate(f"location.hash = '#/meds/edit/{medicine.id}'")
+    page.get_by_role("button", name="Remove the photo").click()
+    page.get_by_role("button", name="Save", exact=True).click()
+    wait_for(lambda: list(folder.iterdir()) == [])
+    assert meds.cabinet.get(medicine.id).photo == ""

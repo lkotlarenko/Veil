@@ -41,7 +41,7 @@ export function barSection(list, use) {
   const pin = addon => {
     const { pinned } = list().bar;
     const on = pinned.includes(addon.id);
-    return button({ label: on ? t('Do not keep in front') : t('Keep in front'), about: addon.name, icon: 'pin', iconOnly: true, pressed: on, onClick: () => { void change('', { pinned: on ? pinned.filter(id => id !== addon.id) : [...pinned, addon.id] }); } });
+    return button({ label: on ? t('Unpin from the front') : t('Pin to the front'), about: addon.name, icon: 'pin', iconOnly: true, pressed: on, onClick: () => { void change('', { pinned: on ? pinned.filter(id => id !== addon.id) : [...pinned, addon.id] }); } });
   };
   /** Every addon that could be in the bar, in its order. */
   const all = () => { const state = list(); return inBar({ ...state, bar: { ...state.bar, hidden: [] } }); };
@@ -59,27 +59,28 @@ export function barSection(list, use) {
     if (waiting) return;
     const { bar } = list();
     const active = place.contains(document.activeElement) ? document.activeElement : null;
-    const name = active?.getAttribute('aria-label')?.replace(t('Do not keep in front'), t('Keep in front'));
+    const name = active?.getAttribute('aria-label')?.replace(t('Unpin from the front'), t('Pin to the front'));
     if (mode !== bar.mode || bar.mode === 'smart') {
       mode = bar.mode;
       fill(place,
-        choiceField({ label: t('Order'), options: [['fixed', t('My own order')], ['smart', t('Most used first')]], value: bar.mode, onChange: next => { void change('', { mode: next }); } }),
+        choiceField({ label: t('Order'), options: [['fixed', t('Custom order')], ['name', t('A to Z')], ['smart', t('Most used first')]], value: bar.mode, onChange: next => { void change('', { mode: next }); } }),
         h('p', { class: 'soft small' }, bar.mode === 'fixed' ? t('Move the tools with the arrows, or drag them with a mouse.')
+          : bar.mode === 'name' ? t('Tools are sorted by name. Pinned tools always stay in front.')
           : t('Veil counts on this computer how often you open a tool. Older use counts less and less. The order changes when you go to the homepage. Tools with a pin always stay in front.')),
         bar.mode === 'fixed' ? order.element : h('ul', { class: 'list order' }, all().map(addon => h('li', {}, shown(addon), pin(addon)))),
-        bar.mode === 'smart' && h('div', {}, button({ label: t('Forget what was used'), icon: 'rotate-ccw', onClick: async () => {
-          if (!await ask({ title: t('Forget what was used?'), text: t('The order starts again from the beginning. Pins stay.'), confirm: t('Forget') })) return;
+        bar.mode === 'smart' && h('div', {}, button({ label: t('Reset usage order'), icon: 'rotate-ccw', onClick: async () => {
+          if (!await ask({ title: t('Reset the usage order?'), text: t('Veil starts counting again from zero. Pinned tools stay pinned.'), confirm: t('Reset') })) return;
           await change('/forget', {});
-          toast(t('Forgotten.'));
+          toast(t('Usage order reset.'));
         } })));
     }
     if (bar.mode === 'fixed') order.set(all());
     if (!active || active.isConnected) return;
-    const same = [...place.querySelectorAll('[aria-label]')].find(item => item.getAttribute('aria-label')?.replace(t('Do not keep in front'), t('Keep in front')) === name);
+    const same = [...place.querySelectorAll('[aria-label]')].find(item => item.getAttribute('aria-label')?.replace(t('Unpin from the front'), t('Pin to the front')) === name);
     /** @type {HTMLElement | null} */ (name && same || place.querySelector('.choice [aria-pressed="true"]'))?.focus({ preventScroll: true });
   };
   draw();
-  const element = section(t('Navigation bar'), 'panel-left', h('p', { class: 'soft' }, t('Choose what is in the bar. Everything else stays on the homepage. This is the same on all your devices.')), place);
+  const element = section(t('Navigation bar'), 'panel-left', h('p', { class: 'soft' }, t('Choose which tools appear in the bar. The others stay on the homepage. Applies to all your devices.')), place);
   element.id = 'bar';
   return { element, draw };
 }

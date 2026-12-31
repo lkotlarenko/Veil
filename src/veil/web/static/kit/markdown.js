@@ -243,7 +243,7 @@ export function markdown(text, options = {}) {
   const start = text.slice(0, MOST);
   const lines = start.replace(/\r\n?/g, '\n').split('\n').map((item, line) => ({ text: item.replace(/^\t+/, tabs => '    '.repeat(tabs.length)), line }));
   const element = h('div', { class: 'markdown' }, blocks(lines, 0, options), text.length > MOST && h('pre', {}, text.slice(MOST)));
-  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (element.querySelectorAll('.md-check input'))) input.setAttribute('aria-label', input.nextElementSibling?.textContent || t('Without a text'));
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (element.querySelectorAll('.md-check input'))) input.setAttribute('aria-label', input.nextElementSibling?.textContent || t('No text'));
   return element;
 }
 

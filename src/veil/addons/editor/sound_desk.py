@@ -37,7 +37,16 @@ from veil.core.inputs import InputFile
 from veil.core.job import Job, JobHandler
 from veil.core.media.ffmpeg import Info
 from veil.core.media.listening import Listening
-from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
+from veil.core.media.work import (
+    MAX_BYTES,
+    TIMEOUT,
+    Delivery,
+    attempt,
+    check_folder,
+    conclude,
+    new_row,
+    wanted_download,
+)
 from veil.core.media_types import local_type
 from veil.core.routes import Call, FileReply, Reply, Route, StreamReply
 
@@ -208,7 +217,11 @@ class SoundDesk:
             folder,
             sum(guess(plan)[0] for plan in plans) + max(guess(plan)[1] for plan in plans),
         )
-        params = {"song": {key: call.data[key] for key in _WANTED if key in call.data}, "folder": folder}
+        params = {
+            "song": {key: call.data[key] for key in _WANTED if key in call.data},
+            "folder": folder,
+            "download": wanted_download(call),
+        }
         name = plans[0].sources[0].file.name
         files = len({piece.ref for piece in song.pieces})
         title = t("Editing “{name}”", name=name) if files == 1 else t("Editing {files} sounds", files=files)
@@ -216,7 +229,7 @@ class SoundDesk:
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         song = clean_song(params["song"])
-        delivery = Delivery.open(self.context, job, params["folder"], INSIDE)
+        delivery = Delivery.open(self.context, job, params["folder"], INSIDE, params.get("download", ""))
         songs = [song] if song.together else [replace(song, pieces=(piece,)) for piece in song.pieces]
         often = Counter(piece.ref for piece in song.pieces)
         rows = []

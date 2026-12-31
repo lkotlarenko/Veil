@@ -208,7 +208,7 @@ def test_cards_remind_on_chosen_days_and_say_how_long_it_takes(
     wall.reach(evening.timestamp())
     assert notes(browser) == [], "one card is not enough"
     monday = datetime(2030, 3, 11, 19)
-    assert planned(veil) == [monday], "nobody is asked at the weekend"
+    assert planned(veil) == [monday], "no one is asked at the weekend"
     browser.post("/api/addons/cards/add", {"kind": 1, "deck": deck, "fields": ["Katze", "x"]})
     for index in range(12):  # Somebody needs 45 seconds for each card.
         veil.database.write("INSERT INTO cards_reviews (card, deck, at, day, rating, state, days, next, took) VALUES (1, ?, ?, 1, 3, 1, 1, 1, 45000)", deck, index)  # fmt: skip
@@ -269,7 +269,7 @@ def test_fetch_says_once_that_everything_is_there(desk: Loading, screen: Screen)
     assert "secret-" in note["private"] and "secret-" not in str(screen.shown) and len(screen.shown) == 1
     desk.add("https://gone.example/private.iso")
     desk.ended(4)
-    wait_for(lambda: notes(desk.browser)[0]["title"] == "Downloads did not work")
+    wait_for(lambda: notes(desk.browser)[0]["title"] == "Downloads failed")
     (note,) = notes(desk.browser)
     assert note["text"] == "1 download did not work." and note["private"] == "private.iso"
 

@@ -67,7 +67,7 @@ export function createSpeech(host, { film, shown, files, here, seek, parts, chan
   };
   const begin = () => host.attempt(async () => {
     await host.askSpeech({
-      title: t('Write down what is said'), confirm: t('Start'), load: () => host.api('speech/options'),
+      title: t('Transcribe speech'), confirm: t('Start'), load: () => host.api('speech/options'),
       start: async choice => { follow((await host.api('speech/start', { files: files(), ...choice })).job); },
     });
     if (document.activeElement === document.body) keepFocus();
@@ -117,7 +117,7 @@ export function createSpeech(host, { film, shown, files, here, seek, parts, chan
 
   // --- Showing it ---
 
-  const start = button({ label: t('Write down what is said'), icon: 'captions', kind: 'primary', onClick: () => { void begin(); } });
+  const start = button({ label: t('Transcribe speech'), icon: 'captions', kind: 'primary', onClick: () => { void begin(); } });
   const intro = h('div', { class: 'stack fill' }, h('p', {}, film ? t('Veil listens to the video and writes the text and the subtitles for you.') : t('Veil listens to the sound and writes the text for you.')),
     h('div', {}, start), h('p', { class: 'soft small' }, t('This happens on this computer. Nothing is sent anywhere.')));
   const status = h('p', { class: 'soft small grow', role: 'status' });
@@ -156,12 +156,12 @@ export function createSpeech(host, { film, shown, files, here, seek, parts, chan
   const kinds = choices(host, { label: t('Kind of subtitles'), options: [['srt', 'SRT'], ['vtt', 'VTT']], choose: key => { form = key; kinds.set(key); } });
   kinds.set(form);
   const nothing = h('p', { class: 'soft small' }, t('Nothing was written down for this file.'));
-  const rest = h('div', { class: 'stack stack-tight', hidden: true }, h('p', { class: 'small' }, t('Some files were not written down yet.')), h('div', {}, button({ label: t('Write down all files'), icon: 'captions', onClick: () => { void begin(); } })));
+  const rest = h('div', { class: 'stack stack-tight', hidden: true }, h('p', { class: 'small' }, t('Some files were not written down yet.')), h('div', {}, button({ label: t('Transcribe all files'), icon: 'captions', onClick: () => { void begin(); } })));
   const use = h('div', { class: 'stack fill', hidden: true }, rest, nothing, list, pages,
     h('div', { class: 'ed-pairs' }, button({ label: t('Copy text'), icon: 'copy', onClick: () => { void copy(); } }), button({ label: t('Use text'), icon: 'send', onClick: () => { void pass('txt', 'text'); } })),
     film && h('div', { class: 'stack fill' }, kinds.element, h('div', { class: 'row' }, button({ label: t('Save subtitles'), icon: 'captions', onClick: () => { void pass(form, 'subtitle'); } }), beside)),
     h('p', { class: 'soft small' }, film ? t('Both follow your cuts and speeds. “Save next to the video” is for the original without cuts, and “Export” can put them next to the finished video.') : t('The text follows your cuts. It stays here until Veil is closed.')),
-    fold(host, t('Try again'), h('p', { class: 'small' }, t('Another model or language can give a better text. Your corrections are lost.')), h('div', {}, button({ label: t('Write it down again'), icon: 'rotate-ccw', onClick: () => { void begin(); } }))));
+    fold(host, t('Try again'), h('p', { class: 'small' }, t('Another model or language can give a better text. Your corrections are lost.')), h('div', {}, button({ label: t('Transcribe again'), icon: 'rotate-ccw', onClick: () => { void begin(); } }))));
 
   const draw = () => {
     const inside = element.contains(document.activeElement);

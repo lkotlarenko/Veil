@@ -36,7 +36,7 @@ def describe(manifest: Manifest, known: Capabilities | None = None) -> list[dict
     if wants.keep_files:
         add("some", "inbox", t("Take files from other tools"), t("You can send files from other tools to it, and it can read those."), new=not before.keep_files)  # fmt: skip
     if wants.offer_files:
-        add("some", "share-2", t("Offer files to other tools"), t("Files that it made can be chosen in other tools, such as the Gallery. Nothing goes there by itself."), new=bool(set(wants.offer_files) - set(before.offer_files)))  # fmt: skip
+        add("some", "share-2", t("Offer files to other tools"), t("Files that it made can be chosen in other tools, such as the Gallery. Nothing goes there automatically."), new=bool(set(wants.offer_files) - set(before.offer_files)))  # fmt: skip
     for program in wants.required_binaries:
         if program in GUEST_PROGRAMS:
             add("some", "clapperboard", t("Work with {guest_programs}", guest_programs=GUEST_PROGRAMS[program]), t("It can convert videos, music and pictures that it may read. Veil checks every step, and nothing else can be started."), new=program not in before.required_binaries)  # fmt: skip

@@ -18,4 +18,7 @@ _LIST: Migration = (
     "CREATE INDEX fetch_items_by_package ON fetch_items (package, place)",
 )
 
-MIGRATIONS: tuple[Migration, ...] = (_LIST,)
+# 0 means as many as the settings say.
+_CONNECTIONS: Migration = ("ALTER TABLE fetch_items ADD COLUMN connections INTEGER NOT NULL DEFAULT 0",)
+
+MIGRATIONS: tuple[Migration, ...] = (_LIST, _CONNECTIONS)

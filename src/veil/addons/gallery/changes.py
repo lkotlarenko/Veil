@@ -308,7 +308,7 @@ class Changes:
         with self._lock:
             moved = self._undo.pop(job_id, None)
         if moved is None:
-            raise Problem("This cannot be undone any more.")
+            raise Problem("This can no longer be undone.")
         return moved
 
     def run_back(self, job: Job, moved: Sequence[Moved]) -> dict[str, Any]:

@@ -10,11 +10,11 @@ import { t } from '../../kit/i18n.js';
  */
 export function displayPanel(host, look, { mode, strip, changed, choose }) {
   const { h } = host;
-  const zoom = host.sliderField({ label: t('Width of the pages'), min: 20, max: 300, step: 5, value: look.zoom, usual: 100, text: value => `${value} %`, changed: value => { look.zoom = value; changed(false); } });
+  const zoom = host.sliderField({ label: t('Page width'), min: 20, max: 300, step: 5, value: look.zoom, usual: 100, text: value => `${value} %`, changed: value => { look.zoom = value; changed(false); } });
   zoom.element.hidden = look.fit !== 'custom';
   const pages = h('div', { class: 'stack fill', hidden: strip },
     host.choiceField({ label: t('Pages side by side'), options: [['auto', t('Automatic')], ['one', t('One')], ['two', t('Two')]], value: look.spread, onChange: value => { look.spread = value; changed(true); } }),
-    host.switchField({ label: t('The first page stands alone'), help: t('Turn this off or on if two pages that belong together are not side by side.'), checked: look.alone, onChange: on => { look.alone = on; changed(true); } }).element);
+    host.switchField({ label: t('Show the first page alone'), help: t('Turn this off or on if two pages that belong together are not side by side.'), checked: look.alone, onChange: on => { look.alone = on; changed(true); } }).element);
   return [
     host.choiceField({ label: t('Reading direction'), options: [['', t('Automatic')], ['rtl', t('Right to left')], ['ltr', t('Left to right')], ['strip', t('Downwards')]], value: mode, onChange: value => { void choose(value).then(() => { pages.hidden = document.querySelector('.fo-stage')?.getAttribute('data-mode') === 'strip'; }); } }),
     h('p', { class: 'soft small' }, t('Veil remembers the direction for this work, on all devices.')),

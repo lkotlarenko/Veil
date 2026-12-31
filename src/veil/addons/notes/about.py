@@ -32,7 +32,7 @@ class AboutNotes(Described):
     )
     calendar_feeds = (
         Feed("notes", N("Dates in notes"), N("Notes with a day in their title or text, such as 2026-03-31.")),
-        Feed("tasks", N("Things to tick off"), N("Lines of a list to tick off that have a day.")),
+        Feed("tasks", N("Checklist items"), N("Checklist items that have a day.")),
     )
     own_times = True
     measures = (

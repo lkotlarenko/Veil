@@ -25,7 +25,7 @@ HEADS = (
     N("Taken at"),
     N("Note"),
 )
-WORDS = {"taken": N("Taken"), "late": N("Taken late"), "skipped": N("Left out"), "missed": N("Missed"), "due": N("Still open"), "open": N("Still open")}  # fmt: skip
+WORDS = {"taken": N("Taken"), "late": N("Taken late"), "skipped": N("Skipped"), "missed": N("Missed"), "due": N("Still open"), "open": N("Still open")}  # fmt: skip
 
 
 def as_table(doses: Iterable[Dose]) -> str:

@@ -17,7 +17,7 @@ import { openNews } from './upkeep.js';
 const ROLES = { creator: [t('Made Veil'), 'heart'], code: [t('Code'), 'code'], design: [t('Design'), 'palette'], translation: [t('Translations'), 'languages'],
   addons: [t('Addons'), 'blocks'], writing: [t('Guides and texts'), 'book-open'], testing: [t('Testing'), 'bug'] };
 /** @type {[string, string][]} */
-const GROUPS = [['included', t('Inside Veil')], ['packages', t('Packages that Veil uses')], ['installers', t('Only in the installers')], ['fetched', t('Set up only if you want them')]];
+const GROUPS = [['included', t('Inside Veil')], ['packages', t('Packages that Veil uses')], ['installers', t('Only in the installers')], ['fetched', t('Optional downloads')]];
 
 /** Only real web pages become links. @param {string} [address] */
 const safe = address => (address?.startsWith('https://') ? address : '');
@@ -27,7 +27,7 @@ const outside = (href, text, sign, about) => h('a', { class: 'button', href, tar
 /** @param {Person} person */
 const personItem = ({ name, roles, link }) => h('li', { class: 'stack stack-tight credits-person' },
   h('strong', { class: 'any-name' }, name),
-  h('ul', { class: 'row credits-roles', 'aria-label': t`What ${name} did` }, roles.filter(role => Object.hasOwn(ROLES, role)).map(role => h('li', { class: 'row credits-role' }, icon(ROLES[role][1]), ROLES[role][0]))),
+  h('ul', { class: 'row credits-roles', 'aria-label': t`${name}’s contribution` }, roles.filter(role => Object.hasOwn(ROLES, role)).map(role => h('li', { class: 'row credits-role' }, icon(ROLES[role][1]), ROLES[role][0]))),
   safe(link) && h('div', {}, outside(safe(link), t('Web page'), 'external-link', name)));
 
 /** @param {import('./licences.js').Library} library */
@@ -44,7 +44,7 @@ function libraries() {
   const draw = () => {
     const words = plain(field.input.value).split(/\s+/).filter(Boolean);
     const found = LIBRARIES.filter(({ name, licence, text }) => { const all = plain(`${name} ${licence} ${text}`); return words.every(word => all.includes(word)); });
-    fill(count, found.length ? many(found.length, '{n} library', '{n} libraries') : t('Nothing has this name. Try another word.'));
+    fill(count, found.length ? many(found.length, '{n} library', '{n} libraries') : t('No matches. Try another word.'));
     fill(list, GROUPS.map(([id, title]) => { const own = found.filter(({ group }) => group === id); return own.length > 0 && h('section', { class: 'stack fill' }, h('h3', {}, title), h('ul', { class: 'credits-list' }, own.map(libraryItem))); }));
   };
   draw();
@@ -63,9 +63,9 @@ export function creditsPart({ version, person, demo }) {
     fill(links, outside(source, t('Source code'), 'code'), person.owner && !demo ? h('a', { class: 'button', href: '#/settings/advanced/diagnostics-and-bug-reports' }, icon('bug'), t('Report a problem')) : outside(problems, t('Report a problem'), 'bug'));
   });
   return { element: h('div', { class: 'settings-part' },
-    section(t('About Veil'), 'info', h('p', {}, t`Veil ${version}`), h('p', {}, t('Your own toolbox, made with care, free for everybody, and without advertising or anybody watching.')),
+    section(t('About Veil'), 'info', h('p', {}, t`Veil ${version}`), h('p', {}, t('Your own private toolbox: made with care, free for everyone, with no ads and no tracking.')),
       h('p', { class: 'soft' }, t('Free software by Elly and contributors, under the AGPL-3.0.')), links,
-      h('div', { class: 'row' }, person.owner && !demo && button({ label: t('What is new'), icon: 'sparkles', onClick: () => { void attempt(openNews); } }), !demo && h('a', { class: 'button', href: '#/welcome' }, icon('compass'), t('Show the first steps again')))),
+      h('div', { class: 'row' }, person.owner && !demo && button({ label: t('What is new'), icon: 'sparkles', onClick: () => { void attempt(openNews); } }), !demo && h('a', { class: 'button', href: '#/welcome' }, icon('compass'), t('Show the introduction again')))),
     section(t('People'), 'heart', h('p', {}, t('These people made Veil what it is.')), people,
       h('p', { class: 'soft' }, t('Would you like to help? Code, translations, addons and good ideas are welcome. The page of the source code says how to begin.'))),
     libraries()) };

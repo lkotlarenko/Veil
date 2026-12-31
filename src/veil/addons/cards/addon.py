@@ -46,6 +46,9 @@ MAX_FILES = 20  # For one card at once.
 DAYS = 30  # In the statistics.
 
 
+TABLES = (".csv", ".tsv", ".txt")  # The same as in tables.py, which is only loaded when somebody needs it.
+
+
 class CardsAddon(SharedDecks):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
@@ -115,7 +118,7 @@ class CardsAddon(SharedDecks):
         cards = found["cards"]
         stages = [(t("Known well"), cards["mature"]), (t("Known for a short time"), cards["young"]), (t("Being learned"), cards["learning"]), (t("New"), cards["new"])]  # fmt: skip
         return Details(
-            (Number(t("Days in a row"), number_text(found["streak"])), Number(t("Cards in all"), number_text(cards["total"]))),
+            (Number(t("Streak in days"), number_text(found["streak"])), Number(t("Total cards"), number_text(cards["total"]))),
             (Ranking(t("Your cards now"), [Part(name, count / max(1, cards["total"]), number_text(count)) for name, count in stages if count]),),
             {"remembered": kept},
         )  # fmt: skip
@@ -131,10 +134,10 @@ class CardsAddon(SharedDecks):
         recent = found["days"][-DAYS:]
         return Figures(
             (
-                Number(t("Days in a row"), str(found["streak"])),
-                Number(t("Longest time in a row"), days_text(found["longest"])),
+                Number(t("Streak in days"), str(found["streak"])),
+                Number(t("Longest streak"), days_text(found["longest"])),
                 Number(t("Remembered in the last 30 days"), t("Nothing to say yet") if retention is None else f"{retention:.0f} %"),
-                Number(t("Answers in all"), f"{found['answers']:,}"),
+                Number(t("Total answers"), f"{found['answers']:,}"),
             ),
             Columns(t("Answers on each day"), [
                 Point((last - timedelta(days=len(recent) - 1 - index)).isoformat(), count) for index, count in enumerate(recent)
@@ -213,6 +216,14 @@ class CardsAddon(SharedDecks):
                 "deck",
                 self._changing(lambda call: {"id": self.decks.create(call.text("name", 2000))}),
             ),
+            Route("POST", "pin", self._changing(self._pin)),
+            Route(
+                "GET",
+                "deck-tags",
+                lambda call: {"tags": {str(deck): tags for deck, tags in self.decks.tags().items()}},
+            ),
+            Route("GET", "starters", self._starters),
+            Route("POST", "starter", self._add_starter),
             Route("POST", "rename", self._changing(self._rename)),
             Route("POST", "delete", self._changing(self._delete)),
             Route("GET", "options/{id}", lambda call: self.decks.options_of(_id(call.params))),
@@ -269,6 +280,29 @@ class CardsAddon(SharedDecks):
     def _rename(self, call: Call) -> Reply:
         self.decks.rename(_id(call.data), call.text("name", 2000))
         return {}
+
+    def _pin(self, call: Call) -> Reply:
+        self.decks.pin(_id(call.data), call.data.get("pinned") is True)
+        return {}
+
+    def _starters(self, call: Call) -> Reply:
+        """The small decks that come with Veil, and which of them are here."""
+        from veil.addons.cards.starters import starters
+
+        def here(name: str) -> bool:
+            guid = f"starter-{name}:"  # The guids of these cards begin like this, see Receiver.keep.
+            return bool(self.context.database.read("SELECT 1 FROM cards_notes WHERE guid > ? AND guid < ? LIMIT 1", guid, guid[:-1] + ";"))  # fmt: skip
+
+        return {"items": [{"id": one.id, "name": one.name, "text": one.text, "icon": one.icon, "cards": len(one.cards()), "here": here(one.id)} for one in starters()]}  # fmt: skip
+
+    def _add_starter(self, call: Call) -> Reply:
+        from veil.addons.cards.starters import starters
+
+        for one in starters():
+            if one.id == call.text("id", 50):
+                kept = self.keep_cards(f"starter-{one.id}", one.name, one.cards())
+                return {"name": one.name, "cards": kept.added}
+        raise Problem("Not found.", status=404)
 
     def _delete(self, call: Call) -> Reply:
         count = self.decks.delete(_id(call.data))
@@ -331,7 +365,9 @@ class CardsAddon(SharedDecks):
     # --- Packages ---
 
     def _import(self, call: Call) -> Reply:
-        (file, *_) = self.context.inputs.open_all(call.data.get("files"), ("deck",))
+        (file, *_) = self.context.inputs.open_all(call.data.get("files"), ("deck", "text"))
+        if file.kind == "text" and not file.name.lower().endswith(TABLES):
+            raise Problem("Veil takes packages from Anki, and tables that end with .csv or .tsv.")
         params = {"ref": file.ref, "progress": call.data.get("progress") is True}
         return {
             "job": self.context.submit(
@@ -347,6 +383,9 @@ class CardsAddon(SharedDecks):
     def _run_import(self, job: Any, params: dict[str, Any]) -> dict[str, Any]:
         self.media.tidy()
         try:
+            file = self.context.inputs.open(params["ref"])
+            if file.kind == "text":
+                return self._parts().tables.take(job, file.path, file.name)
             return self.importer.run(job, params)
         finally:
             self.context.tell_pages()

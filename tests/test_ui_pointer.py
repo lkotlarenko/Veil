@@ -172,7 +172,7 @@ def test_it_scrolls_what_lies_below_it(open_page: OpenPage) -> None:
 
 def test_a_slider_is_dragged(open_page: OpenPage) -> None:
     page, pad = with_pad(open_page, JOBS, ".pad-picture")
-    slider = page.get_by_role("slider", name="Speed of scrolling")
+    slider = page.get_by_role("slider", name="Scroll speed")
     slider.scroll_into_view_if_needed()
     pad.press("SELECT")
     pad.point_at(slider)
@@ -337,7 +337,7 @@ def test_two_jobs_on_one_button_are_noticed_and_swapped(open_page: OpenPage) -> 
     pad.press("B")
     expect(dialog).to_contain_text("“B” already does “Back”.")
     expect(dialog.get_by_role("button", name="Swap them")).to_be_focused()
-    assert saved(page) is None, "nothing changes before somebody agrees"
+    assert saved(page) is None, "nothing changes before someone agrees"
     pad.press("A")
     expect(dialog).to_have_count(0)
     buttons = saved(page)["buttons"]
@@ -347,7 +347,7 @@ def test_two_jobs_on_one_button_are_noticed_and_swapped(open_page: OpenPage) -> 
     page.get_by_role("button", name="Reset to defaults").focus()
     pad.press("B")
     assert saved(page) is None
-    expect(page.get_by_text("back to normal")).to_be_visible()
+    expect(page.get_by_text("have been reset")).to_be_visible()
 
 
 def test_a_direction_cancels_and_is_never_taken(open_page: OpenPage) -> None:
@@ -415,7 +415,7 @@ def test_everything_here_works_with_the_gamepad_alone(open_page: OpenPage) -> No
     assert saved(page)["buttons"]["nextTab"] == 11
     for name, key, value in (
         ("Also with the right stick", "cursor", "stick"),
-        ("Scroll the other way round", "invert", True),
+        ("Invert scrolling", "invert", True),
         ("Nintendo", "glyphs", "nintendo"),
     ):
         pad.walk_to(name)

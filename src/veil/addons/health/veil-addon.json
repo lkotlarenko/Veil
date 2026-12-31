@@ -72,7 +72,7 @@
     },
     {
       "id": "habit",
-      "name": "Your longest present streak"
+      "name": "Your longest current streak"
     },
     {
       "id": "days",
@@ -109,7 +109,7 @@
       "icon": "chart-line"
     },
     {
-      "title": "Bring health data from a phone",
+      "title": "Import health data from a phone",
       "path": "import",
       "text": "From Apple Health, Health Connect or a table.",
       "words": "import apple health connect csv xml export",

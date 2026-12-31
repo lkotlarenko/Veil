@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -88,3 +89,11 @@ def test_a_number_that_is_too_large_is_explained(tmp_path: Path) -> None:
             ask("SELECT ?", 2**63)
         assert caught.value.status == 404
     database.close()
+
+
+def test_a_loss_of_power_never_damages_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The other tests switch this off, because it takes time."""
+    monkeypatch.undo()
+    with closing(Database(tmp_path / "a.db")) as database:
+        assert database.read("PRAGMA synchronous")[0][0] == 1  # Normal, together with the journal below.
+        assert database.read("PRAGMA journal_mode")[0][0] == "wal"

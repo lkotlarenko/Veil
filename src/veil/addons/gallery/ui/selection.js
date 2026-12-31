@@ -98,6 +98,17 @@ export function createSelection(host, { files, grid, list, album, library, chang
     const shown = list();
     return (await host.captions()).many({ count: 0, send: choice => host.api('captions/list', { ...choice, list: shown }) });
   };
+  /** @param {GalleryItem[]} items */
+  const films = items => items.filter(item => !item.web && item.kind === 'video');
+  /** @param {GalleryItem[]} items */
+  const makeSubtitles = async items => {
+    const ids = films(items).map(({ id }) => String(id));
+    return (await host.spoken()).many({ count: ids.length, send: choice => host.api('subtitles/write', { ...choice, ids }) });
+  };
+  const subtitleShown = async () => {
+    const shown = list();
+    return (await host.spoken()).many({ count: 0, send: choice => host.api('subtitles/list', { ...choice, list: shown }) });
+  };
   const openMore = async () => {
     const items = [...selected?.values() || []];
     const own = items.some(item => !item.web);
@@ -105,23 +116,26 @@ export function createSelection(host, { files, grid, list, album, library, chang
     const free = items.every(item => item.change);
     const chosen = await host.choose(items.length ? filesText(items.length) : t('Select'), [
       { value: 'all', label: t('Select everything'), icon: 'list-checks' },
-      ...(!items.length && files.count() ? [{ value: 'shown', label: t('Describe all pictures that are shown'), icon: 'captions' }] : []),
+      ...(!items.length && files.count() ? [{ value: 'shown', label: t('Describe all pictures that are shown'), icon: 'captions' }, { value: 'hear', label: t('Make subtitles for all videos that are shown'), icon: 'captions' }] : []),
       ...(items.length ? [
         { value: 'tags', label: t('Tags'), icon: 'tag' },
         { value: 'album', label: t('Add to an album'), icon: 'images' },
-        { value: 'stars', label: t('Give stars'), icon: 'star' },
+        { value: 'stars', label: t('Rate'), icon: 'star' },
         ...(pictures(items).length ? [{ value: 'describe', label: t('Describe in words'), icon: 'captions' }] : []),
+        ...(films(items).length ? [{ value: 'subtitles', label: t('Make subtitles'), icon: 'captions' }] : []),
         items.every(item => item.saved) ? { value: 'unsave', label: t('Remove from saved'), icon: 'bookmark' } : { value: 'save', label: t('Add to saved'), icon: 'bookmark' },
         ...(album() ? [{ value: 'out', label: t('Remove from this album'), icon: 'x' }] : []),
         ...(own && hasPlace() && free ? [{ value: 'move', label: t('Move to a folder'), icon: 'folder' }] : []),
         ...(own && hasPlace() ? [{ value: 'copy', label: t('Copy to a folder'), icon: 'copy' }] : []),
         ...(items.some(item => item.web) && hasPlace() ? [{ value: 'download', label: t('Save links to a folder'), icon: 'folder-down' }] : []),
-        ...(items.length === 1 && own && host.canShare ? [{ value: 'share', label: t('Share with somebody'), icon: 'share-2' }] : []),
+        ...(items.length === 1 && own && host.canShare ? [{ value: 'share', label: t('Share with someone'), icon: 'share-2' }] : []),
         ...(free ? [{ value: 'delete', label: t('Delete'), icon: 'trash', danger: true }] : []),
       ] : []),
     ]);
     if (chosen === 'all') await selectAll();
     else if (chosen === 'shown') { if (await host.attempt(describeShown)) set(false); }
+    else if (chosen === 'hear') { if (await host.attempt(subtitleShown)) set(false); }
+    else if (chosen === 'subtitles') await change(makeSubtitles);
     else if (chosen === 'tags') await change(tag);
     else if (chosen === 'album') await change(putIntoAlbum);
     else if (chosen === 'describe') await change(putIntoWords);

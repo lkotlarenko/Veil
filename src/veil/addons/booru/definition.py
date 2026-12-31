@@ -269,6 +269,14 @@ class SourceDefinition:
         return [url for url in found if self.is_allowed_media(url)][:MAX_CANDIDATES]
 
     @property
+    def site_host(self) -> str:
+        return (self._source_parts.hostname or "").casefold().rstrip(".")
+
+    @property
+    def site_domain(self) -> str:
+        return self._source_domain
+
+    @property
     def _source_domain(self) -> str:
         """Return the registrable hostname suffix used to trust source-owned CDN subdomains."""
         hostname = (self._source_parts.hostname or "").casefold().rstrip(".")

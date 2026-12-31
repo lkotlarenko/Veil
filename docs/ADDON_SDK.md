@@ -1,6 +1,6 @@
 # Write an addon for Veil
 
-*This describes Veil 2.1.1.*
+*This describes Veil 2.2.0.*
 
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.
@@ -105,7 +105,7 @@ the package `my-addon-0.1.0.veiladdon`, and `addons.json`, the list that Veil re
 
 To see it in Veil:
 
-1. Open **Settings**, then **Addons**, and switch on **Allow addons by other people**.
+1. Open **Settings**, then **Addons**, and switch on **Allow third-party addons**.
 2. Choose **Install from a file** and pick the package.
 3. Read what Veil says about it, and choose **Install**.
 
@@ -214,6 +214,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `emptyState({ icon, title, text, action })` | The friendly message where there is nothing to show |
 | `showLoading(element)` | Shows after a moment that something is loading |
 | `sizeText(bytes)` | A size that people can read, such as 1.5 MB |
+| `clockText(seconds)` | How long something lasts, such as 1:02:03 |
 
 ### Fields
 
@@ -251,6 +252,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `createFeed({ load, changed })` | Keeps a list that arrives piece by piece. See [`feed.js`](../src/veil/web/static/kit/feed.js) |
 | `openViewer(list, start)` | Shows pictures, videos and sound large. See [`viewer.js`](../src/veil/web/static/kit/viewer.js) |
 | `createZoom({ area, target, changed })` | Zooming and moving with fingers, mouse and gamepad |
+| `createSplit({ area, picture })` | A line between before and after. `picture` is the original as an image or a canvas, exactly above the result, both in `area`. Returns `{ element, line, show, draw }`: put `element` into `area`, and call `show(true)` |
 
 ### Texts
 
@@ -837,3 +839,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.8 | Veil 1.10.0 | The kinds of files `table` for `.xlsx` and `export` for `.xml` and `.zip` |
 | 2.0 | Veil 1.11.0 | `"sdk_version": 2` with `notify`, `remind`, `reminders`, `dates`, `search`, `measures`, `sharing` and `stayAwake`, their permissions, and the fields `notifications`, `dates` and `measures`. Addons with `"sdk_version": 1` work as before |
 | 2.1 | Veil 2.1.1 | `openFiles` |
+| 2.2 | Veil 2.2.0 | `clockText`, `createSplit` |

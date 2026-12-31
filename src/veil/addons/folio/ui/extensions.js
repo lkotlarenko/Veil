@@ -6,7 +6,7 @@ import { LOCALE, many, t } from '../../kit/i18n.js';
 
 /**
  * @typedef {import('./parts.js').Host} Host
- * @typedef {{ id: string, name: string, version: number, languages: string[], rating: number, repository: string, pictured: boolean }} Extension
+ * @typedef {{ id: string, name: string, version: number, languages: string[], rating: number, repository: string, pictured: boolean, search?: boolean }} Extension
  * @typedef {Extension & { state: 'new' | 'update' | 'here', problem: string, other_names: string[] }} Offer
  * @typedef {{ allowed: boolean, ready: boolean, items: Extension[], repositories: { id: string, name: string, url: string }[] }} Overview
  */
@@ -16,7 +16,7 @@ const PART = 60;
 const KEY = 'veil-folio-extensions';
 const RATINGS = ['', t('Some of it is for adults'), t('For adults')];
 /** @type {[string, string][]} */
-const LEVELS = [['0', t('For everyone')], ['1', t('Some for adults')], ['2', t('Everything')]];
+export const LEVELS = [['0', t('All ages')], ['1', t('Some for adults')], ['2', t('Everything')]];
 
 /** What a language is called. @param {string} code */
 export function languageName(code) {
@@ -112,7 +112,7 @@ export function createExtensions(host) {
       fill(status);
       const result = /** @type {{ names: string[], failures: { name: string, error: string }[] }} */ (/** @type {unknown} */ (now.result));
       if (now.state === 'failed') host.toast(now.error || t('The extension could not be installed.'), { problem: true });
-      else if (now.state === 'succeeded') host.toast(result.failures.length ? `${result.failures[0].name}: ${result.failures[0].error}` : t`${result.names.length === 1 ? result.names[0] : many(result.names.length, '{n} extension', '{n} extensions')} can be used now.`, { problem: result.failures.length > 0 });
+      else if (now.state === 'succeeded') host.toast(result.failures.length ? `${result.failures[0].name}: ${result.failures[0].error}` : t`${result.names.length === 1 ? result.names[0] : many(result.names.length, '{n} extension', '{n} extensions')} is ready to use.`, { problem: result.failures.length > 0 });
       void load();
     });
   });

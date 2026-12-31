@@ -63,7 +63,7 @@ def test_the_tools_for_photos_look_right_everywhere(
     assert page.evaluate(ONE_LINE)
     section(page, "Adjust")
     check("adjust")
-    unfold(page, "Single colours")
+    unfold(page, "Individual colours")
     page.get_by_role("button", name="Blue", exact=True).click()
     page.get_by_role("slider", name="Hue").fill("60")
     page.get_by_role("slider", name="Hue").scroll_into_view_if_needed()
@@ -91,7 +91,7 @@ def test_single_colours_are_reset_and_stay_in_presets(open_page: OpenPage, media
     page = open_page("#/gallery")
     from_gallery(page, "trip one")
     section(page, "Adjust")
-    unfold(page, "Single colours")
+    unfold(page, "Individual colours")
     page.get_by_role("slider", name="Hue").fill("30")
     page.get_by_role("button", name="Magenta", exact=True).click()
     expect(page.get_by_role("slider", name="Hue")).to_have_value("0")
@@ -248,7 +248,7 @@ def test_split_and_hiding_work_with_nothing_but_a_gamepad(open_page: OpenPage, m
     expect(line).to_have_attribute("aria-valuenow", "59")
     pad.stick(right=(-1, 0))
     page.wait_for_function(
-        "() => Number(document.querySelector('.ed-split').getAttribute('aria-valuenow')) < 30"
+        "() => Number(document.querySelector('.split-line').getAttribute('aria-valuenow')) < 30"
     )
     pad.stick()
     pad.press("UP")

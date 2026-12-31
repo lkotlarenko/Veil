@@ -131,7 +131,7 @@ class Library:
     def row(self, book: object) -> Any:
         row = self._index.row(book)
         if row is None:
-            raise Problem("This book is not there any more.", status=404)
+            raise Problem("This book is no longer available.", status=404)
         return row
 
     def locate(self, book: object) -> tuple[Path, Any]:
@@ -139,7 +139,7 @@ class Library:
         row = self.row(book)
         found = self._index.locate(row)
         if found is None:
-            raise Problem("This book is not there any more. Maybe its folder is not connected.", status=404)
+            raise Problem("This book is no longer available. Maybe its folder is not connected.", status=404)
         return found[0], row
 
     @staticmethod

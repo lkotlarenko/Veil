@@ -301,7 +301,7 @@ def test_the_converter_asks_for_moving_pictures_by_themselves(
     expect(page.get_by_role("group", name="Pictures become", exact=True)).to_have_count(0)
     expect(group.get_by_role("button", name=re.compile("^WebP"))).to_have_attribute("aria-pressed", "true")
     group.get_by_role("button", name=re.compile("^GIF")).click()
-    expect(page.get_by_role("group", name="Mix missing colours")).to_be_visible()
+    expect(page.get_by_role("group", name="Dithering")).to_be_visible()
     page.get_by_role("group", name="Longer side").get_by_role("button", name="320 px").click()
     assert page.evaluate(CHECK_DESIGN) == []
     page.get_by_role("button", name="Convert", exact=True).click()

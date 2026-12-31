@@ -329,8 +329,8 @@ def test_a_full_disk_or_folio_downloads_nothing(
     [
         (Answer(200, {"Content-Type": "image/png"}, b"<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>" * 9), "something else"),
         (Answer(200, {"Content-Type": "text/html"}, b"<html>not here</html>" * 9), "something else"),
-        (Answer(403, {"cf-mitigated": "challenge"}, b"x"), "check your browser"),
-        (Answer(403, {"Server": "cloudflare", "Content-Type": "text/html; charset=UTF-8"}, b"x"), "check your browser"),
+        (Answer(403, {"cf-mitigated": "challenge"}, b"x"), "checks browsers"),
+        (Answer(403, {"Server": "cloudflare", "Content-Type": "text/html; charset=UTF-8"}, b"x"), "status 403"),
         (Answer(429), "a break"),
         (Answer(302, {"Location": "https://127.0.0.1/x.png"}), "Private"),
         (Answer(302, {"Location": "http://books.example/x.png"}), "HTTPS"),

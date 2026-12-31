@@ -11,7 +11,7 @@ import { LOCALE, many, t, together } from '../../kit/i18n.js';
  *   | { kind: 'hours', every: number, at: string, amount: number, from: string, until: string } | { kind: 'needed', amount: number, gap: number, most: number }} Plan
  * @typedef {{ id: number, name: string, strength: number | null, unit: string, form: string, colour: string, note: string, photo: string, stock: number | null, low: number,
  *   remind: boolean, archived: boolean, version: number, plan: Plan, dose: string, empty?: string, next?: string, last_refill?: number }} Medicine
- * @typedef {{ id: number, medicine: number, name: string, dose: string, form: string, colour: string, slot: string, state: 'taken' | 'late' | 'skipped' | 'due' | 'open' | 'missed', amount: number, at: string, note: string }} Dose
+ * @typedef {{ id: number, medicine: number, name: string, dose: string, form: string, colour: string, photo: string, slot: string, state: 'taken' | 'late' | 'skipped' | 'due' | 'open' | 'missed', amount: number, at: string, note: string }} Dose
  * @typedef {{ taken: number, late: number, skipped: number, missed: number, rate: number | null }} Counts
  * @typedef {{ element: HTMLElement, show: (rest: string) => Promise<unknown> | void, changed?: () => void }} View
  */
@@ -31,8 +31,8 @@ export const FORMS = {
 
 /** What happened, with an icon and a quiet or a strong colour. @type {Record<string, [string, string, string]>} */
 export const STATES = {
-  taken: [t('Taken'), 'circle-check', 'md-good'], late: [t('Taken late'), 'circle-check', 'md-good'], skipped: [t('Left out'), 'skip-forward', 'soft'],
-  missed: [t('Missed'), 'triangle-exclamation-point', 'md-missed'], due: [t('Not ticked yet'), 'clock', 'md-due'], open: [t('Planned'), 'circle', 'soft'],
+  taken: [t('Taken'), 'circle-check', 'md-good'], late: [t('Taken late'), 'circle-check', 'md-good'], skipped: [t('Skipped'), 'skip-forward', 'soft'],
+  missed: [t('Missed'), 'triangle-exclamation-point', 'md-missed'], due: [t('Not confirmed yet'), 'clock', 'md-due'], open: [t('Planned'), 'circle', 'soft'],
 };
 
 /** Such as "2 tablets". @param {number} amount @param {string} form */
@@ -40,6 +40,13 @@ export const pieces = (amount, form) => FORMS[form][2](amount);
 
 /** The coloured sign of a medicine. @param {Host} host @param {{ form: string, colour: string }} medicine */
 export const sign = (host, { form, colour }) => host.h('span', { class: `md-sign tag-${colour}` }, host.icon(FORMS[form][1]));
+
+/** Look at the photo of a medicine in full size. @param {Host} host @param {{ name: string, photo: string }} medicine */
+export const look = (host, { name, photo }) => host.openViewer({ count: () => 1, item: () => ({ name: t`Photo of ${name}`, sources: [{ url: host.url(`photo/${photo}`), kind: 'image' }] }) }, 0);
+
+/** Its photo, which opens in full size, or its sign. @param {Host} host @param {{ name: string, form: string, colour: string, photo: string }} medicine */
+export const face = (host, medicine) => (!medicine.photo ? sign(host, medicine) : host.h('button', { type: 'button', class: 'md-face', 'aria-label': t`Show the photo of ${medicine.name}`, on: { click: () => { void look(host, medicine); } } },
+  host.h('img', { class: 'private', src: host.url(`photo/${medicine.photo}`), alt: '', loading: 'lazy' })));
 
 /** The names of the days of the week, Monday first. @param {'short' | 'long'} style @param {Host} host */
 export const weekdays = (host, style) => Array.from({ length: 7 }, (_, index) => host.days.dayText(host.days.addDays('2024-01-01', index), { weekday: style }));
@@ -68,7 +75,7 @@ export const moment = (host, at, day) => `${at.slice(0, 10) === day ? '' : `${ho
 
 /** @param {Counts} counts */
 export const counted = ({ taken, late, skipped, missed }) => [
-  taken + late && many(taken + late, '{n} taken', '{n} taken'), late && many(late, '{n} of them late', '{n} of them late'), skipped && many(skipped, '{n} left out', '{n} left out'), missed && many(missed, '{n} missed', '{n} missed'),
+  taken + late && many(taken + late, '{n} taken', '{n} taken'), late && many(late, '{n} of them late', '{n} of them late'), skipped && many(skipped, '{n} skipped', '{n} skipped'), missed && many(missed, '{n} missed', '{n} missed'),
 ].filter(Boolean).join(', ') || t('Nothing planned');
 
 /** The next moment of a schedule, such as "Tuesday, March 10, 9:00 AM". @param {Host} host @param {string} at @param {string} today */
@@ -84,7 +91,7 @@ export async function refill(host, medicine) {
     event.preventDefault();
     if (!field.input.value) { fill(problem, t('Enter a number.')); return; }
     try { await host.api('refill', { id: medicine.id, count: Number(field.input.value) }); changed = true; dialog.close(); } catch (error) { fill(problem, host.explain(error)); }
-  } } }, h('p', { class: 'soft' }, medicine.stock === null ? t('From now on, every dose that you tick is taken off.') : t`There are ${pieces(medicine.stock, medicine.form)} left. The new ones are added.`), field.element, medicine.last_refill ? h('p', { class: 'soft small' }, t('This is as many as the last time.')) : null, problem,
+  } } }, h('p', { class: 'soft' }, medicine.stock === null ? t('From now on, every confirmed dose is subtracted.') : t`There are ${pieces(medicine.stock, medicine.form)} left. The new ones are added.`), field.element, medicine.last_refill ? h('p', { class: 'soft small' }, t('This is as many as the last time.')) : null, problem,
   h('div', { class: 'dialog-actions' }, button({ label: t('Add'), type: 'submit', kind: 'primary' })))] });
   dialog.body.classList.add('fill');
   await dialog.closed;

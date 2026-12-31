@@ -359,7 +359,7 @@ export function createPlayer(host) {
     resume = heard = noted = 0;
     failed = 0;
     await learn();
-    if (!queue.now()) { host.toast(t('These songs are not there any more, or their drive is not connected.'), { problem: true }); tell('track'); tell('state'); return; }
+    if (!queue.now()) { host.toast(t('These songs are no longer available, or their drive is not connected.'), { problem: true }); tell('track'); tell('state'); return; }
     announce();
     tell('track');
     tell('queue');

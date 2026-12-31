@@ -110,7 +110,14 @@ def pretend_speech(patch: pytest.MonkeyPatch, segments: tuple[Cue, ...] = SAID) 
     """Let every sound say the same, as if a model was set up."""
 
     def write_down(
-        self: Transcriber, job: Job, sound: Path, model: str, language: str, tell: Any
+        self: Transcriber,
+        job: Job,
+        sound: Path,
+        model: str,
+        language: str,
+        tell: Any,
+        *,
+        english: bool = False,
     ) -> Transcript:
         for _ in range(4):  # Pages hear of it a few times each second at most.
             tell(0.37)

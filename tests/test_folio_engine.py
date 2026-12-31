@@ -15,14 +15,16 @@ from PIL import Image
 
 from tests.comics import folio_of
 from tests.extensions import HOST, SECRET, ComicSite, foreign_program, program, source_mark, two_halves
-from tests.helpers import Answer, FakeWeb
+from tests.helpers import Answer, FakeWeb, Seen
 from tests.tools import Listener, needs_tools, use_tools
 from veil.addons.folio import engine as engines
 from veil.addons.folio.engine import Engine, Refusal
-from veil.addons.folio.fetching import BROWSER_CHECK
-from veil.addons.folio.visits import Visitor
+from veil.addons.folio.fetching import BROWSER_CHECK, EXPIRED
+from veil.addons.folio.sessions import Session, entered
+from veil.addons.folio.visits import AGENT, Trip, Visitor
 from veil.app import Application
 from veil.core import sandbox
+from veil.core.errors import Problem
 from veil.core.process import NotHeard, RunningProcess
 from veil.core.sandbox import pack, unpack
 
@@ -104,7 +106,9 @@ def test_an_extension_searches_a_site(runner: Runner, site: ComicSite) -> None:
     assert site.asked[-1].path == (
         "/search?q=moon&page=1&genre=moon&sort=1up&done=-1&author=%C3%84&tags=.Quiet-Loud&chapters=.2&language=de"
     )
-    assert site.asked[-1].headers["User-Agent"] == "Mozilla/5.0 (compatible; Veil)"
+    sent = site.asked[-1].headers
+    assert sent["User-Agent"] == AGENT and "Veil" not in AGENT and "Python" not in AGENT
+    assert sent["Accept"].startswith("text/html") and sent["Accept-Language"].startswith("en")
 
 
 @needs_tools
@@ -477,6 +481,150 @@ def test_a_browser_check_is_explained(runner: Runner, site: ComicSite) -> None:
     with pytest.raises(Refusal) as caught:
         runner.run("shelf", {"do": "home"})
     assert str(caught.value) == BROWSER_CHECK and caught.value.code == "browser_check"
+
+
+HTML = {"Content-Type": "text/html; charset=UTF-8", "Server": "cloudflare"}
+CHECK_PAGE = b"<title>Just a moment...</title><script>window._cf_chl_opt = {}</script>"
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    ("answer", "part", "code"),
+    [
+        (Answer(403, {"cf-mitigated": "challenge"}, b"x"), "checks browsers before", "browser_check"),
+        (Answer(503, HTML, CHECK_PAGE), "checks browsers before", "browser_check"),
+        (Answer(403, HTML, b"<h1>Forbidden</h1>"), "refused the request (status 403)", ""),
+        (Answer(403, HTML, b'<h1>Sorry, you have been blocked</h1><script src="/cdn-cgi/challenge-platform/x.js"></script>'), "blocks the connection (status 403)", ""),
+        (Answer(503, HTML, b"<h1>Down for a while</h1>"), "status 503", ""),
+        (Answer(429, HTML, b"slow down"), "asks for a break", ""),
+        (Answer(404, HTML, b"gone"), "does not have this any more", ""),
+    ],
+)  # fmt: skip
+def test_refusals_are_told_apart(
+    runner: Runner, site: ComicSite, answer: Answer, part: str, code: str
+) -> None:
+    site.turned_away = answer
+    with pytest.raises(Refusal) as caught:
+        runner.run("shelf", {"do": "update", "work": WORK, "details": True, "chapters": True})
+    assert part in str(caught.value) and caught.value.code == code
+
+
+def _ask(
+    visitor: Visitor, url: str, trip: Trip, headers: dict[str, str] | None = None, body: bytes = b""
+) -> dict[str, Any]:
+    request = {
+        "method": "POST" if body else "GET",
+        "url": url,
+        "headers": headers or {},
+        "body": 0 if body else -1,
+        "timeout": 0,
+    }
+    found, _parts = visitor.fetch([request], [body] if body else [], trip)
+    return dict(found["answers"][0])
+
+
+def test_the_headers_of_an_extension_arrive_as_they_are(runner: Runner, site: ComicSite) -> None:
+    own = {
+        "user-agent": "Own Browser/1", "referer": "https://comics.example/start", "accept": "application/json",
+        "origin": "https://comics.example", "accept-language": "ja", "x-requested-with": "XMLHttpRequest",
+    }  # fmt: skip
+    _ask(runner.visitor, f"https://{HOST}/work/1", Trip(), own)
+    sent = {name.lower(): value for name, value in site.asked[-1].headers.items()}
+    assert {name: sent[name] for name in own} == own
+
+
+def test_a_check_only_counts_until_the_site_answers(runner: Runner, site: ComicSite) -> None:
+    trip = Trip()
+    site.guarded = True
+    _ask(runner.visitor, f"https://{HOST}/work/1", trip)
+    assert trip.checked and trip.trouble == BROWSER_CHECK
+    asked = len(site.asked)
+    for _again in range(3):  # An extension that tries again and again does not bother the site.
+        assert _ask(runner.visitor, f"https://{HOST}/work/1", trip)["status"] == 403
+    assert len(site.asked) == asked
+    site.guarded = False
+    trip = Trip()
+    _ask(runner.visitor, f"https://{HOST}/work/1", trip)
+    assert not trip.checked and not trip.trouble
+
+
+def test_a_check_that_expired_is_forgotten(runner: Runner, site: ComicSite) -> None:
+    runner.visitor.join(entered("Mine/2", "cf_clearance=old; member=yes", (HOST,)))
+    site.guarded = True
+    trip = Trip()
+    _ask(runner.visitor, f"https://{HOST}/work/1", trip)
+    assert trip.checked and trip.trouble == EXPIRED
+    assert runner.visitor.session.cookies == "member=yes" and runner.visitor.changed
+    trip = Trip()
+    _ask(runner.visitor, f"https://{HOST}/work/1", trip)
+    assert trip.trouble == BROWSER_CHECK and "cf_clearance" not in site.asked[-1].headers.get("Cookie", "")
+    # A refusal that is no check never takes the cookies away.
+    runner.visitor.join(entered("", "x" * 40, (HOST,)))
+    site.guarded, site.turned_away = False, Answer(403, HTML, b"no")
+    _ask(runner.visitor, f"https://{HOST}/work/1", Trip())
+    assert runner.visitor.session.cookies == f"cf_clearance={'x' * 40}"
+
+
+def test_a_redirect_with_cookies_never_reaches_the_home_network(runner: Runner, site: ComicSite) -> None:
+    runner.visitor.join(entered("", "a=1", (HOST,)))
+    for target in (
+        "https://127.0.0.1/",
+        "https://192.168.1.1/",
+        "https://100.64.0.1/",
+        "https://169.254.169.254/",
+        f"http://{HOST}/",
+    ):
+        site.turned_away = Answer(302, {"Location": target})
+        trip = Trip()
+        assert _ask(runner.visitor, f"https://{HOST}/work/1", trip) == {"error": True}
+        assert "not allowed" in trip.trouble or "HTTPS" in trip.trouble
+
+
+def test_a_person_can_lend_the_session_of_their_browser(
+    runner: Runner, site: ComicSite, web: FakeWeb
+) -> None:
+    others: list[Seen] = []
+
+    def elsewhere(seen: Seen) -> Answer:
+        others.append(seen)
+        return Answer()
+
+    web.pages["pictures.example"] = web.pages[f"not{HOST}"] = elsewhere
+    site.guarded = True
+    session = entered("User-Agent: Mine/2", "Cookie: passed=yes; theme=dark;", (HOST,))
+    runner.visitor.join(session)
+    answer = _ask(
+        runner.visitor, f"https://{HOST}/work/1", Trip(), {"user-agent": "Own/1", "cookie": "theme=light"}
+    )
+    assert answer["status"] == 200
+    sent = site.asked[-1].headers
+    assert sent["User-Agent"] == "Mine/2" and sorted(sent["Cookie"].split("; ")) == [
+        "passed=yes",
+        "theme=light",
+    ]
+    # No other site learns the cookies, also not one with a similar name.
+    for host in ("pictures.example", f"not{HOST}"):
+        _ask(runner.visitor, f"https://{host}/x", Trip())
+        assert "Cookie" not in others[-1].headers
+    # What the site sends later is newer than what was typed.
+    assert Session("", "a=1", (HOST,)).cookies_for(f"http://{HOST}/") == ""
+    _ask(runner.visitor, f"https://{HOST}/login", Trip(), body=b"user=reader&word=pass")
+    assert "member=yes" in _cookie_of(runner, site)
+
+
+def _cookie_of(runner: Runner, site: ComicSite) -> str:
+    _ask(runner.visitor, f"https://{HOST}/work/1", Trip())
+    return str(site.asked[-1].headers["Cookie"])
+
+
+@pytest.mark.parametrize(
+    ("agent", "cookies", "hosts"),
+    [("a\nb", "", (HOST,)), ("x" * 501, "", (HOST,)), ("Ä", "", (HOST,)), ("", "no cookie", (HOST,)),
+     ("", "a=1\r\nHost: b", (HOST,)), ("", "a=" + "1" * 13_000, (HOST,)), ("", "a=1", ())],
+)  # fmt: skip
+def test_what_is_no_session_is_refused(agent: str, cookies: str, hosts: tuple[str, ...]) -> None:
+    with pytest.raises(Problem):
+        entered(agent, cookies, hosts)
 
 
 @needs_tools

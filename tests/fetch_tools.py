@@ -34,8 +34,13 @@ def main(folder: Path, only: list[str]) -> int:
         binaries = Binaries(folder.resolve(), OutboundClient(), jobs)
         failed = False
         offered = {item["id"]: item["unavailable"] for item in binaries.public({})}
+        # GitHub keeps the folder between two runs, under a name that changes together with the catalogue.
+        here = {item["id"] for item in binaries.public({}) if item["state"] == "own" and not item["outdated"]}
         for package in PACKAGES:
             if (package.part_of and package.id not in PARTS) or (only and package.id not in only):
+                continue
+            if package.id in here:
+                print(f"{package.name} {package.version}: already there")
                 continue
             if offered[package.id]:
                 print(f"{package.name} {package.version}: {offered[package.id]}")

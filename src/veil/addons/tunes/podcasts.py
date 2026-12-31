@@ -45,7 +45,7 @@ _CONTENT_RANGE = re.compile(r"bytes \d{1,15}-\d{1,15}/(?:\d{1,15}|\*)")
 NO_PODCAST = N(
     "Veil found no podcast at this address. Look for a link named RSS or Feed on the page of the podcast."
 )
-GONE = N("This episode is not there any more.")
+GONE = N("This episode is no longer available.")
 VIDEO = "video/mp4"
 
 

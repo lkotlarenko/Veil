@@ -38,7 +38,7 @@ export function dataTool(desk) {
   return {
     element: h('div', { class: 'stack fill' },
       host.choiceField({ label: t('Your text is'), options: [['auto', t('Find out')], ...FORMATS], value: from, onChange: value => { from = value; } }),
-      host.choiceField({ label: t('Turn it into'), options: FORMATS, value: to, onChange: value => { to = value; } }),
+      host.choiceField({ label: t('Convert to'), options: FORMATS, value: to, onChange: value => { to = value; } }),
       h('div', { class: 'tx-pairs' }, convert, look), status, preview, names.element, numbers.element,
       h('p', { class: 'soft small' }, t('Long numbers stay exactly as they are. Remarks are not kept, because JSON and tables have none.'))),
     update: () => { if (shown && shown !== desk.text()) { shown = ''; fill(preview); fill(status); } },

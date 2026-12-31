@@ -20,7 +20,8 @@ from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import Request
 
-from veil.addons.folio.fetching import BROWSER_CHECK, Fetcher, is_browser_check
+from veil.addons.folio.fetching import BROWSER_CHECK, EXPIRED, Fetcher, explain_status, is_browser_check
+from veil.addons.folio.sessions import PASSED, Session, pairs
 from veil.core.contract import AddonContext
 from veil.core.i18n import in_this_language, t
 from veil.core.job import Job
@@ -37,7 +38,14 @@ PARALLEL = 5
 TIME = 30.0
 MAX_TIME = 60.0
 MAX_PERIOD = 3600.0
-AGENT = "Mozilla/5.0 (compatible; Veil)"
+# Many sites only answer programs that look like a usual browser. An extension or a person can choose another name.
+AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+USUAL = {
+    "user-agent": AGENT,
+    "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "accept-language": "en-US,en;q=0.9",
+}
+REFUSALS = {403, 429, 503}
 # A redirect to another site must not take a login along.
 PRIVATE = {"authorization", "cookie"}
 
@@ -59,13 +67,21 @@ class Trip:
     job: Job | None = None
     requests: int = 0
     received: int = 0
-    answers: int = 0  # Real ones, no checks of the browser.
-    trouble: str = ""  # Why the last request did not work.
+    answers: int = 0  # Real ones, no refusals.
+    trouble: str = ""  # Why the last requests did not work.
+    checked: bool = False  # Whether the reason is a check of the browser.
+    refused: bool = False  # Whether the site turned a request away.
+    checks: dict[str, str] = field(
+        default_factory=dict
+    )  # Hosts that want a check, and what to say. They are not asked again.
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 class Visitor:
-    def __init__(self, context: AddonContext, cookies: Sequence[Mapping[str, Any]] = ()) -> None:
+    def __init__(
+        self, context: AddonContext, cookies: Sequence[Mapping[str, Any]] = (), session: Session | None = None
+    ) -> None:
+        self.session = session or Session()
         self._context = context
         self._fetcher = Fetcher(context)
         self._lock = threading.Lock()
@@ -73,6 +89,7 @@ class Visitor:
         self._limit: tuple[int, float] | None = None
         self._times: deque[float] = deque()
         self.changed = False
+        self.check_at = ""  # The last page that wanted a check.
         for item in cookies:
             self._jar.set_cookie(_cookie(item))
 
@@ -94,6 +111,32 @@ class Visitor:
             self._jar.clear()
             self.changed = True
 
+    def join(self, session: Session) -> None:
+        """Use what a person entered. It counts more than older cookies with the same names."""
+        names = set(pairs(session.cookies))
+        with self._lock:
+            old = [item for item in self._jar if item.name in names]
+            for item in old:
+                self._jar.clear(item.domain, item.path, item.name)
+            self.session, self.changed = session, True
+
+    def _expired(self, url: str) -> bool:
+        """Forget the sign of a check that did not help. Return whether there was one."""
+        host = (urlsplit(url).hostname or "").lower()
+        with self._lock:
+            old = [
+                item
+                for item in self._jar
+                if item.name == PASSED and f".{host}".endswith(f".{item.domain.lstrip('.')}")
+            ]
+            for item in old:
+                self._jar.clear(item.domain, item.path, item.name)
+            given = PASSED in pairs(self.session.cookies_for(url))
+            if given:
+                self.session = self.session.without_check()
+            self.changed = self.changed or given or bool(old)
+        return given or bool(old)
+
     def _answered(self, url: str, headers: Message) -> None:
         if headers.get_all("Set-Cookie"):
             with self._lock:
@@ -113,14 +156,16 @@ class Visitor:
         def headers(url: str) -> Mapping[str, str]:
             same = urlsplit(url)[:2] == urlsplit(first)[:2]
             found = {name: value for name, value in known.items() if same or name not in PRIVATE}
-            cookies = [found.pop("cookie", ""), self._cookies_for(url)]
-            names = {part.partition("=")[0].strip() for part in cookies[0].split(";")}
-            kept = [part for part in cookies[1].split("; ") if part and part.partition("=")[0] not in names]
-            joined = "; ".join(part for part in (cookies[0].strip("; "), *kept) if part)
+            # The extension knows best, then what the site sent, then what a person entered.
+            session = self.session
+            joined = "; ".join({
+                **pairs(session.cookies_for(url)), **pairs(self._cookies_for(url)), **pairs(found.pop("cookie", "")),
+            }.values())  # fmt: skip
             found = {
-                "user-agent": AGENT,
-                "accept": "*/*",
+                **USUAL,
                 **found,
+                # Cookies of a check only count together with the browser that passed it.
+                **({"user-agent": session.agent} if session.agent else {}),
                 "accept-encoding": "gzip",
                 **({"cookie": joined} if joined else {}),
             }
@@ -169,9 +214,16 @@ class Visitor:
         else:
             with ThreadPoolExecutor(PARALLEL) as pool:
                 found = list(pool.map(in_this_language(lambda item: self._one(item, bodies, trip)), requests))
+        # Several requests run at once, so the reason must not depend on which one ends last.
+        reasons = [reason for _answer, _body, reason in found if reason]
+        trip.trouble = "" if len(reasons) < len(found) else reasons[0]
+        trip.checked = bool(trip.trouble) and any(
+            answer.pop("checked", False) for answer, _body, _reason in found
+        )
         answers: list[dict[str, Any]] = []
         parts: list[bytes] = []
-        for answer, body in found:
+        for answer, body, _reason in found:
+            answer.pop("checked", None)
             if body is not None:
                 answer["body"] = len(parts)
                 parts.append(body)
@@ -180,17 +232,19 @@ class Visitor:
 
     def _one(
         self, request: dict[str, Any], bodies: Sequence[bytes], trip: Trip
-    ) -> tuple[dict[str, Any], bytes | None]:
+    ) -> tuple[dict[str, Any], bytes | None, str]:
         """Failures never stop an extension. It decides itself what to do then."""
         url, at = str(request["url"]), int(request["body"])
         headers = {str(name): str(value) for name, value in dict(request["headers"]).items()}
         if len(headers) > MAX_HEADERS or any(len(value) > MAX_HEADER for value in headers.values()):
-            return {"error": True}, None
+            return {"error": True}, None, t("It asked for too much at once.")
         with trip.lock:
             trip.requests += 1
             if trip.requests > MAX_REQUESTS or trip.received > MAX_BODIES:
-                trip.trouble = t("It asked for too much at once.")
-                return {"error": True}, None
+                return {"error": True}, None, t("It asked for too much at once.")
+            known_check = trip.checks.get(urlsplit(url).netloc)
+        if known_check:
+            return {"status": 403, "url": url, "headers": {}, "checked": True}, b"", known_check
         wanted = float(request["timeout"] or 0)
         try:
             self._wait(trip)
@@ -207,21 +261,32 @@ class Visitor:
         except OutboundError as exc:
             if trip.job:
                 trip.job.check()
-            trip.trouble = str(exc)
-            return {"error": True}, None
+            return {"error": True}, None, str(exc)
         known: dict[str, str] = {}
         for name, value in response.headers.items():
             lower = name.lower()
             known[lower] = f"{known[lower]}, {value}" if lower in known else str(value)
         with trip.lock:
             trip.received += len(body)
-            if is_browser_check(response.status, known):
-                trip.trouble = BROWSER_CHECK
+            checked = is_browser_check(response.status, known, body)
+            if checked or response.status in REFUSALS:
+                trip.refused = True
             else:
                 trip.answers += 1
+        reason = explain_status(response.status, known, body) if checked or response.status >= 400 else ""
+        if checked:
+            self.check_at = response.url if str(request["method"]) == "GET" else self.check_at
+            reason = EXPIRED if self._expired(response.url) else BROWSER_CHECK
+            with trip.lock:
+                # Several requests at once: the first one takes the cookie away, and its reason counts for all.
+                reason = trip.checks.setdefault(urlsplit(response.url).netloc, reason)
         for name in ("content-encoding", "content-length", "transfer-encoding"):
             known.pop(name, None)  # They describe what was sent, and not what the extension gets.
-        return {"status": response.status, "url": response.url, "headers": known}, body
+        return (
+            {"status": response.status, "url": response.url, "headers": known, "checked": checked},
+            body,
+            reason,
+        )
 
     def picture(self, url: str, own: Mapping[str, str], path: Path, job: Job | None) -> None:
         """Save a picture as it is."""

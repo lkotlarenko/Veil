@@ -12,6 +12,7 @@ import { copyPicture, copyText, picturesIn, saveFile } from '../kit/clipboard.js
 import { createFeed } from '../kit/feed.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
 import { createGrid } from '../kit/grid.js';
+import { clock } from '../kit/clock.js';
 import { linked, markdown, plainText, setCheck, webAddress } from '../kit/markdown.js';
 import { openFiles } from '../kit/open-files.js';
 import { createOrder, moveItem } from '../kit/order.js';
@@ -22,10 +23,11 @@ import { createZoom } from '../kit/zoom.js';
 import { jobCard, jobProblem, sizeText } from './job-card.js';
 import { presetCards } from './preset-cards.js';
 import { sliderField } from './slider-field.js';
+import { createSplit } from './split.js';
 
 export const hostKit = {
   h, svg, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading,
-  textField, switchField, choiceField, sliderField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, openViewer,
+  textField, switchField, choiceField, sliderField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, createSplit, openViewer,
   markdown, setCheck, plainText, linked, webAddress, copyText, copyPicture, picturesIn, saveFile, openFiles,
-  jobCard, jobProblem, sizeText, focusElement, onAction, isTextField,
+  jobCard, jobProblem, sizeText, clockText: clock, focusElement, onAction, isTextField,
 };

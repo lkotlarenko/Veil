@@ -5,6 +5,7 @@
 import { t } from '../../kit/i18n.js';
 import { createBrowser } from './browse.js';
 import { createDecks } from './decks.js';
+import { createDropping } from './dropping.js';
 import { createEditor } from './edit.js';
 import { createStats } from './stats.js';
 import { createStudy } from './study.js';
@@ -41,7 +42,8 @@ export default function start(host) {
   const place = h('div');
   const back = button({ label: t('Back'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => leave() });
   const head = h('div', { class: 'row row-apart' }, h('div', { class: 'row' }, back, title), settings);
-  fill(host.root, h('div', { class: 'stack fill cd-page' }, head, tabs, place));
+  const dropping = createDropping(host, files => { host.go(''); /** @type {ReturnType<typeof createDecks>} */ (view('')).importDropped(files); });
+  fill(host.root, h('div', { class: 'stack fill cd-page' }, head, tabs, place), dropping.element);
 
   host.onAction(host.root, ({ action }) => {
     if (action !== 'back' || !['add', 'edit'].includes(current)) return false;
@@ -52,6 +54,7 @@ export default function start(host) {
 
   return {
     show: async next => {
+      dropping.turn(true);
       const [name = '', id = ''] = next.split('/');
       const known = ['study', 'browse', 'stats', 'add', 'edit'].includes(name) ? name : '';
       const writing = known === 'add' || known === 'edit';
@@ -72,9 +75,9 @@ export default function start(host) {
       if (writing) /** @type {HTMLElement | null} */ (host.root.querySelector('.cd-edit textarea'))?.focus({ preventScroll: true });
     },
     canClose: () => ![...views.values()].some(item => item.writing?.()),
-    hide: () => { views.get(current)?.hide?.(); },
+    hide: () => { dropping.turn(false); views.get(current)?.hide?.(); },
     receive: files => {
-      const decks = files.filter(({ kind }) => kind === 'deck');
+      const decks = files.filter(({ kind }) => kind === 'deck' || kind === 'text');
       if (decks.length) { /** @type {ReturnType<typeof createDecks>} */ (view('')).importFiles(decks); return; }
       waiting = files;
       host.go('add');

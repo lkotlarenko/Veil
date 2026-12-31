@@ -86,7 +86,7 @@ def test_the_first_steps_show_what_is_done(
 ) -> None:
     filled.desktop_icon = DesktopIcon(WindowsShortcut(tmp_path, fake_link), COMMAND)
     page = open_page("#/welcome", **options)
-    steps = page.get_by_role("list", name="Good first steps")
+    steps = page.get_by_role("list", name="Getting started")
     step = steps.get_by_role("button", name="Put Veil on the desktop")
     expect(step).not_to_contain_text("Done")
     assert page.evaluate(CHECK_DESIGN) == []
@@ -111,8 +111,8 @@ def test_a_member_only_sees_what_a_member_can_do(
     page.goto("about:blank")
     page.goto(f"http://127.0.0.1:{browser.port}/#/welcome")
     expect(page.get_by_role("heading", name="Welcome, Anna")).to_be_visible()
-    steps = page.get_by_role("list", name="Good first steps")
-    expect(steps.get_by_role("button", name="Bring back a backup")).to_be_visible()
+    steps = page.get_by_role("list", name="Getting started")
+    expect(steps.get_by_role("button", name="Restore a backup")).to_be_visible()
     assert steps.get_by_role("button", name="Put Veil on the desktop").count() == 0
 
 
@@ -143,7 +143,7 @@ def test_the_browser_installs_veil_with_one_click(open_page: OpenPage) -> None:
     wait_for(lambda: page.evaluate("window.asked === true"))
 
 
-@pytest.mark.parametrize("told", [True, False], ids=["the browser says so", "nobody says so"])
+@pytest.mark.parametrize("told", [True, False], ids=["the browser says so", "no one says so"])
 def test_without_veil_the_app_shows_a_calm_page_and_nothing_private(
     open_page: OpenPage, filled: Application, told: bool
 ) -> None:

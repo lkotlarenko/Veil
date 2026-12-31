@@ -10,14 +10,16 @@ permissions:
   contents: read
 
 concurrency:
+  # A release that has begun is never stopped by another one.
   group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   # Every job that makes files uploads them as "release-<name>".
   source:
     name: Source archive and notes
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,7 +41,7 @@ jobs:
           cd "$RUNNER_TEMP/unpacked"
           python scripts/start.py --version
           python -m pip install --require-hashes -r requirements-dev.txt
-          python -m pytest
+          python -m tests.run rest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-source

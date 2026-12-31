@@ -12,7 +12,7 @@ const CAN_MOVE = /\.(gif|webp|png|apng|avif)$/i;
 const MOVES = ['gif', 'webp', 'apng'];
 const FILMS = ['mp4', 'webm'];
 /** @type {[string, string][]} */
-const DITHERS = [['fine', t('Finely, for photos')], ['pattern', t('With a pattern')], ['none', t('Not at all, for drawings')]];
+const DITHERS = [['fine', t('Fine, for photos')], ['pattern', t('Pattern')], ['none', t('None, for drawings')]];
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -39,10 +39,10 @@ export default function start(host) {
     if (!values || (!MOVES.includes(format) && !(kind === 'moving' && FILMS.includes(format)))) return [];
     return [
       kind === 'video' && h('p', { class: 'soft' }, t`Without sound. The first ${film.seconds} seconds are used.`),
-      choiceField({ label: t('Longer side'), options: numbers(t('As it is'), [1280, 720, 480, 320], value => `${value} px`), value: String(values.edge), onChange: value => { values.edge = Number(value); } }),
-      choiceField({ label: t('Pictures each second'), options: numbers(t('All'), [25, 15, 10, 5], String), value: String(values.rate), onChange: value => { values.rate = Number(value); } }),
+      choiceField({ label: t('Longer side'), options: numbers(t('Unchanged'), [1280, 720, 480, 320], value => `${value} px`), value: String(values.edge), onChange: value => { values.edge = Number(value); } }),
+      choiceField({ label: t('Frames per second'), options: numbers(t('All'), [25, 15, 10, 5], String), value: String(values.rate), onChange: value => { values.rate = Number(value); } }),
       format === 'gif' && choiceField({ label: t('Colours'), options: /** @type {[string, string][]} */ ([256, 128, 64, 32].map(value => [String(value), String(value)])), value: String(values.colours), onChange: value => { values.colours = Number(value); } }),
-      format === 'gif' && choiceField({ label: t('Mix missing colours'), options: DITHERS, value: values.dither, onChange: value => { values.dither = value; } }),
+      format === 'gif' && choiceField({ label: t('Dithering'), options: DITHERS, value: values.dither, onChange: value => { values.dither = value; } }),
     ];
   };
   /** One choice for each kind of file. @param {string} kind */

@@ -89,7 +89,7 @@ class Adapter(ABC):
 
     @abstractmethod
     def address(self, tags: list[str], offset: int, credentials: tuple[str, str] | None = None) -> str:
-        """Return where the results from ``offset`` on are. ``credentials`` are a user id and a key."""
+        """Return where the results from ``offset`` on are. ``credentials`` are a user id or login name, and a key."""
 
     @abstractmethod
     def read(self, body: bytes) -> Page:

@@ -27,7 +27,7 @@ export default function start(host) {
   let timer;
 
   const clips = createClips(host);
-  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search in all notes'), 'aria-label': t('Search in all notes'), autocomplete: 'off', data: { search: '' }, on: { input: () => {
+  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search all notes'), 'aria-label': t('Search all notes'), autocomplete: 'off', data: { search: '' }, on: { input: () => {
     clearTimeout(timer);
     timer = setTimeout(() => { search = field.value.trim(); shown = 1; void live.reload(); }, PAUSE);
   } } });
@@ -66,7 +66,7 @@ export default function start(host) {
     fill(filters, filter(t('Folder'), 'folder', folders, folder, name => { folder = name; }), filter(t('Tag'), 'tag', tags, tag, name => { tag = name; }));
     fill(list, notes.map(row));
     more.hidden = notes.length >= total;
-    fill(status, total ? many(total, '{n} note', '{n} notes') : search || folder || tag ? t('Nothing matches.') : t('No notes yet. A note can be a text, a list to tick off, or both.'));
+    fill(status, total ? many(total, '{n} note', '{n} notes') : search || folder || tag ? t('No matches.') : t('No notes yet. A note can be a text, a checklist, or both.'));
     if (focused) /** @type {HTMLElement | null} */ (list.querySelector(`[data-note="${focused}"]`))?.focus();
   });
 

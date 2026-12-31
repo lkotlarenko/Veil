@@ -59,7 +59,7 @@ function activity() {
   const note = h('p', { class: 'soft' });
   const more = button({ label: t('Show all'), kind: 'quiet', onClick: () => { all = true; draw(); } });
   const clear = button({ label: t('Clear this list'), kind: 'quiet', onClick: () => { void attempt(async () => {
-    if (await ask({ title: t('Clear this list?'), text: t('Nobody is logged out. Only what happened until now is forgotten.'), confirm: t('Clear') })) { await api('/api/activity/forget', {}); await load(); }
+    if (await ask({ title: t('Clear this list?'), text: t('No one is logged out. Only what happened until now is forgotten.'), confirm: t('Clear') })) { await api('/api/activity/forget', {}); await load(); }
   }); } });
   let all = false;
   /** @type {{ what: string, address: string, device: string, last: number, times: number, failed: boolean, profile?: string }[]} */
@@ -68,7 +68,7 @@ function activity() {
     more.hidden = all || items.length <= SHOWN_AT_FIRST;
     clear.hidden = !items.length;
     const failed = items.filter(item => item.failed).reduce((sum, item) => sum + item.times, 0);
-    fill(note, failed ? many(failed, '{n} wrong attempt in the last 90 days. After a few of them, whoever tries has to wait longer and longer.', '{n} wrong attempts in the last 90 days. After a few of them, whoever tries has to wait longer and longer.') : t('Nobody typed a wrong password in the last 90 days.'));
+    fill(note, failed ? many(failed, '{n} wrong attempt in the last 90 days. After a few of them, whoever tries has to wait longer and longer.', '{n} wrong attempts in the last 90 days. After a few of them, each new attempt has to wait longer.') : t('No one typed a wrong password in the last 90 days.'));
     fill(list, items.slice(0, all ? items.length : SHOWN_AT_FIRST).map(({ what, address, device, last, times, failed: wrong, profile }) => h('li', { class: wrong ? 'warned' : '' }, icon(HAPPENED[what][0]),
       h('div', { class: 'grow' }, h('p', {}, HAPPENED[what][1], times > 1 && ` · ${many(times, '{n} time', '{n} times')}`, profile && ` · ${profile}`),
         h('p', { class: 'soft small' }, [new Date(last * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }), deviceName(device), placeName(address)].join(' · '))))));
@@ -109,7 +109,7 @@ function openOwnCertificate() {
     try {
       const { own_names: own } = await api(path, data);
       remove.hidden = !own.length;
-      fill(names, own.length ? t`In use for: ${own.join(', ')}` : t('Veil uses its own certificate now, which is right for almost everybody. This is for people who have a domain.'));
+      fill(names, own.length ? t`In use for: ${own.join(', ')}` : t('Veil uses its own certificate now, which is right for almost everyone. This is for people who have a domain.'));
       if (data) toast(t('Saved.'));
     } catch (error) { fill(problem, explain(error)); }
   };

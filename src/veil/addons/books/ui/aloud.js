@@ -64,7 +64,7 @@ export function createAloud({ host, look, language, sentences, prepare, now, cha
   /** @param {string} label @param {string} sign @param {() => void} onClick */
   const tool = (label, sign, onClick) => button({ label, icon: sign, iconOnly: true, onClick });
   const speedButton = button({ label: '', onClick: async () => {
-    const speed = await host.choose(t('How fast'), [60, 80, 100, 120, 140, 160, 200].map(value => ({ value, label: `${value} %` })), look.speed);
+    const speed = await host.choose(t('Speed'), [60, 80, 100, 120, 140, 160, 200].map(value => ({ value, label: `${value} %` })), look.speed);
     if (speed) { look.speed = speed; saveLook(host, look); draw(); speak(); }
   } });
   const voiceButton = tool(t('Voice'), 'mic-vocal', async () => {
@@ -74,11 +74,11 @@ export function createAloud({ host, look, language, sentences, prepare, now, cha
   const bar = h('div', { class: 'stage-buttons bk-aloud', role: 'group', 'aria-label': t('Read aloud'), hidden: true }, tool(t('Sentence before'), 'skip-back', () => skip(-1)), playButton, tool(t('Next sentence'), 'skip-forward', () => skip(1)), speedButton, voiceButton, tool(t('Stop reading aloud'), 'x', () => stop()));
   const draw = () => {
     bar.hidden = !on;
-    playButton.setAttribute('aria-label', paused ? t('Go on') : t('Pause'));
-    playButton.title = paused ? t('Go on') : t('Pause');
+    playButton.setAttribute('aria-label', paused ? t('Continue') : t('Pause'));
+    playButton.title = paused ? t('Continue') : t('Pause');
     fill(playButton, icon(paused ? 'play' : 'pause'));
     fill(speedButton, `${look.speed} %`);
-    speedButton.setAttribute('aria-label', t`How fast: ${look.speed} %`);
+    speedButton.setAttribute('aria-label', t`Speed: ${look.speed} %`);
   };
   return {
     bar, stop, pause, skip,

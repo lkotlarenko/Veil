@@ -105,10 +105,10 @@ function store(state, kind, data, values, missing, most, more = {}) {
   list.push({ id: next(state, kind), ...values, ...more, version: 1 });
   return { id: state.last[kind] };
 }
-const NO_BILL = t('This bill is not there any more.');
-const NO_BUDGET = t('This budget is not there any more.');
-const NO_GOAL = t('This goal is not there any more.');
-const NO_DEBT = t('This debt is not there any more.');
+const NO_BILL = t('This bill is no longer available.');
+const NO_BUDGET = t('This budget is no longer available.');
+const NO_GOAL = t('This goal is no longer available.');
+const NO_DEBT = t('This debt is no longer available.');
 
 /** @param {State} state @param {any} data */
 function slot(state, data) {
@@ -219,7 +219,7 @@ const DONE = {
     state.payments.push({ id: next(state, 'payments'), debt: debt.id, day, amount: cents, entry });
     return {};
   },
-  'debt/undo': (state, { id }) => { const old = one(state.payments, id, () => problem(t('This payment is not there any more.'), 'gone')); state.payments = state.payments.filter(payment => payment !== old); removeEntries(state, entry => entry.id === old.entry); return {}; },
+  'debt/undo': (state, { id }) => { const old = one(state.payments, id, () => problem(t('This payment is no longer available.'), 'gone')); state.payments = state.payments.filter(payment => payment !== old); removeEntries(state, entry => entry.id === old.entry); return {}; },
   'debt/remove': (state, { id }) => { const old = one(state.debts, id, () => problem(NO_DEBT, 'gone')); state.debts = state.debts.filter(debt => debt !== old); state.payments = state.payments.filter(payment => payment.debt !== old.id); return {}; },
   'budget/guest/remove': () => { throw gone(); },
 };
@@ -246,7 +246,7 @@ export async function billDates(_, first, last) {
   const state = store.read();
   return bills(state).filter(bill => !bill.archived).flatMap(bill => dueDays(bill, bill.asked > first ? bill.asked : first, last).map(day => {
     const due = state.dues.find(item => item.bill === bill.id && item.day === day);
-    return { title: bill.name, day, time: '', until: '', text: !due ? '' : !due.entry ? t('Left out') : bill.kind === 'out' ? t('Paid') : t('It came'), path: 'plans', icon: 'repeat', done: !!due };
+    return { title: bill.name, day, time: '', until: '', text: !due ? '' : !due.entry ? t('Skipped') : bill.kind === 'out' ? t('Paid') : t('It came'), path: 'plans', icon: 'repeat', done: !!due };
   }));
 }
 

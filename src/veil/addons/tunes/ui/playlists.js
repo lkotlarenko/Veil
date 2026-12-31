@@ -22,7 +22,7 @@ export function createPlaylists(kit) {
     host.go(`playlists/${found.id}`);
   });
   const make = () => host.askText({ title: t('New playlist'), label: t('Name'), confirm: t('Save'), maxLength: 120 }, async name => { host.go(`playlists/${(await host.api('playlist/save', { name })).id}`); });
-  const element = h('div', { class: 'stack fill tn-page' }, h('div', { class: 'row' }, button({ label: t('New playlist'), icon: 'plus', kind: 'primary', onClick: () => { void make(); } }), button({ label: t('Bring in a playlist file'), icon: 'file-up', onClick: () => { void host.openFiles(file); } }), file), place);
+  const element = h('div', { class: 'stack fill tn-page' }, h('div', { class: 'row' }, button({ label: t('New playlist'), icon: 'plus', kind: 'primary', onClick: () => { void make(); } }), button({ label: t('Import a playlist file'), icon: 'file-up', onClick: () => { void host.openFiles(file); } }), file), place);
   const live = host.live(() => host.api('playlists'), ({ playlists }) => {
     fill(place, playlists.length ? h('div', { class: 'tn-tiles' }, playlists.map((/** @type {any} */ list) => tile(kit, { name: list.name, note: `${songCount(list.songs)} · ${lasting(list.seconds)}`, picture: covers(kit, list.covers, 'list-music'), open: () => host.go(`playlists/${list.id}`) })))
       : host.emptyState({ icon: 'list-music', title: t('No playlists yet'), text: t('Make one here, or choose “Add to a playlist” next to a song. Playlist files of other players (.m3u) work, too.') }));
@@ -58,14 +58,14 @@ export function createPlaylist(kit) {
   const order = host.createOrder({
     label: t('Songs in this playlist'), name: (/** @type {Song} */ song) => song.title,
     row: (/** @type {Song} */ song, index) => [pictureOf(kit, coverUrl(kit, song.cover ? song : null), 'music'), h('span', { class: 'grow tn-text' }, h('span', { class: 'tn-title' }, song.title), h('span', { class: 'soft small' }, song.artist)),
-      button({ label: t('Take out'), about: song.title, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { const next = songs.filter((_, at) => at !== index); order.set(next); void arrange(next); host.focusElement(/** @type {HTMLElement} */ (order.list.children[Math.min(index, next.length - 1)]?.querySelector('button') || arrangeButton)); } })],
+      button({ label: t('Remove'), about: song.title, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { const next = songs.filter((_, at) => at !== index); order.set(next); void arrange(next); host.focusElement(/** @type {HTMLElement} */ (order.list.children[Math.min(index, next.length - 1)]?.querySelector('button') || arrangeButton)); } })],
     changed: next => { void arrange(next); },
   });
   const arrangeButton = button({ label: t('Change the order'), icon: 'arrow-up-down', pressed: false, onClick: () => { arranging = !arranging; arrangeButton.setAttribute('aria-pressed', String(arranging)); body(); } });
   const body = () => {
     if (!songs.length) { fill(place, host.emptyState({ icon: 'music', title: t('This playlist is empty'), text: t('Choose “Add to a playlist” next to a song to fill it.') })); return; }
     if (arranging) { order.set(songs); fill(place, order.element); return; }
-    fill(place, h('ul', { class: 'tn-list', 'aria-label': t('Songs') }, songs.map((song, index) => songRow(kit, song, { play: () => play(index), more: [{ value: 'out', label: t('Take out of this playlist'), icon: 'x', run: () => { void arrange(songs.filter((_, at) => at !== index)).then(body); } }] }))));
+    fill(place, h('ul', { class: 'tn-list', 'aria-label': t('Songs') }, songs.map((song, index) => songRow(kit, song, { play: () => play(index), more: [{ value: 'out', label: t('Remove from this playlist'), icon: 'x', run: () => { void arrange(songs.filter((_, at) => at !== index)).then(body); } }] }))));
     markPlaying(kit, place);
   };
   const begin = async () => {

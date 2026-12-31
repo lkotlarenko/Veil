@@ -38,7 +38,7 @@ def test_members_only_see_their_own_door(veil: Application, browser: Browser) ->
     assert [(item["what"], item["profile"]) for item in owner["others"]] == [("wrong_password", "Anna")]
     assert "joined" not in [item["what"] for item in owner["items"]]
     assert anna.browser.post("/api/activity/forget").status == 200
-    assert browser.get("/api/activity").json["items"], "nobody clears the list of somebody else"
+    assert browser.get("/api/activity").json["items"], "no one clears the list of someone else"
 
 
 def test_somebody_who_does_not_exist_counts_as_the_owner(veil: Application, browser: Browser) -> None:

@@ -38,12 +38,12 @@ export function createInsights(host) {
       return h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, label), shares.length ? charts.barList({ label, rows: shares.map(share => {
         const category = state.categories.find(one => one.id === share.category);
         return { name: category?.name || t('Without a category'), text: money(share.amount, shown.currency), part: share.amount / shares[0].amount, note: `${Math.round((share.amount / sum) * 100)} % · ${many(share.entries, '{n} entry', '{n} entries')}`, sign: categorySign(host, category), href: `#/finances/entries/category/${share.category || 0}/${shown.first}/${shown.last}` };
-      }) }) : h('p', { class: 'soft' }, t('Nothing in this time.')));
+      }) }) : h('p', { class: 'soft' }, t('Nothing in this period.')));
     };
     const fact = (/** @type {string} */ name, /** @type {string} */ value, less = false) => h('div', {}, h('dt', {}, name), h('dd', { class: less ? 'fn-less' : '' }, value));
     const budgets = state.budgets.filter(one => one.currency === shown.currency);
-    fill(place, h('dl', { class: 'card chart-facts' }, fact(t('Came in'), money(now.in, shown.currency)), fact(t('Spent'), money(now.out, shown.currency)), fact(t('Left over'), money(now.in - now.out, shown.currency), now.in < now.out)), list(shown.out, t('What it was spent on')),
-      h('section', { class: 'card stack fill' }, charts.pairChart({ label: t('Each month'), series: [t('Came in'), t('Spent')], head: t('Month'), scale, marks: shown.months.map(one => ({ name: month(one.month), values: [one.in, one.out], texts: [money(one.in, shown.currency), money(one.out, shown.currency)] })) })),
+    fill(place, h('dl', { class: 'card chart-facts' }, fact(t('Income'), money(now.in, shown.currency)), fact(t('Spent'), money(now.out, shown.currency)), fact(t('Remaining'), money(now.in - now.out, shown.currency), now.in < now.out)), list(shown.out, t('What it was spent on')),
+      h('section', { class: 'card stack fill' }, charts.pairChart({ label: t('Each month'), series: [t('Income'), t('Spent')], head: t('Month'), scale, marks: shown.months.map(one => ({ name: month(one.month), values: [one.in, one.out], texts: [money(one.in, shown.currency), money(one.out, shown.currency)] })) })),
       h('section', { class: 'card stack fill' }, charts.lineChart({ label: t('Everything on your accounts'), names: [t('End of the month'), t('Together')], scale, marks: shown.worth.map(one => ({ name: month(one.month), value: one.amount, text: money(one.amount, shown.currency) })) })),
       budgets.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('Planned and spent')), h('ul', { class: 'bars' }, budgets.map(budget => budgetRow(host, state, budget)))),
       shown.in.length > 0 && list(shown.in, t('Where it came from')));

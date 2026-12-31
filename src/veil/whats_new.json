@@ -1,23 +1,23 @@
 {
-  "version": "2.1.1",
+  "version": "2.2.0",
   "notes": {
     "en": [
-      "Pictures and videos fit the screen again.",
-      "New in the viewer: the size on the screen, and the playback speed.",
-      "Whisper and llama.cpp can be set up on every Windows computer.",
-      "Choosing files begins with your downloads."
+      "Subtitles for your videos, written and translated on your computer.",
+      "Compressor: check the quality before you start, new formats, and help from the graphics card.",
+      "Descriptions of pictures with much more detail.",
+      "Settings in clear groups, more ways to make Veil look like yours, and browser checks that you pass yourself in Folio."
     ],
     "es": [
-      "Las imágenes y los vídeos vuelven a caber en la pantalla.",
-      "Nuevo en el visor: el tamaño en la pantalla y la velocidad de reproducción.",
-      "Whisper y llama.cpp se pueden configurar en cualquier equipo con Windows.",
-      "Al elegir archivos, se empieza por tus descargas."
+      "Subtítulos para tus vídeos, escritos y traducidos en tu equipo.",
+      "Compresor: comprueba la calidad antes de empezar, formatos nuevos y ayuda de la tarjeta gráfica.",
+      "Descripciones de imágenes con mucho más detalle.",
+      "Ajustes en grupos claros, más formas de personalizar Veil y comprobaciones del navegador que superas tú mismo en Folio."
     ],
     "pt-BR": [
-      "As imagens e os vídeos voltam a caber na tela.",
-      "Novo no visualizador: o tamanho na tela e a velocidade de reprodução.",
-      "O Whisper e o llama.cpp podem ser configurados em qualquer computador com Windows.",
-      "Ao escolher arquivos, você começa pelos seus downloads."
+      "Legendas para os seus vídeos, escritas e traduzidas no seu computador.",
+      "Compressor: verifique a qualidade antes de começar, novos formatos e ajuda da placa de vídeo.",
+      "Descrições de imagens com muito mais detalhes.",
+      "Configurações em grupos claros, mais formas de personalizar o Veil e verificações do navegador que você mesmo faz no Folio."
     ]
   }
 }

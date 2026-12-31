@@ -72,7 +72,7 @@ def service_address(url: str, *, home: bool = False, plain: bool = False) -> Ser
         raise OutboundError("The address is not valid. Enter it without a name, password or question mark.")
     if parts.scheme == "http" and not (plain and home):
         raise OutboundError(
-            "The address begins with http://, so everybody in the network could read along. Use https://, or"
+            "The address begins with http://, so everyone in the network could read along. Use https://, or"
             " allow it for a device in your home network."
         )
     if parts.scheme not in {"http", "https"}:

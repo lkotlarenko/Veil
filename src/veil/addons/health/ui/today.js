@@ -111,8 +111,8 @@ export function createToday(host) {
     const hours = state.marks.sleep;
     const change = (/** @type {number} */ by) => send('check-in', { day: state.day, marks: { sleep: Math.max(0, Math.min(24, hours === undefined ? USUAL_SLEEP : hours + by)) } });
     return h('div', { class: 'hl-mark' }, h('span', { class: 'label' }, t('Sleep')), h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'button icon-only', 'aria-label': t('Half an hour less'), disabled: hours === 0, data: { row: 'sleep-less' }, on: { click: () => { void change(-HALF); } } }, icon('minus')), h('strong', { class: 'hl-hours', role: 'status' }, hours === undefined ? '–' : sleepText(hours)),
-      h('button', { type: 'button', class: 'button icon-only', 'aria-label': t('Half an hour more'), disabled: hours === 24, data: { row: 'sleep-more' }, on: { click: () => { void change(HALF); } } }, icon('plus'))), hours === undefined ? h('span', { class: 'small soft hl-word' }, t('Not yet')) : button({ label: t('Take back'), kind: 'quiet', onClick: () => send('check-in', { day: state.day, marks: { sleep: null } }) }));
+      h('button', { type: 'button', class: 'button icon-only', 'aria-label': t('30 minutes less'), disabled: hours === 0, data: { row: 'sleep-less' }, on: { click: () => { void change(-HALF); } } }, icon('minus')), h('strong', { class: 'hl-hours', role: 'status' }, hours === undefined ? '–' : sleepText(hours)),
+      h('button', { type: 'button', class: 'button icon-only', 'aria-label': t('30 minutes more'), disabled: hours === 24, data: { row: 'sleep-more' }, on: { click: () => { void change(HALF); } } }, icon('plus'))), hours === undefined ? h('span', { class: 'small soft hl-word' }, t('Not yet')) : button({ label: t('Take back'), kind: 'quiet', onClick: () => send('check-in', { day: state.day, marks: { sleep: null } }) }));
   };
 
   /** @param {State} state @param {import('./parts.js').Tracker} tracker */
@@ -123,7 +123,7 @@ export function createToday(host) {
     return h('div', { class: 'hl-mark' }, h('span', { class: 'label any-name' }, tracker.name), h('button', { type: 'button', class: 'button', data: { row: tracker.what }, 'aria-label': t`${tracker.name}: ${value === undefined ? t('not yet') : valueText(state, tracker.what, value)}. Change`, on: { click: async () => {
       const field = numberField(host, state, { what: tracker.what, value: value ?? null, first: true });
       if (await formDialog(host, { title: tracker.name, fields: [field.element], path: 'check-in', read: () => (field.input.value.trim() && field.read() === null ? t('Enter a number.') : { day: state.day, marks: { [tracker.what]: field.read() } }) })) await live.reload();
-    } } }, icon('pencil'), value === undefined ? t('Write down') : valueText(state, tracker.what, value)));
+    } } }, icon('pencil'), value === undefined ? t('Add entry') : valueText(state, tracker.what, value)));
   };
 
   /** @param {State} state */
@@ -136,7 +136,7 @@ export function createToday(host) {
     const today = state.values.filter(one => one.what !== 'water');
     fill(place, h('div', { class: 'row hl-days' }, h('button', { type: 'button', class: 'button icon-only', 'aria-label': t('The day before'), data: { row: 'before' }, on: { click: () => go(addDays(state.day, -1)) } }, icon('chevron-left')), h('button', { type: 'button', class: 'button quiet', 'aria-label': t`${shown}. Choose a day`, data: { row: 'day' }, on: { click: async () => { const chosen = await host.askDay({ title: t('Choose a day'), value: state.day, today: state.today }); if (chosen) go(chosen > state.today ? state.today : chosen); } } }, h('strong', {}, shown)), h('button', { type: 'button', class: 'button icon-only', 'aria-label': t('The day after'), disabled: now, data: { row: 'after' }, on: { click: () => go(addDays(state.day, 1)) } }, icon('chevron-right'))),
       water(state),
-      h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, now ? t('How are you?') : t('How was this day?')), button({ label: t('Own trackers'), icon: 'sliders-horizontal', kind: 'quiet', onClick: () => trackersDialog(state) })),
+      h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, now ? t('How are you?') : t('How was this day?')), button({ label: t('Custom trackers'), icon: 'sliders-horizontal', kind: 'quiet', onClick: () => trackersDialog(state) })),
         h('div', { class: 'hl-marks' }, sleep(state), scale(state, 'mood', t('Mood'), index => ({ icon: FACES[index], word: MOODS[index] })), scale(state, 'energy', t('Energy'), index => ({ word: t`${index + 1} of 5` })), state.trackers.filter(one => !one.archived || state.marks[one.what] !== undefined).map(one => own(state, one))), noteField),
       h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Body')), button({ label: t('Write down your weight'), icon: 'plus', onClick: async () => { if (await measureDialog(host, state, 'weight', { day: state.day })) await live.reload(); } })),
         today.length ? h('ul', { class: 'list' }, today.map(one => h('li', {}, sign(host, nameOf(state, one.what).icon), h('span', { class: 'grow' }, `${nameOf(state, one.what).label}: ${valueText(state, one.what, one.value, one.second)}`), h('span', { class: 'soft small' }, host.days.timeText(one.time))))) : h('p', { class: 'soft' }, weight ? t`Last weight: ${valueText(state, 'weight', weight.value)}, ${dayText(weight.day, { day: 'numeric', month: 'long' })}` : t('Nothing on this day.'))),
@@ -145,8 +145,8 @@ export function createToday(host) {
 
   /** @param {State} state */
   const trackersDialog = async state => {
-    const options = [...state.trackers.map(one => ({ value: String(one.id), label: one.name, icon: one.icon, note: one.archived ? t('Put away') : '' })), { value: 'new', label: t('Add a tracker'), icon: 'plus' }];
-    const chosen = state.trackers.length ? await host.choose(t('Own trackers'), options) : 'new';
+    const options = [...state.trackers.map(one => ({ value: String(one.id), label: one.name, icon: one.icon, note: one.archived ? t('Archive') : '' })), { value: 'new', label: t('Add a tracker'), icon: 'plus' }];
+    const chosen = state.trackers.length ? await host.choose(t('Custom trackers'), options) : 'new';
     if (chosen === undefined) return;
     if (await trackerDialog(host, state, state.trackers.find(one => String(one.id) === chosen))) await live.reload();
   };
@@ -169,7 +169,7 @@ async function trackerDialog(host, basics, tracker) {
   unit.element.hidden = kind !== 'number';
   const look = iconField(host, basics.icons, tracker?.icon || 'star');
   const colour = host.colourField({ label: t('Color'), value: tracker?.colour || 'teal' });
-  const away = host.switchField({ label: t('Put away'), help: t('It is not asked for any more. What you wrote down stays.'), checked: tracker?.archived || false });
+  const away = host.switchField({ label: t('Archive'), help: t('It is no longer asked for. What you wrote down stays.'), checked: tracker?.archived || false });
   return formDialog(host, {
     title: tracker ? t('Change the tracker') : t('Add a tracker'), fields: [name.element, tracker ? null : kinds, unit.element, look.element, colour.element, tracker && away.element], path: 'tracker/save',
     read: () => ({ id: tracker?.id, name: name.input.value, kind, unit: unit.input.value, icon: look.read(), colour: colour.read(), archived: away.input.checked }),

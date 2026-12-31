@@ -223,6 +223,9 @@ def test_a_backup_from_another_computer(
 def secrets_of(app: Application) -> list[str]:
     app.secrets.set("tls/authority", "-----THE PRIVATE KEY OF THE CERTIFICATE-----")
     app.secrets.set("service/abc/secret_key", "wJalrXUtnFEMI-the-key-of-a-service")
+    app.secrets.set(
+        "tool/folio/ext-1234", json.dumps({"session": {"cookies": "cf_clearance=the-check-of-a-browser"}})
+    )
     app.secrets.set("setting/backup/passphrase", "the passphrase of the plan")
     return [value for name in app.secrets.names() if (value := app.secrets.get(name))]
 

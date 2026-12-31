@@ -5,7 +5,8 @@
 import { t } from '../../kit/i18n.js';
 import { chooseFilters } from './filters.js';
 import { openOptions } from './options.js';
-import { coverPicture } from './parts.js';
+import { openSession, passCheck } from './session.js';
+import { workRow } from './parts.js';
 import { createResults } from './results.js';
 
 /**
@@ -46,14 +47,17 @@ export function createSite(host) {
   const finder = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => { event.preventDefault(); find(filters); } } }, h('div', { class: 'search grow' }, icon('search'), field), button({ label: t('Search'), type: 'submit' }));
   const title = h('h1', { tabIndex: -1 });
   const web = h('a', { class: 'button quiet', target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), t('Web page'));
-  const settings = button({ label: t('Settings of this site'), icon: 'settings', iconOnly: true, kind: 'quiet', onClick: async () => {
-    if (!site || !await openOptions(host, site)) return;
+  /** @param {typeof openOptions} open */
+  const change = async open => {
+    const id = decodeURIComponent(shown.split('/')[0]);
+    if (!id || !await open(host, site || { id, name: t('this site') })) return;
     const path = shown;
     shown = '';
     site = null; // Another language can mean other lists and filters.
     await view.show(0, path);
     settings.focus();
-  } });
+  };
+  const settings = button({ label: t('Settings of this site'), icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void change(openOptions); } });
   const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': t('Lists of this site') });
   const message = h('div');
   const sections = h('div', { class: 'stack fill' });
@@ -63,7 +67,7 @@ export function createSite(host) {
   const drawSection = section => h('section', { class: 'stack stack-tight fill', 'aria-label': section.title || t('Works') },
     (section.title || section.listing) && h('div', { class: 'row row-apart' }, h('h2', {}, section.title), section.listing && button({ label: t('Show all'), icon: 'chevron-right', kind: 'quiet', onClick: () => go(`list/${encodeURIComponent(section.listing)}`) })),
     section.text && h('p', { class: 'soft small' }, section.text),
-    section.works.length > 0 && h('ul', { class: 'fo-row' }, section.works.map((work, at) => h('li', {}, h('button', { type: 'button', class: 'fo-card', on: { click: () => host.go(`work/${work.id}`) } }, coverPicture(host, work.cover), h('span', { class: 'fo-name small' }, section.numbered ? `${at + 1}. ${work.title}` : work.title))))),
+    section.works.length > 0 && workRow(host, section.works, section.numbered),
     section.links.length > 0 && h('div', { class: 'chips' }, section.links.map(link => (link.url ? h('a', { class: 'chip', href: link.url, target: '_blank', rel: 'noopener noreferrer' }, link.title, icon('external-link'))
       : h('button', { type: 'button', class: 'chip', on: { click: () => { if (link.listing) go(`list/${encodeURIComponent(link.listing)}`); else { field.value = ''; find(link.filters || []); } } } }, link.title)))));
 
@@ -73,7 +77,7 @@ export function createSite(host) {
     title.textContent = site.name;
     web.href = site.url;
     web.hidden = !site.url;
-    settings.hidden = !site.settings;
+    settings.hidden = false;
     finder.hidden = !site.search;
     filterButton.hidden = !site.search || !site.filters.length;
     fill(filterButton, icon('funnel'), filters.length ? t`Filters (${filters.length})` : t('Filters'));
@@ -121,7 +125,11 @@ export function createSite(host) {
         }
       } catch (error) {
         if (mine !== run) return;
-        fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: t('This did not work'), text: host.explain(error), action: { label: t('Try again'), icon: 'refresh-cw', run: () => { shown = ''; void view.show(0, path); } } }));
+        const again = { label: t('Try again'), icon: 'refresh-cw', run: () => { shown = ''; void view.show(0, path); } };
+        const check = /** @type {{ code?: string }} */ (error).code === 'browser_check';
+        fill(message, check ? host.emptyState({ icon: 'shield-check', title: t('This site checks your browser'), text: host.explain(error), action: { label: t('Pass the check'), icon: 'shield-check', run: () => { void change(passCheck); } } })
+          : host.emptyState({ icon: 'triangle-exclamation-point', title: t('This did not work'), text: host.explain(error), action: again }),
+        check && h('div', { class: 'fo-session' }, button({ label: again.label, icon: again.icon, kind: 'quiet', onClick: again.run }), button({ label: t('Enter cookies by hand'), icon: 'key-round', kind: 'quiet', onClick: () => { void change(openSession); } })));
       }
       if (document.activeElement === document.body || !document.activeElement?.isConnected) { if (results.count()) results.focus(); else (/** @type {HTMLElement | null} */ (message.querySelector('button') || sections.querySelector('button')) || title).focus(); }
     },

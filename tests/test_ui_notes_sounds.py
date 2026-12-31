@@ -109,7 +109,7 @@ def test_a_voice_memo_is_recorded_and_heard_on_the_other_device(open_page: OpenP
     before = dialog.locator(".notes-clock").inner_text()
     page.wait_for_timeout(1200)
     assert dialog.locator(".notes-clock").inner_text() == before
-    dialog.get_by_role("button", name="Go on").click()
+    dialog.get_by_role("button", name="Continue").click()
     page.wait_for_timeout(300)
     dialog.get_by_role("button", name="Done").click()
     review = page.get_by_role("dialog", name="Listen to it")
@@ -191,7 +191,9 @@ def test_a_sound_in_a_note_becomes_text(open_page: OpenPage, browser: Browser, n
     page = open_page(f"#/notes/note/{note}", color_scheme=theme, **size)
     page.get_by_role("button", name="Transcribe: Memo").click()
     dialog = page.get_by_role("dialog", name="Transcribe “Memo”")
-    expect(dialog.get_by_role("button", name="Find it out")).to_have_attribute("aria-pressed", "true")
+    expect(dialog.get_by_role("button", name="Detect automatically")).to_have_attribute(
+        "aria-pressed", "true"
+    )
     look(page, "dialog")
     assert page.evaluate(CHECK_DESIGN) == []
     dialog.get_by_role("button", name="Another language").click()

@@ -23,11 +23,11 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutCaption(Described):
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
     own_files = (OwnFiles("pictures", N("Pictures in Caption"), "pictures", tables=("caption_pictures",)),)
     can_search = True
     tells_figures = True
-    measures = (Measure("texts", N("Texts written for pictures"), private=True),)
+    measures = (Measure("texts", N("Texts written for pictures"), private=True), Measure("spoken", N("Subtitles written for videos"), private=True))  # fmt: skip
 
     @classmethod
     def load(cls) -> type[Addon]:

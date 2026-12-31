@@ -15,7 +15,7 @@ const LAST = 'veil.downloader.choice';
 const NAMES = { 4320: '8K', 2160: '4K', 1440: '1440p', 1080: t('Full HD (1080p)'), 720: 'HD (720p)', 480: '480p', 360: '360p', 240: '240p', 144: '144p' };
 /** @type {Record<number, string>} */
 const HELP = { 4320: t('For very large screens'), 2160: t('For large televisions'), 1440: t('Sharper than Full HD'), 1080: t('Sharp on every usual screen'), 720: t('Good on phones and tablets'), 480: t('Small file'), 360: t('Smaller file'), 240: t('Very small file'), 144: t('The smallest file') };
-const SOUNDS = [{ id: 'm4a', name: t('Only sound (M4A)'), help: t('Good quality') }, { id: 'mp3', name: t('Only sound (MP3)'), help: t('For older players') }, { id: 'opus', name: t('Only sound (Opus)'), help: t('The best quality for its size') }];
+const SOUNDS = [{ id: 'm4a', name: t('Audio only (M4A)'), help: t('Good quality') }, { id: 'mp3', name: t('Audio only (MP3)'), help: t('For older players') }, { id: 'opus', name: t('Audio only (Opus)'), help: t('The best quality for its size') }];
 /** For a list, nobody knows before what each video offers. */
 const USUAL = [0, 1080, 720, 480];
 const LANGUAGES = ['en', 'pt', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh'];
@@ -78,10 +78,10 @@ export function createChoices(host, { offer, presets, changed }) {
   async function openOwn() {
     const next = await choose(t('My choices'), [
       ...own.map(preset => ({ value: String(preset.id), label: preset.name, note: describe(preset), icon: preset.sound ? 'file-music' : 'film' })),
-      { value: 'save', label: t('Keep the present choices…'), note: t('Under a name, for the next time.'), icon: 'plus' },
-      ...(own.length ? [{ value: 'remove', label: t('Delete one…'), icon: 'trash' }] : []),
+      { value: 'save', label: t('Save as preset…'), note: t('Keep these choices for next time.'), icon: 'plus' },
+      ...(own.length ? [{ value: 'remove', label: t('Delete a preset…'), icon: 'trash' }] : []),
     ]);
-    if (next === 'save') await askText({ title: t('Keep the present choices'), label: t('Name'), help: t('For example “Music for the car”.'), value: '', confirm: t('Save'), maxLength: 40 }, async name => { own = (await host.api('preset', { name, ...choice })).presets; toast(t('Saved.')); });
+    if (next === 'save') await askText({ title: t('Save as preset'), label: t('Name'), help: t('For example “Music for the car”.'), value: '', confirm: t('Save'), maxLength: 40 }, async name => { own = (await host.api('preset', { name, ...choice })).presets; toast(t('Saved.')); });
     else if (next === 'remove') {
       const gone = await choose(t('Which one should be deleted?'), own.map(preset => ({ value: preset.id, label: preset.name, icon: 'trash', danger: true })));
       if (gone !== undefined) await attempt(async () => { own = (await host.api('preset/remove', { id: gone })).presets; });

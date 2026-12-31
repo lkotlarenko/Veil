@@ -49,7 +49,7 @@ export function shrinkSection(host, { start }) {
   let files = [];
   const go = starter(host, t('Make smaller'), () => start('shrink', { files: files.map(file => file.ref), level }));
   return {
-    element: h('section', { class: 'card stack fill' }, h('h2', {}, t('Make smaller')), host.presetCards({ label: t('How small'), presets: LEVELS, value: level, onChange: id => { level = id; } }), go.element,
+    element: h('section', { class: 'card stack fill' }, h('h2', {}, t('Make smaller')), host.presetCards({ label: t('Compression'), presets: LEVELS, value: level, onChange: id => { level = id; } }), go.element,
       h('p', { class: 'soft small' }, t('Hidden details are taken out as well. Your original files stay as they are.'))),
     /** @param {OpenFile[]} next */
     use: next => { files = next; go.set(next.length ? '' : t('Choose a PDF first.')); },

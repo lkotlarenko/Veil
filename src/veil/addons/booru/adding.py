@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import threading
 import time
 from collections.abc import Callable
@@ -20,6 +21,7 @@ log = logging.getLogger("veil")
 
 MAX_URLS = 32
 WORKERS = 3
+MAX_WAITING = 8
 SITE_TIMEOUT = 120.0
 
 Discover = Callable[[str, Callable[[str], None]], dict[str, Any]]
@@ -35,7 +37,39 @@ def clean_urls(value: object) -> list[str]:
     return urls
 
 
-def add_handler(store: SourceStore, discover: Discover) -> JobHandler:
+class Access:
+    """Access data for jobs that run now. A job writes down what it was asked for, so it only gets a ticket."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._waiting: dict[str, tuple[str, str]] = {}
+
+    def give(self, user_id: str, api_key: str) -> str:
+        ticket = secrets.token_hex(16)
+        with self._lock:
+            while len(self._waiting) >= MAX_WAITING:
+                self._waiting.pop(next(iter(self._waiting)))
+            self._waiting[ticket] = user_id, api_key
+        return ticket
+
+    def take(self, ticket: str) -> tuple[str, str]:
+        with self._lock:
+            found = self._waiting.pop(ticket, None)
+        if found is None:  # Veil was started again in between.
+            raise Problem("Enter the API key once more.")
+        return found
+
+
+def key_handler(store: SourceStore, access: Access) -> JobHandler:
+    def run(job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        job.told = True  # The form waits for it.
+        store.try_key(params["id"], *access.take(params["ticket"]))
+        return {}
+
+    return JobHandler(run=run, parallel=2, timeout=60.0, keep=300.0)
+
+
+def add_handler(store: SourceStore, discover: Discover, access: Access) -> JobHandler:
     def run(job: Job, params: dict[str, Any]) -> dict[str, Any]:
         urls = [str(url) for url in params["urls"]]
         lock = threading.Lock()
@@ -65,6 +99,15 @@ def add_handler(store: SourceStore, discover: Discover) -> JobHandler:
             try:
                 progress(N("Checking the site…"))
                 source = store.add_found(discover(urls[index], progress))
+                message = t("Added {alias}", alias=source.alias)
+                if ticket := params.get("ticket"):
+                    progress(N("Checking the key…"))
+                    try:
+                        store.try_key(source.id, *access.take(ticket))
+                    except Problem as exc:
+                        message = t(
+                            "Added {alias}, but without the key. {why}", alias=source.alias, why=str(exc)
+                        )
             except Stopped:
                 raise
             except Problem as exc:
@@ -78,7 +121,7 @@ def add_handler(store: SourceStore, discover: Discover) -> JobHandler:
                     status="valid",
                     id=source.id,
                     alias=source.alias,
-                    message=t("Added {alias}", alias=source.alias),
+                    message=message,
                 )
 
         with ThreadPoolExecutor(min(WORKERS, len(urls)), "source-add") as pool:

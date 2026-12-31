@@ -168,7 +168,7 @@ def test_an_own_order_by_buttons_keys_and_mouse(open_page: OpenPage, filled: App
 def test_the_most_used_tools_come_first(open_page: OpenPage, filled: Application) -> None:
     page = open_page("#/settings/bar", viewport={"width": 360, "height": 740}, **TOUCH)
     page.get_by_role("button", name="Most used first").click()
-    expect(page.get_by_role("button", name="Forget what was used")).to_be_visible()
+    expect(page.get_by_role("button", name="Reset usage order")).to_be_visible()
     before = shown(page)
     page.evaluate("location.hash = '#/kana'")
     expect(page.get_by_role("heading", name="Kana", exact=True)).to_be_visible()
@@ -177,13 +177,13 @@ def test_the_most_used_tools_come_first(open_page: OpenPage, filled: Application
     page.get_by_role("navigation", name="Main").get_by_role("link", name="Home").click()
     wait_for(lambda: shown(page)[0] == "kana")
     page.evaluate("location.hash = '#/settings/bar'")
-    page.get_by_role("button", name="Keep in front: Math").click()
+    page.get_by_role("button", name="Pin to the front: Math").click()
     wait_for(lambda: shown(page)[0] == "math")
-    expect(page.get_by_role("button", name="Do not keep in front: Math")).to_be_focused()
+    expect(page.get_by_role("button", name="Unpin from the front: Math")).to_be_focused()
     assert page.evaluate(CHECK_DESIGN) == []
-    page.get_by_role("button", name="Forget what was used").click()
-    page.get_by_role("button", name="Forget", exact=True).click()
-    expect(page.get_by_text("Forgotten.")).to_be_visible()
+    page.get_by_role("button", name="Reset usage order").click()
+    page.get_by_role("button", name="Reset", exact=True).click()
+    expect(page.get_by_text("Usage order reset.")).to_be_visible()
     assert filled.navigation.public()["order"][:2] == ["math", "gallery"]
 
 
@@ -220,3 +220,23 @@ def test_more_works_with_a_gamepad(open_page: OpenPage) -> None:
     pad.go_to("Settings")
     pad.press("A")
     expect(page.get_by_role("heading", name="Settings")).to_be_visible()
+
+
+def test_the_bar_by_name(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("#/settings/bar")
+    page.get_by_role("group", name="Order").get_by_role("button", name="A to Z").click()
+    wait_for(lambda: filled.navigation.public()["mode"] == "name")
+
+    def names() -> list[str]:
+        return list(page.locator(".rail-tools .nav-item").all_inner_texts())
+
+    wait_for(lambda: len(names()) > 3 and names() == sorted(names(), key=str.lower))
+    filled.navigation.change({"pinned": ["text"]})
+    page.reload()
+    wait_for(lambda: len(names()) > 3 and names()[0] == filled.addons.addons["text"].name)
+    assert names()[1:] == sorted(names()[1:], key=str.lower)
+    assert page.evaluate(CHECK_DESIGN) == []
+    phone = open_page("", viewport={"width": 360, "height": 740}, **TOUCH)
+    shown_there = phone.get_by_role("navigation", name="Main").get_by_role("link")
+    expect(shown_there.nth(1)).to_be_visible()
+    assert shown_there.nth(1).inner_text() == filled.addons.addons["text"].name and shown_there.count() <= 5

@@ -158,7 +158,7 @@ def test_following_a_podcast(browser: Browser, web: FakeWeb, show: int) -> None:
     asked = len(web.requests)
     for _ in range(3):
         browser.get(f"{API}/shows")
-    assert len(web.requests) == asked, "looking at the page asks nobody"
+    assert len(web.requests) == asked, "looking at the page asks no one"
     assert browser.post(f"{API}/show/leave", {"id": show}).status == 200
     assert browser.get(f"{API}/shows").json["shows"] == []
 

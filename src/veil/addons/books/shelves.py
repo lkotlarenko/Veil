@@ -35,7 +35,7 @@ class Shelves:
     def row(self, shelf: int) -> Any:
         rows = self._database.read("SELECT * FROM books_shelves WHERE id = ?", shelf)
         if not rows:
-            raise Problem("This shelf is not there any more.", status=404)
+            raise Problem("This shelf is no longer available.", status=404)
         return rows[0]
 
     def books(self, shelf: int) -> list[int]:

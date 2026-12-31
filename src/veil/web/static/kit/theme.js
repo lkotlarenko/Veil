@@ -187,7 +187,7 @@ function work(theme) {
     { name: t('Text on the background'), ratio: contrast(text, surface), needed: body }, { name: t('Text on cards'), ratio: contrast(text, raised), needed: body },
     { name: t('Quiet text on cards'), ratio: contrast(tokens['text-soft'], raised), needed: body }, { name: t('Links on cards'), ratio: contrast(accent, raised), needed: body },
     { name: t('Text on buttons'), ratio: contrast(tokens['on-accent'], accent), needed: body }, { name: t('Borders of fields'), ratio: contrast(tokens['line-strong'], raised), needed: edge },
-    { name: t('Frame around the selected element'), ratio: weakest(tokens.focus, grounds), needed: edge },
+    { name: t('Focus outline'), ratio: weakest(tokens.focus, grounds), needed: edge },
   ];
   return { dark, tokens, used, pairs };
 }

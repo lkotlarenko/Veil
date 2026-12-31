@@ -15,7 +15,7 @@ import { moveOldLists } from './old.js';
 const LAST_SOURCES = 'veil.booru.last-sources';
 const MANY_TAGS = 60;
 /** @type {[string, string][]} */
-const RATINGS = [['Everything', t('Everything')], ['Hide explicit posts', t('Hide explicit')], ['Only safe posts', t('Only safe')]];
+const RATINGS = [['Everything', t('Everything')], ['Hide explicit posts', t('Hide explicit posts')], ['Only safe posts', t('Safe posts only')]];
 
 /** @param {string} url @param {string} [mime] @returns {'image' | 'video'} */
 function kindOf(url, mime = '') {
@@ -48,7 +48,7 @@ export default function start(host) {
   const manageButton = button({ label: t('Sources'), icon: 'settings', onClick: () => dialogs.manage() });
   const tabs = h('nav', { class: 'choice', 'aria-label': t('View') }, h('button', { type: 'button', on: { click: () => host.go(source?.id || '') } }, t('Posts')), h('button', { type: 'button', on: { click: () => host.go(`${source?.id}/saved`) } }, t('Saved')));
   const tags = host.tagInput({ label: t('Search tags'), placeholder: t('Search tags, separated by commas'), search: true, onChange: () => showPinned() });
-  const avoid = host.tagInput({ label: t('Tags to avoid'), placeholder: t('Tags to avoid'), avoid: true, onChange: list => { void attempt(async () => {
+  const avoid = host.tagInput({ label: t('Excluded tags'), placeholder: t('Excluded tags'), avoid: true, onChange: list => { void attempt(async () => {
     if (!source) return;
     const reply = await host.api('avoid', { source: source.id, tags: list });
     if (view === 'posts') feed.replace(reply);
@@ -281,7 +281,7 @@ export default function start(host) {
         const all = items()[position].tags || [];
         return [h('h3', {}, all.length ? t('Tags') : t('This post has no tags.')), h('div', { class: 'stack stack-tight' }, all.slice(0, MANY_TAGS).map(tag => h('div', { class: 'booru-tags' },
           h('button', { type: 'button', class: 'chip', 'aria-label': t`Search for ${tag}`, on: { click: () => { close(); tags.set([tag]); find(); } } }, host.icon('search'), tag),
-          button({ label: t`Avoid ${tag}`, icon: 'ban', iconOnly: true, kind: 'quiet', onClick: () => { close(); avoid.set([...avoid.tags(), tag]); toast(t`Posts with ${tag} are hidden from now on.`); } })))),
+          button({ label: t`Exclude ${tag}`, icon: 'ban', iconOnly: true, kind: 'quiet', onClick: () => { close(); avoid.set([...avoid.tags(), tag]); toast(t`Posts with ${tag} are hidden from now on.`); } })))),
         all.length > MANY_TAGS && h('p', { class: 'soft small' }, t`And ${all.length - MANY_TAGS} more.`)];
       },
     }, index);

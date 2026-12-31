@@ -6,6 +6,7 @@ import { CAN_MOVE, createAnimatedPlayer, lookForMotion } from '../components/ani
 import { createSubtitles } from '../components/subtitles.js';
 import { onAction } from '../input/actions.js';
 import { focusables, focusElement } from '../input/focus.js';
+import { clock } from './clock.js';
 import { showModal, toast } from './dialog.js';
 import { button, explain, fill, h, icon } from './dom.js';
 import { LOCALE, t } from './i18n.js';
@@ -19,21 +20,14 @@ import { createZoom } from './zoom.js';
  * With ``ref``, Veil looks for subtitles of a video, and helps to play a picture that moves. Without ``save``, there is no star.
  * @typedef {{ name: string, sources: { url: string, kind: string }[], saved?: boolean, ref?: string, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], caption?: (index: number, signal: AbortSignal) => Promise<string>, details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[] }} ViewerList
+ *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], caption?: (index: number, signal: AbortSignal) => Promise<string>, details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[],
+ *   speech?: { panel: (index: number, player: import('../components/spoken.js').Player, signal: AbortSignal) => HTMLElement, opened: (index: number, player: import('../components/spoken.js').Player, signal: AbortSignal) => void } }} ViewerList
+ * ``speech`` makes subtitles: its panel belongs to the other settings for subtitles, and it hears of each video that opens
  */
 
-const HIDE_AFTER = 3000;
+const HIDE_AFTER = 2800;
 const REST = 700; // Somebody who goes on more quickly than this does not read.
 const SKIP_SECONDS = 5;
-
-/** @param {number} seconds */
-function clock(seconds) {
-  if (!Number.isFinite(seconds)) return '–:––';
-  const whole = Math.floor(seconds);
-  const minutes = Math.floor(whole / 60);
-  const rest = String(whole % 60).padStart(2, '0');
-  return minutes < 60 ? `${minutes}:${rest}` : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${rest}`;
-}
 
 /**
  * @param {ViewerList} list
@@ -50,6 +44,8 @@ export async function openViewer(list, start) {
   /** Somebody has put the controls away. They stay away until they are wanted again. */
   let away = false;
   let explained = false;
+  /** A finger or the mouse is down on the controls, such as on the handle of the timeline. */
+  let held = false;
 
   const area = h('div', { class: 'stage-media', tabIndex: 0, role: 'group', 'aria-label': t('Picture or video'), data: { first: '' } });
   const title = h('p', { class: 'grow cut' });
@@ -104,6 +100,7 @@ export async function openViewer(list, start) {
 
   /** What somebody uses must not disappear. A click leaves the focus on a button, but that alone is no use of it. */
   const inUse = () => {
+    if (held) return true;
     const { input } = document.documentElement.dataset;
     if (stage.querySelector('.stage-panel')) return true;
     if (input === 'touch') return false; // There, the browser believes that the last button is still pointed at.
@@ -133,8 +130,14 @@ export async function openViewer(list, start) {
   /** The same for the words. */
   let reading = new AbortController();
   let restTimer = 0;
+  /** Belongs to the video that is shown. */
+  let watching = new AbortController();
+  /** @type {HTMLElement | null} */
+  let speechPanel = null;
   const drop = () => {
     clearTimeout(restTimer);
+    watching.abort();
+    speechPanel = null;
     reading.abort();
     captionLine.hidden = true;
     if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute('src'); media.load(); }
@@ -258,7 +261,7 @@ export async function openViewer(list, start) {
     }
     fill(area, h('div', { class: 'empty' }, icon('loader-circle', 'spinner')));
     area.append(element);
-    if (element instanceof HTMLVideoElement) { area.append(subtitles.element); void subtitles.open(element, item.ref); }
+    if (element instanceof HTMLVideoElement) { area.append(subtitles.element); void openSubtitles(element, item.ref); }
     if (source.kind === 'audio') area.prepend(h('div', { class: 'stage-sound' }, icon('file-music')));
   };
 
@@ -307,6 +310,21 @@ export async function openViewer(list, start) {
     if (shownPanel === 'subtitles') drawPanel();
   } });
 
+  /** @type {import('../components/spoken.js').Player} */
+  const listener = { offer: (track, now) => subtitles.offer(track, now), withdraw: id => subtitles.withdraw(id), seek: at => { if (media instanceof HTMLVideoElement) media.currentTime = at; } };
+  /** @param {HTMLVideoElement} element @param {string} [ref] */
+  const openSubtitles = async (element, ref) => {
+    watching = new AbortController();
+    const { signal } = watching;
+    const mine = index;
+    await subtitles.open(element, ref);
+    if (list.speech && ref && !signal.aborted && !subtitles.any()) setTimeout(() => { if (!signal.aborted) list.speech?.opened(mine, listener, signal); }, REST);
+  };
+  const subtitleControls = () => {
+    if (list.speech && list.item(index).ref && media instanceof HTMLVideoElement) speechPanel ||= list.speech.panel(index, listener, watching.signal);
+    return subtitles.controls(speechPanel && h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Made by Veil')), speechPanel));
+  };
+
   // --- Buttons ---
 
   const save = async () => {
@@ -334,7 +352,7 @@ export async function openViewer(list, start) {
   /** @typedef {'details' | 'subtitles' | 'size' | 'speed'} Panel */
   /** @type {'' | Panel} */
   let shownPanel = '';
-  const panel = h('aside', { class: 'stage-panel' });
+  const panel = h('aside', { class: 'stage-panel', data: { column: '' } });
   const drawPanel = () => {
     if (!panel.isConnected) return;
     const active = document.activeElement;
@@ -344,7 +362,7 @@ export async function openViewer(list, start) {
     panel.setAttribute('aria-label', name);
     panel.classList.toggle('see-video', !details);
     fill(panel, h('div', { class: 'dialog-head' }, h('h2', {}, name), button({ label: details ? t('Close details') : shownPanel === 'subtitles' ? t('Close subtitles') : t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => togglePanel() })),
-      h('div', { class: 'dialog-body' }, details ? [h('p', { class: 'grow' }, list.item(index).name), ...list.details?.(index, () => dialog.close(), redraw) || [], slideChoice()] : shownPanel === 'size' ? view.fitControls() : shownPanel === 'speed' ? view.speedControls() : subtitles.controls()));
+      h('div', { class: 'dialog-body' }, details ? [h('p', { class: 'grow' }, list.item(index).name), ...list.details?.(index, () => dialog.close(), redraw) || [], slideChoice()] : shownPanel === 'size' ? view.fitControls() : shownPanel === 'speed' ? view.speedControls() : subtitleControls()));
     if (place >= 0) { const items = focusables(panel); (details ? items[0] : items[Math.min(place, items.length - 1)])?.focus(); }
   };
   /** The name or something else in the details has changed. */
@@ -372,6 +390,8 @@ export async function openViewer(list, start) {
   // --- Zoom and gestures ---
 
   let lastTap = 0;
+  let wasQuiet = false;
+  const hide = () => { clearTimeout(hideTimer); stage.classList.add('quiet'); };
   /** @param {PointerEvent} event @param {import('./zoom.js').Gesture} gesture */
   const lifted = (event, { dx, dy, time: length, moved }) => {
     if (moved) {
@@ -383,18 +403,23 @@ export async function openViewer(list, start) {
     if (event.timeStamp - lastTap < 300) {
       lastTap = 0;
       if (scale() > 1) zoom(0); else zoom(2.5, event.clientX, event.clientY);
+      if (wasQuiet) hide(); // Two taps only zoom. The controls are as they were before.
       return;
     }
     lastTap = event.timeStamp;
+    wasQuiet = stage.classList.contains('quiet');
     if (away) putAway(false);
     else if (event.pointerType === 'mouse' && (player || media instanceof HTMLVideoElement)) togglePlay();
-    else if (stage.classList.contains('quiet')) wake();
-    else { clearTimeout(hideTimer); stage.classList.add('quiet'); }
+    else if (wasQuiet) wake();
+    else hide();
   };
   const turned = new ResizeObserver(() => { view.place(); pan(0, 0); });
   turned.observe(area);
   stage.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') wake(); });
-  stage.addEventListener('pointerleave', wake);
+  // A finger that is lifted leaves the stage, too. That is no reason to show what it has just hidden.
+  stage.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') wake(); });
+  for (const bar of bars) bar.addEventListener('pointerdown', () => { held = true; wake(); });
+  for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, () => { if (held) { held = false; wake(); } });
 
   // --- Keys and gamepad ---
 
@@ -444,7 +469,7 @@ export async function openViewer(list, start) {
     event.preventDefault();
     wake();
   });
-  dialog.addEventListener('focusin', wake);
+  dialog.addEventListener('focusin', event => { if (event.target !== area) wake(); }); // A tap on the picture gives it the focus.
   dialog.addEventListener('cancel', event => { if (panel.isConnected) { event.preventDefault(); togglePanel(); } });
 
   const closed = showModal(dialog);

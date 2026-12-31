@@ -37,7 +37,7 @@ async function habitDialog(host, basics, habit) {
   const helps = host.textField({ label: t('What helps you (optional)'), help: t('You see this again when it gets hard.'), multiline: true, maxLength: 2000, value: habit?.helps || '' });
   const look = iconField(host, basics.icons, habit?.icon || 'flame');
   const colour = host.colourField({ label: t('Color'), value: habit?.colour || 'teal' });
-  const away = host.switchField({ label: t('Put away'), help: t('It is not shown on the first page any more. Everything about it stays.'), checked: habit?.archived || false });
+  const away = host.switchField({ label: t('Archive'), help: t('It is no longer shown on the first page. Everything about it stays.'), checked: habit?.archived || false });
   return formDialog(host, {
     title: habit ? t('Change the habit') : t('Add a habit'), path: 'habit/save', fields: [name.element, habit ? null : kinds, since, habit ? null : warning, reason.element, helps.element, look.element, colour.element, habit && away.element],
     read: () => ({ id: habit?.id, name: name.input.value, kind, ...(kind === 'quit' ? { began: `${when.day()}T${when.time()}` } : {}), reason: reason.input.value, helps: helps.input.value, icon: look.read(), colour: colour.read(), archived: away.input.checked }),
@@ -61,8 +61,8 @@ export function createHabits(host) {
     const open = state.habits.filter(one => !one.archived);
     const old = state.habits.filter(one => one.archived);
     const row = (/** @type {Habit} */ habit) => habitRow(host, state, habit, () => live.reload());
-    fill(element, h('div', { class: 'row' }, button({ label: t('Add a habit'), icon: 'plus', kind: 'primary', onClick: () => add(state) })), open.length > 0 && h('ul', { class: 'card list hl-list' }, open.map(row)), old.length > 0 && h('details', { class: 'card hl-more' }, h('summary', {}, t`Put away (${old.length})`), h('ul', { class: 'list hl-list' }, old.map(row))),
-      h('p', { class: 'soft small' }, t('If it gets too much, talk to somebody: a friend, your doctor, or a helpline in your country. You do not have to do this alone.')));
+    fill(element, h('div', { class: 'row' }, button({ label: t('Add a habit'), icon: 'plus', kind: 'primary', onClick: () => add(state) })), open.length > 0 && h('ul', { class: 'card list hl-list' }, open.map(row)), old.length > 0 && h('details', { class: 'card hl-more' }, h('summary', {}, t`Archived (${old.length})`), h('ul', { class: 'list hl-list' }, old.map(row))),
+      h('p', { class: 'soft small' }, t('If it gets too much, talk to someone: a friend, your doctor, or a helpline in your country. You do not have to do this alone.')));
   };
   return { element, show: () => { if (!live.value()) host.showLoading(element); return live.reload(); } };
 }
@@ -84,9 +84,9 @@ export function createHabit(host) {
     other.input.addEventListener('input', () => { trigger = other.input.value; press(); });
     const note = host.textField({ label: t('What did you do instead? (optional)'), multiline: true, maxLength: 1000 });
     if (await formDialog(host, {
-      title: t('A craving'), about: t('It will pass. Most of them are over after a few minutes.'), path: 'urge', word: t('Write down'),
+      title: t('A craving'), about: t('It will pass. Most of them are over after a few minutes.'), path: 'urge', word: t('Add entry'),
       fields: [state.habit.helps ? h('div', { class: 'hl-helps' }, h('strong', {}, t('What helps you')), h('p', { class: 'any-name hl-lines' }, state.habit.helps)) : null, host.choiceField({ label: t('How strong is it?'), value: '3', options: STRENGTHS.map((word, index) => [String(index + 1), word]), onChange: next => { strength = Number(next); } }),
-        h('div', { class: 'field' }, h('span', { class: 'label', id: 'hl-triggers' }, t('What set it off? (optional)')), h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'hl-triggers' }, chips)), other.element, note.element],
+        h('div', { class: 'field' }, h('span', { class: 'label', id: 'hl-triggers' }, t('What triggered it? (optional)')), h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'hl-triggers' }, chips)), other.element, note.element],
       read: () => ({ id: state.habit.id, strength, trigger, note: note.input.value }),
     })) { host.toast(t('Written down. You got this far.')); await live.reload(); }
   };
@@ -96,7 +96,7 @@ export function createHabit(host) {
     const when = whenField(host, state);
     const note = host.textField({ label: t('What happened? (optional)'), help: t('It can help you the next time.'), multiline: true, maxLength: 1000 });
     if (await formDialog(host, {
-      title: t('Start again'), about: state.habit.days > 0 ? t`You managed ${daysText(state.habit.days)}. Nobody takes them away from you: they stay in the list and in the sum.` : t('Every beginning counts.'), path: 'habit/again', word: t('Start again'),
+      title: t('Start again'), about: state.habit.days > 0 ? t`You managed ${daysText(state.habit.days)}. No one takes them away from you: they stay in the list and in the sum.` : t('Every beginning counts.'), path: 'habit/again', word: t('Start again'),
       fields: [when.element, note.element], read: () => ({ id: state.habit.id, at: `${when.day()}T${when.time()}`, note: note.input.value }),
     })) await live.reload();
   };
@@ -121,15 +121,15 @@ export function createHabit(host) {
     const bar = h('span', {});
     bar.style.setProperty('--part', String(Math.min(1, habit.days / habit.next)));
     const change = button({ label: t('Change'), icon: 'pencil', onClick: async () => { if (await habitDialog(host, state, habit)) { const { habits } = await host.api('habits'); if (habits.some((/** @type {Habit} */ one) => one.id === habit.id)) await live.reload(); else host.go('habits'); } } });
-    fill(element, h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', { class: 'hl-name' }, sign(host, habit.icon, habit.colour), h('span', {}, habit.name)), h('div', { class: 'row' }, change, host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', onClick: () => host.share('habit', habit.id, habit.name) }))),
+    fill(element, h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', { class: 'hl-name' }, sign(host, habit.icon, habit.colour), h('span', {}, habit.name)), h('div', { class: 'row' }, change, host.canShare && button({ label: t('Share with someone'), icon: 'share-2', onClick: () => host.share('habit', habit.id, habit.name) }))),
       h('p', { class: 'hl-big' }, h('strong', {}, daysText(habit.days)), quit && habit.hours ? h('span', { class: 'soft' }, many(habit.hours, 'and one hour', 'and {n} hours')) : null),
       quit && fresh(state, habit) && h('p', { class: 'hl-party', role: 'status' }, icon('party-popper'), t`${milestoneText(habit.days)}. Well done!`),
       h('div', { class: 'stack stack-tight fill' }, h('span', { class: 'bars-track', 'aria-hidden': 'true' }, bar), h('span', { class: 'soft small' }, t`Next milestone: ${milestoneText(habit.next)}`)),
-      h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, t('Longest time')), h('dd', {}, daysText(habit.longest))), h('div', {}, h('dt', {}, t('All days together')), h('dd', {}, daysText(habit.total))), quit && h('div', {}, h('dt', {}, t('Since')), h('dd', {}, `${long(habit.began)}, ${timeText(habit.began.slice(11))}`))),
+      h('dl', { class: 'facts' }, h('div', {}, h('dt', {}, t('Longest streak')), h('dd', {}, daysText(habit.longest))), h('div', {}, h('dt', {}, t('All days together')), h('dd', {}, daysText(habit.total))), quit && h('div', {}, h('dt', {}, t('Since')), h('dd', {}, `${long(habit.began)}, ${timeText(habit.began.slice(11))}`))),
       quit ? h('div', { class: 'row' }, button({ label: t('I have a craving'), icon: 'heart', kind: 'primary', onClick: () => craving(state) }), button({ label: t('Start again'), icon: 'rotate-ccw', onClick: () => again(state) })) : h('div', { class: 'row' }, h('button', { type: 'button', class: habit.today ? 'button' : 'button primary', data: { row: 'tick', first: '' }, on: { click: async () => { if (await host.attempt(() => host.api('habit/tick', { id: habit.id, day: state.today, done: !habit.today }))) await live.reload(); } } }, icon(habit.today ? 'undo-2' : 'check'), habit.today ? t('Not done today after all') : t('Done today')))),
       !quit && weeks(state),
       (habit.reason || habit.helps) && h('section', { class: 'card stack stack-tight fill' }, habit.reason && [h('h2', {}, t('Why it matters to you')), h('p', { class: 'any-name hl-lines' }, habit.reason)], habit.helps && [h('h2', {}, t('What helps you')), h('p', { class: 'any-name hl-lines' }, habit.helps)]),
-      state.urge_count > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('Cravings')), h('p', {}, many(state.urge_count, 'You got through one.', 'You got through {n}.')), state.triggers.length > 0 && h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('What sets them off')), h('ul', { class: 'bars' }, state.triggers.map(one => { const part = h('span', {}); part.style.setProperty('--part', String(one.count / state.triggers[0].count)); return h('li', {}, h('span', { class: 'bars-head' }, h('span', { class: 'grow' }, one.name), h('strong', {}, number(one.count))), h('span', { class: 'bars-track', 'aria-hidden': 'true' }, part)); }))),
+      state.urge_count > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('Cravings')), h('p', {}, many(state.urge_count, 'You got through one.', 'You got through {n}.')), state.triggers.length > 0 && h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Triggers')), h('ul', { class: 'bars' }, state.triggers.map(one => { const part = h('span', {}); part.style.setProperty('--part', String(one.count / state.triggers[0].count)); return h('li', {}, h('span', { class: 'bars-head' }, h('span', { class: 'grow' }, one.name), h('strong', {}, number(one.count))), h('span', { class: 'bars-track', 'aria-hidden': 'true' }, part)); }))),
         h('details', { class: 'hl-more' }, h('summary', {}, t('All cravings')), h('ul', { class: 'list' }, state.urges.map(one => h('li', {}, h('span', { class: 'grow hl-two' }, h('span', { class: 'any-name' }, `${long(one.at)}, ${timeText(one.at.slice(11))} · ${STRENGTHS[one.strength - 1]}${one.trigger ? ` · ${one.trigger}` : ''}`), one.note && h('span', { class: 'soft small any-name' }, one.note)), button({ label: t`Delete the entry of ${long(one.at)}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: async () => { if (await host.attempt(() => host.api('urge/remove', { id: one.id }))) await live.reload(); } })))))),
       state.runs.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Times before')), button({ label: t('Take back the last new start'), icon: 'undo-2', kind: 'quiet', onClick: async () => { if (await host.ask({ title: t('Take back the last new start?'), text: t('The present time then goes on from the one before.'), confirm: t('Take back') }) && await host.attempt(() => host.api('habit/again/undo', { id: habit.id }))) await live.reload(); } })),
         h('ul', { class: 'list' }, state.runs.map(run => h('li', {}, h('span', { class: 'grow hl-two' }, h('strong', {}, daysText(run.days)), h('span', { class: 'soft small' }, `${long(run.began)} – ${long(run.ended)}`), run.note && h('span', { class: 'small any-name' }, run.note)), button({ label: t`Delete the time from ${long(run.began)}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: async () => { if (await host.ask({ title: t('Delete this time?'), text: t('Its days no longer count in the sum.'), confirm: t('Delete') }) && await host.attempt(() => host.api('habit/run/remove', { id: run.id }))) await live.reload(); } }))))));

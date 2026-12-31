@@ -39,7 +39,7 @@ def test_a_key_is_stored_encrypted_and_deleted_with_its_source(booru: BooruAddon
     public = {source["id"]: source for source in booru.sources.public()}
     assert public["keyed"]["has_key"] and not public["gallery"]["needs_key"]
     assert "test-key" not in str(public)
-    for user_id, key in (("abc", "key"), ("1", ""), ("", "key"), ("1", "x" * 600)):
+    for user_id, key in (("a b", "key"), ("", "key"), ("1", "x" * 600), ("1", "a b")):
         with pytest.raises(Problem):
             booru.sources.set_credentials("keyed", user_id, key)
     booru.sources.remove("keyed")

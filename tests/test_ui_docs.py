@@ -65,7 +65,7 @@ def area(page: Any) -> Any:
 
 
 def press(page: Any, name: str) -> None:
-    page.get_by_role("group", name="Looks of the text").get_by_role("button", name=name, exact=True).click()
+    page.get_by_role("group", name="Text formatting").get_by_role("button", name=name, exact=True).click()
 
 
 def test_writing_like_in_a_word_processor(open_page: OpenPage, docs: DocsAddon) -> None:
@@ -115,7 +115,7 @@ def test_the_buttons_change_what_is_marked(open_page: OpenPage, docs: DocsAddon)
     page.keyboard.press("Enter")
     page.keyboard.type("three")
     page.keyboard.press("Control+a")
-    for name in ("Italic", "Underlined", "Struck through", "Numbered list"):
+    for name in ("Italic", "Underlined", "Strikethrough", "Numbered list"):
         press(page, name)
         expect(page.get_by_role("button", name=name, exact=True)).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="Text colour").click()
@@ -126,11 +126,11 @@ def test_the_buttons_change_what_is_marked(open_page: OpenPage, docs: DocsAddon)
     assert [item["b"][0]["r"] for item in blocks[0]["items"]] == [
         [{"x": words, "i": 1, "u": 1, "s": 1, "c": "red", "m": "yellow"}] for words in ("one two", "three")
     ]
-    press(page, "Remove looks")
+    press(page, "Clear formatting")
     press(page, "Numbered list")
     press(page, "Alignment")
     page.get_by_role("dialog").get_by_role("button", name="Right").click()
-    page.get_by_role("group", name="Looks of the text").get_by_role("button", name="Text", exact=True).click()
+    page.get_by_role("group", name="Text formatting").get_by_role("button", name="Text", exact=True).click()
     page.get_by_role("dialog").get_by_role("button", name="Heading 2").click()
     wanted = [{"t": "h", "n": 2, "r": [words], "al": "right"} for words in ("one two", "three")]
     assert saved(docs, page, lambda found: found == wanted)
@@ -227,10 +227,10 @@ def test_older_texts_come_back(open_page: OpenPage, docs: DocsAddon) -> None:
     assert saved(docs, page, lambda found: text_of(found) == ["Everything new"])
     more.click()
     page.get_by_role("dialog").get_by_role("button", name="Versions").click()
-    page.get_by_role("dialog").get_by_role("button", name="Look at it").last.click()
+    page.get_by_role("dialog").get_by_role("button", name="View").last.click()
     expect(page.get_by_role("dialog", name="Before the change")).to_contain_text("First words")
     assert page.evaluate(CHECK_DESIGN) == []
-    page.get_by_role("button", name="Take this version").click()
+    page.get_by_role("button", name="Restore this version").click()
     expect(area(page)).to_have_text("First words")
     assert docs.documents.versions(document["id"])[0]["name"] == ""  # The text from before is kept, too.
 

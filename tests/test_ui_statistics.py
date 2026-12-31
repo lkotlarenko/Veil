@@ -74,7 +74,7 @@ def test_a_tool_can_be_looked_at_closely(
 ) -> None:
     use_veil(filled, browser)
     page = open_page("#/settings/statistics", **size)
-    page.get_by_role("link", name="Look closer: Kana").click()
+    page.get_by_role("link", name="Details: Kana").click()
     expect(page.get_by_role("heading", name="Kana", exact=True)).to_be_focused()
     answers = page.get_by_role("region", name="Answers", exact=True)
     expect(answers.locator(".tool-total")).to_contain_text("3")
@@ -94,7 +94,7 @@ def test_a_tool_can_be_looked_at_closely(
     expect(page.get_by_role("region", name="Opened")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
     page.get_by_role("link", name="All statistics").click()
-    expect(page.get_by_text("Count how often I open my tools")).to_be_visible()
+    expect(page.get_by_text("Track how often I open tools")).to_be_visible()
 
 
 @SIZES
@@ -187,5 +187,5 @@ def test_the_look_of_the_statistics_stays_with_them(open_page: OpenPage) -> None
     page.get_by_role("heading", name="Settings", exact=True).wait_for()
     before = page.evaluate(look)
     page.evaluate("location.hash = '#/settings/statistics'")
-    page.get_by_text("Count how often I open my tools").wait_for()
+    page.get_by_text("Track how often I open tools").wait_for()
     assert page.evaluate(look) == before, "lists of facts on other pages keep their columns"

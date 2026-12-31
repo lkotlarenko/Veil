@@ -183,7 +183,7 @@ def test_a_copy_without_an_installer_offers_no_removal(open_page: OpenPage, fill
     page = open_page("#/settings/uninstall")
     expect(page.get_by_role("dialog")).to_contain_text("delete its folder")
     page.keyboard.press("Escape")
-    expect(page.get_by_role("heading", name="Remove Veil")).to_be_visible()
+    expect(page.get_by_role("heading", name="Uninstall Veil")).to_be_visible()
     expect(page.get_by_role("button", name="Uninstall Veil")).to_have_count(0)
 
 
@@ -198,10 +198,10 @@ def test_ytdlp_can_be_renewed_and_put_back(
     row = page.locator("li", has=page.locator("strong", has_text="yt-dlp"))
     row.get_by_role("button", name="Set up").click()
     expect(row).to_contain_text("yt-dlp 2099.01.02")
-    row.get_by_role("button", name="Look for a newer version").click()
+    row.get_by_role("button", name="Check for a newer version").click()
     expect(page.get_by_text("yt-dlp is up to date.")).to_be_visible()
     github.ytdlp("2099.02.03", 4, b"second")
-    row.get_by_role("button", name="Look for a newer version").click()
+    row.get_by_role("button", name="Check for a newer version").click()
     expect(row).to_contain_text("Version 2099.02.03 is ready")
     row.get_by_role("button", name="Update").click()
     row.get_by_role("button", name="Go back to 2099.01.02").click()
@@ -232,8 +232,8 @@ def test_removing_veil_says_that_it_is_about_everybody(open_page: OpenPage, fill
     page = open_page("#/settings/uninstall")
     dialog = page.get_by_role("dialog", name="Uninstall Veil")
     dialog.get_by_role("button", name="Remove everything").wait_for()
-    assert dialog.get_by_text("everybody who uses this Veil").count() == 0
+    assert dialog.get_by_text("everyone who uses this Veil").count() == 0
     filled.household.create("Anna", "blue")
     page.reload()
-    dialog.get_by_text("everybody who uses this Veil").wait_for()
+    dialog.get_by_text("everyone who uses this Veil").wait_for()
     assert page.evaluate(CHECK_DESIGN) == []

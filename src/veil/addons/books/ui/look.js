@@ -12,9 +12,9 @@ const KEY = 'veil.books.look';
 /** @type {Look} */
 export const USUAL = { paper: 'auto', font: 'serif', size: 112, line: 160, margin: 100, justify: false, mode: 'pages', columns: 'auto', fit: 'page', zoom: 100, dark: false, voice: '', speed: 100 };
 /** @type {[string, string, string][]} */
-export const PAPERS = [['auto', t('Like Veil'), ''], ['light', t('White'), 'light'], ['sepia', t('Sepia'), 'light'], ['dark', t('Dark'), 'dark'], ['black', t('Black'), 'dark']];
+export const PAPERS = [['auto', t('Match Veil'), ''], ['light', t('White'), 'light'], ['sepia', t('Sepia'), 'light'], ['dark', t('Dark'), 'dark'], ['black', t('Black'), 'dark']];
 /** @type {[string, string][]} */
-export const FONTS = [['serif', t('Book')], ['classic', t('Newspaper')], ['sans', t('Plain')], ['easy', t('Easy to read')], ['mono', t('Typewriter')]];
+export const FONTS = [['serif', t('Book')], ['classic', t('Newspaper')], ['sans', t('Plain')], ['easy', t('Readable')], ['mono', t('Typewriter')]];
 
 /** @param {import('./parts.js').Host} host @returns {Look} */
 export function savedLook(host) {
@@ -60,9 +60,9 @@ export function lookPanel(host, look, { text, pdf, changed }) {
   const mode = host.choiceField({ label: t('Turning pages'), options: [['pages', t('Page by page')], ['scroll', t('One long page')]], value: look.mode, onChange: value => { columns.hidden = value !== 'pages'; set({ mode: value }, true); } });
   if (!text) {
     return [h('h3', {}, t('Paper')), papers, mode, host.choiceField({ label: t('Size'), options: [['page', t('Whole page')], ['width', t('Full width')]], value: look.fit, onChange: value => set({ fit: value }, true) }), slider(t('Zoom'), 'zoom', 50, 300, 10, true),
-      pdf && host.switchField({ label: t('Turn the pages dark'), help: t('White paper becomes black. Pictures look different, too.'), checked: look.dark, onChange: on => set({ dark: on }) }).element];
+      pdf && host.switchField({ label: t('Dark pages'), help: t('White paper becomes black. Pictures look different, too.'), checked: look.dark, onChange: on => set({ dark: on }) }).element];
   }
-  return [h('h3', {}, t('Paper')), papers, host.choiceField({ label: t('Letters'), options: FONTS, value: look.font, onChange: value => set({ font: value }) }), slider(t('Size of the text'), 'size', 70, 260, 6), slider(t('Space between the lines'), 'line', 110, 240, 10), slider(t('Margins'), 'margin', 0, 300, 25),
-    host.switchField({ label: t('Straight edges on both sides'), help: t('Every line is equally long, like in a printed book.'), checked: look.justify, onChange: on => set({ justify: on }) }).element, mode, columns,
+  return [h('h3', {}, t('Paper')), papers, host.choiceField({ label: t('Letters'), options: FONTS, value: look.font, onChange: value => set({ font: value }) }), slider(t('Text size'), 'size', 70, 260, 6), slider(t('Line spacing'), 'line', 110, 240, 10), slider(t('Margins'), 'margin', 0, 300, 25),
+    host.switchField({ label: t('Justify text'), help: t('Every line is equally long, like in a printed book.'), checked: look.justify, onChange: on => set({ justify: on }) }).element, mode, columns,
     h('p', { class: 'soft small' }, t('This only changes how books look on this device.'))];
 }

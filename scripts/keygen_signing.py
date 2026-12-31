@@ -53,9 +53,9 @@ def main() -> None:
     print(
         f"Public key, for src/veil/security/trusted_keys.py. It is not secret:\n\n"
         f'    "{name}": TrustedKey("{public}"),\n\n'
-        f"The private key is in this file. Never show it to anybody:\n\n    {file}\n\n"
+        f"The private key is in this file. Never show it to anyone:\n\n    {file}\n\n"
         "Now copy that file to a USB stick or a password manager that is not on this computer.\n"
-        "Without the copy, nobody can publish updates any more if the file is lost."
+        "Without the copy, no one can publish updates any more if the file is lost."
     )
 
 

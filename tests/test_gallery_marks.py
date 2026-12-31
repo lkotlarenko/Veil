@@ -119,7 +119,7 @@ def test_a_file_has_a_limit_of_tags(browser: Browser, ids: dict[str, int]) -> No
 def test_filters_for_size_date_and_folder(browser: Browser, gallery: GalleryAddon, media: Path, ids: dict[str, int]) -> None:  # fmt: skip
     first = browser.post(f"{BASE}browse", {"shape": "wide"}).json
     assert (first["count"], first["unread"]) in {(0, 3), (0, 4)}, (
-        "sizes are only read when somebody needs them"
+        "sizes are only read when someone needs them"
     )
     assert browser.post(f"{BASE}browse", {}).json["unread"] == 0
     finish(gallery.context._jobs, browser.post(f"{BASE}measure", {}).json["job"]["id"])

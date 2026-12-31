@@ -75,7 +75,7 @@ export function healthPage() {
     const text = now.room.busy ? t`The computer is busy. Veil slows down, because ${REASONS[now.room.why] || t('other programs need the computer')}` : t('Normal');
     if (text !== said) {
       said = text;
-      fill(state, h('p', { class: 'row' }, icon(now.room.busy ? 'gauge' : 'circle-check'), h('strong', {}, text)), h('p', { class: 'soft small' }, now.room.busy ? t('Veil steps back. Work that nobody waits for starts later, and everything else runs one after the other.') : t('This computer has time, so Veil works as usual.')));
+      fill(state, h('p', { class: 'row' }, icon(now.room.busy ? 'gauge' : 'circle-check'), h('strong', {}, text)), h('p', { class: 'soft small' }, now.room.busy ? t('Veil is giving way. Background work starts later, and other tasks run one at a time.') : t('This computer has capacity to spare, so Veil works as usual.')));
     }
     fill(numbers, facts([[t('Veil has been running for'), timeText(now.uptime)], [t('Running tasks'), now.jobs.running.toLocaleString(LOCALE)], [t('Waiting tasks'), now.jobs.waiting.toLocaleString(LOCALE)]]));
   };
@@ -117,7 +117,7 @@ export function healthPage() {
     }
   }
   const showTable = () => fill(table, h('div', { class: 'stack fill' }, Object.values(lines).map(line => h('div', {}, h('h3', {}, line.label), tableOf(t('Time'), line.label, line.marks())))));
-  const all = button({ label: t('Hibernate unused now'), icon: 'moon', onClick: () => { void change('rest', {}, t('Everything that nobody uses is hibernated now.')); } });
+  const all = button({ label: t('Hibernate unused now'), icon: 'moon', onClick: () => { void change('rest', {}, t('All unused tools are hibernating now.')); } });
   const element = h('div', { class: 'settings-part' }, problem,
     section(t('Right now'), 'heart-pulse', state, h('div', { class: 'live-lines' }, Object.values(lines).map(line => line.element)), numbers,
       h('div', {}, button({ label: t('Show the measurements as tables'), icon: 'table', onClick: showTable })), table,

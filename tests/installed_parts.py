@@ -145,13 +145,11 @@ def subtitles(browser: Browser, base: Path, data: Path, voice: Path, word: str) 
 
     wait_for(lambda: [item["name"] for item in shown()] == ["São João.mp4"], PATIENCE)
     video = shown()[0]["id"]
-    speech, film = "/api/addons/editor/speech", f"gallery:{video}"
-    choice = {"files": [film], "model": "whisper-tiny", "language": "en"}
-    started = browser.post(f"{speech}/start", choice)
+    started = browser.post(f"{gallery}/subtitles/write", {"ids": [video], "language": "en"})
     assert started.status == 200, started.body
     ended = _ended(browser, started.json["job"]["id"])
     assert ended["state"] == "succeeded", ended
-    lines = browser.post(f"{speech}/lines", {"file": film}).json["lines"]
+    lines = browser.post(f"{gallery}/subtitles/about", {"id": video}).json["shown"]["lines"]
     assert word in " ".join(text for _, _, text in lines).casefold(), lines
     assert all(0 <= start < end <= 31_000 for start, end, _ in lines), lines
 

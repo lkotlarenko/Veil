@@ -119,11 +119,11 @@ SETTINGS = (
     Setting(
         "room",
         "choice",
-        N("Step back while this computer is busy"),
+        N("Give way to other programs"),
         default=USUAL_ROOM,
         choices=tuple(LIMITS),
     ),
-    Setting("room_for", "text", N("Programs that need the whole computer"), default=""),
+    Setting("room_for", "text", N("Priority programs"), default=""),
 )
 SETUP_LINK_PAUSE = 5.0
 RESTORE_PATIENCE = 90.0  # Seconds in which Veil has to answer with the data of a backup.
@@ -407,7 +407,7 @@ class Application:
     def restart(self) -> None:
         """End Veil, so that the launcher starts the newest version."""
         if not self.updates.public()["installed"]:
-            raise Problem("Veil can only restart by itself after an installation with an installer.")
+            raise Problem("Veil can only restart automatically if it was installed with an installer.")
         self.start_again()
 
     def start_differently(self, *, careful: bool) -> None:

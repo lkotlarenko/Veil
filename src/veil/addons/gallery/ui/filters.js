@@ -13,7 +13,7 @@ const KEY = 'veil.gallery.view';
 /** @type {[Kind, string][]} */
 const KINDS = [['', t('Pictures and videos')], ['image', t('Pictures')], ['moving', t('Moving pictures')], ['video', t('Videos')], ['audio', t('Sound')]];
 /** @type {[Sort, string][]} */
-const SORTS = [['newest', t('Newest first')], ['oldest', t('Oldest first')], ['name', t('Name')], ['largest', t('Largest first')], ['sharpest', t('Most detail first')], ['best', t('Most stars first')], ['random', t('Shuffled')]];
+const SORTS = [['newest', t('Newest first')], ['oldest', t('Oldest first')], ['name', t('Name')], ['largest', t('Largest first')], ['sharpest', t('Most detail first')], ['best', t('Highest rating first')], ['random', t('Shuffled')]];
 /** @type {[string, string][]} */
 const STARS = [['', t('All')], ['1', t('1 or more')], ['2', t('2 or more')], ['3', t('3 or more')], ['4', t('4 or more')], ['5', t('Only 5')]];
 /** @type {[string, string][]} */

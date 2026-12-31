@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import os
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,8 @@ RECORD_VIDEO = """async () => {
 
 @pytest.fixture(scope="session")
 def chromium() -> Iterator[Any]:
+    if sys.platform == "linux":  # The same letters on every computer.
+        os.environ.setdefault("FONTCONFIG_FILE", str(Path(__file__).with_name("fonts.conf")))
     with playwright.sync_playwright() as engine:
         try:
             browser = engine.chromium.launch()
@@ -361,7 +364,7 @@ class SlowAnswer:
             if self._held:
                 return
             self._page.wait_for_timeout(20)
-        raise AssertionError("Nobody asked.")
+        raise AssertionError("No one asked.")
 
     def arrive(self) -> None:
         route, answer = self._held[0]

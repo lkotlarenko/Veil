@@ -50,7 +50,7 @@ export function createPanel(host, { change, act }) {
     return [field.element,
       host.sliderField({ label: t('Size'), min: 6, max: 96, value: item.size || 14, usual: 14, changed: value => change({ size: value }, 'size') }).element,
       h('div', { class: 'row' }, look('b', t('Bold'), 'bold'), look('i', t('Italic'), 'italic')),
-      host.choiceField({ label: t('Letters'), value: item.face || 'sans', options: [['sans', t('Plain')], ['serif', t('With serifs')], ['mono', t('Typewriter')]], onChange: value => change({ face: value }, 'face') }),
+      host.choiceField({ label: t('Letters'), value: item.face || 'sans', options: [['sans', t('Plain')], ['serif', t('Serif')], ['mono', t('Typewriter')]], onChange: value => change({ face: value }, 'face') }),
       host.choiceField({ label: t('Alignment'), value: item.al || '', options: [['', t('Usual')], ['left', t('Left')], ['center', t('Centred')], ['right', t('Right')]], onChange: value => change({ al: value || undefined }, 'al') }),
       swatches(host, { label: t('Colour'), value: item.c || '', changed: c => change({ c }, 'c') }),
       swatches(host, { label: t('Background'), none: t('None'), value: item.fill || '', changed: colour => change({ fill: colour || undefined }, 'fill') })];
@@ -66,7 +66,7 @@ export function createPanel(host, { change, act }) {
     follow = now => { if (document.activeElement !== turn.input) turn.set(Math.round(now.r || 0) % 360); };
     fill(element, item.k === 'text' ? text(item) : item.k === 'ink' || item.k === 'shape' ? lines(item) : item.k === 'mark' ? swatches(host, { label: t('Colour'), colours: MARKS, value: item.c || '', changed: c => change({ c }, 'c') }) : null,
       item.k !== 'mark' && host.sliderField({ label: t('Strength'), min: 10, max: 100, step: 5, value: Math.round((item.o ?? 1) * 100), usual: 100, text: value => `${value} %`, changed: value => change({ o: value / 100 }, 'o') }).element, turn.element,
-      h('div', { class: 'row' }, button({ label: t('Copy'), icon: 'copy', onClick: () => act('copy') }), button({ label: t('Put on every page'), icon: 'file-stack', onClick: () => act('every') }), button({ label: t('To the front'), onClick: () => act('front') }), button({ label: t('To the back'), onClick: () => act('back') }),
+      h('div', { class: 'row' }, button({ label: t('Copy'), icon: 'copy', onClick: () => act('copy') }), button({ label: t('Put on every page'), icon: 'file-stack', onClick: () => act('every') }), button({ label: t('Bring to front'), onClick: () => act('front') }), button({ label: t('Send to back'), onClick: () => act('back') }),
         button({ label: t('Delete'), icon: 'trash', onClick: () => act('remove') })),
       h('p', { class: 'soft small' }, t('Drag it to move it. With keys or a gamepad, press it once, then use the arrows. Its corners and the round handle work in the same way.')));
   };

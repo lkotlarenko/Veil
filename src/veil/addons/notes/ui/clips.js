@@ -123,12 +123,12 @@ export function createClips(host) {
     rest.hidden = clips.length <= FEW || (!everything && shown.length === clips.length);
     fill(rest, everything ? t('Show fewer') : t`Show all ${clips.length}`);
     clear.hidden = !clips.some(clip => !clip.pinned);
-    if (!keep.contains(document.activeElement)) fill(keep, host.choiceField({ label: t('Delete what you share after'), options: KEEP.map(([value, name]) => [value, value === KEEP[0][0] ? t('Never') : name]), value: now, onChange: value => { void host.attempt(async () => { await host.saveSettings({ keep: value }); await live.reload(); }); } }));
+    if (!keep.contains(document.activeElement)) fill(keep, host.choiceField({ label: t('Delete shared items after'), options: KEEP.map(([value, name]) => [value, value === KEEP[0][0] ? t('Never') : name]), value: now, onChange: value => { void host.attempt(async () => { await host.saveSettings({ keep: value }); await live.reload(); }); } }));
   };
   const live = host.live(() => host.api('clips'), draw);
   const element = h('section', { class: 'card stack fill' }, h('h2', {}, t('On all your devices')), area.element,
       h('div', { class: 'row' }, button({ label: t('Share'), icon: 'send', kind: 'primary', onClick: () => share(area.input.value) }), button({ label: t('Paste and share'), icon: 'clipboard-paste', onClick: paste }), pictures.picker(t('Picture'), files => { void shareFiles(files); }), sounds.picker(files => { void shareSounds(files); })),
-      sounds.progress, status, list, h('div', { class: 'row' }, rest, clear), h('details', {}, h('summary', {}, t('Delete by itself')), keep));
+      sounds.progress, status, list, h('div', { class: 'row' }, rest, clear), h('details', {}, h('summary', {}, t('Delete automatically')), keep));
   pictures.take(element, files => { void shareFiles(files); }, files => { void shareSounds(files); });
   /** @param {boolean} [all] show old ones as well */
   const load = (all = false) => { everything ||= all; return live.reload(); };

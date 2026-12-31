@@ -185,7 +185,7 @@ def test_the_meter_and_full_drop_are_explained(open_page: OpenPage, store: DropS
     page = open_page("#/drop", expect="Failed to load resource")
     drop(page, file("a.bin", bytes(640_000)))
     expect(page.get_by_text("640 KB of 1 MB used")).to_be_visible()
-    meter = page.get_by_role("progressbar", name="Used room in Drop")
+    meter = page.get_by_role("progressbar", name="Space used in Drop")
     assert meter.evaluate("element => element.value / element.max") == 0.64
     drop(page, file("b.bin", bytes(400_000)), file("c.bin", bytes(300_000)))
     expect(page.get_by_text("940 KB of 1 MB used")).to_be_visible()
@@ -233,14 +233,14 @@ def test_the_room_has_buttons_and_a_free_choice(open_page: OpenPage, filled: App
     dialog = page.get_by_role("dialog")
     expect(dialog.get_by_role("button", name="2 GB")).to_have_attribute("aria-pressed", "true")
     dialog.get_by_role("button", name="Other").click()
-    dialog.get_by_role("spinbutton", name="Room on this computer in GB").fill("3")
+    dialog.get_by_role("spinbutton", name="Space on this computer in GB").fill("3")
     assert page.evaluate(CHECK_DESIGN) == [], "settings"
     dialog.get_by_role("button", name="Save").click()
     expect(page.get_by_text("of 3 GB used")).to_be_visible()
     assert settings.get("capacity") == 3
     page.get_by_role("button", name="Drop settings").click()
-    expect(dialog.get_by_role("spinbutton", name="Room on this computer in GB")).to_have_value("3")
-    dialog.get_by_role("spinbutton", name="Room on this computer in GB").fill("10000")
+    expect(dialog.get_by_role("spinbutton", name="Space on this computer in GB")).to_have_value("3")
+    dialog.get_by_role("spinbutton", name="Space on this computer in GB").fill("10000")
     dialog.get_by_role("button", name="Save").click()
     expect(dialog.get_by_role("alert")).to_contain_text("The disk of this computer")
 
@@ -312,7 +312,7 @@ def test_drop_works_with_a_gamepad(open_page: OpenPage, store: DropStore) -> Non
     pad.press("A")
     pad.walk_to("Delete")
     pad.press("A")
-    expect(page.get_by_text("Nothing matches.")).to_be_visible()
+    expect(page.get_by_text("No matches.")).to_be_visible()
     assert pad.focused() != "nothing"
     pad.go_to("Drop settings", ("UP",))
     pad.press("A")

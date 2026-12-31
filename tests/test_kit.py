@@ -365,7 +365,7 @@ def test_a_library_of_its_own(able: str, browser: Browser, veil: Application) ->
 
 def test_an_addon_can_keep_what_it_was_given(able: str, browser: Browser) -> None:
     ref = send_text(browser, b"one two three")
-    assert service(browser, able, "library.keep", ref=ref)["error"] == "Nobody gave this file to the addon."
+    assert service(browser, able, "library.keep", ref=ref)["error"] == "No one gave this file to the addon."
     ask(browser, able, "give", refs=[ref])
     assert service(browser, able, "library.keep", ref=ref)["answer"]["size"] == 13
 
@@ -585,7 +585,7 @@ def test_only_files_that_somebody_gave_can_be_sent_away(
     before = dict(storage.files)
     assert (
         service(browser, cloud, "service.send", ref=ref, name="a.txt")["error"]
-        == "Nobody gave this file to the addon."
+        == "No one gave this file to the addon."
     )
     assert storage.files == before
     ask(browser, cloud, "give", refs=[ref])

@@ -53,18 +53,18 @@ def test_the_sound_of_a_film_is_cleaned_while_cutting(
         assert page.evaluate(CHECK_DESIGN) == [], place
 
     section(page, "Clean up")
-    expect(page.get_by_text("Changes count for")).to_be_hidden()  # It is always about the whole film.
+    expect(page.get_by_text("Apply changes to")).to_be_hidden()  # It is always about the whole film.
     check("clean")
     # On the smallest phones, “Clean up” has two lines, so that all tools stay in view.
     assert page.evaluate(ONE_LINE if size is DESKTOP else ONE_LINE.replace("1.8", "2.6"))
     assert page.locator(".ed-tabs").evaluate("row => row.scrollWidth <= row.clientWidth")
     page.get_by_role("switch", name="Remove background noise").check()
     page.get_by_role("switch", name="Remove rumble").check()
-    unfold(page, "Hum of power lines")
+    unfold(page, "Mains hum")
     page.get_by_role("button", name="50 Hz").click()
     page.get_by_role("button", name="Podcast").click()
     page.get_by_role("button", name="Voice clarity").click()
-    unfold(page, "Own equalizer")
+    unfold(page, "Custom equalizer")
     unfold(page, "Fades")
     check("everything")
     found = look(page)
@@ -117,11 +117,11 @@ def test_cleaning_is_heard_at_once_and_only_when_it_is_used(open_page: OpenPage,
     section(page, "Clean up")
     page.get_by_role("switch", name="Remove background noise").check()
     with page.expect_response(re.compile("films/heard")) as answer:
-        page.get_by_role("button", name="Listen with all changes").click()
+        page.get_by_role("button", name="Preview with all changes").click()
     assert answer.value.status in {200, 206}
     expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
     page.get_by_role("slider", name="Strength").fill("80")  # What is heard would be wrong now.
-    expect(page.get_by_role("button", name="Listen with all changes")).to_be_visible()
+    expect(page.get_by_role("button", name="Preview with all changes")).to_be_visible()
 
 
 def test_a_silent_video_shows_nothing_for_sound(open_page: OpenPage, clips: Path) -> None:

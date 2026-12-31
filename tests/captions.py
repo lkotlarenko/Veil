@@ -8,7 +8,7 @@ import contextlib
 import json
 import socket
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from veil.core.captions.engine import Engine
+from veil.core.captions.translator import Translators
 from veil.core.captions.words import FULL, SHORT, TAGS, Wish
 from veil.core.job import Job
 from veil.security.outbound import OutboundClient
@@ -53,6 +54,31 @@ def pretend(patch: pytest.MonkeyPatch) -> Eyes:
     patch.setattr(Engine, "models", lambda self: [MODEL])
     patch.setattr(Engine, "open", open_)
     return eyes
+
+
+TRANSLATOR = {"id": "llama-translate", "name": "Translation", "help": "", "here": True}
+
+
+class Tongue:
+    """What the pretended translator was asked. ``say`` is its answer to one line."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[list[str], str]] = []
+        self.say: Callable[[str, str], str] = lambda line, to: f"{line} ({to})"
+
+    def translate(self, job: Job, lines: Sequence[str], to: str, tell: Callable[[float], None]) -> list[str]:
+        self.asked.append((list(lines), to))
+        tell(0.5)
+        job.check()
+        return [self.say(line, to) for line in lines]
+
+
+def pretend_translator(patch: pytest.MonkeyPatch) -> Tongue:
+    """Let every Veil believe that a model for translating is set up."""
+    tongue = Tongue()
+    patch.setattr(Translators, "models", lambda self: [TRANSLATOR])
+    patch.setattr(Translators, "open", lambda self, model: tongue.translate)
+    return tongue
 
 
 class VisionServer:

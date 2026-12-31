@@ -41,14 +41,14 @@ export function communitySection(shell) {
   }); } });
   const kept = h('div', { class: 'stack fill' });
   const repositories = h('ul', { class: 'list' });
-  const allow = switchField({ label: t('Allow addons by other people'), checked: false, help: t('They run locked in: they cannot see your files, your passwords or the rest of Veil. They can still misuse what you hand to them, so only install those that you trust.'),
+  const allow = switchField({ label: t('Allow third-party addons'), checked: false, help: t('They run locked in: they cannot see your files, your passwords or the rest of Veil. They can still misuse what you hand to them, so only install those that you trust.'),
     onChange: allowed => { void attempt(async () => {
       try { use(await api('/api/community/allow', { allowed })); } finally { allow.input.checked = !!now?.allowed; }
       await shell.reload();
       toast(allowed ? t('Allowed. Switch on the community list, or add a repository.') : t('Addons by other people are off. They stay installed, and their data stays.'));
     }); } });
   allow.input.dataset.community = 'allow';
-  const discover = switchField({ label: t('Show the community list'), checked: false, help: t('A public list on GitHub to which everybody can propose an addon. Automatic checks look at each one before it gets in. Veil only opens the list when you look for addons here.'),
+  const discover = switchField({ label: t('Show the community list'), checked: false, help: t('A public list on GitHub to which everyone can propose an addon. Automatic checks look at each one before it gets in. Veil only opens the list when you look for addons here.'),
     onChange: wanted => { void attempt(async () => {
       try { use(await api('/api/community/discover', { discover: wanted })); } finally { discover.input.checked = !!now?.discover; }
       offers = null;
@@ -97,7 +97,7 @@ export function communitySection(shell) {
     }); } });
     if (control) control.input.dataset.community = item.id;
     return h('li', { class: 'card stack fill', data: { addon: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control ? control.element : h('p', {}, h('strong', {}, item.name)))),
-      h('p', { class: 'small soft' }, h('span', { class: 'badge' }, t('By others')), item.listed && [' ', originBadge(true)], ` ${item.author} · ${item.version}`),
+      h('p', { class: 'small soft' }, h('span', { class: 'badge' }, t('Third-party')), item.listed && [' ', originBadge(true)], ` ${item.author} · ${item.version}`),
       item.trouble && h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, t('Veil switched this addon off.')), ` ${item.trouble}`), h('p', { class: 'soft small' }, t('Nothing else is affected.')))),
       h('div', { class: 'row' }, item.trouble && button({ label: t('Try again'), about: item.name, onClick: () => { void attempt(async () => { try { use(await api('/api/community/retry', { addon: item.id })); } finally { await shell.reload(); } }); } }),
         button({ label: t('Details'), about: item.name, icon: 'info', onClick: () => { openDialog({ title: item.name, content: factsOf(item, true) }).body.classList.add('fill'); } }),
@@ -114,7 +114,7 @@ export function communitySection(shell) {
     const answer = await choose(t`Uninstall “${item.name}”?`, [
       { value: 'no', label: t('Cancel'), icon: 'x' },
       { value: 'keep', label: t('Uninstall and keep its data'), note: t('If you install it again, its settings and data are still there.'), icon: 'inbox' },
-      { value: 'delete', label: t('Uninstall and delete its data'), note: t('Its settings and everything it had saved are gone for good.'), icon: 'trash', danger: true },
+      { value: 'delete', label: t('Uninstall and delete its data'), note: t('Its settings and everything it had saved are deleted permanently.'), icon: 'trash', danger: true },
     ]);
     if (!answer || answer === 'no') return;
     use(await api('/api/community/remove', { addon: item.id, keep_data: answer === 'keep' }));
@@ -178,7 +178,7 @@ export function communitySection(shell) {
   fill(body, progress, installedList, h('h3', {}, t('Discover addons')), discover.element, actions, input, told, shown.element, h('h3', {}, t('Your repositories')), form, repositories, kept,
     h('p', { class: 'soft small' }, t('Did you make an addon yourself?'), ' ', h('a', { href: '#/settings/studio' }, t('Here is how to share it.'))));
   body.hidden = true;
-  const element = section(t('Addons by other people'), 'blocks', allow.element, body);
+  const element = section(t('Third-party addons'), 'blocks', allow.element, body);
   element.id = 'community';
   return { element, load: async () => { use(await api('/api/community')); } };
 }

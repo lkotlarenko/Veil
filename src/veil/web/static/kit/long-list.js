@@ -41,7 +41,7 @@ export function longList({ items, text, row, first = 0 }) {
       return { items: found.slice(from, Math.max(from + PAGE, words.length ? 0 : first + 1)), total: found.length };
     },
     draw: item => row(item, items.indexOf(item)),
-    empty: () => h('p', { class: 'soft', role: 'status' }, t('Nothing matches.')),
+    empty: () => h('p', { class: 'soft', role: 'status' }, t('No matches.')),
   });
   return { element: rows.element, search: search?.element, start: rows.start, end: () => life.abort() };
 }

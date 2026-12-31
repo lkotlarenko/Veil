@@ -172,7 +172,7 @@ class MedsAddon(SharedMedicines):
         rows = [
             (t("Taken on time"), counts[TAKEN]),
             (t("Taken late"), counts[LATE]),
-            (t("Left out on purpose"), counts[SKIPPED]),
+            (t("Skipped on purpose"), counts[SKIPPED]),
             (t("Missed"), counts[MISSED]),
         ]
         whole = sum(count for _name, count in rows)
@@ -303,7 +303,7 @@ class MedsAddon(SharedMedicines):
                 Reminder(DOSE, TITLE, key=f"{AGAIN}:{wall(slot)}", at=now + pause, path="today")
             )
         text = many(len(doses), "Planned for now.", "{n} medicines are planned for now.")
-        return replace(_note(f"{DOSE}:{wall(slot)}"), text=text, private=", ".join(_described(dose) for dose in doses), actions=(Action(TAKEN, t("Taken")), Action(SKIPPED, t("Leave out"))))  # fmt: skip
+        return replace(_note(f"{DOSE}:{wall(slot)}"), text=text, private=", ".join(_described(dose) for dose in doses), actions=(Action(TAKEN, t("Taken")), Action(SKIPPED, t("Skip"))))  # fmt: skip
 
     def note_action(self, key: str, action: str) -> None:
         """The button of a reminder counts for everything that is planned for its time and still open."""
@@ -364,7 +364,7 @@ class MedsAddon(SharedMedicines):
                 if slot and first <= slot.at.date() <= last:
                     found.append(DatedItem(t("Refill {title}", title=medicine.title), slot.at.date(), text=t("The supply will run low."), path=f"medicine/{medicine.id}", icon="package"))  # fmt: skip
             return found
-        words = {TAKEN: t("Taken"), LATE: t("Taken late"), SKIPPED: t("Left out"), "missed": t("Missed")}
+        words = {TAKEN: t("Taken"), LATE: t("Taken late"), SKIPPED: t("Skipped"), "missed": t("Missed")}
         return [
             DatedItem(
                 dose.medicine.title, date.fromisoformat(at[:10]), at[11:], text=words.get(dose.state, ""), path=f"day/{at[:10]}",
@@ -384,7 +384,7 @@ class MedsAddon(SharedMedicines):
 
     def find_items(self, query: Query) -> Sequence[Found]:
         found = [
-            Found(medicine.title, f"medicine/{medicine.id}", t("Not taken any more") if medicine.archived else medicine.note, FORM_ICONS[medicine.form])
+            Found(medicine.title, f"medicine/{medicine.id}", t("No longer taken") if medicine.archived else medicine.note, FORM_ICONS[medicine.form])
             for medicine in self.cabinet.all() if query.fits(medicine.name, medicine.note, medicine.dose)
         ]  # fmt: skip
         return best_first(found, query)

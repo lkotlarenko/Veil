@@ -4,6 +4,7 @@
 
 import { t } from '../../kit/i18n.js';
 import { createDiscover } from './discover.js';
+import { createEverywhere } from './everywhere.js';
 import { createExtensions } from './extensions.js';
 import { createFeed } from './feed.js';
 import { createLibrary } from './library.js';
@@ -16,9 +17,9 @@ import { createWork } from './work.js';
 const TABS = [['', t('Library')], ['discover', t('Discover')], ['history', t('History')], ['marks', t('Bookmarks')]];
 
 /** Pages without tabs, and what is behind them. @type {Record<string, [string, string]>} */
-const BEHIND = { work: ['', t('Library')], feed: ['discover', t('Discover')], site: ['discover', t('Discover')], extensions: ['discover', t('Discover')] };
+const BEHIND = { work: ['', t('Library')], feed: ['discover', t('Discover')], site: ['discover', t('Discover')], everywhere: ['discover', t('Discover')], extensions: ['discover', t('Discover')] };
 /** Pages on which works are found. */
-const FINDERS = ['feed', 'site'];
+const FINDERS = ['feed', 'site', 'everywhere'];
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -38,7 +39,7 @@ export default function start(host) {
   const view = name => {
     const known = views.get(name);
     if (known) return known;
-    const made = name === 'work' ? createWork(host) : name === 'feed' ? createFeed(host) : name === 'site' ? createSite(host) : name === 'extensions' ? createExtensions(host) : name === 'discover' ? createDiscover(host) : name === 'history' || name === 'marks' ? createPast(host, name === 'marks') : createLibrary(host);
+    const made = name === 'work' ? createWork(host) : name === 'feed' ? createFeed(host) : name === 'site' ? createSite(host) : name === 'everywhere' ? createEverywhere(host) : name === 'extensions' ? createExtensions(host) : name === 'discover' ? createDiscover(host) : name === 'history' || name === 'marks' ? createPast(host, name === 'marks') : createLibrary(host);
     views.set(name, made);
     return made;
   };
@@ -76,11 +77,11 @@ export default function start(host) {
       const inside = known in BEHIND;
       if (inside) {
         // A work goes back to the page on which somebody found it.
-        const found = known === 'work' && FINDERS.includes(current) && path !== null ? path : '';
+        const found = path !== null && ((known === 'work' && FINDERS.includes(current)) || (known === 'site' && current === 'everywhere')) ? path : '';
         const [parent, label] = BEHIND[known];
         if (known !== 'work' || current !== 'work') { before = found || parent; fill(goBack, icon('arrow-left'), found ? t('Back') : label); }
       }
-      const returned = known !== current && (known === '' || (current === 'work' && FINDERS.includes(known)));
+      const returned = known !== current && (known === '' || ((current === 'work' || current === 'site') && FINDERS.includes(known)));
       current = known;
       path = next;
       head.hidden = tabs.hidden = inside;

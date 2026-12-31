@@ -12,8 +12,8 @@ import { METRICS, formDialog, keepingFocus, nameOf, numberField, sign, valueText
  * @param {import('./parts.js').Host} host @param {import('./parts.js').Basics} basics @param {string} what @param {{ day?: string, known?: import('./parts.js').Value, last?: number }} [options]
  */
 export function measureDialog(host, basics, what, { day, known, last } = {}) {
-  const value = numberField(host, basics, { what, label: what === 'pressure' ? t('Upper number') : undefined, value: known?.value ?? last ?? null, first: true });
-  const second = what === 'pressure' ? numberField(host, basics, { what, label: t('Lower number'), value: known?.second ?? null }) : null;
+  const value = numberField(host, basics, { what, label: what === 'pressure' ? t('Systolic') : undefined, value: known?.value ?? last ?? null, first: true });
+  const second = what === 'pressure' ? numberField(host, basics, { what, label: t('Diastolic'), value: known?.second ?? null }) : null;
   const when = whenField(host, basics, known || (day && day !== basics.today ? { day, time: '12:00' } : {}));
   const note = host.textField({ label: t('Note (optional)'), multiline: true, maxLength: 1000, value: known?.note || '' });
   return formDialog(host, {
@@ -39,7 +39,7 @@ export function createBody(host) {
     const [low, high] = state.goals[what] || [null, null];
     const from = numberField(host, state, { what, label: t('From'), value: low, first: true });
     const to = numberField(host, state, { what, label: t('Up to'), value: high });
-    if (await formDialog(host, { title: t`Range for: ${nameOf(state, what).label}`, about: t('Only if it helps you. The range is drawn into the chart, and nobody reminds you of it. Empty fields leave a side open.'), fields: [h('div', { class: 'hl-pair' }, from.element, to.element)], path: 'goal',
+    if (await formDialog(host, { title: t`Range for: ${nameOf(state, what).label}`, about: t('Only if it helps you. The range is drawn into the chart, and no one reminds you of it. Empty fields leave a side open.'), fields: [h('div', { class: 'hl-pair' }, from.element, to.element)], path: 'goal',
       read: () => ([from, to].some(field => field.input.value.trim() && field.read() === null) ? t('Enter a number.') : { what, low: from.read(), high: to.read() }) })) await live.reload();
   };
 
@@ -50,10 +50,10 @@ export function createBody(host) {
     fill(top, h('div', { class: 'hl-tiles', role: 'group', 'aria-label': t('Measures') }, Object.entries(METRICS).map(([name, { label, icon: picture }]) => {
       const newest = state.newest[name];
       return h('button', { type: 'button', class: 'hl-tile', 'aria-pressed': String(name === what), data: { row: name, ...(name === what ? { first: '' } : {}) }, on: { click: () => { what = name; keepingFocus(top, () => draw(state)); void list.start(); } } }, sign(host, picture), h('span', { class: 'hl-two' }, h('span', { class: 'any-name' }, label), h('span', { class: 'soft small' }, newest ? valueText(state, name, newest.value, newest.second) : t('Not yet'))));
-    })), h('div', { class: 'row row-apart' }, h('h2', {}, METRICS[what].label), h('div', { class: 'row' }, h('a', { class: 'button', href: `#/health/trends/${what}` }, icon('chart-line'), t('Trend')), what !== 'pressure' && button({ label: t('Range'), icon: 'target', onClick: () => goalDialog(state) }), button({ label: t('Write down'), icon: 'plus', kind: 'primary', onClick: add }))),
+    })), h('div', { class: 'row row-apart' }, h('h2', {}, METRICS[what].label), h('div', { class: 'row' }, h('a', { class: 'button', href: `#/health/trends/${what}` }, icon('chart-line'), t('Trend')), what !== 'pressure' && button({ label: t('Range'), icon: 'target', onClick: () => goalDialog(state) }), button({ label: t('Add entry'), icon: 'plus', kind: 'primary', onClick: add }))),
       goal && (goal[0] !== null || goal[1] !== null) && h('p', { class: 'soft' }, goal[0] === null ? t`Range: up to ${valueText(state, what, /** @type {number} */ (goal[1]))}` : goal[1] === null ? t`Range: from ${valueText(state, what, goal[0])}` : t`Range: ${valueText(state, what, goal[0])} to ${valueText(state, what, goal[1])}`));
   };
-  const empty = h('p', { class: 'card soft' }, t('Nothing here yet. Write down the first value, or bring them from your phone.'));
+  const empty = h('p', { class: 'card soft' }, t('Nothing here yet. Add the first value, or import them from your phone.'));
   let ends = '';
   /** @type {{ element: HTMLElement, start: () => Promise<unknown> | void }} */
   const list = { element: h('ul', { class: 'card list hl-list' }), start: async () => {
@@ -72,7 +72,7 @@ export function createBody(host) {
     ends = page.before;
     more.hidden = !ends;
     const any = list.element.childElementCount > 0;
-    fill(below, any ? list.element : empty, h('div', { class: 'row' }, more, h('a', { class: 'button', href: '#/health/import' }, icon('download'), t('Bring or save data'))));
+    fill(below, any ? list.element : empty, h('div', { class: 'row' }, more, h('a', { class: 'button', href: '#/health/import' }, icon('download'), t('Import or export data'))));
   };
   const live = host.live(() => host.api('body'), async state => { keepingFocus(top, () => draw(/** @type {State} */ (state))); await host.attempt(async () => { await list.start(); }); });
   return { element, show: async rest => { if (METRICS[rest]) what = rest; if (!live.value()) host.showLoading(top); await live.reload(); } };

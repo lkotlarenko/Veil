@@ -34,7 +34,7 @@ export function createEditor(host, isNew, leave) {
   const choice = h('div');
   const deckName = h('span', { class: 'cd-name' });
   const deckButton = h('button', { type: 'button', class: 'button', on: { click: async () => {
-    const chosen = await chooseDeck(host, t('Into which deck?'), { current: deck.id }).catch(() => undefined);
+    const chosen = await chooseDeck(host, t('Which deck?'), { current: deck.id }).catch(() => undefined);
     if (chosen) { deck = chosen; drawDeck(); }
   } } }, icon('layers'), deckName);
   const fields = h('div', { class: 'stack fill' });
@@ -91,7 +91,7 @@ export function createEditor(host, isNew, leave) {
   /** @param {string[]} [texts] */
   const drawFields = (texts = []) => {
     if (!kind) return;
-    const labels = kind.id === 3 && kind.own ? [t('Text with gaps'), t('More on the back')] : kind.fields;
+    const labels = kind.id === 3 && kind.own ? [t('Text with gaps'), t('Extra on the back')] : kind.fields;
     areas = labels.map((label, index) => {
       const { input, element } = host.textField({ label, multiline: true, value: texts[index] || '', maxLength: 65536, autocapitalize: 'sentences', spellcheck: true, first: index === 0 });
       input.addEventListener('focus', () => { last = /** @type {HTMLTextAreaElement} */ (input); });
@@ -140,7 +140,7 @@ export function createEditor(host, isNew, leave) {
     submit.disabled = true;
     try {
       if (isNew) {
-        if (!deck.id) { const chosen = await chooseDeck(host, t('Into which deck?')); if (!chosen) return; deck = chosen; drawDeck(); }
+        if (!deck.id) { const chosen = await chooseDeck(host, t('Which deck?')); if (!chosen) return; deck = chosen; drawDeck(); }
         const done = await host.api('add', { kind: kind.id, deck: deck.id, fields: values(), tags: tags.tags() });
         host.toast(t`${many(done.cards, '{n} card', '{n} cards')} added.`);
         areas.forEach(area => { area.value = ''; });

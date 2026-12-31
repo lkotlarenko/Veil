@@ -168,7 +168,7 @@ class Importer:
     def run(self, job: Job, tables: Sequence[Table], plan: Plan, *, write: bool) -> Outcome:
         """Write all entries of a table or none. Without ``write``, only say what would happen."""
         if plan.sheet >= len(tables):
-            raise Problem("This table is not there any more.")
+            raise Problem("This table is no longer available.")
         rows = tables[plan.sheet].rows[plan.head + 1 :]
         outcome = Outcome()
         usual = self._ledger.account(plan.account)

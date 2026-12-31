@@ -20,7 +20,7 @@ const STARTUP = {
   on: t('Veil starts when you log in to this computer.'),
   off: t('Veil only runs after you open it.'),
   other: t('Another copy of Veil starts when you log in. Switch this on to use this copy instead.'),
-  unavailable: t('This system offers no simple way to do this.'),
+  unavailable: t('This system does not support this.'),
 };
 
 function background() {
@@ -52,11 +52,11 @@ function background() {
   };
   void attempt(async () => showIcon(await api('/api/desktop-icon')));
   return section(t('This computer'), 'power', area, desktop,
-    h('div', { class: 'stack stack-tight' }, h('p', { class: 'soft small' }, t('Closing this page does not end Veil.')),
+    h('div', { class: 'stack stack-tight' }, h('p', { class: 'soft small' }, t('Closing this page does not quit Veil.')),
       button({ label: t('Quit Veil'), icon: 'power', kind: 'danger', onClick: () => { void attempt(async () => {
         if (!await ask({ title: t('Quit Veil?'), text: t('All devices lose the connection until Veil is opened again on the computer.'), confirm: t('Quit') })) return;
         await api('/api/quit', {});
-        fill(document.body, h('div', { class: 'empty' }, icon('power'), h('h1', {}, t('Veil has ended')), h('p', { class: 'soft' }, t('You can close this page.'))));
+        fill(document.body, h('div', { class: 'empty' }, icon('power'), h('h1', {}, t('Veil has quit')), h('p', { class: 'soft' }, t('You can close this page.'))));
       }); } })));
 }
 
@@ -66,7 +66,7 @@ function address() {
   /** @param {import('./connect.js').Network} network */
   const show = network => {
     const field = textField({ label: t('Port'), type: 'number', inputMode: 'numeric', min: 1024, max: 49151, value: network.usual_port, disabled: !network.can_change_port,
-      help: network.can_change_port ? t(t`The number at the end of Veil's address. The usual one is 8765.`) : t('This was chosen when Veil was started and cannot be changed here.') });
+      help: network.can_change_port ? t(t`The number at the end of Veil's address. The default is 8765.`) : t('This was chosen when Veil was started and cannot be changed here.') });
     const problem = h('p', { class: 'problem', role: 'alert' });
     const save = async (/** @type {Event} */ event) => {
       event.preventDefault();
@@ -80,7 +80,7 @@ function address() {
       h('form', { class: 'stack fill', noValidate: true, on: { submit: save } }, field.element, problem, network.can_change_port && h('div', {}, button({ label: t('Change port'), type: 'submit' }))));
   };
   void attempt(async () => show(await api('/api/network')));
-  return section(t('Address of Veil'), 'link', area);
+  return section(t('Network port'), 'link', area);
 }
 
 /** The cards about the program. How it runs is up to the owner. @param {import('./settings-addons.js').AddonList} list */
@@ -107,7 +107,7 @@ export function advancedPart() {
   });
   return { element: h('div', { class: 'settings-part' }, computerSection(), address(), section(t('Helper programs'), 'wrench', programs.element),
     diagnosticsSection(),
-    section(t('Your own tool'), 'hammer', h('p', { class: 'soft' }, t('Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.')), h('div', {}, h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), t('Build an addon')))),
-    section(t('Remove Veil'), 'trash', removal)),
+    section(t('Build your own addon'), 'hammer', h('p', { class: 'soft' }, t('Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.')), h('div', {}, h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), t('Build an addon')))),
+    section(t('Uninstall Veil'), 'trash', removal)),
   open: place => { if (place === 'uninstall') void attempt(openUninstall); } };
 }

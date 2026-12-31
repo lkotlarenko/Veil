@@ -68,7 +68,7 @@ class Community:
         self._own = [(addon.id, addon.name) for addon in own]
         self._clock = clock
         self._settings = Settings(database, secret_store, OWNER, (
-            Setting("allowed", "switch", N("Addons by other people"), default=False),
+            Setting("allowed", "switch", N("Third-party addons"), default=False),
             Setting("discover", "switch", N("Community list"), default=False),
         ))  # fmt: skip
         self._known: dict[str, tuple[float, Index]] = {}
@@ -202,7 +202,7 @@ class Community:
         for item in self._installed():
             if item.id == addon_id:
                 return item
-        raise Problem("This addon is not installed any more.", status=404)
+        raise Problem("This addon is no longer installed.", status=404)
 
     def retry(self, addon_id: str) -> None:
         """Give a blocked addon another chance."""

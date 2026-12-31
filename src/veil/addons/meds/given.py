@@ -53,7 +53,7 @@ def plan_text(plan: dict[str, Any]) -> str:
 
 
 def _state(dose: Dose) -> str:
-    return {TAKEN: t("Taken"), LATE: t("Taken late"), SKIPPED: t("Left out"), MISSED: t("Missed")}.get(dose.state, t("Still open"))  # fmt: skip
+    return {TAKEN: t("Taken"), LATE: t("Taken late"), SKIPPED: t("Skipped"), MISSED: t("Missed")}.get(dose.state, t("Still open"))  # fmt: skip
 
 
 def _moment(at: datetime) -> str:
@@ -79,7 +79,7 @@ class SharedMedicines(AboutMeds, Addon):
         now = self.cabinet.now()
         coming = medicine.next(now)
         facts = [
-            (t("Schedule"), t("Not taken any more") if medicine.archived else plan_text(medicine.plan)),
+            (t("Schedule"), t("No longer taken") if medicine.archived else plan_text(medicine.plan)),
             (t("Next dose"), _moment(coming.at) if coming else ""),
             (t("Supply"), number(medicine.stock) if medicine.stock is not None else ""),
         ]

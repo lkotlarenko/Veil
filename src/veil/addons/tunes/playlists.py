@@ -58,7 +58,7 @@ class Playlists:
     def row(self, playlist: int) -> Any:
         rows = self._database.read("SELECT * FROM tunes_playlists WHERE id = ?", playlist)
         if not rows:
-            raise Problem("This playlist is not there any more.", status=404)
+            raise Problem("This playlist is no longer available.", status=404)
         return rows[0]
 
     def songs(self, playlist: int) -> list[int]:

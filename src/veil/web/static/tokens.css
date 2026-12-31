@@ -40,6 +40,9 @@
     --shadow: 0 1px 2px rgb(16 32 29 / 8%), 0 8px 24px rgb(16 32 29 / 8%);
     --veil: rgb(16 28 26 / 55%);
 
+    --line-soft: color-mix(in srgb, var(--line) 65%, transparent); /* Between the lines of a list: seen, but never louder than the text. */
+    --shadow-small: 0 1px 2px rgb(16 32 29 / 7%), 0 1px 4px rgb(16 32 29 / 5%);
+
     /* The viewer is always dark, so that pictures look the same in both themes. */
     --stage: #000000;
     --stage-panel: rgb(14 19 18 / 86%);
@@ -151,6 +154,7 @@
     --focus: #97e4d6;
     --focus-gap: #06100e;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%);
+    --shadow-small: 0 1px 2px rgb(0 0 0 / 30%);
     --veil: rgb(0 0 0 / 65%);
   }
 
@@ -180,9 +184,15 @@
     }
   }
 
+  :root[data-contrast="high"] { --line-soft: var(--line); }
   :root[data-focus="strong"] { --focus-width: 5px; }
 
   /* kit/prefs.js decides, from the wish of the device and the choice in the settings. */
+  :root[data-motion="subtle"] {
+    --quick: 70ms;
+    --calm: 110ms;
+  }
+
   :root[data-motion="less"] {
     --quick: 0ms;
     --calm: 0ms;

@@ -105,7 +105,7 @@ export function youSection(shell) {
     if (news === known) return;
     known = news;
     const inside = place.contains(document.activeElement);
-    const name = textField({ label: t('Name'), value: person.name, maxLength: 40, autocomplete: 'off', help: t('Everybody who opens the page for logging in sees this name.') });
+    const name = textField({ label: t('Name'), value: person.name, maxLength: 40, autocomplete: 'off', help: t('Everyone who opens the page for logging in sees this name.') });
     const colours = colourField({ label: t('Colour'), value: person.colour });
     const choose = button({ label: person.picture ? t('Another picture') : t('Choose a picture'), icon: 'image', onClick: () => { void attempt(async () => { const picture = await choosePicture(); if (picture) await keep(picture); }); } });
     const form = h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {

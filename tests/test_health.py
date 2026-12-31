@@ -293,7 +293,7 @@ def test_reminders_to_drink_wait_after_a_drink_and_end_with_the_goal(body: Body,
     body.drink(300, time="11:45")
     assert when(planned()["drink"]) == "09 13:45"
     body.clock.at = datetime(2026, 3, 9, 19, 50)
-    assert when(planned()["drink"]) == "10 09:00", "nobody is woken at night"
+    assert when(planned()["drink"]) == "10 09:00", "no one is woken at night"
     body.clock.at = datetime(2026, 3, 9, 12, 0)
     body.drink(1700)
     assert when(planned()["drink"]) == "10 09:00"
@@ -310,7 +310,7 @@ def test_a_reminder_to_drink_has_a_button_that_writes_it_down(body: Body, planne
     body.addon.note_action(note.key, "drank")
     assert sum(one["value"] for one in body.get("day")["values"]) == 600
     body.clock.at += timedelta(hours=3)
-    assert body.addon.reminder_due(reminder) is None, "Veil was off, and nobody needs an old reminder"
+    assert body.addon.reminder_due(reminder) is None, "Veil was off, and no one needs an old reminder"
 
 
 def test_nobody_is_asked_about_a_day_that_is_written_down(body: Body, planned: Callable[[], dict[str, Reminder]]) -> None:  # fmt: skip

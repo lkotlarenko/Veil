@@ -113,15 +113,15 @@ def test_a_video_has_the_same_choice_and_plays_at_any_speed(open_page: OpenPage)
 
 WINDOW = """answer => { window.asked = []; window.showOpenFilePicker = async options => { window.asked.push(options);
   if (answer) throw new DOMException('no', answer);
-  return [{ getFile: async () => new File(['Front,Back\\nsun,sol'], 'words.csv', { type: 'text/csv' }) }]; }; }"""
+  return [{ getFile: async () => new File(['Front,Back\\nsun,sol'], 'words.txt', { type: 'text/plain' }) }]; }; }"""
 
 
 def test_the_window_for_files_begins_with_the_downloads(open_page: OpenPage) -> None:
     page = open_page("#/cards", own_picker=True)
-    page.get_by_role("button", name="Import").first.click()
+    page.get_by_role("button", name="Import cards").click()
     page.evaluate(WINDOW, "")
     page.get_by_role("button", name="From this device").click()
-    expect(page.get_by_text("words.csv")).to_be_visible()
+    expect(page.get_by_role("dialog").get_by_text("words.txt", exact=True)).to_be_visible()  # It arrived.
     (asked,) = page.evaluate("asked")
     assert asked["startIn"] == "downloads" and asked["id"] == "veil"
     assert ".apkg" in str(asked["types"])
@@ -132,7 +132,7 @@ def test_nobody_is_asked_twice_unless_the_browser_refuses(
     open_page: OpenPage, answer: str, older: bool
 ) -> None:
     page = open_page("#/cards", own_picker=True)
-    page.get_by_role("button", name="Import").first.click()
+    page.get_by_role("button", name="Import cards").click()
     page.evaluate(WINDOW, answer)
     opened: list[Any] = []
     page.on("filechooser", opened.append)

@@ -57,7 +57,7 @@ def test_the_way_to_the_studio_and_back(open_page: OpenPage) -> None:
     assert page.locator(".studio-lines path.on").count() == 3
     page.get_by_role("link", name="Plan yours").click()
     page.keyboard.press("Escape")
-    expect(page.get_by_role("heading", name="Your own tool")).to_be_visible()
+    expect(page.get_by_role("heading", name="Build your own addon")).to_be_visible()
     assert page.evaluate("location.hash") == "#/settings/advanced"
 
 

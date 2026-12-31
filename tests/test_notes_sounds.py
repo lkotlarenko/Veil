@@ -424,7 +424,14 @@ def listens(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     asked: list[Any] = []
 
     def write_down(
-        self: Transcriber, job: Job, sound: Path, model: str, language: str, tell: Any
+        self: Transcriber,
+        job: Job,
+        sound: Path,
+        model: str,
+        language: str,
+        tell: Any,
+        *,
+        english: bool = False,
     ) -> Transcript:
         asked.append((sound.stat().st_size, model, language))
         tell(0.5)

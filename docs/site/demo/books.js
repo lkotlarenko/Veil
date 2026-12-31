@@ -64,7 +64,7 @@ const written = (value, most) => (typeof value === 'string' ? value.trim().slice
 /** @param {any} value */
 const place = value => { if (!Number.isInteger(value) || value < 0 || value >= 1e8) throw noPlace(); return value; };
 /** @param {State} state @param {unknown} id */
-const markOf = (state, id) => one(state.marks, id, () => problem(t('This mark is not there any more.'), 'missing'));
+const markOf = (state, id) => one(state.marks, id, () => problem(t('This mark is no longer available.'), 'missing'));
 /** @param {State} state @param {number} book */
 const marksOf = (state, book) => state.marks.filter(mark => mark.book === book).sort((a, b) => a.section - b.section || a.start - b.start || a.id - b.id);
 

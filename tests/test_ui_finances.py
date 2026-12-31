@@ -84,7 +84,7 @@ def test_every_page_in_other_looks(open_page: OpenPage, finances: FinancesAddon,
 
 def look_at_all(page: Any, entry: int) -> None:
     start = page.url.split("#")[0]
-    for place, seen in (*PAGES, (f"entry/{entry}", "The parts add up."), ("account/1", "New entry")):
+    for place, seen in (*PAGES, (f"entry/{entry}", "The parts match the total."), ("account/1", "New entry")):
         page.goto(f"{start}#/finances/{place}")
         if place == "new/move":
             page.locator("main").get_by_role("button", name="To account: Cash").click()
@@ -106,7 +106,7 @@ def test_somebody_begins(open_page: OpenPage, finances: FinancesAddon) -> None:
     page.get_by_role("button", name="Add an account").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Name").fill("Bank")
-    dialog.get_by_label("What was on it at the beginning (USD)").fill("1,000")
+    dialog.get_by_label("Opening balance (USD)").fill("1,000")
     dialog.get_by_role("button", name="Save").click()
     expect(page.locator(".fn-sum")).to_have_text("$1,000.00")
     page.get_by_role("link", name="Expense", exact=True).click()
@@ -128,7 +128,7 @@ def test_somebody_begins(open_page: OpenPage, finances: FinancesAddon) -> None:
     amounts.nth(0).fill("7")
     expect(page.get_by_text("$3.00 are left to share out.")).to_be_visible()
     amounts.nth(1).fill("3")
-    expect(page.get_by_text("The parts add up.")).to_be_visible()
+    expect(page.get_by_text("The parts match the total.")).to_be_visible()
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator(".fn-sum")).to_have_text("$977.50")
     assert [one["amount"] for one in finances.ledger.each(finances._choice({}))] == [1250, 1000]
@@ -165,7 +165,7 @@ def test_charts_say_what_is_under_the_keys(open_page: OpenPage, finances: Financ
     fill(finances)
     page = open_page("#/finances/insights", **DESKTOP)
     page.get_by_role("group", name=re.compile("^Each month")).focus()
-    expect(page.locator(".chart-tip:visible")).to_have_text(re.compile(r"Came in: \$3,500\.00 · Spent: \$1,301\.99Mar 2026"))  # fmt: skip
+    expect(page.locator(".chart-tip:visible")).to_have_text(re.compile(r"Income: \$3,500\.00 · Spent: \$1,301\.99Mar 2026"))  # fmt: skip
     page.keyboard.press("ArrowLeft")
     expect(page.locator(".chart-tip:visible")).to_contain_text("Feb 2026")
     page.get_by_role("link", name=re.compile("^Groceries")).click()
@@ -180,16 +180,16 @@ def test_a_table_comes_in_and_goes_back(open_page: OpenPage, finances: FinancesA
     with page.expect_file_chooser() as chooser:
         page.get_by_role("button", name="From this device").click()
     chooser.value.set_files([{"name": "bank.csv", "mimeType": "text/csv", "buffer": table.encode()}])
-    page.get_by_role("button", name="Go on").click()
+    page.get_by_role("button", name="Continue").click()
     expect(page.get_by_role("button", name="Datum: Day")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
     page.get_by_role("button", name=re.compile("^Text")).click()
     page.get_by_role("dialog").get_by_role("button", name="Who or what").click()
-    page.get_by_role("button", name="Show what happens").click()
+    page.get_by_role("button", name="Show preview").click()
     expect(page.get_by_text("2 new entries. 1 row cannot be read.")).to_be_visible()
     expect(page.locator(".fn-sample")).to_contain_text("−$3.20")
     assert page.evaluate(CHECK_DESIGN) == []
-    page.get_by_role("button", name="Bring 2 entries").click()
+    page.get_by_role("button", name="Import 2 entries").click()
     expect(page.get_by_text("2 entries added")).to_be_visible()
     page.get_by_role("button", name="Take it back").click()
     page.get_by_role("dialog").get_by_role("button", name="Take back").click()

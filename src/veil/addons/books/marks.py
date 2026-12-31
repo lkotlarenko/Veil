@@ -50,7 +50,7 @@ class Marks:
     def one(self, mark: int) -> Any:
         rows = self._database.read("SELECT * FROM books_marks WHERE id = ?", mark)
         if not rows:
-            raise Problem("This mark is not there any more.", status=404)
+            raise Problem("This mark is no longer available.", status=404)
         return rows[0]
 
     def save(self, data: Mapping[str, Any]) -> dict[str, Any]:

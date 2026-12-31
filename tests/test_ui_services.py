@@ -125,11 +125,11 @@ def test_drop_keeps_its_files_at_a_service(open_page: OpenPage, filled: Applicat
     expect(page.get_by_text("This computer", exact=True)).to_be_visible()
     page.get_by_role("button", name="Drop settings").click()
     dialog = page.get_by_role("dialog")
-    expect(dialog.get_by_role("group", name="Room at the service")).to_be_hidden()
+    expect(dialog.get_by_role("group", name="Space at the service")).to_be_hidden()
     place = dialog.get_by_label("Keep files", exact=True)
     expect(place.get_by_role("option")).to_have_count(2)
     place.select_option(label="Family cloud")
-    expect(dialog.get_by_role("group", name="Room at the service")).to_be_visible()
+    expect(dialog.get_by_role("group", name="Space at the service")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == [], "settings"
     dialog.get_by_role("button", name="Save").click()
     expect(page.get_by_text("They are kept at Family cloud.")).to_be_visible()

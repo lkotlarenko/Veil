@@ -196,11 +196,7 @@ class Runner:
             return
         parts = [
             *([many(len(done), "{n} download finished.", "{n} downloads finished.")] if done else []),
-            *(
-                [many(len(failed), "{n} download did not work.", "{n} downloads did not work.")]
-                if failed
-                else []
-            ),
+            *([many(len(failed), "{n} download did not work.", "{n} downloads failed.")] if failed else []),
         ]
         names = failed or done
         private = (
@@ -208,7 +204,7 @@ class Runner:
             if len(names) == 1
             else t("{name} and {more} more", name=names[0], more=number_text(len(names) - 1))
         )
-        title = t("Downloads finished") if not failed else t("Some downloads did not work") if done else t("Downloads did not work")  # fmt: skip
+        title = t("Downloads finished") if not failed else t("Some downloads failed") if done else t("Downloads failed")  # fmt: skip
         self._context.notify(Note(TOPIC.id, title, " ".join(parts), private=private, key=TOPIC.id))
 
     def _poke(self) -> None:
@@ -309,7 +305,7 @@ class Runner:
         path = folder / f"{_PREFIX}{item.token}{LOADING}"
         download = Download(
             self._context.outbound, path, item.loading_state(),
-            connections=lambda: int(self._context.settings.get("connections")), limits=[self.limiter, active.limiter],
+            connections=lambda: item.connections or int(self._context.settings.get("connections")), limits=[self.limiter, active.limiter],
             save=lambda state: self._store.progress(item.id, state), room=self._room(folder, active),
             private=not item.goal.root,
         )  # fmt: skip
@@ -324,7 +320,7 @@ class Runner:
             if checksum(path, item.checksum, active.check) != item.checksum:
                 self._store.set(item.id, checked=WRONG)
                 raise Problem(
-                    "The file does not match its checksum. It may be damaged, or somebody changed it. Veil did not save it."
+                    "The file does not match its checksum. It may be damaged, or someone changed it. Veil did not save it."
                 )
             self._store.set(item.id, checked=RIGHT)
         active.check()

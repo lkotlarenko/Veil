@@ -67,7 +67,7 @@ export function createReveal(host, { close }) {
       fill(view, parts);
       at = -1;
       previous.disabled = next.disabled = !marks.length;
-      fill(place, marks.length ? t`${many(all, '{n} place', '{n} places')} with something hidden` : t('Nothing is hidden in this text.'));
+      fill(place, marks.length ? t`${many(all, '{n} place', '{n} results')} with something hidden` : t('Nothing is hidden in this text.'));
     },
   };
 }

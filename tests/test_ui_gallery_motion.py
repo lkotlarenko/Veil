@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,9 @@ from PIL import Image
 from tests.animations import moving
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
 from tests.helpers import wait_for
+from tests.looks import LOOKS
 from tests.test_ui_gallery import DESKTOP, PHONE, SIZES, dialog, expect, press
+from tests.tools import film, needs_tools, use_tools
 from veil.app import Application
 
 MOVES = {**DESKTOP, "reduced_motion": "no-preference"}
@@ -114,3 +117,37 @@ def test_the_picture_with_the_focus_of_a_gamepad_moves(open_page: OpenPage, part
     for name in ("large.gif", "small.webp"):
         pad.go_to(f"party {name}", ("DOWN", "RIGHT", "LEFT", "LEFT"))
         wait_for(lambda: "".join(page.evaluate(PLAYING)).startswith(f"party {name}"), 20)  # noqa: B023
+
+
+# --- Videos ---
+
+SIGN = """e => { const box = x => x.getBoundingClientRect(); const [tile, disc, sign, time] = [e, ...['.play', '.play .icon', '.length'].map(q => e.querySelector(q))].map(box);
+  const middle = b => [b.x + b.width / 2, b.y + b.height / 2]; const apart = (a, b) => Math.hypot(middle(a)[0] - middle(b)[0], middle(a)[1] - middle(b)[1]);
+  return { disc: apart(tile, disc), sign: apart(disc, sign), size: sign.width, round: Math.abs(disc.width - disc.height), inside: time.right <= tile.right && time.bottom <= tile.bottom && time.left >= tile.left, free: time.top >= disc.bottom || time.left >= disc.right }; }"""
+
+
+@needs_tools
+@pytest.mark.parametrize("look_of", LOOKS)
+def test_a_video_has_a_sign_to_play_it_and_its_length(
+    open_page: OpenPage, filled: Application, tmp_path: Path, look_of: str
+) -> None:
+    use_tools(filled)
+    film(tmp_path / "media" / "talk.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p")
+    options, prefs = LOOKS[look_of]
+    page = open_page("", **options)
+    page.evaluate("prefs => localStorage.setItem('veil.prefs', JSON.stringify({ guideSeen: true, ...prefs }))", prefs)  # fmt: skip
+    page.reload()
+    page.evaluate("location.hash = '#/gallery'")
+    page.locator("input[type=search]").first.fill("talk")
+    talk = page.get_by_role("button", name="talk.mp4, 0:02", exact=True)
+    found: dict[str, Any] = {}
+
+    def settled() -> bool:  # A new preview draws the tile once more, and then the old one is gone.
+        expect(talk).to_have_class(re.compile("loaded"))
+        found.update(talk.evaluate(SIGN))
+        return bool(found["size"])
+
+    wait_for(settled)
+    assert found["disc"] < 1.5 and found["sign"] < 1.5 and found["round"] < 1, found
+    assert found["size"] >= 12 and found["inside"] and found["free"], found
+    look(page, f"video-{look_of}")

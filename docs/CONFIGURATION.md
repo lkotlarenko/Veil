@@ -1,14 +1,15 @@
 # Configuration
 
-*This describes Veil 2.1.1.*
+*This describes Veil 2.2.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
 
 | Part | What is there |
 |---|---|
-| **General & Appearance** | Themes, your own themes, your language, size of text, contrast, motion and other choices for this device. Start at login, the icons on the desktop and next to the clock, Veil as an app, updates |
-| **Navigation & Home** | Look, order and summaries of the homepage, and the bar with your tools. The same on all devices |
+| **General** | Your language, how the time is written, the first day of the week. Start at login, the icons on the desktop and next to the clock, Veil as an app, updates |
+| **Appearance** | Themes, your own themes, corners, spacing, cards and animations. For this device: size of text, contrast, motion and blurred pictures |
+| **Home & Navigation** | Look, order and summaries of the homepage, and the bar with your tools. The same on all devices |
 | **Addons** | Switch each addon on or off, its own settings, and addons by other people |
 | **Notifications** | What Veil may tell you, where, and when it stays quiet |
 | **Users** | Your own name, colour, picture and greeting. For the owner also the people who use this Veil, the folders that are open for them, and the shared Drop |
@@ -16,7 +17,7 @@ want the details. The settings have these parts:
 | **Backup & Restore** | Make, plan and restore backups |
 | **Gamepad & Input** | Buttons, sticks, pointer and a test for your gamepad, for this device. All keys of the keyboard |
 | **Privacy & Security** | Devices in your network, logged-in devices, password, certificate, security activity |
-| **Advanced** | Memory and speed, the port, helper programs, bug reports and safe mode, help to build an addon, removing Veil |
+| **Advanced** | Performance, the network port, helper programs, bug reports and safe mode, help to build an addon, removing Veil |
 
 Only the owner of Veil sees **Services & Cloud**, the other people under **Users** and what belongs to the computer, such as the network, updates and helper programs.
 

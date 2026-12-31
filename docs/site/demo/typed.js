@@ -9,7 +9,7 @@ import { t } from '../kit/i18n.js';
 /** @param {string} text @param {string} [code] */
 export const problem = (text, code = '') => new VeilError(text, code);
 export const unreadable = () => problem(t('Veil could not read this request.'));
-export const gone = () => problem(t('This is not there any more.'), 'missing');
+export const gone = () => problem(t('This is no longer available.'), 'missing');
 
 /** One line of text. ``wanted`` is the problem if there is none. @param {unknown} value @param {number} most @param {string} [wanted] */
 export function line(value, most, wanted = '') {

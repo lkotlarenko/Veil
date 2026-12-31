@@ -10,7 +10,7 @@ import { STATUSES, bookCount, bookRow, bookTile, coverOf, putOnShelf, stackOf } 
 /** @type {[string, string, string][]} */
 const KINDS = [['library', t('Books'), 'book-open-text'], ['authors', t('Authors'), 'user'], ['series', t('Series'), 'layers'], ['shelves', t('Shelves'), 'library'], ['places', t('Folders'), 'folder']];
 /** @type {[string, string][]} */
-const SORTS = [['title', t('Title')], ['author', t('Author')], ['newest', t('Added last')], ['opened', t('Read last')], ['year', t('Newest year')], ['rating', t('Best rated')]];
+const SORTS = [['title', t('Title')], ['author', t('Author')], ['newest', t('Recently added')], ['opened', t('Recently read')], ['year', t('Newest year')], ['rating', t('Best rated')]];
 const KEY = 'veil.books.library';
 
 /**
@@ -43,7 +43,7 @@ function bookList(host, { query, empty, found, extra }) {
     bar.hidden = !choosing;
     const ids = [...chosen];
     const none = !ids.length;
-    fill(bar, h('p', { class: 'grow', role: 'status' }, many(ids.length, '{n} book chosen', '{n} books chosen')), button({ label: t('Put on a shelf'), icon: 'library', disabled: none, onClick: async () => { await putOnShelf(host, ids); await stop(); } }),
+    fill(bar, h('p', { class: 'grow', role: 'status' }, many(ids.length, '{n} book chosen', '{n} books chosen')), button({ label: t('Add to shelf'), icon: 'library', disabled: none, onClick: async () => { await putOnShelf(host, ids); await stop(); } }),
       button({ label: t('Status'), icon: 'bookmark', disabled: none, onClick: async () => {
         const status = await host.choose(t('Reading status'), [...STATUSES.map(([value, label, sign]) => ({ value, label, icon: sign })), { value: '', label: t('No status'), icon: 'x' }]);
         if (status === undefined) return;
@@ -163,7 +163,7 @@ export function createShelf(host) {
     query: () => ({ view: 'shelf', of: String(id), sort: 'own' }),
     empty: () => host.emptyState({ icon: 'library', title: t('Nothing on this shelf yet'), text: t('Open a book and choose “Put on a shelf”, or choose several in the library.'), action: { label: t('Go to the library'), icon: 'book-open-text', run: () => host.go('library') } }),
     found: reply => { name = reply.name; fill(facts, reply.total ? bookCount(reply.total) : ''); draw(); },
-    extra: ids => [button({ label: t('Take off the shelf'), icon: 'minus', onClick: () => { void host.attempt(() => host.api('shelf/take', { id, books: ids })); } })],
+    extra: ids => [button({ label: t('Remove from shelf'), icon: 'minus', onClick: () => { void host.attempt(() => host.api('shelf/take', { id, books: ids })); } })],
   });
   const draw = () => fill(head, h('h2', { class: 'grow' }, name), button({ label: t('Rename'), icon: 'pencil', iconOnly: true, onClick: () => { void host.askText({ title: t('Rename the shelf'), label: t('Name'), value: name, confirm: t('Save'), maxLength: 120 }, async text => { await host.api('shelf/save', { id, name: text }); }); } }),
     host.canShare && button({ label: t('Share with others here'), icon: 'users-round', iconOnly: true, onClick: () => { void host.share('shelf', id, name); } }),

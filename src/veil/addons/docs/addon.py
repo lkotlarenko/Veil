@@ -206,7 +206,7 @@ class DocsAddon(SharedDocuments):
     def paste(self, call: Call) -> Reply:
         html = call.data.get("html")
         if not isinstance(html, str) or len(html) > MAX_PASTE:
-            raise Problem("This is too much to paste at once.", status=413)
+            raise Problem("This is too much to paste in one go.", status=413)
         found = self.exchange.paste(html)
         return {"blocks": found["blocks"], "pictures": self.pictures.about(shown_in(found["blocks"]))}
 
@@ -317,8 +317,8 @@ class DocsAddon(SharedDocuments):
         found = self.context.database.read("SELECT (SELECT COUNT(*) FROM docs_documents) AS documents, (SELECT COUNT(*) FROM docs_papers) AS papers")[0]  # fmt: skip
         return Details(
             (
-                Number(t("Documents in all"), number_text(found["documents"])),
-                Number(t("PDFs in all"), number_text(found["papers"])),
+                Number(t("Total documents"), number_text(found["documents"])),
+                Number(t("Total PDFs"), number_text(found["papers"])),
             )
         )
 

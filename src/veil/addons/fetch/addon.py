@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+import stat
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -39,6 +41,7 @@ from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import in_this_language, many, number_text, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.job import Job, JobHandler
+from veil.core.letters import visible
 from veil.core.media_types import kind_of
 from veil.core.routes import Call, FileReply, Reply, Route
 from veil.core.subtitles import decode
@@ -50,6 +53,35 @@ INSIDE = "Downloads"
 LOOKING = 8  # Links that are looked at at the same time.
 MAX_REQUEST = 4_000_000
 MAX_SPEED = 1_000_000  # KB per second.
+MAX_CONNECTIONS = 8  # The same as in the settings.
+SKIP = "skip"  # Leave out what is there already. Otherwise it gets a number. Veil never replaces a file.
+
+
+@dataclass
+class Known:
+    """Tells which files somebody has already. The same link, or the same name with the same size, is the same file."""
+
+    links: set[str]
+    folder: Path | None
+    names: set[tuple[str, int]]
+
+    def take(self, item: NewItem) -> bool:
+        """Whether the file is new. From then on, it is known, too."""
+        key = (item.name.casefold(), item.size)
+        if item.url in self.links or (item.size >= 0 and key in self.names) or self._there(item):
+            return False
+        self.links.add(item.url)
+        self.names.add(key)
+        return True
+
+    def _there(self, item: NewItem) -> bool:
+        if self.folder is None:
+            return False
+        try:
+            found = (self.folder / item.name).lstat()
+        except (OSError, ValueError):
+            return False
+        return stat.S_ISREG(found.st_mode) and item.size in {-1, found.st_size}
 
 
 class FetchAddon(AboutFetch, Addon):
@@ -211,27 +243,60 @@ class FetchAddon(AboutFetch, Addon):
             or not all(isinstance(link, dict) for link in links)
         ):
             raise Problem(t("Choose between 1 and {most} files.", most=MAX_LINKS))
-        items = []
+        goal = self._goal(call)
+        there = self._already(goal) if call.text("duplicates", 10) == SKIP else None
+        items: list[NewItem] = []
+        left_out: list[dict[str, str]] = []
         for link in links:
             size = link.get("size")
             known = isinstance(size, int) and not isinstance(size, bool) and 0 <= size < 2**62
-            items.append(
-                NewItem(
+            try:
+                item = NewItem(
                     checked_link(link.get("url")), checked_name(link.get("name")), size if known else -1,
                     checked_sum(link.get("checksum") or ""),
-                )
-            )  # fmt: skip
+                )  # fmt: skip
+            except Problem as exc:  # One wrong link says nothing about the others.
+                if len(links) == 1:
+                    raise
+                left_out.append({"name": visible(str(link.get("name") or link.get("url") or ""), 200), "why": str(exc)})  # fmt: skip
+                continue
+            if there is not None and not there.take(item):
+                left_out.append({"name": item.name, "why": t("This file is there already.")})
+                continue
+            items.append(item)
+        if not items:
+            return {"package": None, "added": 0, "left_out": left_out}
         name = " ".join(call.text("name", 200).split())[:100] or (
             items[0].name if len(items) == 1 else many(len(items), "{n} file", "{n} files")
         )
-        goal = self._goal(call)
         start = call.data.get("start") is not False
         package = self.store.add(
-            name, goal, items, start=start, unpack=call.data.get("unpack") is True and bool(goal.root)
-        )
+            name, goal, items, start=start, unpack=call.data.get("unpack") is True and bool(goal.root),
+            speed=self._amount(call, "speed", MAX_SPEED), connections=self._amount(call, "connections", MAX_CONNECTIONS),
+        )  # fmt: skip
         if start:
             self.runner.wake()
-        return {"package": package}
+        return {"package": package, "added": len(items), "left_out": left_out}
+
+    @staticmethod
+    def _amount(call: Call, name: str, most: int) -> int:
+        """A number for all files of a group. 0 means as the settings say."""
+        value = call.data.get(name, 0)
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= most:
+            raise Problem(t("Choose a number between 0 and {most}.", most=number_text(most)))
+        return value
+
+    def _already(self, goal: Goal) -> Known:
+        """What is on the list for the same place, or was put there before."""
+        same = [item for item in self.store.items() if item.goal == goal and item.state != FAILED]
+        return Known({item.url for item in same if self._waits_or_is_there(item)}, self.runner.target(goal) if goal.root else None,
+                     {(item.name.casefold(), item.size) for item in same if item.state != DONE})  # fmt: skip
+
+    def _waits_or_is_there(self, item: Item) -> bool:
+        if item.state != DONE or item.goal.keeper:
+            return True
+        path = self._path(item)
+        return path is not None and path.is_file()
 
     def _goal(self, call: Call) -> Goal:
         folder_id, keeper = call.text("folder", 64), call.text("keeper", 40)
@@ -311,7 +376,7 @@ class FetchAddon(AboutFetch, Addon):
         item = self.store.get(params["id"])
         path = self._path(item)
         if path is None or not item.checksum:
-            raise Problem("This file is not there any more.")
+            raise Problem("This file is no longer available.")
         size = max(1, path.stat().st_size)
         found = checksum(
             path, item.checksum, job.check, lambda done: job.progress(done * 100 // size, current=item.name)
@@ -389,7 +454,7 @@ class FetchAddon(AboutFetch, Addon):
         item = self.store.get(int(text) if text.isascii() and text.isdigit() and len(text) < 16 else None)
         path = self._path(item)
         if path is None:
-            raise Problem("This file is not there any more.", status=404)
+            raise Problem("This file is no longer available.", status=404)
         return FileReply(path, "application/octet-stream", self._public(item)["saved"])
 
     def find_items(self, query: Query) -> Sequence[Found]:

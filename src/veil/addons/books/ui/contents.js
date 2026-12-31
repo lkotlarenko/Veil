@@ -59,7 +59,7 @@ export function createContents(host, { open, here, go, edit }) {
       try {
         const { found, more } = await host.api(`find/${open.book.id}?${new URLSearchParams({ words })}`);
         if (mine !== run) return;
-        fill(status, more ? t`The first ${found.length} places` : many(found.length, '{n} place', '{n} places'));
+        fill(status, more ? t`First ${found.length} results` : many(found.length, '{n} place', '{n} results'));
         fill(list, found.map((/** @type {{ section: number, start: number, finish: number, before: string, text: string, after: string }} */ hit) => h('li', {}, h('button', { type: 'button', class: 'bk-line', on: { click: () => go(hit.section, hit.start, hit.finish) } },
           h('span', { class: 'grow stack stack-none' }, h('span', { class: 'bk-clip' }, hit.before, h('strong', {}, hit.text), hit.after), h('span', { class: 'soft small' }, chapterOf(hit.section)))))));
       } catch (error) { if (mine === run) fill(status, host.explain(error)); }

@@ -13,7 +13,7 @@ import { t } from '../kit/i18n.js';
 /** @type {Place[]} */
 export const PLACES = [
   { id: 'page', icon: 'panel-left', name: t('Your page'), short: 'ui/index.js, in a frame',
-    text: t('The part that people see. The browser shows it in a frame with an origin of its own, as if it came from another website. It exists only while somebody looks at it.'),
+    text: t('The part that people see. The browser shows it in a frame with an origin of its own, as if it came from another website. It exists only while someone looks at it.'),
     can: [t('Draw anything inside its frame'), t('Use the buttons, fields and dialogs of Veil'), t('Load the files in its own folder')],
     cannot: [t('See the rest of Veil, its cookies or its data'), t('Send a request to any website on its own'), t('Run code that is not in the package')],
     calls: [
@@ -24,14 +24,14 @@ export const PLACES = [
   { id: 'program', icon: 'cpu', name: t('Your program'), short: 'backend.js, optional',
     text: t('For secrets, heavy work and files. Veil starts it for one question and ends it after the answer. It runs in Deno without a single permission, in a process of its own with limited time and memory.'),
     can: [t('Answer questions of the page'), t('Work on a task for up to six hours, and show how far it is'), t('Read secret settings, such as an API key')],
-    cannot: [t('Open files or folders'), t('Reach the internet or start other programs on its own'), t('Keep running when nobody asked for something')],
+    cannot: [t('Open files or folders'), t('Reach the internet or start other programs on its own'), t('Keep running when no one asked for something')],
     calls: [
       { call: 'routes: { async look(data, veil) {} }', text: t('Short questions, asked with host.run.') },
       { call: 'tasks: { async report(data, veil) {} }', text: t('Long work, started with host.startTask. People can stop it at any time.') },
     ], more: 'the-program' },
   { id: 'bridge', icon: 'arrow-left-right', name: t('The bridge'), short: 'host and veil',
     text: t('The only way out of both. It carries messages, never objects of Veil. The page gets it as “host”, the program as “veil”, and both work the same way.'),
-    can: [t('Ask Veil for what the addon was allowed'), t('Hear news at once, on all open devices'), t('Follow the theme, the text size and the gamepad of the user')],
+    can: [t('Ask Veil for what the addon was allowed'), t('Get updates immediately, on all open devices'), t('Follow the theme, the text size and the gamepad of the user')],
     cannot: [t('Pass on passwords, keys or addresses of services'), t('Reach a function that is not on the list')],
     calls: [
       { call: 'host.run(name, data)', text: t('Asks your program.'), side: 'page' },
@@ -51,12 +51,12 @@ export const PLACES = [
   { id: 'core', icon: 'layers', name: t('What Veil lends you'), short: 'database, files, tasks and more',
     text: t('The same abilities that the built-in addons use, each with a wall around your addon. Nothing here can reach the data of another addon.'),
     can: [t('Keep a database and files of its own'), t('Hand files to other addons, and take some from them'), t('Convert videos, sound and pictures with FFmpeg')],
-    cannot: [t('Read the files or the database of somebody else'), t('Fill the disk: 1 GB always stays free'), t('Give FFmpeg options that Veil does not know')],
+    cannot: [t('Read the files or the database of someone else'), t('Fill the disk: 1 GB always stays free'), t('Give FFmpeg options that Veil does not know')],
     calls: [
       { call: 'store.get(key), store.set(key, value)', text: t('Small values.'), side: 'both' },
       { call: 'db.all(sql, values), db.run(sql, values)', text: t('A SQLite database of its own. Its tables come from “migrations”.'), side: 'both' },
       { call: 'library.add(name, data), library.list()', text: t('Files that stay, up to 10 GB.'), side: 'both' },
-      { call: 'host.chooseFiles({ kinds }), veil.files.read(ref)', text: t('Files that somebody hands over.') },
+      { call: 'host.chooseFiles({ kinds }), veil.files.read(ref)', text: t('Files that someone hands over.') },
       { call: 'veil.ffmpeg.run({ inputs, options, name })', text: t('Veil starts FFmpeg and checks every option.'), side: 'program' },
       { call: 'cards.keep(keeper, deck, cards)', text: t('Flash cards for an addon that keeps them.'), side: 'both' },
       { call: 'badge(text), widget(id, { value, text })', text: t('A sign next to its name, and short texts on the homepage.'), side: 'both' },

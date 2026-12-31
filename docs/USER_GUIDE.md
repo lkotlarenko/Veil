@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.1.1.*
+*This describes Veil 2.2.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -9,8 +9,9 @@ Most of this is also inside Veil: open **Guide** for tips about each tool, first
 
 ## Choose your language
 
-Veil speaks English, português and español. It begins with the language of your browser. Choose another one under **Settings**, **General & Appearance**, **Language**. The choice belongs to you
+Veil speaks English, português and español. It begins with the language of your browser. Choose another one under **Settings**, **General**, **Language and region**. The choice belongs to you
 and counts on all your devices. The icon next to the clock uses the language of the owner. Names of files and what people wrote stay as they are.
+There you also choose how the time is written, and on which day a week begins.
 
 ## Find anything
 
@@ -38,9 +39,9 @@ the page for logging in. With it, they choose a password that only they know. Th
   allows adding, moving and deleting files.
 - **New password:** if somebody forgot theirs, choose **New password** and give them the new code. Their devices are logged out, and their things stay.
 - **Switch off** keeps everything but lets nobody in. **Delete** removes the profile with everything in it. Folders on your computer stay as they are.
-- **Share single things:** choose **Share with somebody** at a note, an event, a document, a book or shelf, a song or playlist, a deck of cards, a budget, a medicine, a habit, a file in Drop, or an album or file of the Gallery. For each person you
+- **Share single things:** choose **Share with someone** at a note, an event, a document, a book or shelf, a song or playlist, a deck of cards, a budget, a medicine, a habit, a file in Drop, or an album or file of the Gallery. For each person you
   say **Only look**, **Look and copy** or, for notes, documents and events, **Change together**. They see it as soon as they accept it, on the homepage or under **Shared things**. There you also find everything that you share, and can take it back at any time.
-  What another tool made, such as a download, a scan or a video, goes to somebody with **Use in another tool** and **Give to somebody here**. A copy of it goes into Drop, up to 100 MB. Share something larger from the Gallery.
+  What another tool made, such as a download, a scan or a video, goes to somebody with **Use in another tool** and **Give to someone here**. A copy of it goes into Drop, up to 100 MB. Share something larger from the Gallery.
   Nobody learns in which folder something lies, how you sorted it or how well you know your cards. Copies that somebody already made stay with them.
 - **Change the person** on a shared device: choose the name on the homepage, then **Switch person**.
 - **What only you see:** you look after the computer, so the network, updates, helper programs, addons by other people, services and automatic backups are only in your settings.
@@ -100,11 +101,21 @@ Open a video and choose **Subtitles**, or press C. Files with the same name next
 themselves, such as `Film.en.srt` for `Film.mp4`. You can also open one from your device or from Drop. Veil reads SRT, VTT, SSA and
 ASS, and you choose size, colour, background, place and timing.
 
+**Veil can write subtitles itself.** It listens to the video on your computer, and nothing is sent anywhere. Choose **Make subtitles** in the player under **Subtitles**, in the details of a video in the Gallery, or in **Caption**.
+The first time, Veil offers to set up the free program and a model for it.
+
+- **Translate** makes another track in the language that you choose. Every line keeps its time. This needs one more model, which Veil offers there.
+- Choose a line to correct it, and empty it to leave it out. **Lock** makes sure that only you change the text.
+- **Save as a file** gives you SRT or VTT. **Save next to the video** puts the file where other players find it, and never replaces one.
+- For many videos, choose **Make subtitles for all videos that are shown** in the Gallery, or switch on **Make subtitles for every video that I open**. Both wait while you play or record.
+
+Models mishear names and quiet voices, and translations can be wrong. Translations from English are good. From Japanese, they are good enough to follow the story, but not to publish.
+
 ## Boards: add an online source
 
 Open Boards, choose **Add a source** and paste one or more HTTPS addresses.
 Veil checks each site before saving it. If a site needs a user ID and an API key, enter them
-under **Sources**. They are stored encrypted. You are responsible for following the rules of
+under **Sources**, or in the field that appears when you add the site. Veil asks the site right away whether it accepts them. They are stored encrypted. You are responsible for following the rules of
 the sites you add and the law where you live.
 
 ## Drop: pass files between your devices
@@ -114,7 +125,7 @@ the other. Large files survive a short loss of the Wi-Fi if you leave the page o
 sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Only you see
 these files.
 
-**For everybody:** under **Settings**, **Users** the owner can switch on **Shared Drop**. Then Drop has a second part called **Everybody**, which everybody sees. It says who added each file. You
+**For everybody:** under **Settings**, **Users** the owner can switch on **Shared Drop**. Then Drop has a second part called **Everyone**, which everybody sees. It says who added each file. You
 can delete what you added, and the owner can delete everything.
 
 Drop can also keep its files in a cloud or on a network drive, so that they take no room on your computer. Connect it first, see
@@ -125,7 +136,7 @@ before stay where they are.
 ## Notes: share texts and keep notes
 
 - **On all your devices:** put in a text, a link or some code and press **Share**, or press **Paste and share**. It appears at once wherever Notes
-  is open. **Copy** takes it over. **Pin** keeps it on top. Under **Delete by itself** you choose whether shared texts go after 1 hour or 24 hours.
+  is open. **Copy** takes it over. **Pin** keeps it on top. Under **Delete automatically** you choose whether shared texts go after 1 hour or 24 hours.
 - **Pictures:** paste a screenshot with Ctrl+V, drop pictures, or press the button for a picture, in a note or in what you share. On a phone, it also takes a
   photo. Press on a picture to see it large. There you can also copy it, save it, or use it in another tool.
 - **Sound:** the button for sound records a voice memo or adds a file. Listen before you keep it. **Transcribe** writes down what is said, see
@@ -142,7 +153,7 @@ before stay where they are.
    On a computer, press **Choose photos** or drop them onto the page.
 2. Veil finds the edges, makes the page straight and takes the shadows out. Take the next page, or go on at the computer: the pages are there already.
 3. Press on a page to change it. Drag the four corners, or press on a corner with a key or the gamepad and move it with the arrows. A round
-   window shows the place enlarged. Choose **Colour**, **Grey**, **Black and white** or **Like the photo**, and turn the page.
+   window shows the place enlarged. Choose **Colour**, **Grey**, **Black and white** or **Same as photo**, and turn the page.
 4. The arrows next to each page change the order.
 5. **Make a PDF** saves the document on this device or in Drop, or opens it in PDF. **Use the pictures** hands the pages to another tool.
 
@@ -162,9 +173,10 @@ Black and white makes the smallest files. The photo stays in Veil with its page,
 
 1. Open **Fetch** and paste links, or any text with links in it. Press **Look up links**. Veil asks the servers for names and sizes.
 2. Choose the files and where they should go: a folder, Drop, or Fetch itself, from where you save them on any device.
-3. Press **Download**. You can close the page. The downloads go on, also after a restart of Veil.
+3. Choose the speed and the number of connections for all of them, if you like, and whether files that you have already are left out.
+4. Press **Download**. You can close the page. The downloads go on, also after a restart of Veil.
 
-- **Pause**, **Go on** and **Speed** are above the list. **More** next to a file changes its order, its name and its own speed.
+- **Pause**, **Continue** and **Speed** are above the list. **More** next to a file changes its order, its name and its own speed.
 - If the website shows a checksum (SHA-256 or MD5), paste it in the same line behind the link, or add it under **More**. Veil then tells whether the file is
   exactly the right one.
 - **Unpack archives** also puts the files of a ZIP or TAR file into a folder next to it.
@@ -175,19 +187,20 @@ Black and white makes the smallest files. The photo stays in Veil with its page,
 Open **Meds** and choose **Add a medicine**. Its name is enough. If you like, add its dose, a colour, instructions such as “with food”, and a photo of the box. Then say when you take it: at fixed times on all or some days,
 once every few days such as every 10 or 14 days, every few hours, some days with it and some without, or only when you need it.
 
-- The list for today shows what is planned. Choose **Taken**. If it was at another time, choose **Taken at another time**. **Left out** is for what you skip on purpose, with a reason if you like. **Undo** takes back a mistake,
+- The list for today shows what is planned. Choose **Taken**. If it was at another time, choose **Taken at another time**. **Skipped** is for what you skip on purpose, with a reason if you like. **Undo** takes back a mistake,
   and with **Day before** you can correct an earlier day.
 - For what you take only when needed, you can write down how many hours should lie between two times and how many are the most in a day. Veil then reminds you of your own numbers.
-- **Count what is left** takes off every dose that you tick, and tells you when it is time to refill. **Refill** is on the list for today as soon as something runs low, and Veil keeps a list of what you got.
+- **Track remaining supply** takes off every dose that you tick, and tells you when it is time to refill. **Refill** is on the list for today as soon as something runs low, and Veil keeps a list of what you got.
+- **Photo** in the form takes a picture of the box or the tablet: from this device, the camera, the Gallery or Scan, or pasted or dropped there. Tap it in the list to see it large.
 - If the photo of the box is in the Gallery, Drop or Notes already, choose **Use as the photo of a medicine** there.
 - The history shows months, streaks and every single dose, or only what was missed or late. **Your pattern** compares mornings with evenings, and the days of the week. What you leave out on purpose does not count as missed.
 - **Save or print** makes a page for your doctor, a table or a JSON file.
 - To be reminded, switch on **Notifications** in the settings. The message has a button that says you took it. If you like, Veil asks once more when a dose stays open: choose after how long in the settings of Meds. Outside of Veil, it never names the medicine.
 
-**Let somebody help you:** open a medicine and choose **Share with somebody**. The other person sees its schedule, how much is left, and what you took today, but no other day, no other medicine and none of your notes about a dose. With
+**Let somebody help you:** open a medicine and choose **Share with someone**. The other person sees its schedule, how much is left, and what you took today, but no other day, no other medicine and none of your notes about a dose. With
 **Look and copy**, they can add the same schedule to their own Meds.
 
-A new schedule never changes the past. If you stop taking something, choose **Put away**: its history stays. Meds only repeats what you wrote down. It gives no medical advice and does not check
+A new schedule never changes the past. If you stop taking something, choose **Archive**: its history stays. Meds only repeats what you wrote down. It gives no medical advice and does not check
 whether medicines go together. Ask your doctor or pharmacist about that.
 
 ## Calendar: plan your days
@@ -230,6 +243,11 @@ Open **Cards**, create a deck and add cards, or choose **Import** for a package 
 Think of the answer, show it, and say honestly how well you knew it: **Again**, **Hard**, **Good** or
 **Easy**. Veil plans the rest. Under **···** each deck has options, for example how many new cards you want a
 day. If you learn on your phone, your computer shows the same state at once.
+
+- **Drop files anywhere on the page** to import them: packages from Anki (`.apkg`), or tables as CSV or TSV with one card in each line. If something goes wrong or you stop, nothing half finished stays.
+- **Find decks** has five small decks that are part of Veil. For more, it links to topics on AnkiWeb, where people share decks. Download a file there and drop it on the page. Veil itself sends nothing there.
+- With many decks, search by name, tag or number of cards, such as `>100`. Show only what is due, pinned, empty or learned lately, and choose the order.
+
 To be reminded, switch on **Cards** under **Notifications**. Choose the time and the days, and from how many cards on it is worth it. The message says how many cards wait and about how long they take.
 
 | | Show the answer | Again, Hard, Good, Easy | Take back | Play again |
@@ -268,7 +286,7 @@ Open **Tunes** and choose the folder with your music. Tunes only reads it. It pl
 finds their albums, artists and covers. The music goes on while you use other tools, and the keys of your keyboard or headphones
 can pause it.
 
-- **Playlists:** choose **Add to a playlist** next to a song. **Bring in a playlist file** reads the `.m3u` files of other players.
+- **Playlists:** choose **Add to a playlist** next to a song. **Import a playlist file** reads the `.m3u` files of other players.
 - **Lyrics** appear if they are inside of the song, or in a file with the same name and the ending `.lrc` next to it.
 - The player has an **equalizer**, a **sleep timer**, speeds for podcasts, and can blend songs into each other.
 - **Listen** has mixes made from what you hear, and **Statistics** shows it. Only you see this, and you can delete it.
@@ -293,16 +311,16 @@ Markdown. Files with copy protection cannot be opened, and Veil does not get aro
 ## Health: look after yourself
 
 1. **Today** has everything of a day. Tap a cup when you drink something, and tell how you slept and how you feel. **Goal and cups** changes your goal and the sizes of your cups.
-2. **Own trackers** asks for something else each day, such as steps, pages or a headache.
+2. **Custom trackers** asks for something else each day, such as steps, pages or a headache.
 3. **Body** keeps your weight, your blood pressure and other measures. A range is only drawn into the chart if you want one.
 4. **Trends** shows how all of it changes. **Compare with another tool** puts the doses that you took in Meds below it.
 
 **Leave something behind, or keep something up:** under **Habits**, choose **Add a habit**. **I have a craving** shows what helps you and keeps what set it off. If you
 begin again, choose **Start again**. The time before stays in the list, and all your days still count. Stopping alcohol or some medicines suddenly can be dangerous, so talk to a doctor first.
 
-**Share a habit:** open it and choose **Share with somebody**. The other person sees how many days you managed and which milestone comes next, but not your reasons, cravings or earlier attempts.
+**Share a habit:** open it and choose **Share with someone**. The other person sees how many days you managed and which milestone comes next, but not your reasons, cravings or earlier attempts.
 
-**Bring data from your phone:** under **Body**, choose **Bring or save data**. If the file is on your phone, put it into Drop first and choose **From the Drop** on the computer. The steps for iPhone and Android are explained there. Veil shows what is new before it
+**Bring data from your phone:** under **Body**, choose **Import or export data**. If the file is on your phone, put it into Drop first and choose **From Drop** on the computer. The steps for iPhone and Android are explained there. Veil shows what is new before it
 writes anything, and **Take it back** undoes the whole import. In the same place, you can save everything as a file.
 
 Pounds, inches and fluid ounces are in the settings of Health. Reminders are off until you switch them on under **Settings, Notifications**. Health does not replace a doctor.
@@ -315,7 +333,7 @@ Pounds, inches and fluid ounces are in the settings of Health. Reminders are off
 3. Under **Plans** are bills and subscriptions that come back, budgets, savings goals and debts. **Paid** writes the entry for you.
 4. **Insights** shows what came in, what you spent it on, and how much there is on your accounts.
 
-**Bring entries from your bank:** choose **More** and **Bring entries from another program**, and a CSV or Excel file. Veil guesses what each column means, and
+**Bring entries from your bank:** choose **More** and **Import entries from another program**, and a CSV or Excel file. Veil guesses what each column means, and
 you can correct it. Then it shows what would happen. Entries that are there already are left out, and you can take everything back afterwards.
 
 **Share a budget:** open it and choose **Share**. The other person sees how much is left and can write down what they spent. They never see your accounts or entries.
@@ -361,11 +379,21 @@ tool **PDF**.
 Open **Folio** and choose the folders with your CBZ and PDF files or pictures, or add single files. Choose a work, then
 a chapter. Under **Display** you choose the direction, the size and the background, and Veil remembers it for each work.
 
+**Search all sites** asks all your extensions at once. The answers appear as they arrive, and you can leave out sites or languages, or stop.
+
 Under **Discover** you can add a catalogue by its address. If you want to read from sites, choose **Allow
 extensions** there. They are small programs by other people, made for the apps Aidoku and Rakuyomi. Veil contains none and recommends none, so
 you need the address of a repository or a file. You can paste several addresses at once, or the settings of Rakuyomi with its lists.
 Extensions in Kotlin, Dart or JavaScript do not work, and Folio says so. Extensions need the free program Deno, which Veil sets up with
 one click. You are responsible for following the rules of the sites and the law where you live.
+
+**If a site checks your browser,** Folio shows **Pass the check**:
+
+1. Choose **Open in verification window** on the computer where Veil runs. A window of your browser opens, with an empty profile that knows nothing about you. Chrome, Edge, Chromium, Brave and Firefox work.
+2. Pass the check there, as in any browser. The window closes, its profile is deleted, and Folio asks the site again.
+3. On a phone, or without such a browser, choose **Enter cookies by hand**. Folio explains where to find them.
+
+**Clear source cookies** in the settings of the site forgets the check. A site can still refuse Veil after a passed check. Then Folio says so, and you can read there in your browser.
 
 | | Turn the page | Chapters | Bookmark | Display | Zoom |
 |---|---|---|---|---|---|
@@ -378,17 +406,38 @@ one click. You are responsible for following the rules of the sites and the law 
 Choose files from this device, from the Gallery or from Drop, then what should happen, and start. Every tool makes new files. Your
 own files never change. Results wait in the list, and in the Gallery if you chose a folder there.
 
-- **Compressor:** choose how small, or type a size such as 10 MB. Veil says first about how large the result gets.
+- **Compressor:** choose how small, or type a size such as 10 MB. Veil says first about how large the result gets. [More about it](#compressor-check-the-quality-first)
 - **Converter:** choose the format, for example JPG for HEIC photos of a phone, or MP3 for the sound of a video.
 - **Editor:** changes pictures, moving pictures, videos and sound.
 
 The tools for videos and sound need the free program FFmpeg. Veil offers to set it up with one click.
 
+The results are downloaded, saved in a folder, or both. If there are several, take one ZIP file or one after the other.
+
+### Compressor: check the quality first
+
+For videos, press **Check quality** before you start. With several videos, Veil takes the first one, and you can choose another. It compresses three short parts with your settings, compares every picture with the
+original, and deletes the parts again. **Check the whole video** is more exact and takes as long as the real work.
+
+| Score | What it means |
+|---|---|
+| 95 to 100 | Visually lossless |
+| 90 to 95 | Excellent |
+| 80 to 90 | Good |
+| 70 to 80 | Visible loss |
+| Below 70 | Poor |
+
+- Move the line in the picture to compare the original on the left with the result on the right, at the worst moment or a usual one.
+- If the picture gets too bad, or if almost nothing is saved, Veil says so and offers better settings. **Keep my settings and compress anyway** is always there.
+- Under **All settings** you choose everything yourself. H.264 plays everywhere. HEVC and AV1 make smaller files, but old devices cannot play them.
+- **Use the graphics card** is only there if yours can write the chosen format. It is much faster, and the files are larger for the same quality.
+- The score comes from VMAF, a measure that was made to agree with people who judge videos. If your FFmpeg does not have it, Veil uses SSIM and PSNR and says so.
+
 ### Editor: pictures
 
 Crop, straighten, colour and mark up to 100 pictures at once.
 
-- **Adjust** has the main sliders. **Fine adjustments** has more: clarity brings out edges, and structure small details. **Single colours** changes only one range, for example a
+- **Adjust** has the main sliders. **Fine adjustments** has more: clarity brings out edges, and structure small details. **Individual colours** changes only one range, for example a
   bluer sky. Vignette and film grain are under **Effects**.
 - **Before and after:** the button with two halves shows both. Drag the line, or move it with the arrow keys or the right stick.
 - **Hide:** press **Hide a place** and drag the box over what nobody should see. **Cover** is the safest choice for passwords, numbers and other texts. Hidden places count for one
@@ -401,7 +450,7 @@ Open a GIF, WebP or APNG that moves. Or choose several photos and press **Make t
 
 - **Frames** shows all of them in a row. Delete, double or move the one that you see, or press **Choose several frames** first. **Begin here** and **End here** cut off the rest.
   **Save the frame that is shown** makes a photo of it.
-- **Speed** sets how long frames stay, for all or for the chosen ones, plays them **Backwards** or **Forth and back**, and says how often the picture plays.
+- **Speed** sets how long frames stay, for all or for the chosen ones, plays them **Backwards** or **Boomerang**, and says how often the picture plays.
 - **Crop**, **Adjust** and **Effects** count for all frames.
 - **Export** makes a GIF, WebP, APNG, MP4 or WebM. Fewer pixels, frames and colours make the file smaller.
 
@@ -416,7 +465,7 @@ Open a GIF, WebP or APNG that moves. Or choose several photos and press **Make t
 Videos can be cut, joined, reshaped, turned and made faster or slower. Sounds can be cut and joined, cleaned of noise and long silences, and made evenly loud.
 
 - Press on the picture of the sound to choose a place, or drag to choose a part. Then split it, or delete the part.
-- Under **Clean up**, choose what should go. It works for sounds and for the sound of a whole video. **Listen with all changes** plays a few seconds as they will be.
+- Under **Clean up**, choose what should go. It works for sounds and for the sound of a whole video. **Preview with all changes** plays a few seconds as they will be.
 - Under **Speech**, Veil writes down what is said. In a video, the text becomes subtitles at once. Press on a line to go there, and correct it if something was misheard. Save
   the text or the subtitles, or let **Export** put the subtitles next to the finished video. They follow your cuts.
 
@@ -456,7 +505,10 @@ Veil can look at a picture and write down what it shows. This helps people who c
 
 1. Open **Caption** and choose pictures, or open one in the Gallery and press **Details**.
 2. Press **Describe**. The first time, Veil offers to set up a free program and a model with one click. It says how large they are before it loads them.
-3. Choose the kind of text: a **short description**, an **alternative text** for a post or a website, or **search words**. **Language and model** also offers Spanish and Portuguese.
+3. Choose the kind of text: a **short description**, an **alternative text** for a post or a website, or **search words**. **Language, model and detail** also offers Spanish and Portuguese, and how much is described: short, rich or complete.
+
+A larger model sees more and makes fewer mistakes, but takes longer. **Set up more models** shows them all, with their size and the memory that they need. **Detailed and frank** also describes plainly what others leave out, such as nudity.
+With **Custom prompt** you tell the model yourself what you want to know.
 
 **The texts are guesses.** A small model on your own computer often gets the main thing right and small things wrong. Read a text before you publish it. **Edit** corrects it. What you write yourself is locked, and Veil never
 writes over it. **Lock** does the same with a text that you like as it is. **My note** is only for you.
@@ -466,13 +518,13 @@ such as a folder, an album or what a search found. This waits while you play or 
 
 A text belongs to the content of a picture. It is still there after you rename, move or copy the file. If you change the picture itself, it is a new one for Veil.
 
-**A program on another computer:** if you use Ollama or LM Studio, or a cloud with an API key, connect it under **Settings**, **Services & Cloud**. Then choose it under **Language and model**. Every picture that you describe with it is sent there as
+**A program on another computer:** if you use Ollama or LM Studio, or a cloud with an API key, connect it under **Settings**, **Services & Cloud**. Then choose it under **Language, model and detail**. Every picture that you describe with it is sent there as
 a small copy. Use the address of that computer in your network, such as `http://192.168.1.20:11434/v1`. The name `localhost` does not work, also if the program runs on the same computer as Veil.
 
 ## PDF
 
 1. Choose PDFs and pictures. The arrows, or dragging with a mouse, put the files in order.
-2. **Pages** shows every page. Select some to move, turn or leave them out. **Look closer** shows a page large, and **Undo** takes a step back.
+2. **Pages** shows every page. Select some to move, turn or leave them out. **Details** shows a page large, and **Undo** takes a step back.
 3. Under **Save**, choose what to make: one PDF, only the selected pages, several parts such as `1-3, 4-6`, or one PDF for each page.
 
 - **Make smaller** shrinks the pictures inside. Text stays sharp.
@@ -490,30 +542,35 @@ protection. Only save what you are allowed to.
 
 - The address of a playlist or a channel shows its videos. Choose the ones that you want, and number them if their order matters.
 - **More choices** puts the cover and the names into the file, and also chapters and subtitles. **My choices** keeps what you use often under a name.
+- **Write subtitles after the download** lets Veil listen to the video afterwards. You find them in the player.
 - When it is done, one click opens the file in another tool, such as Tunes or the Editor.
 
 ## Make the homepage yours
 
-Open **Settings**, then **Navigation & Home**, or choose **Arrange** on the homepage. Every change shows at once, on all your devices.
+Open **Settings**, then **Home & Navigation**, or choose **Arrange** on the homepage. Every change shows at once, on all your devices.
 
 - **Tools:** cards, small cards, a list, or only icons. In groups, or all together.
 - **Greeting:** a question, the time of day, your own words, or none.
 - **Order:** move tools with the arrows or drag them. A pin puts a tool in front.
-- **When Veil opens, begin with** a tool of your choice instead of the homepage.
+- **Start page** a tool of your choice instead of the homepage.
 - **At a glance:** small summaries, such as cards that are due, the chapter where you stopped, a pinned note, or the space on your disk. Veil only looks when the homepage
   opens or something changes.
-- **Background:** a little colour or a quiet pattern. **Shape of everything:** corners, the space between things, and the bar at the side.
+- **Background:** a little colour or a quiet pattern.
+- **Descriptions:** show or hide the short text below the name of a tool.
+
+Corners, the space between things, the style of cards and animations are under **Settings**, **Appearance**, **Layout & style**. They count in all of Veil, on all your devices.
 
 **Reset the homepage** brings back how it was at first.
 
 ## Arrange the bar with your tools
 
-Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More**. It is also in **Settings**, under **Navigation & Home**.
+Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More**. It is also in **Settings**, under **Home & Navigation**.
 
 - **Leave tools out:** switch off what you rarely need. It stays on the homepage and under **More** and keeps working.
-- **My own order:** move the tools with the arrows, or drag them with a mouse.
+- **Custom order:** move the tools with the arrows, or drag them with a mouse.
+- **A to Z:** by name, in your language.
 - **Most used first:** Veil puts the tools in front that you open most, and older use counts less and less. A pin keeps a tool in front.
-  **Forget what was used** starts again. The counts never leave your computer, and there are none unless you choose this order.
+  **Reset usage order** starts again. The counts never leave your computer, and there are none unless you choose this order.
 
 ## Notifications: let Veil tell you
 
@@ -535,11 +592,11 @@ What became due while the computer was off or asleep is shown once, when Veil ru
 
 Connect it and press any button. A direction moves, the lower button selects, and the right one goes back. The bar at the bottom shows what else the buttons do.
 
-- **A pointer like the one of a mouse:** press the button with two windows (Xbox), **Create** (PlayStation) or **−** (Nintendo). The right stick moves the pointer, and the left one scrolls.
+- **Mouse-style pointer:** press the button with two windows (Xbox), **Create** (PlayStation) or **−** (Nintendo). The right stick moves the pointer, and the left one scrolls.
   The lower button or the right trigger clicks. Hold it to drag. Press a direction, and the pointer goes away.
 - **Your own buttons:** open **Settings**, then **Gamepad & Input**, choose an action and press the button that you want. If it had another job, Veil offers to swap them.
 - **Typing:** press the lower button on a field, and a keyboard with large keys opens. Fields for numbers get keys for numbers.
-- **Sticks:** if something moves by itself, make the **Rest area** larger. Speed and fine control are there, too.
+- **Sticks:** if something moves by itself, make the **Dead zone** larger. Speed and fine control are there, too.
 - **Test the buttons** shows everything that your gamepad sends.
 
 These choices belong to one device, so the TV and the computer can differ.
@@ -549,7 +606,7 @@ These choices belong to one device, so the TV and the computer can differ.
 Open **Settings**, then **Statistics**. Choose 7 days, 30 days or a year.
 
 - **How you use Veil** shows how often you opened your tools and what you finished with them.
-- **Space used by your things** shows how much your tools keep, and how large your pictures and videos are.
+- **Storage** shows how much your tools keep, and how large your pictures and videos are.
 - **Each tool** lets you look closer: what you did in the last 7 or 30 days, in a year or in all time, and how it was in the same time before. You see for example the genres you hear most, the pages you read and your goal for the year,
   how much of your cards you remembered, or how many files went through Drop. Finances only shows amounts here if you allow that in its settings.
 - **Learning and habits** shows how it goes with Cards, Kana, Meds and the rest.
@@ -559,12 +616,12 @@ Move over a column, or press the arrow keys on it, to read its number. **Show as
 
 ## Memory and speed: keep the computer free
 
-This is for the owner of Veil. Under **Settings**, **Memory and speed**:
+This is for the owner of Veil. Under **Settings**, **Performance**:
 
-- **Put unused tools to rest** says how long a tool stays awake after you used it. It opens again when you need it, and reminders still come in time.
-- **Step back while this computer is busy** says when Veil makes room for others. Then, what it does by itself waits, such as looking for new files, for up to 12 hours. Tasks that you start run
+- **Hibernate unused tools** says how long a tool stays awake after you used it. It opens again when you need it, and reminders still come in time.
+- **Give way to other programs** says when Veil makes room for others. Then, what it does by itself waits, such as looking for new files, for up to 12 hours. Tasks that you start run
   one after the other and more slowly, and messages stay off the screen of the computer. The list of tasks says so, and **Start now** does not wait.
-- If Veil does not notice your game or recorder, write its name under **Programs that need the whole computer**.
+- If Veil does not notice your game or recorder, write its name under **Priority programs**.
 
 **Server health** shows memory, processor and disk right now, which tools are awake, who is connected, and the helper programs. Pin a tool if it should stay awake, or put all of them to rest.
 Veil only measures while this page is open.
@@ -634,7 +691,7 @@ itself. For 14 days you can also choose to go back. What you changed since the b
 
 ## Choose or make a theme
 
-Under **Settings**, **General & Appearance**, **Theme** you find ten themes. **Make your own theme** needs only a few clicks:
+Under **Settings**, **Appearance**, **Theme** you find ten themes. **Make your own theme** needs only a few clicks:
 
 1. Choose what to start with: **Light**, **Dark**, **Black** (dark pixels stay off on many phones) or **Sepia**.
 2. Choose a main colour. If you like, give the background a touch of another one.
@@ -647,9 +704,9 @@ A theme can also be saved as a file and opened in another Veil.
 
 ## Make Veil easier to see and use
 
-Under **Settings**, **General & Appearance**, **Easier to see and use** you choose for each device:
+Under **Settings**, **Appearance**, **Accessibility** you choose for each device:
 
-- **Size of text and buttons:** normal, large, larger or largest. The zoom of your browser works, too.
+- **Text and button size:** normal, large, larger or largest. The zoom of your browser works, too.
 - **Contrast:** high contrast works with every theme, also with your own.
 - **Motion:** less motion switches off everything that slides or fades.
 - **A stronger mark** around the button or field that is selected, for keyboard and gamepad.
@@ -658,14 +715,14 @@ At first, Veil follows the settings of your device for contrast and motion. Ever
 
 ## Use Veil as an app
 
-- **On the desktop:** **Settings**, **General & Appearance**, **Put Veil on the desktop** makes an icon on the computer where Veil runs. It starts Veil if necessary. Delete the icon like any other file.
+- **On the desktop:** **Settings**, **General**, **Put Veil on the desktop** makes an icon on the computer where Veil runs. It starts Veil if necessary. Delete the icon like any other file.
 - **As an app:** under **Veil as an app**, your browser gives Veil a window and an icon of its own, also on a phone. If this is not possible yet, the page says why. Mostly the device has to trust the certificate of Veil first.
 
 If Veil cannot be reached, the app says so. It never keeps your things on the device.
 
 ## Update Veil
 
-**Settings**, **General & Appearance**, **Check for updates** looks for a new version, and with **Look for updates once a day** Veil does it by itself. **Update available** then shows what is new.
+**Settings**, **General**, **Check for updates** looks for a new version, and with **Check for updates daily** Veil does it by itself. **Update available** then shows what is new.
 **Update now** checks that the version is genuine, installs it and restarts Veil. If it does not work, Veil goes back by itself.
 
 ## See who logged in
@@ -689,7 +746,7 @@ contains passwords, names, addresses, folders or file names. You can read all of
 
 ## Add tools by other people
 
-1. Open **Settings**, then **Addons**, and switch on **Allow addons by other people**.
+1. Open **Settings**, then **Addons**, and switch on **Allow third-party addons**.
 2. Switch on **Show the community list**, or paste the address of a repository that you know and choose **Add**.
 3. Under **Discover addons**, search by name or choose a category. **Community list** marks addons that passed the automatic checks of that list, **Added by you** those from your own addresses.
 4. Choose **Install**, and read who made the addon and what it may do before you confirm. Next to each permission it says how much trust that needs. Updates appear in the same place, and you decide about each one.

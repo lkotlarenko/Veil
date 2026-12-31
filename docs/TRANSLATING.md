@@ -99,7 +99,7 @@ and once with texts that are a third longer than the English ones.
 python -m pytest tests/test_i18n.py tests/test_ui_languages.py tests/test_ui_translations.py
 ```
 
-To see your work, start Veil and choose the language in **Settings**, **General & Appearance**, **Language**.
+To see your work, start Veil and choose the language in **Settings**, **General**, **Language and region**.
 
 ## Texts in the code
 

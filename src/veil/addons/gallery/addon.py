@@ -75,7 +75,7 @@ class GalleryAddon(SharedMedia):
         self.changes = Changes(context, self.index, self.marks)
         self.links = Links(context, self.index)
         self.previews = Previews(context)
-        self.motion = Motion(context, self.index, self.previews, self._list_changed)
+        self.motion = Motion(context, self.index, self.previews, self.films, self._list_changed)
         self.library = Library(
             context, self.index, self.marks, self.previews, self.films, self.links, self.motion,
             lambda: len(self.changes.deleted()), self._list_changed,
@@ -84,7 +84,7 @@ class GalleryAddon(SharedMedia):
             context, self.index, lambda: self.films.ready, self._list_changed, self._forget_scan
         )
         self.desk = Desk(context, self.index, self.marks, self.changes, self.links, self._list_changed)
-        self.captions = Words(context, self.index, self.films)
+        self.captions = Words(context, self.index, self.films, self.add_beside)
         self._scan_lock = threading.Lock()
         self._quick = self._complete = ""  # The ids of the last searches for files, of both kinds.
         self._scanned = -RESCAN_AFTER
@@ -103,7 +103,7 @@ class GalleryAddon(SharedMedia):
             "SELECT (SELECT COUNT(*) FROM gallery_media) AS files, (SELECT COUNT(*) FROM gallery_saved) AS saved,"
             " (SELECT COUNT(*) FROM gallery_albums) AS albums, (SELECT COUNT(*) FROM gallery_stars) AS stars"
         )[0]
-        names = ((t("Pictures and videos in all"), "files"), (t("Saved"), "saved"), (t("Albums"), "albums"), (t("With stars"), "stars"))  # fmt: skip
+        names = ((t("Total pictures and videos"), "files"), (t("Saved"), "saved"), (t("Albums"), "albums"), (t("Rated"), "stars"))  # fmt: skip
         return Details([Number(label, number_text(found[name])) for label, name in names])
 
     def figures(self) -> Figures | None:
@@ -339,9 +339,10 @@ class GalleryAddon(SharedMedia):
         if not call.params["id"].isascii() or not call.params["id"].isdigit():
             raise Problem("The file no longer exists.", status=404)
         media_id = int(call.params["id"][:15])
+        content = self.index.content(media_id)
         picture = None if self.index.is_broken(media_id) else self._preview(media_id, tile)
         if picture is None:
-            self.index.mark_broken(media_id)
+            self.index.mark_broken(media_id, content)
             raise Problem("This picture cannot be shown.", status=404)
         return FileReply(picture, "image/webp", immutable=True)
 
@@ -364,6 +365,7 @@ class GalleryAddon(SharedMedia):
         def frame(new: Path) -> None:
             try:
                 length = self.films.look_at(path).duration
+                self.index.lasts(media_id, length)
                 new.write_bytes(self.films.frame(path, min(FRAME_AT, length / 4), 2 * TILE))
             except Problem as problem:
                 raise _NoFrame(str(problem)) from None
@@ -415,9 +417,10 @@ class GalleryAddon(SharedMedia):
             if job.has_to_step_back() or (seconds and time.monotonic() > ends):
                 return False
             job.progress(done=number)
+            content = self.index.content(media_id)
             try:
                 if self._preview(media_id, tile=True) is None:
-                    self.index.mark_broken(media_id)
+                    self.index.mark_broken(media_id, content)
                 failed = 0
             except Problem as problem:  # One file that has gone does not hold up the others.
                 failed += problem.status != 404

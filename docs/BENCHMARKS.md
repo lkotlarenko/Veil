@@ -1,6 +1,6 @@
 # Measurements
 
-*This describes Veil 2.1.1.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
+*This describes Veil 2.2.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
 document claims any without pointing here.
 
 ## Measure it yourself
@@ -14,36 +14,36 @@ python -m tests.benchmark --page --gallery 50000
 It works in a temporary folder and prints the conditions together with the numbers. `--program /usr/lib/veil/veil` measures an installed Veil instead, `--starts` and `--idle` choose how often and how long.
 Close other programs first.
 
-## 2.0.0
+## 2.2.0
 
 | Condition | |
 |---|---|
-| Veil | 2.0.0, source code |
+| Veil | 2.2.0, source code |
 | System | Linux 6.18, x86_64 |
 | Processor | AMD Ryzen 5 4600G with Radeon Graphics, 12 threads |
 | Memory of the computer | 16 GB |
 | Python | 3.14.10 |
-| Addons switched on | 24 of 24 |
+| Addons switched on | 25 of 25 |
 | Profiles | 1, without files |
 | Icon next to the clock, start with the computer | neither, only the server |
 
 | Measured | |
 |---|---|
-| Start until the first answer, median of 21 | 308 ms |
-| Memory (RSS) 20 seconds after the start | 50.1 MB, of that 32.6 MB only for Veil |
+| Start until the first answer, median of 21 | 284 ms |
+| Memory (RSS) 20 seconds after the start | 49.3 MB, of that 33.3 MB only for Veil |
 | Idle for 60 seconds, no page open | 0 ms of processor time, 0 wake-ups |
-| JavaScript of the homepage | 32 files, 216 KB |
-| Styles of the homepage | 6 files, 77 KB |
-| Homepage ready in the browser | 80 ms |
-| Memory after 10 tools were open | 65.9 MB, of that 46.4 MB only for Veil |
+| JavaScript of the homepage | 32 files, 219 KB |
+| Styles of the homepage | 6 files, 82 KB |
+| Homepage ready in the browser | 130 ms |
+| Memory after 10 tools were open | 69.2 MB, of that 51.1 MB only for Veil |
 | Idle for 60 seconds after use | 0 ms of processor time, 0 wake-ups |
-| Gallery: first look at 50,000 files | 6994 ms |
-| Gallery: complete look again | 808 ms |
-| Gallery: look when it opens, nothing changed | 158 ms |
-| Gallery: list of all files | 42 ms |
-| Gallery: search for a name | 15 ms |
+| Gallery: first look at 50,000 files | 5796 ms |
+| Gallery: complete look again | 861 ms |
+| Gallery: look when it opens, nothing changed | 149 ms |
+| Gallery: list of all files | 44 ms |
+| Gallery: search for a name | 17 ms |
 
-These numbers are from a computer in use, with a browser, a chat program and a screen recorder open. The comparison below was made on a quieter day, which is why its start is a little faster.
+These numbers are from a computer in use, with a browser, a chat program and a screen recorder open. The comparison below was made with 2.0.0 on a quieter day.
 
 What the words mean: *Memory* is what the system counts for the process of Veil (RSS), with parts that it shares with other programs. *Only for Veil* is what would be free again without it. *Wake-ups* are how often one of
 its threads did anything at all. The browser is not included, and neither is a helper that reads a picture or a PDF and ends 20 seconds later.
@@ -72,6 +72,51 @@ Tools went to rest after three minutes without use, and idle time was measured f
 
 The homepage is ready earlier because each answer once waited up to 40 ms for the system, and because nothing is loaded twice any more. Resting gives little memory back, because Python keeps the parts of a program that it
 has loaded once.
+
+## Compressor
+
+Measured with 2.2.0 on the computer above, with FFmpeg 9.1, the options that Veil uses for the quality **good (CRF 25)**, six threads and low priority. The graphics card is an AMD Radeon of the generation RDNA 3 (Navi 33) with Mesa and VAAPI.
+The video lasts 10 seconds, has 1920 × 1080 points and 30 pictures per second, and 194 MB: a zoom into a fractal with added noise, which is much harder than a usual film. So the sizes only say how the formats compare.
+
+| Format | Written by | Time | Size | VMAF, mean | VMAF, worst |
+|---|---|---|---|---|---|
+| H.264 | processor | 8.5 s | 17.7 MB | 88.2 | 84.6 |
+| HEVC | processor | 18.6 s | 15.9 MB | 86.8 | 81.3 |
+| AV1 | processor | 7.4 s | 20.4 MB | 90.7 | 86.7 |
+| VP9 | processor | 22.4 s | 19.4 MB | 89.9 | 86.5 |
+| H.264 | graphics card | 2.2 s | 22.9 MB | 94.0 | 92.0 |
+| HEVC | graphics card | 2.2 s | 22.8 MB | 91.5 | 90.5 |
+| AV1 | graphics card | 2.2 s | 17.6 MB | 86.2 | 84.4 |
+
+The cards of NVIDIA, Intel and Apple, and AMD on Windows, were not measured. Their numbers are translated by what is known about them, and the quality check shows what they really do.
+
+## Descriptions and translations
+
+Measured with 2.2.0 on the computer above, on the processor only with six threads, with llama.cpp b13171 and one picture of 768 × 432 points. The time is for a description with the detail **rich** to **complete**.
+
+| Model | Time for a picture | Memory | What we saw |
+|---|---|---|---|
+| Usual (Qwen3.5 0.8B) | 5 to 11 s | 1.2 GB | Much detail, some mistakes. Weak search words in Spanish and Portuguese |
+| Exact (Qwen3-VL 2B) | 13 to 24 s | 2.8 GB | Good, small mistakes |
+| Detailed (Qwen3-VL 4B) | 20 to 41 s | 3.1 to 3.7 GB | Clearly more exact in all three languages |
+| Detailed and frank (Qwen3-VL 8B) | 39 to 65 s | 6.0 to 6.4 GB | The most detail, and neutral words |
+
+Subtitles were translated with four small models. We read the results ourselves, and counted whether every line was still there. The one that Veil offers, Hy-MT3 1.8B, kept all lines and needs 16 to 20 seconds for 20 of them.
+From English, Spanish and Brazilian Portuguese sound natural, and Japanese is good. From Japanese, one can follow, with real mistakes. Qwen3.5 0.8B could not be used, and Qwen3-VL 2B was poor. This was a small test, not a study.
+
+## Checks on GitHub
+
+The same checks, before and after 2.2.0, from the push until the last check has finished. *After* was measured on the branch with the new checks, shortly before the release:
+
+| | Before | After |
+|---|---|---|
+| Whole run | 2 h 13 min | 10 min 38 s |
+| Tests on Windows, longest part | 74 min | 8 min |
+| Tests on macOS, longest part | 47 min | 10 min |
+| Tests on Linux, longest part | 41 min | 6 min |
+| Tests in a browser, longest part | 30 min | 7 min |
+
+No test was taken away. They run in several processes and parts, hash passwords with less work where the password does not matter, and wait for what happens instead of a fixed time.
 
 ## Other numbers
 

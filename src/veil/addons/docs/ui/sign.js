@@ -63,7 +63,7 @@ export async function askSignature(host) {
     h('p', { class: 'soft' }, t('Draw with a finger, a pen, a mouse or the pointer of a gamepad.')), pad,
     h('div', { class: 'row' }, back, host.choiceField({ label: t('Ink'), value: ink, options: [[BLACK, t('Black')], [BLUE, t('Blue')]], onChange: value => { ink = value; draw(); } }),
       host.choiceField({ label: t('Pen'), value: String(width), options: [['3', t('Thin')], ['5', t('Normal')], ['9', t('Thick')]], onChange: value => { width = Number(value); draw(); } })),
-    host.switchField({ label: t('Keep it for the next time'), help: t('Only you can see it.'), checked: keep, onChange: on => { keep = on; } }).element,
+    host.switchField({ label: t('Keep for next time'), help: t('Only you can see it.'), checked: keep, onChange: on => { keep = on; } }).element,
     h('div', { class: 'dialog-actions' }, go)] });
   dialog.body.classList.add('fill');
   host.api('signatures').then(({ signatures }) => show(signatures)).catch(() => {}); // Without the old ones, somebody can still draw.

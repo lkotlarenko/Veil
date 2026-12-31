@@ -23,7 +23,7 @@ def test_whoever_comes_back_soon_is_waited_for() -> None:
     assert rhythm.patience(USUAL) == USUAL
     for _ in range(8):
         rhythm.used_after(900)
-    assert rhythm.patience(USUAL) == pytest.approx(1350), "somebody who comes every quarter of an hour"
+    assert rhythm.patience(USUAL) == pytest.approx(1350), "someone who comes every quarter of an hour"
     assert rhythm.patience(180) == 90, "but not if the owner wants to save memory"
 
 

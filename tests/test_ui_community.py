@@ -68,12 +68,12 @@ def test_from_nothing_to_an_addon_and_back(open_page: OpenPage, shop: Repository
     page.get_by_role("link", name="Manage addons").click()
     expect(page.get_by_text("Built-in", exact=True)).to_have_count(len(ADDONS))
     assert not page.get_by_label("Address of a repository").is_visible()
-    page.get_by_role("switch", name="Allow addons by other people").click()
+    page.get_by_role("switch", name="Allow third-party addons").click()
     page.get_by_label("Address of a repository").fill(SITE)
     page.get_by_role("button", name="Add", exact=True).click()
     page.get_by_role("button", name="Install: Hello").click()
     dialog = page.get_by_role("dialog")
-    for text in ("not part of Veil", "nobody at Veil checked it", "Somebody", "1.0.0", "MIT", f"https://{SITE}", "Only a page", "https://example.org/",
+    for text in ("not part of Veil", "no one at Veil checked it", "Somebody", "1.0.0", "MIT", f"https://{SITE}", "Only a page", "https://example.org/",
                  "Use the whole internet", "Remember things"):  # fmt: skip
         expect(dialog).to_contain_text(text)
     expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
@@ -388,7 +388,7 @@ def test_files_are_chosen_outside(open_page: OpenPage, busy: str) -> None:
     expect(dialog).to_contain_text("“Hello” can read what you hand to it, and nothing else.")
     # A second question has to wait, so that nobody can flood the screen.
     assert "open already" in run("async () => { try { await testHost.openLink('https://example.org/'); } catch (error) { return error.message; } }")  # fmt: skip
-    dialog.get_by_role("button", name="From the Gallery").click()
+    dialog.get_by_role("button", name="From Gallery").click()
     picker = page.get_by_role("dialog").last
     picker.get_by_role("button", name="picture 001.png").click()
     picker.get_by_role("button", name="Use 1 file").click()

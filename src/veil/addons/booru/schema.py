@@ -20,4 +20,7 @@ _LIBRARY: Migration = (
     "CREATE TABLE booru_avoid (source TEXT PRIMARY KEY, tags TEXT NOT NULL) WITHOUT ROWID",
 )
 
-MIGRATIONS: tuple[Migration, ...] = (*_SOURCES, _LIBRARY)
+# Where a site that also works without a key answers with one. It only counts while there is a key, see sources.py.
+_KEYS: Migration = ("ALTER TABLE booru_sources ADD COLUMN key_host TEXT NOT NULL DEFAULT ''",)
+
+MIGRATIONS: tuple[Migration, ...] = (*_SOURCES, _LIBRARY, _KEYS)

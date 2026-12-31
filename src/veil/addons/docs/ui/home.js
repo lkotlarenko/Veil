@@ -16,7 +16,7 @@ export function createHome(host, { open }) {
   let shown = 1;
   /** @type {number | undefined} */
   let timer;
-  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search in all documents'), 'aria-label': t('Search in all documents'), autocomplete: 'off', data: { search: '' }, on: { input: () => {
+  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search all documents'), 'aria-label': t('Search all documents'), autocomplete: 'off', data: { search: '' }, on: { input: () => {
     clearTimeout(timer);
     timer = setTimeout(() => { search = field.value.trim(); shown = 1; void live.reload(); }, PAUSE);
   } } });
@@ -32,7 +32,7 @@ export function createHome(host, { open }) {
   const actions = async row => {
     const name = row.title || row.excerpt || t('Document');
     const paper = row.type === 'paper';
-    const chosen = await host.choose(name, [{ value: 'pin', label: row.pinned ? t('Do not pin any more') : t('Pin to the top'), icon: row.pinned ? 'pin-off' : 'pin' }, ...(paper ? [] : [{ value: 'copy', label: t('Make a copy'), icon: 'copy' }]), ...(host.canShare && !paper ? [{ value: 'share', label: t('Share with somebody'), icon: 'share-2' }] : []), { value: 'remove', label: t('Delete'), icon: 'trash', danger: true }]);
+    const chosen = await host.choose(name, [{ value: 'pin', label: row.pinned ? t('Unpin') : t('Pin to the top'), icon: row.pinned ? 'pin-off' : 'pin' }, ...(paper ? [] : [{ value: 'copy', label: t('Make a copy'), icon: 'copy' }]), ...(host.canShare && !paper ? [{ value: 'share', label: t('Share with someone'), icon: 'share-2' }] : []), { value: 'remove', label: t('Delete'), icon: 'trash', danger: true }]);
     if (chosen === 'share') { await host.share('document', row.id, name); return; }
     if (chosen === 'remove' && !(await host.ask({ title: t`Delete “${name}”?`, text: paper ? t('This cannot be undone. The PDF from which you made it stays where it is.') : t('This cannot be undone.'), confirm: t('Delete') }))) return;
     await host.attempt(async () => {
@@ -64,7 +64,7 @@ export function createHome(host, { open }) {
     } }));
     fill(list, items.map(row));
     more.hidden = items.length >= total;
-    fill(status, total ? many(total, '{n} document', '{n} documents') : search || folder ? t('Nothing matches.') : t('Nothing here yet. Begin a document, or open a file.'));
+    fill(status, total ? many(total, '{n} document', '{n} documents') : search || folder ? t('No matches.') : t('Nothing here yet. Begin a document, or open a file.'));
     if (focused) /** @type {HTMLElement | null} */ (list.querySelector(`[data-item="${focused}"]`))?.focus();
   });
   return {

@@ -18,7 +18,7 @@ export function linesTool(desk) {
     const { elements, values } = optionFields(host, id);
     return fold(host, OPS[id].name, ...elements, host.h('div', {}, host.button({ label: OPS[id].name, kind: 'primary', onClick: () => run(id, values) })));
   };
-  const once = host.switchField({ label: t('Everything only once'), checked: true });
+  const once = host.switchField({ label: t('Remove duplicates'), checked: true });
   return {
     element: host.h('div', { class: 'stack fill' },
       host.h('div', { class: 'fill' }, ['surround', 'number', 'wrap', 'filter', 'split', 'join'].map(more)),

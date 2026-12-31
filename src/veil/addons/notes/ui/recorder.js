@@ -112,7 +112,7 @@ export async function record(host) {
   const draw = () => {
     const paused = recorder.state === 'paused';
     fill(state, h('span', { class: `notes-dot${paused ? ' paused' : ''}` }), paused ? t('Paused') : t('Recording'));
-    fill(pause, icon(paused ? 'mic' : 'pause'), paused ? t('Go on') : t('Pause'));
+    fill(pause, icon(paused ? 'mic' : 'pause'), paused ? t('Continue') : t('Pause'));
   };
   const away = async () => { if (await host.ask({ title: t('Delete this recording?'), text: t('It was not saved yet. This cannot be undone.'), confirm: t('Delete') })) element.close(); };
   /** Close, but never lose a recording by accident. */

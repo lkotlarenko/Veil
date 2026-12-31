@@ -16,7 +16,7 @@ from typing import Any
 
 from veil.core.binaries import Binaries
 from veil.core.binary_catalog import Package
-from veil.core.captions.words import LONGEST, TAGS, Wish
+from veil.core.captions.words import BRIEF, MOST_TAGS, RICH, TAGS, WHOLE, Wish
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.job import Job
@@ -27,14 +27,16 @@ from veil.security.files import private_folder
 
 PROGRAM, LIBRARY = "llama-mtmd-cli", "llama"
 SERVICE = "service:"
-EDGE = 768  # The longer side of what a model sees. More only takes longer.
-PIECES = 400  # Of the picture that the model looks at.
+EDGE = 1024  # The longer side of the plain copy.
+# Pieces of the picture that the model looks at. More of them show small things and take longer.
+PIECES = {BRIEF: 400, RICH: 400, WHOLE: 800}
+LARGE = 3 * 1024**3  # Bytes of memory.
 TIMEOUT = 900.0  # For one picture on an old computer.
 MAX_THREADS = 8
 MAX_OUTPUT = 64 * 1024
 # Small models like to say one word again and again. These rules only allow a few words with commas between them.
 _GRAMMAR = (
-    'root ::= think? tag (", " tag){3,8} "\\n"?\n'
+    'root ::= think? tag (", " tag){3,%d} "\\n"?\n'
     'think ::= "<think>\\n\\n</think>\\n\\n"\n'
     'tag ::= [^,.\\n:;<>`(){}0-9 "*#-] [^,.\\n:;<>`(){}"*#]{1,23}'
 )
@@ -66,7 +68,7 @@ class Engine:
         if model.startswith(SERVICE):
             service = self._services.eye(model.removeprefix(SERVICE))
             return lambda job, picture, wish: service.describe(
-                picture.read_bytes(), wish.question, LONGEST[wish.style], job.on_stop
+                picture.read_bytes(), wish.question, wish.longest, job.on_stop
             )
         part = next((part for part in self._parts() if part.id == model), None)
         program = self._binaries.find(PROGRAM)
@@ -91,11 +93,15 @@ class Engine:
         options = [
             "-m", str(files[0]), "--mmproj", str(files[1]), "--image", str(picture), "-p", wish.question, "--offline",
             # Only the processor: the graphics card belongs to games and films.
-            "--device", "none", "--no-mmproj-offload", "-t", threads, "-tb", threads, "-n", str(LONGEST[wish.style]), "-c", "4096",
-            "--image-max-tokens", str(PIECES), "--temp", "0.1", "--seed", "1", "--repeat-penalty", "1.1", "--no-warmup",
+            "--device", "none", "--no-mmproj-offload", "-t", threads, "-tb", threads, "-n", str(wish.longest), "-c", "4096",
+            "--image-max-tokens", str(PIECES[wish.detail]), "--temp", "0.1", "--seed", "1", "--repeat-penalty", "1.1", "--no-warmup",
         ]  # fmt: skip
+        if part.memory > LARGE:
+            options.append(
+                "--no-repack"
+            )  # Another copy of the model would be a little faster, and need twice the memory.
         if wish.style == TAGS:
-            options += ["--grammar", _GRAMMAR]
+            options += ["--grammar", _GRAMMAR % (MOST_TAGS[wish.detail] - 1)]
         home = private_folder(job.folder / "home")
         withdraw: list[Callable[[], None]] = []
 

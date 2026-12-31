@@ -123,7 +123,7 @@ function find(state, search = '', folder = '') {
 // --- PDFs ---
 
 /** @param {State} state @param {unknown} id */
-const paperOf = (state, id) => one(state.papers, id, () => problem(t('This PDF is not there any more.'), 'gone'));
+const paperOf = (state, id) => one(state.papers, id, () => problem(t('This PDF is no longer available.'), 'gone'));
 
 /** @param {State} state @param {any} data */
 function savePaper(state, data) {

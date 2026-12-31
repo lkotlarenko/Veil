@@ -100,7 +100,7 @@ def newest_key(domain: str, keys: Mapping[str, TrustedKey] = TRUSTED_KEYS) -> st
     usable = [name for name, key in keys.items() if domain in key.domains]
     if not usable:
         raise SystemExit(
-            "There is no trusted key, so nobody could install this. See docs/SIGNING_AND_RELEASES.md."
+            "There is no trusted key, so no one could install this. See docs/SIGNING_AND_RELEASES.md."
         )
     return usable[-1]
 

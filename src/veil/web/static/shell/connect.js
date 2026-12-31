@@ -36,7 +36,7 @@ export function thisDevice() {
 export function networkSwitch(network, changed) {
   const { input, element } = switchField({
     label: t('Allow devices on my Wi-Fi'),
-    help: network.can_change ? t('Only devices that somebody connects or that know a password can use Veil.') : network.for_owner ? t('The owner of this Veil decides about this.') : t('This was chosen when Veil was started and cannot be changed here.'),
+    help: network.can_change ? t('Only devices that someone connects or that know a password can use Veil.') : network.for_owner ? t('The owner of this Veil decides about this.') : t('This was chosen when Veil was started and cannot be changed here.'),
     checked: network.enabled, disabled: !network.can_change,
     onChange: async enabled => {
       input.disabled = true;
@@ -66,7 +66,7 @@ function firstTime() {
       row(t('Firefox on Android'), t('“Secure Connection Failed”'), t('Tap “Advanced…”, then “Accept the Risk and Continue”.')),
       row(t('Chrome and others on Android'), t('“Your connection is not private”'), t('Tap “Advanced”, then “Proceed”.')),
       row(t('iPhone, iPad'), t('“This Connection Is Not Private”'), t('Tap “Show Details”, then “visit this website”.'))),
-    h('p', { class: 'soft' }, t('Afterwards, Veil shows on the device how to make the warning go away for good.')));
+    h('p', { class: 'soft' }, t('Afterwards, Veil shows on the device how to remove the warning permanently.')));
 }
 
 /** @param {(network: Network) => void} [changed] */
@@ -164,7 +164,7 @@ export async function openCertificateGuide() {
 /** Offer the guide once on a device that came over the network. @param {() => void} done */
 export function certificateOffer(done) {
   return h('section', { class: 'card stack' }, h('h2', {}, t('This device is connected')),
-    h('p', { class: 'soft' }, t('If your browser showed a warning, a few short steps make it go away for good.')),
+    h('p', { class: 'soft' }, t('If your browser showed a warning, a few short steps remove it permanently.')),
     h('div', { class: 'row' },
       button({ label: t('Show me how'), icon: 'shield-check', kind: 'primary', onClick: () => { done(); void openCertificateGuide(); } }),
       button({ label: t('No, thanks'), kind: 'quiet', onClick: () => { done(); setPrefs({ guideSeen: true }); } })));

@@ -77,7 +77,7 @@ def test_tags_stars_and_albums(open_page: OpenPage, media: Path, size: dict[str,
     expect(page.get_by_role("group", name="Selected files")).to_be_hidden()
     press(page, "Select")
     press(page, "trip one.png")
-    more(page, "Give stars")
+    more(page, "Rate")
     press(page, "4 stars")
     expect(page.get_by_role("button", name="trip one.png, 4 stars")).to_be_visible()
     press(page, "Select")
@@ -85,7 +85,7 @@ def test_tags_stars_and_albums(open_page: OpenPage, media: Path, size: dict[str,
     press(page, "trip three.png")
     more(page, "Add to an album")
     dialog(page).get_by_label("Name").fill("Best of")
-    press(page, "Make album")
+    press(page, "Create album")
     expect(page.get_by_text("Added to “Best of”.")).to_be_visible()
 
     # Find them again.
@@ -183,11 +183,11 @@ def test_files_are_moved_copied_and_deleted(open_page: OpenPage, media: Path, tm
     press(page, "Recently deleted")
     expect(dialog(page).get_by_role("listitem")).to_have_count(4)
     assert page.evaluate(CHECK_DESIGN) == []
-    press(page, "Bring back trip one.png")
+    press(page, "Restore trip one.png")
     expect(dialog(page).get_by_role("listitem")).to_have_count(3)
     assert (other / "trip one.png").exists()
-    press(page, "Delete trip two.png for good")
-    dialog(page).get_by_role("button", name="Delete for good").click()
+    press(page, "Delete trip two.png permanently")
+    dialog(page).get_by_role("button", name="Delete permanently").click()
     expect(dialog(page).get_by_role("listitem")).to_have_count(2)
     assert not list((tmp_path / "other").rglob("trip two.png"))
 

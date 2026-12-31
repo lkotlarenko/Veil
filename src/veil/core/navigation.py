@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Which addons are in the navigation bar, and in which order.
 
-People can fix the order, or let the addons that they use most come first. Only then does Veil count how often an
+People can fix the order, sort the addons by name, or let the ones that they use most come first. Only then does Veil count how often an
 addon is opened. A count fades: after two weeks it is worth half. It never leaves this computer.
 """
 
@@ -24,6 +24,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
 )
 FIXED, SMART = "fixed", "smart"
+NAME = "name"  # Pages sort it, because they know the language and its alphabet.
+MODES = (FIXED, SMART, NAME)
 HALF_LIFE = 14 * 86400.0
 PAUSE = 60.0  # Going back and forth between two addons counts once a minute.
 MAX_KNOWN = 500
@@ -50,7 +52,7 @@ class Navigation:
         # They may come from a backup that somebody else made, so they are not trusted either.
         kept = saved if isinstance(saved, dict) else {}
         return {
-            "mode": SMART if kept.get("mode") == SMART else FIXED,
+            "mode": next((mode for mode in MODES if mode == kept.get("mode")), FIXED),
             **{name: kept[name] if _is_list(kept.get(name)) else [] for name in LISTS},
         }
 
@@ -73,7 +75,7 @@ class Navigation:
         """Change some of the choices. Lists have the ids of addons."""
         changes: dict[str, Any] = {}
         if "mode" in wanted:
-            if wanted["mode"] not in (FIXED, SMART):
+            if wanted["mode"] not in MODES:
                 raise Problem("Choose one of the orders.")
             changes["mode"] = wanted["mode"]
         known = set(self._known())
@@ -93,7 +95,7 @@ class Navigation:
                 "INSERT INTO navigation (only, choices) VALUES (1, ?) ON CONFLICT (only) DO UPDATE SET choices = excluded.choices",
                 json.dumps(choices),
             )
-            if choices["mode"] == FIXED:
+            if choices["mode"] != SMART:
                 self._database.write("DELETE FROM navigation_use")
 
     # --- How often addons are used ---
@@ -108,7 +110,7 @@ class Navigation:
     def opened(self, addon: str) -> None:
         """Count that somebody opened an addon, if the order depends on it."""
         if addon not in self._known():
-            raise Problem("This addon does not exist any more.", status=404)
+            raise Problem("This addon no longer exists.", status=404)
         with self._lock:
             if self._choices()["mode"] != SMART:
                 return

@@ -45,10 +45,10 @@ export const OPS = Object.fromEntries(/** @type {[string, Op][]} */ ([
   ['split', { name: t('Split into lines'), group: t('Lines'), run: split, fields: [
     { name: 'at', label: t('Split at'), value: ',', help: t('\\t is a tab.') }, { name: 'trim', label: t('Without spaces around'), value: true }] }],
   ['join', { name: t('Join all lines'), group: t('Lines'), run: join, fields: [{ name: 'between', label: t('Between the lines'), value: ', ', help: t('\\t is a tab, and \\n a new line.') }, EMPTY] }],
-  ['shuffle', { name: t('Mix the lines'), group: t('Lines'), run: shuffled }],
+  ['shuffle', { name: t('Shuffle lines'), group: t('Lines'), run: shuffled }],
   ['repeated', { name: t('List repeated lines'), group: t('Lines'), run: repeated }],
   ...plain(t('Sort the lines'), ACTIONS, [['a-z', t('A to Z')], ['z-a', t('Z to A')], ['natural', t('By number')], ['length', t('By length')]]),
-  ...QUICK.map(({ id, name }) => /** @type {[string, Op]} */ ([`list-${id}`, { name, group: t('Find and list'), run: (text, { once }) => extractQuick(text, id, once), fields: [{ name: 'once', label: t('Everything only once'), value: true }] }])),
+  ...QUICK.map(({ id, name }) => /** @type {[string, Op]} */ ([`list-${id}`, { name, group: t('Find and list'), run: (text, { once }) => extractQuick(text, id, once), fields: [{ name: 'once', label: t('Remove duplicates'), value: true }] }])),
   ...plain(t('Letters'), ACTIONS, [['lower', t('all small')], ['upper', t('ALL CAPITALS')], ['sentence', t('Like in a sentence')], ['title', t('Every Word Capital')], ['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['slug', 'web-address']]),
   ...plain(t('Convert'), CONVERSIONS, [['base64', t('Text to Base64')], ['from-base64', t('Base64 to text')], ['address', t('Encode for web addresses')], ['from-address', t('Decode web addresses')], ['html', t('Write as HTML signs')], ['from-html', t('Read HTML signs')], ['json', t('Tidy up JSON')], ['json-short', t('Shorten JSON')]]),
 ]));

@@ -1,20 +1,24 @@
 name: Installers
 
 # Builds the installers and tries each one like a person would: install, start, update, go back from
-# a broken update, uninstall. The release uses the files of exactly these jobs.
+# a broken update, uninstall. The release uses the files of exactly these jobs, and only a release builds all four.
+# A change of what makes the installers tries Linux and Windows at once. "Run workflow" builds all of them on any branch.
 on:
   push:
     branches: [main]
     paths:
       - "packaging/**"
       - "scripts/build_*.py"
-      - "src/veil/__init__.py"
       - "src/veil/__main__.py"
-      - "src/veil/core/**"
+      - "src/veil/core/packaged.py"
+      - "src/veil/core/process.py"
+      - "src/veil/core/workers.py"
+      - "src/veil/core/media/speech_worker.py"
       - "src/veil/desktop/**"
-      - "src/veil/security/**"
       - "tests/installed*.py"
-      - "requirements*.txt"
+      - "requirements.txt"
+      - "requirements-build.txt"
+      - "requirements-mac-intel.txt"
       - ".github/workflows/installers.yml"
   workflow_dispatch:
   workflow_call:
@@ -214,6 +218,8 @@ jobs:
 
   macos:
     name: macOS (${{ matrix.computer }})
+    # These computers are scarce, and one of them often comes after an hour. Pushes do not wait for them.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     strategy:

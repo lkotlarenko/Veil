@@ -1,0 +1,161 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A window of a real browser, in which somebody passes the check of a site. The site is a small one of the tests."""
+
+from __future__ import annotations
+
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.helpers import Answer, FakeWeb, Seen
+from veil.core import process
+from veil.security import window
+from veil.security.window import InstalledBrowser, Passed, installed_browser, pass_check
+
+HEADLESS = {"chromium": ("--headless", "--no-sandbox"), "firefox": ("-headless",)}
+YEAR = "Max-Age=31536000; Path=/"
+
+
+def _firefox() -> InstalledBrowser | None:
+    found = process.find_binary("firefox")
+    return (
+        None if found is None or window._locked_in(found) else InstalledBrowser("Firefox", "firefox", found)
+    )
+
+
+@pytest.fixture(params=["chromium", "firefox"])
+def program(request: pytest.FixtureRequest) -> InstalledBrowser:
+    if request.param == "firefox":
+        if (firefox := _firefox()) is None:
+            pytest.skip("Firefox is not installed.")
+        return firefox
+    # Only the small variant without a screen is installed for the tests. Another test may be using Playwright here already.
+    ask = "from playwright.sync_api import sync_playwright as p\nwith p() as engine: print(engine.chromium.executable_path)"
+    asked = subprocess.run([sys.executable, "-c", ask], capture_output=True, text=True, timeout=60)
+    if asked.returncode:
+        pytest.skip("Playwright is not installed.")
+    path = Path(asked.stdout.strip())
+    names = {"chrome-headless-shell", "chrome-headless-shell.exe", "headless_shell"}
+    small = [file for file in path.parents[2].glob("chromium_headless_shell-*/*/*") if file.name in names]
+    return InstalledBrowser("Chromium", "chromium", small[-1] if small else path)
+
+
+def _open(program: InstalledBrowser, web: FakeWeb, folder: Path, **more: Any) -> Passed | None:
+    wishes: dict[str, Any] = {"timeout": 40.0, "pause": time.sleep, "options": HEADLESS[program.kind], **more}
+    return pass_check(
+        program, "http://comics.example/", "cf_clearance", lambda host: host == "comics.example", outbound=web.client(),
+        folder=folder, **wishes,
+    )  # fmt: skip
+
+
+def test_the_cookie_and_the_name_of_the_browser_are_taken_over(
+    program: InstalledBrowser, web: FakeWeb, tmp_path: Path
+) -> None:
+    """The page asks for something that the person does, and then sets the cookie."""
+    html = {"Content-Type": "text/html"}
+    script = b"<script>setTimeout(() => { location = '/passed'; }, 1500)</script>"
+    # A page that looks around finds nothing of this computer.
+    other = "<img src='http://127.0.0.1:9/x'><img src='http://other.example/x'>"
+    web.pages["comics.example/"] = Answer(200, {**html, "Set-Cookie": f"other=1; {YEAR}"}, script)
+    web.pages["comics.example/passed"] = Answer(200, {**html, "Set-Cookie": f"cf_clearance=good; {YEAR}"}, other.encode())  # fmt: skip
+    web.pages["other.example/x"] = Answer(200, {"Set-Cookie": f"cf_clearance=strange; {YEAR}"})
+    passed = _open(program, web, tmp_path)
+    assert passed is not None and passed.value == "good"
+    seen = next(item for item in web.requests if item.path == "/passed")
+    assert passed.agent == seen.headers["User-Agent"] and "Mozilla/5.0" in passed.agent
+    assert list(tmp_path.iterdir()) == [], "the profile is gone"
+    assert all(item.host != "127.0.0.1:9" for item in web.requests)
+
+
+def test_other_sites_cannot_give_the_cookie(program: InstalledBrowser, web: FakeWeb, tmp_path: Path) -> None:
+    def other(seen: Seen) -> Answer:
+        return Answer(200, {"Set-Cookie": f"cf_clearance=strange; {YEAR}"})
+
+    web.pages["other.example"] = other
+    web.pages["comics.example/"] = Answer(200, {"Content-Type": "text/html"}, b"<iframe src='http://other.example/'></iframe>")  # fmt: skip
+    assert _open(program, web, tmp_path, timeout=8.0) is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_giving_up_closes_everything(program: InstalledBrowser, web: FakeWeb, tmp_path: Path) -> None:
+    stops: list[Callable[[], None]] = []
+    looked = 0
+
+    def pause(seconds: float) -> None:
+        nonlocal looked
+        looked += 1
+        if looked == 3:
+            stops[0]()  # Like somebody who closes the window.
+        time.sleep(seconds)
+
+    begun = time.monotonic()
+    assert _open(program, web, tmp_path, pause=pause, on_open=stops.append) is None
+    assert time.monotonic() - begun < 20 and list(tmp_path.iterdir()) == []
+
+    class Cancelled(Exception):
+        pass
+
+    def cancel(seconds: float) -> None:
+        raise Cancelled
+
+    with pytest.raises(Cancelled):
+        _open(program, web, tmp_path, pause=cancel)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_snap_is_not_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It cannot open the folder that it is given."""
+    program = tmp_path / "firefox"
+    program.write_text("#!/bin/sh\nexec /snap/bin/firefox\n")
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(window, "find_binary", lambda name: program if name == "firefox" else None)
+    assert installed_browser() is None
+    program.write_text("#!/bin/sh\nexec /usr/lib/firefox/firefox\n")
+    found = installed_browser()
+    assert found is not None and (found.name, found.path) == ("Firefox", program)
+
+
+def test_the_browser_has_no_other_way_out(tmp_path: Path) -> None:
+    options = window._chromium(tmp_path, 4321)
+    assert {
+        "--proxy-server=http://127.0.0.1:4321",
+        "--proxy-bypass-list=<-loopback>",
+        "--disable-quic",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    } <= set(options)
+    assert not any("sandbox" in option or "automation" in option for option in options)
+    window._firefox(tmp_path, 4321)
+    wishes = (tmp_path / "user.js").read_text()
+    for name, value in {
+        "network.proxy.http_port": "4321", "network.proxy.ssl_port": "4321", "network.proxy.failover_direct": "false",
+        "network.proxy.allow_hijacking_localhost": "true", "network.http.http3.enable": "false",
+        "media.peerconnection.enabled": "false",
+    }.items():  # fmt: skip
+        assert f'user_pref("{name}", {value});' in wishes
+
+
+@pytest.mark.parametrize("answer", [b"", b"HTTP/1.1 403 No\r\n\r\n", b"HTTP/1.1 101 Yes\r\n\r\n\x81\x7f\xff\xff\xff\xff\xff\xff\xff\xff", b"HTTP/1.1 101 Yes\r\n\r\n\x81\x02[]\x88\x00"])  # fmt: skip
+def test_strange_answers_are_no_cookies(answer: bytes, tmp_path: Path) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        (tmp_path / "DevToolsActivePort").write_text(f"{server.getsockname()[1]}\n/devtools/browser/x")
+        import threading
+
+        def talk() -> None:
+            connection, _address = server.accept()
+            with connection:
+                connection.sendall(answer)
+                connection.shutdown(socket.SHUT_WR)
+                while connection.recv(4096):
+                    pass
+
+        thread = threading.Thread(target=talk)
+        thread.start()
+        assert window._chromium_cookies(tmp_path) == []
+        thread.join(5)

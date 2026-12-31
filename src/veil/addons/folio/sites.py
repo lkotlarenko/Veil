@@ -68,8 +68,8 @@ class Sites:
             "settings": bool(about["settings"] or about["choose"] or about["urls"] or "get_settings" in about["can"]),
         }  # fmt: skip
 
-    def browse(self, extension: str, wanted: Mapping[str, Any]) -> dict[str, Any]:
-        """Return the works of a search or a list of a site."""
+    def browse(self, extension: str, wanted: Mapping[str, Any], job: Job | None = None, most: int = MAX_ENTRIES) -> dict[str, Any]:  # fmt: skip
+        """Return the works of a search or a list of a site, up to ``most``."""
         row = self.extensions.row(extension)
         about = json.loads(row["about"])
         number = wanted.get("page")
@@ -80,14 +80,15 @@ class Sites:
                 if listing["id"] == wanted["listing"]:
                     found = self._ask(extension, {"do": "list", "listing": listing, "page": page})
                     return self._shown(extension, found)
-            raise Problem("This list does not exist any more.", status=404)
+            raise Problem("This list no longer exists.", status=404)
         linked = words.startswith("https://") and "handle_deep_link" in about["can"]
         if linked and (work := self._by_address(extension, words)):
             return {"works": self._library.public([self._library.row(work)]), "more": False}
         filters = _values(self.extensions.filters(extension, about), wanted.get("filters"))
         return self._shown(
             extension,
-            self._ask(extension, {"do": "search", "words": words, "page": page, "filters": filters}),
+            self._ask(extension, {"do": "search", "words": words, "page": page, "filters": filters}, job),
+            most,
         )
 
     def _ask(self, extension: str, task: Mapping[str, Any], job: Job | None = None) -> dict[str, Any]:
@@ -97,9 +98,10 @@ class Sites:
         self._remember(extension, found.get("covers"))
         return found
 
-    def _shown(self, extension: str, found: Mapping[str, Any]) -> dict[str, Any]:
-        works = self._visit(extension, _entries(found.get("entries")))
-        return {"works": works, "more": found.get("more") is True and bool(works)}
+    def _shown(self, extension: str, found: Mapping[str, Any], most: int = MAX_ENTRIES) -> dict[str, Any]:
+        entries = _entries(found.get("entries"))
+        works = self._visit(extension, entries[:most])
+        return {"works": works, "more": bool(works) and (found.get("more") is True or len(entries) > most)}
 
     def _visit(self, extension: str, entries: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
         """Remember works for a while, and describe them for the page."""
@@ -379,9 +381,7 @@ class ExtensionSource:
         if made := page.data.get("made"):
             source = self._sites.made.place(made)
             if not source.is_file():
-                raise Problem(
-                    "This page is not here any more. Close the chapter and open it again.", status=404
-                )
+                raise Problem("This page is no longer here. Close the chapter and open it again.", status=404)
             shutil.copyfile(source, path)
             return
         if "text" in page.data:

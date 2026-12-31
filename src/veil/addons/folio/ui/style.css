@@ -21,6 +21,7 @@
   .fo-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .fo-tools > .search { flex: 1 1 16rem; }
   .fo-find { flex-wrap: nowrap; }
+  .fo-tools > .fo-find { flex: 1 1 18rem; }
   .fo-login { padding-block: var(--space-3); }
   .fo-going { display: grid; grid-auto-flow: column; grid-auto-columns: min(18rem, 80vw); gap: var(--space-3); overflow-x: auto; padding: var(--space-2); margin-inline: calc(var(--space-2) * -1); scroll-padding-inline: var(--space-3); }
   .fo-go { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-2); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
@@ -70,3 +71,5 @@
     .fo-head > .fo-cover { grid-row: span 2; }
   }
 }
+.fo-session { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+.fo-steps { list-style: decimal; margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }

@@ -24,7 +24,8 @@ from veil.addons.folio import packages
 from veil.addons.folio.engine import NO_DENO, Ask, Engine, Outcome, Refusal
 from veil.addons.folio.repositories import Repositories
 from veil.addons.folio.schema import MAX_EXTENSIONS
-from veil.addons.folio.values import all_values, checked, is_value
+from veil.addons.folio.sessions import hosts_of, kept_session
+from veil.addons.folio.values import all_values, checked, is_value, own_settings, with_values
 from veil.addons.folio.visits import Visitor
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -40,7 +41,7 @@ MAX_ICONS = 32 * 1024**2
 MAX_KEPT = 512 * 1024
 FRESH = 10 * 60.0  # How long settings and filters count that an extension makes itself.
 OFF = N("Extensions are switched off. Switch them on under Discover.")
-GONE = N("This extension is not installed any more.")
+GONE = N("This extension is no longer installed.")
 WEB_LOGIN = N("This site only has a login through its own web page. Folio cannot do that.")
 
 
@@ -87,6 +88,7 @@ class Extensions:
             found.append({
                 "id": row["id"], "name": row["name"], "version": row["version"], "repository": row["repository"],
                 "languages": about["languages"], "rating": about["rating"], "updated": row["updated"],
+                "search": "get_search_manga_list" in about["can"],
                 "pictured": (self._folder / row["folder"] / "icon.webp").is_file(),
             })  # fmt: skip
         return found
@@ -205,7 +207,7 @@ class Extensions:
             raise Problem(t("Folio can hold up to {most} extensions.", most=MAX_EXTENSIONS))
         if not has_room(self._context.storage, len(package.wasm)):
             raise Problem("There is not enough free disk space.")
-        state = self._state(package.id)
+        state = self.state_of(package.id)
         about = dict(package.about)
         # An extension that does not start is never installed.
         looked = self.engine.run(package.wasm, state.visitor, {"do": "look", "saved": all_values(about, state.saved)}, job=job)  # fmt: skip
@@ -298,21 +300,23 @@ class Extensions:
 
     # --- What an extension keeps ---
 
-    def _state(self, extension: str) -> _State:
+    def state_of(self, extension: str) -> _State:
         with self._lock:
             state = self._states.get(extension)
             if state is None:
                 try:
                     kept = json.loads(self._context.get_secret(_secret(extension)) or "{}")
+                    session = kept_session(kept.get("session") or {}, self.hosts(extension))
                     state = _State(
-                        dict(kept.get("saved") or {}), Visitor(self._context, kept.get("cookies") or ())
+                        dict(kept.get("saved") or {}),
+                        Visitor(self._context, kept.get("cookies") or (), session),
                     )
                 except (ValueError, KeyError, TypeError, AttributeError):
                     state = _State({}, Visitor(self._context))
                 self._states[extension] = state
             return state
 
-    def _change(self, extension: str, state: _State, changes: Mapping[str, Any]) -> None:
+    def keep(self, extension: str, state: _State, changes: Mapping[str, Any]) -> None:
         """Take over what an extension or a person changed. Without the lock of the state."""
         with state.lock:
             saved = dict(state.saved)
@@ -321,13 +325,24 @@ class Extensions:
                     saved.pop(key, None)
                 elif is_value(value) and len(key) <= packages.MAX_TEXT:
                     saved[key] = value
-            text = json.dumps({"saved": saved, "cookies": state.visitor.cookies()})
+            visitor = state.visitor
+            text = json.dumps(
+                {"saved": saved, "cookies": visitor.cookies(), "session": visitor.session.kept()}
+            )
             if len(saved) > MAX_KEYS or len(text) > MAX_KEPT:
                 log.warning("An extension wants to keep too much, so its changes are lost.")
                 return
             state.saved = saved
             if self.find(extension) is not None:
                 self._context.set_secret(_secret(extension), text)
+
+    def hosts(self, extension: str) -> tuple[str, ...]:
+        """The sites of an extension. Only they get what a person entered."""
+        row = self.find(extension)
+        if row is None:
+            return ()
+        about = json.loads(row["about"])
+        return hosts_of([about["url"], *about["urls"]])
 
     # --- Running ---
 
@@ -337,7 +352,7 @@ class Extensions:
         """Ask an extension one thing."""
         self._allow()
         row = self.row(extension)
-        state, about = self._state(extension), json.loads(row["about"])
+        state, about = self.state_of(extension), json.loads(row["about"])
         try:
             wasm = (self._folder / row["folder"] / "main.wasm").read_bytes()
         except OSError as exc:
@@ -353,21 +368,21 @@ class Extensions:
             raise
         finally:
             if changes or state.visitor.changed:
-                self._change(extension, state, changes)
+                self.keep(extension, state, changes)
         return outcome
 
     def visitor(self, extension: str) -> Visitor:
         self._allow()
-        return self._state(extension).visitor
+        return self.state_of(extension).visitor
 
     def keep_cookies(self, extension: str) -> None:
-        state = self._state(extension)
+        state = self.state_of(extension)
         if state.visitor.changed:
-            self._change(extension, state, {})
+            self.keep(extension, state, {})
 
     def _made(self, extension: str, what: str, clean: Callable[[object], Any]) -> Any:
         """Return something that an extension makes while it runs, such as more filters."""
-        state = self._state(extension)
+        state = self.state_of(extension)
         with state.lock:
             known = state.made.get(what)
         if known and time.monotonic() - known[0] < FRESH:
@@ -396,65 +411,35 @@ class Extensions:
     def _all_settings(self, extension: str) -> list[dict[str, Any]]:
         """Folio itself adds the choice of a language and an address if the extension wants that."""
         about = json.loads(self.row(extension)["about"])
-        first: list[dict[str, Any]] = []
-        plain = {"notification": "", "requires": "", "requires_not": ""}
-        languages = [{"id": name, "name": name} for name in about["languages"]]
-        if about["choose"] == "single" or (len(languages) > 1 and about["choose"]):
-            kind = "select" if about["choose"] == "single" else "multi-select"
-            key = "language" if kind == "select" else "languages"
-            first.append({**plain, "type": kind, "key": key, "title": t("Language"), "options": languages, "language": True,
-                          "default": about["languages"][0] if kind == "select" else about["languages"]})  # fmt: skip
-        if len(about["urls"]) > 1:
-            options = [{"id": url, "name": url.partition("://")[2].strip("/")} for url in about["urls"]]
-            first.append({**plain, "type": "select", "key": "url", "title": t("Address of the site"), "options": options, "default": about["urls"][0]})  # fmt: skip
         more = (
             self._made(extension, "settings", packages.clean_settings)
             if "get_settings" in about["can"]
             else []
         )
-        return [*first, *about["settings"], *more]
+        return [*own_settings(about), *about["settings"], *more]
 
     def settings(self, extension: str) -> list[dict[str, Any]]:
         """Return all settings with their present values. Passwords never leave the computer."""
-        saved = self._state(extension).saved
-
-        def show(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-            found = []
-            for item in items:
-                if "items" in item:
-                    found.append({**item, "items": show(item["items"])})
-                    continue
-                shown = dict(item)
-                if item["type"] == "login":
-                    shown["value"] = item["key"] in saved
-                elif item.get("secret"):
-                    shown["value"], shown["set"] = "", bool(saved.get(item["key"], ["", ""])[1])
-                elif item["type"] not in {"button", "link"}:
-                    value = saved.get(item["key"])
-                    shown["value"] = value[1] if value else item.get("default")
-                found.append(shown)
-            return found
-
-        return show(self._all_settings(extension))
+        return with_values(self._all_settings(extension), self.state_of(extension).saved)
 
     def _setting(self, extension: str, key: str) -> dict[str, Any]:
         for item in packages.flat(self._all_settings(extension)):
             if item.get("key") == key and item["type"] != "link":
                 return item
-        raise Problem("This setting does not exist any more.", status=404)
+        raise Problem("This setting no longer exists.", status=404)
 
     def change(self, extension: str, key: str, value: Any) -> None:
         """Change a setting, or press one that is a button."""
         item = self._setting(extension, key)
         if item["type"] == "login":
             raise Problem("Use the login for this.")
-        state = self._state(extension)
+        state = self.state_of(extension)
         if item["type"] != "button":
             clean = checked(item, value)
             changes: dict[str, Any] = {key: clean}
             if item.get("language") and clean and clean[0] == "text":
                 changes["languages"] = ["texts", [clean[1]]]
-            self._change(extension, state, changes)
+            self.keep(extension, state, changes)
         with state.lock:
             state.made.clear()
         about = json.loads(self.row(extension)["about"])
@@ -473,16 +458,16 @@ class Extensions:
             if not isinstance(found, dict) or found.get("good") is not True:
                 raise Problem("The site did not accept this name and password.")
         # Extensions read these names.
-        self._change(extension, self._state(extension), {
+        self.keep(extension, self.state_of(extension), {
             key: ["text", "logged_in"], f"{key}.username": ["text", user], f"{key}.password": ["text", password],
         })  # fmt: skip
         self._heard(extension, item)
 
     def logout(self, extension: str, key: str) -> None:
         item = self._setting(extension, key)
-        state = self._state(extension)
+        state = self.state_of(extension)
         state.visitor.forget()
-        self._change(extension, state, {key: None, f"{key}.username": None, f"{key}.password": None})
+        self.keep(extension, state, {key: None, f"{key}.username": None, f"{key}.password": None})
         self._heard(extension, item)
 
     def _heard(self, extension: str, item: Mapping[str, Any]) -> None:

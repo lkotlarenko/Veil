@@ -54,7 +54,7 @@ def clean_address(url: str) -> str:
     if len(url) > MAX_ADDRESS:
         raise RemoteProblem("The address is too long.", status=400)
     if url.lower().startswith("http://"):
-        raise RemoteProblem("The address begins with http://, so everybody on the way could read your calendar. Use https://.", status=400)  # fmt: skip
+        raise RemoteProblem("The address begins with http://, so others in between could read your calendar. Use https://.", status=400)  # fmt: skip
     try:
         parts = urlsplit(url)
         service_address(f"{parts.scheme}://{parts.netloc}{parts.path}")
@@ -118,7 +118,7 @@ class Remote:
                 break
             url = urljoin(url, location)
             if self._login and not self.may_know(url):
-                raise RemoteProblem("The server sends Veil to somebody else, who must not get your password. Check the address.")  # fmt: skip
+                raise RemoteProblem("The server sends Veil to someone else, who must not get your password. Check the address.")  # fmt: skip
         raise RemoteProblem("The server sends Veil from one address to the next. Check the address.")
 
     def _once(self, method: str, url: str, headers: Mapping[str, str], body: bytes, limit: int) -> Answer:

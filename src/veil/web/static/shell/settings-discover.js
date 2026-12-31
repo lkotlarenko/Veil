@@ -46,7 +46,7 @@ export function offerList({ categories, install }) {
     const words = plain(search.input.value).split(/\s+/).filter(Boolean);
     const found = offers.filter(offer => (!wanted || offer.category === wanted) && words.every(word => plain([offer.name, offer.description, offer.author, offer.id, offer.words, categories()[offer.category]].join(' ')).includes(word)));
     fill(list, found.slice(0, MOST).map(card));
-    fill(count, !found.length ? t('Nothing fits. Try another word or category.') : found.length > MOST ? t`${MOST} of ${found.length} addons. Search for the others.` : many(found.length, '{n} addon', '{n} addons'));
+    fill(count, !found.length ? t('No matches. Try another word or category.') : found.length > MOST ? t`${MOST} of ${found.length} addons. Search for the others.` : many(found.length, '{n} addon', '{n} addons'));
   }
 
   return {

@@ -87,7 +87,7 @@ function huesPart({ host, set, recipe: now }) {
     });
     fields.forEach((field, index) => { const value = hues?.[chosen]?.[index] || 0; if (Number(field.input.value) !== value) field.set(value); });
   };
-  return { element: h('div', { class: 'stack fill stack-tight', role: 'group', 'aria-label': t('Single colours') }, h('div', { class: 'ed-hues', role: 'group', 'aria-label': t('Colour to change') }, buttons), fields.map(field => field.element)), update };
+  return { element: h('div', { class: 'stack fill stack-tight', role: 'group', 'aria-label': t('Individual colours') }, h('div', { class: 'ed-hues', role: 'group', 'aria-label': t('Colour to change') }, buttons), fields.map(field => field.element)), update };
 }
 
 /** Light and colours. @param {Editor} editor @returns {Section} */
@@ -98,7 +98,7 @@ export function adjustSection(editor) {
   const hues = huesPart(editor);
   const reset = host.button({ label: t('Reset this section'), icon: 'rotate-ccw', kind: 'quiet', onClick: () => set({ hues: null, ...Object.fromEntries([...main.all, ...more.all].map(({ name }) => [name, 0])) }) });
   return {
-    element: h('div', { class: 'stack fill stack-tight' }, main.elements, fold(host, t('Fine adjustments'), ...more.elements), fold(host, t('Single colours'), hues.element), h('div', {}, reset)),
+    element: h('div', { class: 'stack fill stack-tight' }, main.elements, fold(host, t('Fine adjustments'), ...more.elements), fold(host, t('Individual colours'), hues.element), h('div', {}, reset)),
     update: recipe => { for (const part of [main, more, hues]) part.update(recipe); },
   };
 }
@@ -122,7 +122,7 @@ export function cropSection({ host, set, recipe: now, moving }, { turn, flip, re
       ratio.element, h('div', {}, swap), straighten.element,
       h('div', { class: 'ed-pairs' },
         button({ label: t('Turn left'), icon: 'rotate-ccw', onClick: () => turn(-1) }), button({ label: t('Turn right'), icon: 'rotate-cw', onClick: () => turn(1) }),
-        button({ label: t('Mirror'), icon: 'arrow-left-right', onClick: () => flip(false) }), button({ label: t('Upside down'), icon: 'arrow-up-down', onClick: () => flip(true) })),
+        button({ label: t('Mirror'), icon: 'arrow-left-right', onClick: () => flip(false) }), button({ label: t('Rotate 180°'), icon: 'arrow-up-down', onClick: () => flip(true) })),
       h('p', { class: 'soft small' }, sentences(t('Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again.'), moving ? t('The crop counts for the whole moving picture.') : t('The frame always counts for this picture only.'))),
       h('div', {}, button({ label: t('Reset this section'), icon: 'rotate-ccw', kind: 'quiet', onClick: reset }))),
     update: ({ ratio: value, angle }) => {

@@ -10,11 +10,12 @@ from typing import Any
 import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
+from tests.captions import pretend_translator
 from tests.helpers import Answer, FakeWeb
 from tests.looks import CHECK_STRUCTURE, LOOKS
 from tests.test_downloader import MP4
 from tests.test_downloader_more import playlist, rich
-from tests.tools import film, needs_tools, use_tools
+from tests.tools import film, needs_tools, pretend_speech, use_tools
 from veil.app import Application
 
 expect = playwright.expect
@@ -104,8 +105,8 @@ def test_only_sound_goes_to_the_folder_with_the_music(
     page = open_page("#/downloader", **size)
     look(page, rich(site, clip), "Sea song")
     expect(page.get_by_text("The results appear in Gallery right away.")).to_be_visible()
-    page.get_by_role("button", name="Only sound (M4A)").click()
-    expect(page.get_by_role("button", name="Only sound (M4A)")).to_be_focused()
+    page.get_by_role("button", name="Audio only (M4A)").click()
+    expect(page.get_by_role("button", name="Audio only (M4A)")).to_be_focused()
     expect(page.get_by_text("The results appear in Tunes right away.")).to_be_visible()
     page.get_by_text("More choices").click()
     expect(page.get_by_role("switch", name="Cover and names")).to_be_checked()
@@ -124,7 +125,7 @@ def test_a_video_goes_straight_into_another_addon(
 ) -> None:
     page = open_page("#/downloader")
     look(page, rich(site, clip), "Sea song")
-    page.get_by_role("group", name="Where it goes").get_by_role("button", name="Drop").click()
+    page.get_by_role("group", name="Save to").get_by_role("button", name="Drop").click()
     expect(page.get_by_text("The results appear in Gallery right away.")).to_be_hidden()
     saved(page)
     expect(page.get_by_text("In Drop.")).to_be_visible()
@@ -132,7 +133,7 @@ def test_a_video_goes_straight_into_another_addon(
     page.get_by_role("button", name="Another video").click()
     look(page, "http://videos.example/rich", "Sea song")
     saved(page)
-    page.get_by_role("button", name="Put into Drop").click()
+    page.get_by_role("button", name="Save to Drop").click()
     expect(page.get_by_text("is in Drop.")).to_be_visible()
     page.get_by_role("button", name="Edit", exact=True).click()
     expect(page.get_by_role("heading", name="Sea song.mp4")).to_be_visible()  # Open in the Editor already.
@@ -173,24 +174,24 @@ def test_own_choices_are_kept_under_a_name(
     page.get_by_role("group", name="Kind of file").get_by_role("button", name="MKV").click()
     page.get_by_role("switch", name="Chapters").click()
     page.get_by_role("button", name="My choices").click()
-    page.get_by_role("dialog").get_by_text("Keep the present choices…").click()
+    page.get_by_role("dialog").get_by_text("Save as preset…").click()
     page.get_by_label("Name", exact=True).fill("For the train")
     page.get_by_role("dialog").get_by_role("button", name="Save").click()
     expect(page.get_by_text("Saved.")).to_be_visible()
-    page.get_by_role("button", name="Only sound (MP3)").click()
+    page.get_by_role("button", name="Audio only (MP3)").click()
     page.get_by_role("button", name="My choices").click()
     expect(page.get_by_role("dialog").get_by_text("For the train")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
     page.get_by_role("dialog").get_by_text("For the train").click()
-    expect(page.get_by_role("button", name="Only sound (MP3)")).to_have_attribute("aria-pressed", "false")
+    expect(page.get_by_role("button", name="Audio only (MP3)")).to_have_attribute("aria-pressed", "false")
     expect(page.get_by_role("switch", name="Chapters")).not_to_be_checked()
     expect(page.get_by_role("group", name="Kind of file").get_by_role("button", name="MKV")).to_have_attribute("aria-pressed", "true")  # fmt: skip
     page.get_by_role("button", name="My choices").click()
-    page.get_by_role("dialog").get_by_text("Delete one…").click()
+    page.get_by_role("dialog").get_by_text("Delete a preset…").click()
     page.get_by_role("dialog").get_by_text("For the train").click()
     expect(page.get_by_role("dialog")).to_have_count(0)
     page.get_by_role("button", name="My choices").click()
-    expect(page.get_by_role("dialog").get_by_text("Keep the present choices…")).to_be_visible()
+    expect(page.get_by_role("dialog").get_by_text("Save as preset…")).to_be_visible()
     expect(page.get_by_text("For the train")).to_have_count(0)
 
 
@@ -216,3 +217,33 @@ def test_a_list_is_saved_with_a_gamepad_alone(
     pad.press("A")
     expect(page.get_by_role("heading", name="Saved")).to_be_visible(timeout=SLOW)
     assert [path.name for path in (tmp_path / "media" / "Downloads").iterdir()] == ["Part 2.mp4"]
+
+
+@needs_tools
+@SIZES
+def test_a_video_is_saved_with_subtitles_from_veil(
+    open_page: OpenPage, site: Any, clip: bytes, monkeypatch: pytest.MonkeyPatch, size: dict[str, Any]
+) -> None:
+    pretend_speech(monkeypatch)
+    pretend_translator(monkeypatch)
+    page = open_page("#/downloader", **size)
+    look(page, rich(site, clip), "Sea song")
+    switch = page.get_by_role("switch", name="Write subtitles after the download")
+    switch.click()
+    dialog = page.get_by_role("dialog", name="Subtitles for your downloads")
+    expect(dialog).to_be_visible()
+    page.keyboard.press("Escape")  # Whoever does not choose anything gets none.
+    expect(dialog).to_be_hidden()
+    expect(switch).not_to_be_checked()
+    switch.click()
+    dialog.get_by_role("group", name="Translate into").get_by_role("button", name="Spanish").click()
+    dialog.get_by_role("button", name="Use this").click()
+    expect(switch).to_be_checked()
+    expect(page.get_by_text("In the language that is spoken, and translated: Spanish.")).to_be_visible()
+    what = page.get_by_role("group", name="What to save")
+    what.get_by_role("button", name="Audio only (M4A)").click()
+    expect(switch).to_be_hidden()  # Nobody reads along with a song.
+    what.get_by_role("button").first.click()
+    assert page.evaluate(CHECK_DESIGN) == []
+    saved(page)
+    expect(page.get_by_text("With subtitles from Veil.")).to_be_visible()

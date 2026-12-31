@@ -335,7 +335,7 @@ def test_news_are_told_until_the_owner_has_read_them(veil: Application, browser:
     veil.crashes.begin()
     veil.crashes.conclude(-int(signal.SIGTERM))
     assert browser.get("/api/diagnostics").json["news"] is None, (
-        "nobody has to worry about a single end from outside"
+        "no one has to worry about a single end from outside"
     )
     veil.crashes.begin()
     veil.crashes.conclude(-9)

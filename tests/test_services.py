@@ -345,7 +345,7 @@ def test_a_new_address_needs_the_password_again(
                 path, {"type": "s3", "name": "x", "id": service, "values": {**kept, **change}}
             )
             assert reply.status == 400 and "again, because the address has changed" in reply.json["error"]
-    assert len(storage.log) == asked, "nobody was asked with the saved key"
+    assert len(storage.log) == asked, "no one was asked with the saved key"
     assert browser.get("/api/services").json["services"][0]["values"]["folder"] == "deeper"
 
 

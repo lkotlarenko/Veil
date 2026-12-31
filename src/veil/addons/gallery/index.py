@@ -204,6 +204,15 @@ class MediaIndex:
         good = {row["id"] for row in rows}
         return [number for number in ids if number in good]
 
+    def films(self, ids: Sequence[int]) -> list[int]:
+        """Return the videos among these files, in the same order. Links are not among them."""
+        rows = self._database.read(
+            "SELECT id FROM gallery_media WHERE folder <> ? AND mime LIKE 'video/%' AND id IN (SELECT value FROM json_each(?))",
+            WEB, _numbers(ids),
+        )  # fmt: skip
+        good = {row["id"] for row in rows}
+        return [number for number in ids if number in good]
+
     def stamps(self, stamp: Callable[[int, float], str]) -> list[tuple[str, str]]:
         """Return the ids of all pictures and videos, with what stays the same when a file gets another name."""
         rows = self._database.read("SELECT id, size, modified FROM gallery_media WHERE folder <> ? AND mime NOT LIKE 'audio/%'", WEB)  # fmt: skip
@@ -346,8 +355,18 @@ class MediaIndex:
         rows = self._database.read("SELECT broken FROM gallery_media WHERE id = ?", media_id)
         return bool(rows and rows[0]["broken"])
 
-    def mark_broken(self, media_id: int) -> None:
-        self._database.write("UPDATE gallery_media SET broken = 1 WHERE id = ?", media_id)
+    def content(self, media_id: int) -> tuple[int, float]:
+        """What changes together with the content of a file."""
+        rows = self._database.read("SELECT size, modified FROM gallery_media WHERE id = ?", media_id)
+        return (rows[0]["size"], rows[0]["modified"]) if rows else (-1, 0.0)
+
+    def mark_broken(self, media_id: int, content: tuple[int, float]) -> None:
+        """Do not try again to read this content. The file may have been replaced in the meantime."""
+        self._database.write(
+            "UPDATE gallery_media SET broken = 1 WHERE id = ? AND size = ? AND modified = ?",
+            media_id,
+            *content,
+        )
 
     # --- Previews that nobody asked for yet ---
 
@@ -371,6 +390,9 @@ class MediaIndex:
 
     def drawn(self, media_id: int) -> None:
         self._database.write("UPDATE gallery_media SET drawn = 1 WHERE id = ? AND drawn = 0", media_id)
+
+    def lasts(self, media_id: int, seconds: float) -> None:
+        self._database.write("UPDATE gallery_media SET seconds = ? WHERE id = ?", seconds, media_id)
 
     def draw_no_more(self, kinds: Sequence[str]) -> None:
         """The place for previews is full. From now on, the others are made when somebody sees them."""
@@ -402,6 +424,10 @@ def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
         "stars": row["stars"] or 0,
         "web": web,
         "motion": motion,
+        # None means that nobody looked yet, see motion.py.
+        "seconds": row["seconds"]
+        if not web and row["mime"].startswith("video/") and row["mime"].startswith(pictured)
+        else 0,
         "moving": f"{base}moving/{media_id}?v={version}" if motion else "",
         "thumb": f"{base}tile/{media_id}?v={version}"
         if not row["broken"] and row["mime"].startswith(pictured)

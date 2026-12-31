@@ -86,7 +86,7 @@ class Online:
         source = self._find(origin)
         if source is None:
             raise Problem(
-                "The catalog or extension of this work is not there any more. Add it again to go on.",
+                "The catalog or extension of this work is no longer available. Add it again to go on.",
                 status=404,
             )
         return source

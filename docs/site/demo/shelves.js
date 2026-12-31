@@ -61,7 +61,7 @@ function fresh(all) {
 // --- Books ---
 
 /** @param {State} state @param {unknown} id */
-export const itemOf = (state, id) => one(state.items, id, () => problem(t('This book is not there any more.'), 'missing'));
+export const itemOf = (state, id) => one(state.items, id, () => problem(t('This book is no longer available.'), 'missing'));
 
 /** What somebody corrected comes before what the book says. @param {Text[]} all @param {Item} item */
 export function namesOf(all, { id, own }) {
@@ -170,7 +170,7 @@ export function statuses(state) {
 /** @param {State} state */
 export const shelves = state => [...state.shelves].sort((a, b) => order(a.name, b.name) || a.id - b.id);
 /** @param {State} state @param {unknown} id */
-export const shelfOf = (state, id) => one(state.shelves, id, () => problem(t('This shelf is not there any more.'), 'missing'));
+export const shelfOf = (state, id) => one(state.shelves, id, () => problem(t('This shelf is no longer available.'), 'missing'));
 /** @param {any} value @returns {number[]} */
 export function bookIds(value) {
   if (!Array.isArray(value) || !value.length || value.length > MAX_ON_SHELF || !value.every(id => Number.isInteger(id) && id > 0)) throw problem(t('Choose up to {most} books.', { most: number(MAX_ON_SHELF) }));

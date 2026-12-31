@@ -49,7 +49,7 @@ export function createShelf(host, { together, learned }) {
 
   const input = h('input', { type: 'file', multiple: true, hidden: true, 'aria-label': t('Files to send'), on: { change: () => { add([...input.files || []]); input.value = ''; } } });
   const choose = button({ label: t('Drop files'), icon: 'upload', kind: 'primary', first: true, onClick: () => { void host.openFiles(input); } });
-  const goal = h('span', {}, together ? t('Everybody who uses this Veil can see and get them.') : HERE);
+  const goal = h('span', {}, together ? t('Everyone who uses this Veil can see and get them.') : HERE);
   const zone = h('div', { class: 'drop-zone' }, choose, h('p', { class: 'soft' }, t('Choose files'), h('span', { class: 'drag-hint' }, t(', or drag them onto this page')), '. ', goal), input);
   const sendingHead = h('h2', { 'aria-live': 'polite' });
   const sendingList = h('ul', { class: 'list' });
@@ -115,7 +115,7 @@ export function createShelf(host, { together, learned }) {
 
   // --- What is there ---
 
-  const meter = h('progress', { class: 'progress', max: 1, value: 0, 'aria-label': t('Used room in Drop') });
+  const meter = h('progress', { class: 'progress', max: 1, value: 0, 'aria-label': t('Space used in Drop') });
   const usage = h('p', { class: 'grow' });
   const tight = h('p', { class: 'small soft', hidden: true });
   const elsewhere = h('p', { class: 'small soft', hidden: true });
@@ -138,7 +138,7 @@ export function createShelf(host, { together, learned }) {
     waiting: t`Waits for ${file.service}`, sending: t`${sizeText(file.sent)} are at ${file.service}`,
   }[file.place]);
   /** @param {DropFile} file */
-  const note = file => [together && t`From ${file.who || t('somebody who is not here any more')}`, sizeText(file.size), placeText(file), new Date(file.created * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }),
+  const note = file => [together && t`From ${file.who || t('someone who is no longer here')}`, sizeText(file.size), placeText(file), new Date(file.created * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }),
     file.expires && t`Deleted in ${duration(Math.max(0, file.expires - Date.now() / 1000))}`].filter(Boolean).join(' · ');
   /** @param {DropFile} file */
   const makeRow = file => {
@@ -148,7 +148,7 @@ export function createShelf(host, { together, learned }) {
         SHOWN.includes(file.kind) && button({ label: t`Open ${file.name}`, icon: file.kind === 'image' ? 'eye' : 'play', iconOnly: true, kind: 'quiet', onClick: () => { void open(file); } }),
         (SHOWN.includes(file.kind) || (file.kind && host.canSend([file]))) && button({ label: t`Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(latest(file)); } }),
         h('a', { class: 'button icon-only', href: host.url(`${base}download/${file.id}`), download: file.name, 'aria-label': t`Download ${file.name}`, title: t('Download') }, icon('download')),
-        !together && host.canShare && button({ label: t`Share ${file.name} with somebody`, icon: 'share-2', iconOnly: true, kind: 'quiet', onClick: () => host.share('file', file.id, file.name) }),
+        !together && host.canShare && button({ label: t`Share ${file.name} with someone`, icon: 'share-2', iconOnly: true, kind: 'quiet', onClick: () => host.share('file', file.id, file.name) }),
         file.mine !== false && button({ label: t`Delete ${file.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(file); } }))) };
   };
 
@@ -175,7 +175,7 @@ export function createShelf(host, { together, learned }) {
     searchArea.hidden = all.length <= SEARCH_FROM && !search;
     const visible = all.filter(file => file.name.toLowerCase().includes(search));
     nothing.hidden = !!visible.length;
-    fill(nothing, all.length ? t('Nothing matches.') : together ? t('Drop a file here to pass it to the others. It appears at once for everybody who uses this Veil.') : t('Drop a file on one device. It appears here at once on every other device that is logged in.'));
+    fill(nothing, all.length ? t('No matches.') : together ? t('Drop a file here to pass it to the others. It appears at once for everyone who uses this Veil.') : t('Drop a file on one device. It appears here at once on every other device that is logged in.'));
     const kept = new Set(visible.map(file => file.id));
     const focused = [...rows.values()].findIndex(({ element }) => element.contains(document.activeElement));
     for (const [id, { element }] of rows) if (!kept.has(id)) { element.remove(); rows.delete(id); }
@@ -210,13 +210,13 @@ export function createShelf(host, { together, learned }) {
   };
   /** @param {DropFile} file */
   const remove = async file => {
-    if (await ask({ title: t('Delete this file?'), text: together ? t`“${file.name}” is removed from Drop for everybody. Copies on your devices stay.` : t`“${file.name}” is removed from Drop. Copies on your devices stay.`, confirm: t('Delete') })) await removeAll([file.id]);
+    if (await ask({ title: t('Delete this file?'), text: together ? t`“${file.name}” is removed from Drop for everyone. Copies on your devices stay.` : t`“${file.name}” is removed from Drop. Copies on your devices stay.`, confirm: t('Delete') })) await removeAll([file.id]);
   };
   const clearAll = async () => {
     // Only what the owner sees now. Another device may be adding files meanwhile.
     const ids = state?.files.filter(file => file.mine !== false).map(file => file.id) || [];
     const every = ids.length === state?.files.length;
-    if (await ask({ title: !every ? t`Delete what you added? (${ids.length})` : ids.length === 1 ? t('Delete the file in Drop?') : t`Delete all ${ids.length} files in Drop?`, text: sentences(together && t('It is gone for everybody.'), t('Copies on your devices stay.')), confirm: every ? t('Delete all') : t('Delete') })) await removeAll(ids);
+    if (await ask({ title: !every ? t`Delete what you added? (${ids.length})` : ids.length === 1 ? t('Delete the file in Drop?') : t`Delete all ${ids.length} files in Drop?`, text: sentences(together && t('It is gone for everyone.'), t('Copies on your devices stay.')), confirm: every ? t('Delete all') : t('Delete') })) await removeAll(ids);
   };
 
   // --- Other addons ---

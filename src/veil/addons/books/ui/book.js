@@ -22,7 +22,7 @@ async function editDetails(host, book) {
       await host.api('book/change', { id: book.id, title: fields.title.input.value, author: fields.author.input.value, series: fields.series.input.value, place: amount(fields.place), year: Math.round(amount(fields.year)) });
       dialog.close();
     } catch (error) { problem.textContent = host.explain(error); }
-  } } }, h('p', { class: 'soft small' }, t('This only changes what Veil shows. The file stays as it is. An empty field brings back what the book says.')), Object.values(fields).map(field => field.element), problem, h('div', { class: 'dialog-actions' }, button({ label: t('Save'), type: 'submit', kind: 'primary' })))] });
+  } } }, h('p', { class: 'soft small' }, t('This only changes what Veil shows. The file stays as it is. Clear a field to restore the value from the book.')), Object.values(fields).map(field => field.element), problem, h('div', { class: 'dialog-actions' }, button({ label: t('Save'), type: 'submit', kind: 'primary' })))] });
   dialog.body.classList.add('fill');
   await dialog.closed;
 }
@@ -53,7 +53,7 @@ export function createBook(host) {
     /** @type {FullBook} */
     let book;
     try { book = (await host.api(`book/${id}`)).book; } catch (error) {
-      if (wanted === id) fill(element, host.emptyState({ icon: 'book-open-text', title: t('This book is not there any more'), text: host.explain(error), action: { label: t('Go to the library'), icon: 'library', run: () => host.go('library') } }));
+      if (wanted === id) fill(element, host.emptyState({ icon: 'book-open-text', title: t('This book is no longer available'), text: host.explain(error), action: { label: t('Go to the library'), icon: 'library', run: () => host.go('library') } }));
       return;
     }
     if (wanted !== id) return;
@@ -89,7 +89,7 @@ export function createBook(host) {
       book.author && h('div', {}, button({ label: book.author, icon: 'user', kind: 'quiet', onClick: () => host.go(`authors/${encodeURIComponent(book.author)}`) })), book.series && h('div', {}, button({ label: seriesText(book), icon: 'layers', kind: 'quiet', onClick: () => host.go(`series/${encodeURIComponent(book.series)}`) })),
       book.away && h('p', { class: 'problem' }, t('The folder with this book is not connected, or the file was moved.')), book.broken && h('p', { class: 'problem' }, book.broken),
       started && h('div', { class: 'row' }, h('div', { class: 'grow' }, progressOf(host, book)), h('span', { class: 'soft small' }, percentText(book.percent))),
-      h('div', { class: 'row' }, button({ label: started ? t('Continue') : t('Read'), icon: 'book-open-text', kind: 'primary', first: true, disabled: book.away, onClick: () => host.go(`read/${book.id}`) }), button({ label: t('Put on a shelf'), icon: 'library', onClick: () => { void putOnShelf(host, [book.id]); } }), button({ label: t('More'), about: book.title, icon: 'ellipsis', iconOnly: true, onClick: () => { void menu(); } })))),
+      h('div', { class: 'row' }, button({ label: started ? t('Continue') : t('Read'), icon: 'book-open-text', kind: 'primary', first: true, disabled: book.away, onClick: () => host.go(`read/${book.id}`) }), button({ label: t('Add to shelf'), icon: 'library', onClick: () => { void putOnShelf(host, [book.id]); } }), button({ label: t('More'), about: book.title, icon: 'ellipsis', iconOnly: true, onClick: () => { void menu(); } })))),
     status, h('section', { class: 'card stack stack-tight' }, h('h3', {}, t('Your opinion')), stars(host, book.rating, rating => { void judge({ rating }); }), book.review && review, h('div', {}, button({ label: book.review ? t('Change the review') : t('Write a review'), icon: 'pencil', kind: 'quiet', onClick: () => { void host.askText({ title: t('Your review'), label: t('What did you think of it?'), value: book.review, confirm: t('Save'), multiline: true, maxLength: 20_000 }, async text => { await host.api('book/judge', { id: book.id, review: text }); }); } }))),
     passages > 0 && h('section', { class: 'card row' }, h('p', { class: 'grow' }, many(passages, '{n} marked passage', '{n} marked passages')), button({ label: t('Show'), icon: 'highlighter', onClick: () => host.go(`marks/${encodeURIComponent(book.title)}`) }), button({ label: t('Save as a note or a file'), icon: 'share-2', disabled: book.away, onClick: () => { void exportMarks(host, book.id); } })),
     book.shelves.length > 0 && h('section', { class: 'stack stack-tight' }, h('h3', {}, t('On these shelves')), h('div', { class: 'row' }, book.shelves.map(shelf => button({ label: shelf.name, icon: 'library', onClick: () => host.go(`shelf/${shelf.id}`) })))),

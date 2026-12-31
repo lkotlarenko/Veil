@@ -1,6 +1,6 @@
 # The core and the shell
 
-*This describes Veil 2.1.1.* What every tool builds on: people, jobs, texts, messages, data, the page, and how an installed Veil runs.
+*This describes Veil 2.2.0.* What every tool builds on: people, jobs, texts, messages, data, the page, and how an installed Veil runs.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Users](#users)
@@ -330,15 +330,18 @@ homepage only, so that nothing moves under a finger.
 
 **Homepage.** `core/home.py` keeps one row with all choices, the same for every device, and checks each of them. An addon names small summaries in its description
 under `widgets` and answers `glance(id)` with a value and a short text, from what it knows already. Veil asks only those that are switched on, when a homepage opens or an event says that
-something changed. If one fails, the others still appear. Space and corners are choices on top of the theme, and the page keeps them for the time before the login.
+something changed. If one fails, the others still appear. Space, corners, the style of cards, animations, and how times and weeks are written are in the same row. Space and corners are choices on top of the theme, and the page keeps them for the time before the login.
 
 **Another port.** The new address is opened first. Veil tells all open pages, which hand over what they keep in the browser and
 move. The old address only leads to the new one, and closes after ten minutes. `start.json` is read before
 the database, because both choices in it count from the first moment.
 
-**Easier to see.** `kit/prefs.js` keeps the choices of a device and puts them on the root of the page. The size of text changes the size of
+**Accessibility.** `kit/prefs.js` keeps the choices of a device and puts them on the root of the page. The size of text changes the size of
 the root, so that everything measured in `rem` grows with it. High contrast is worked out from the current theme. Without a choice, the
 wishes of the device count, also when they change. Pages react to `data-motion="less"` and never ask the device themselves.
+
+**Settings.** `shell/settings-map.js` names every part once: its group, its line of text, its cards and the words that find it. The list, the search and the search of the homepage read it from there. It also knows the old
+addresses of cards that moved. Each part is a file of its own, which is only loaded when somebody opens it.
 
 **As an app.** `worker.js` lets browsers install Veil. It keeps five files, which make one page for the time when Veil cannot be reached, and passes everything else on. It never sees or stores an answer of the API.
 

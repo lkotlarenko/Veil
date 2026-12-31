@@ -141,7 +141,7 @@ class Cabinet:
     def get(self, medicine_id: int) -> Medicine:
         rows = self._database.read("SELECT * FROM meds_medicines WHERE id = ?", medicine_id)
         if not rows:
-            raise Problem("This medicine is not there any more.", status=404, code="gone")
+            raise Problem("This medicine is no longer available.", status=404, code="gone")
         plans = self._database.read(
             "SELECT since, until, plan FROM meds_plans WHERE medicine = ? ORDER BY since, id", medicine_id
         )
@@ -276,7 +276,7 @@ class Cabinet:
         with self._database.transaction():
             rows = self._database.read("DELETE FROM meds_refills WHERE id = ? RETURNING medicine, count", refill_id)  # fmt: skip
             if not rows:
-                raise Problem("This entry is not there any more.", status=404, code="gone")
+                raise Problem("This entry is no longer available.", status=404, code="gone")
             medicine = self.get(rows[0]["medicine"])
             if medicine.stock is not None:
                 self._database.write("UPDATE meds_medicines SET stock = ROUND(MAX(0, stock - ?), 2), version = version + 1 WHERE id = ?", rows[0]["count"], medicine.id)  # fmt: skip

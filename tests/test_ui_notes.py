@@ -78,7 +78,7 @@ def test_a_note_is_written_ticked_off_and_deleted(
     page.get_by_label("Title").fill("Trip")
     text = page.get_by_role("textbox", name="Text")
     text.click()
-    page.get_by_role("button", name="List to tick off").click()
+    page.get_by_role("button", name="Checklist").click()
     page.keyboard.type("Tent")
     page.keyboard.press("Enter")
     page.keyboard.type("Lamp")

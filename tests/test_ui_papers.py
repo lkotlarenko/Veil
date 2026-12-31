@@ -74,7 +74,7 @@ def tool(page: Any, name: str) -> Any:
 
 
 def side(page: Any) -> Any:
-    return page.get_by_role("complementary", name="What is chosen")
+    return page.get_by_role("complementary", name="Selection")
 
 
 def drag(page: Any, target: Any, dx: float, dy: float) -> None:

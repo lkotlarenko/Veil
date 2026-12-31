@@ -19,7 +19,7 @@
 
   .home[data-layout="list"] .cards { grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden; border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
   .home[data-layout="list"] .addon-card { gap: var(--space-3); min-height: 0; padding: var(--space-2) var(--space-4); border: 0; border-radius: 0; box-shadow: none; }
-  .home[data-layout="list"] .addon-card + .addon-card { border-top: var(--hairline) solid var(--line); }
+  .home[data-layout="list"] .addon-card + .addon-card { border-top: var(--hairline) solid var(--line-soft); }
   .home[data-layout="list"] .addon-card:hover { background: var(--surface-hover); transform: none; }
   .home[data-layout="list"] .addon-card:focus-visible { outline-offset: calc(var(--focus-width) * -1); }
 

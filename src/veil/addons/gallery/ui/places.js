@@ -48,7 +48,7 @@ export function createPlaces(host, { kind, made, removed, refresh }) {
   // --- The way to this folder ---
 
   const crumbs = h('ol', { class: 'gallery-trail' });
-  const way = h('nav', { class: 'grow', 'aria-label': t('Where you are') }, crumbs);
+  const way = h('nav', { class: 'grow', 'aria-label': t('Current location') }, crumbs);
   let width = 0;
 
   /** Leave out folders in the middle until the rest fits. */
@@ -78,7 +78,7 @@ export function createPlaces(host, { kind, made, removed, refresh }) {
     fill(crumbs, trail.flatMap(({ id, name }, index) => {
       const item = h('li', { data: { at: index } }, index > 0 && arrow(), index === last ? h('span', { class: 'cut', 'aria-current': 'page', title: name }, name)
         : h('a', { class: 'button quiet', href: `#/${host.addon.id}/${pathOf(id, byFolder)}`, title: name }, h('span', { class: 'cut' }, name)));
-      return index === 0 && last > 1 ? [item, h('li', { class: 'gallery-trail-more', hidden: true }, arrow(), button({ label: t('Folders in between'), icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void showHidden(); } }))] : [item];
+      return index === 0 && last > 1 ? [item, h('li', { class: 'gallery-trail-more', hidden: true }, arrow(), button({ label: t('Parent folders'), icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void showHidden(); } }))] : [item];
     }));
     fit();
   };
@@ -127,8 +127,8 @@ export function createPlaces(host, { kind, made, removed, refresh }) {
   const makeFolder = async () => {
     let id = 0;
     const around = trail.at(-1)?.name || '';
-    if (!await host.askText({ title: t('New folder'), label: t('Name'), confirm: t('Make folder'), maxLength: 100, help: t`It is made in “${around}”, also on your computer.` }, async name => { ({ id } = await host.api('folders/new', { place, name })); })) return;
-    toast(t('The folder is made.'), { action: { label: t('Undo'), run: () => { void host.attempt(async () => { await host.api('folders/remove', { place: id }); removed(); }); } } });
+    if (!await host.askText({ title: t('New folder'), label: t('Name'), confirm: t('Create folder'), maxLength: 100, help: t`It is made in “${around}”, also on your computer.` }, async name => { ({ id } = await host.api('folders/new', { place, name })); })) return;
+    toast(t('The folder was created.'), { action: { label: t('Undo'), run: () => { void host.attempt(async () => { await host.api('folders/remove', { place: id }); removed(); }); } } });
     made(id);
   };
   const newButton = h('button', { type: 'button', class: 'button gallery-new gallery-slim', title: t('New folder'), 'aria-label': t('New folder'), on: { click: () => { void makeFolder(); } } }, icon('folder-plus'), h('span', {}, t('New folder')));

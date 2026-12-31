@@ -58,7 +58,7 @@ def from_gallery(page: Any, *names: str) -> None:
 def ready(page: Any) -> None:
     """The sound was read, so its picture is drawn."""
     expect(page.get_by_role("slider", name="Position in the sound")).to_be_visible(timeout=20_000)
-    expect(page.locator(".ed-wave .ed-status")).to_be_empty(timeout=20_000)
+    expect(page.locator(".ed-wave[aria-busy=false]")).to_be_visible(timeout=20_000)
 
 
 def section(page: Any, name: str) -> None:
@@ -108,13 +108,13 @@ def test_a_sound_goes_from_the_gallery_through_the_editor_and_back(
     section(page, "Clean up")
     page.get_by_role("switch", name="Remove background noise").check()
     expect(page.get_by_role("slider", name="Strength")).to_be_visible()
-    unfold(page, "Hum of power lines")
+    unfold(page, "Mains hum")
     page.get_by_role("button", name="50 Hz").click()
     check("clean up")
     section(page, "Sound")
     page.get_by_role("button", name="Voice clarity").click()
     page.get_by_role("button", name="Podcast").click()
-    unfold(page, "Own equalizer")
+    unfold(page, "Custom equalizer")
     unfold(page, "Fades and channels")
     expect(page.get_by_role("slider", name="6 kHz")).to_have_value("3")
     page.get_by_role("button", name="Mono").click()
@@ -200,11 +200,11 @@ def test_changes_can_be_heard_before_the_export(open_page: OpenPage, talks: Path
     section(page, "Clean up")
     page.get_by_role("switch", name="Remove background noise").check()
     with page.expect_response(re.compile("sounds/heard")) as answer:
-        page.get_by_role("button", name="Listen with all changes").click()
+        page.get_by_role("button", name="Preview with all changes").click()
     assert answer.value.status in {200, 206}
     expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
     page.get_by_role("slider", name="Strength").fill("80")  # What is heard would be wrong now.
-    expect(page.get_by_role("button", name="Listen with all changes")).to_be_visible()
+    expect(page.get_by_role("button", name="Preview with all changes")).to_be_visible()
     assert not (talks / "Edited").exists()
 
 
@@ -245,7 +245,7 @@ def test_sounds_are_added_and_joined(open_page: OpenPage, talks: Path) -> None:
     from_gallery(page, "talk two")
     page.get_by_role("button", name="Add sounds").click()
     dialog = page.get_by_role("dialog", name="Add sounds")
-    dialog.get_by_role("button", name="From the Gallery").click()
+    dialog.get_by_role("button", name="From Gallery").click()
     page.get_by_role("button", name=re.compile("^talk one")).click()
     page.get_by_role("button", name="Use 1 file").click()
     dialog.get_by_role("button", name="Add these sounds").click()

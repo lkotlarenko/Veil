@@ -49,8 +49,8 @@ function entryForm() {
 export function sharePart(demo) {
   return { element: h('div', { class: 'stack fill' },
     h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('share-2'), t('Two ways to share')),
-      h('p', {}, h('strong', {}, t('Your own repository.')), ' ', t('Put your package and its list into a public repository. Whoever has its address can install your addon at once. Nobody has to agree.')),
-      h('p', {}, h('strong', {}, t('The community list.')), ' ', t('Everybody can find your addon in Veil by its name. Automatic checks and a person look at your proposal first.'))),
+      h('p', {}, h('strong', {}, t('Your own repository.')), ' ', t('Put your package and its list into a public repository. Anyone who has its address can install your addon right away. No approval is needed.')),
+      h('p', {}, h('strong', {}, t('The community list.')), ' ', t('Everyone can find your addon in Veil by its name. Automatic checks and a person look at your proposal first.'))),
     h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('list-checks'), t('Into the community list')),
       h('ol', { class: 'studio-steps' },
         step(t('Publish the source'), t('Put your addon into a public repository, for example on GitHub. It needs an open licence, and its description has to name the address of the repository as its website.')),

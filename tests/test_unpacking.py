@@ -184,12 +184,8 @@ def test_a_giant_note_never_gets_into_the_memory(tmp_path: Path) -> None:
     """Python reads the long name of a TAR entry completely, and a packed file can claim any length."""
     info = tarfile.TarInfo("././@LongLink")
     info.type, info.size = tarfile.GNUTYPE_LONGNAME, 400_000_000
-    packer = lzma.LZMACompressor()
-    data = packer.compress(info.tobuf(tarfile.GNU_FORMAT))
-    for _ in range(400):
-        data += packer.compress(bytes(1_000_000))
-    path = tmp_path / "note.tar.xz"
-    path.write_bytes(data + packer.flush())
+    path = tmp_path / "note.tar.xz"  # Packing the same million bytes once is enough.
+    path.write_bytes(lzma.compress(info.tobuf(tarfile.GNU_FORMAT)) + lzma.compress(bytes(1_000_000)) * 400)
     tracemalloc.start()
     refused(path, tmp_path / "out")
     peak = tracemalloc.get_traced_memory()[1]

@@ -163,7 +163,7 @@ class CalendarAddon(SharedEvents):
         if (source, feed) not in {
             (item["source"], item["feed"]) for item in self.context.calendar_feeds.offered()
         }:
-            raise Problem("These dates are not there any more.", status=404)
+            raise Problem("These dates are no longer available.", status=404)
         if not call.data.get("colour"):
             self.context.database.write("DELETE FROM calendar_overlays WHERE source = ? AND feed = ?", source, feed)  # fmt: skip
         else:
@@ -394,7 +394,7 @@ def _overlaid(item: dict[str, Any], feed: dict[str, Any], colour: str) -> dict[s
 def _how_soon(begins: datetime, now: datetime, all_day: bool) -> str:
     days = (begins.date() - now.date()).days
     if days < 0:
-        return t("Goes on")
+        return t("Continues")
     if all_day or days > 1:
         return t("Today") if days == 0 else many(days, "Tomorrow", "In {n} days")
     minutes = round((begins - now).total_seconds() / 60)

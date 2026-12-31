@@ -61,15 +61,6 @@
   .ed-hidden .ed-corner.bottom-right { inset: auto var(--out) var(--out) auto; translate: 70% 70%; transform-origin: 30% 30%; }
 
   /* Before and after: the line is as thin as possible, the place to touch is not. */
-  .ed-split-area { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  .ed-split { position: absolute; inset-block: 0; width: var(--tap); translate: -50% 0; display: grid; place-items: center; cursor: ew-resize; pointer-events: auto; touch-action: none; }
-  .ed-split::before { content: ""; position: absolute; inset-block: 0; left: 50%; width: calc(var(--hairline) * 2); translate: -50% 0; background: var(--stage-text); }
-  .ed-split-grip { position: relative; display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--stage-text); color: var(--stage); }
-  .ed-split-grip > .icon { width: var(--space-4); height: var(--space-4); }
-  .ed-split:focus-visible { outline: 0; }
-  .ed-split:focus-visible > .ed-split-grip { outline: var(--focus-width) solid var(--focus); outline-offset: var(--space-1); }
-  .ed-split-area > .ed-badge { inset: auto auto var(--space-3) var(--space-3); }
-  .ed-split-area > .ed-split-after { inset-inline: auto var(--space-3); }
 
   /* A video, with what is cut away hidden by its frame. */
   .ed-screen { position: relative; display: grid; place-items: center; overflow: hidden; container-type: size; }

@@ -231,7 +231,20 @@ class WebServer(uvicorn.Server):
         self.before_stop()
         for task in self._welcoming:
             task.cancel()
-        await super().shutdown()
+        await self._finish_answers()
+
+    async def _finish_answers(self) -> None:
+        """Uvicorn sleeps a tenth of a second for this, even if nobody is connected."""
+        state = self.server_state
+        for connection in list(state.connections):
+            connection.shutdown()
+        try:
+            async with asyncio.timeout(self.config.timeout_graceful_shutdown):
+                while (state.connections or state.tasks) and not self.force_exit:
+                    await asyncio.sleep(0.005)
+        except TimeoutError:
+            for task in state.tasks:
+                task.cancel()
 
     def close(self) -> None:
         """Free the port if the server never ran."""

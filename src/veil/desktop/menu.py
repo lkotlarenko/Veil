@@ -65,7 +65,7 @@ def view(state: dict[str, Any] | None, version: str, *, busy: bool = False) -> V
         items.append(
             Item(
                 label=t(
-                    "Address ends with {other_port}, the usual one is taken", other_port=state["other_port"]
+                    "Address ends with {other_port}, the default is used", other_port=state["other_port"]
                 ),
                 enabled=False,
             )

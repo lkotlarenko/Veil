@@ -42,7 +42,7 @@ export default function start(host) {
   const draw = documents => {
     const shown = documents.filter(({ name }) => search.split(/\s+/).every(word => name.toLowerCase().includes(word)));
     finder.hidden = documents.length <= MANY && !search;
-    fill(status, !documents.length ? t('No documents yet.') : shown.length ? many(shown.length, '{n} document', '{n} documents') : t('Nothing matches.'));
+    fill(status, !documents.length ? t('No documents yet.') : shown.length ? many(shown.length, '{n} document', '{n} documents') : t('No matches.'));
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.document : undefined;
     fill(list, shown.map(item => h('li', {}, h('a', { class: 'scan-tile', href: `#/scan/document/${item.id}`, data: { document: item.id } },
       h('span', { class: 'scan-sheet' }, item.cover ? h('img', { class: 'private', src: item.cover, alt: '', loading: 'lazy' }) : icon('file-text')),

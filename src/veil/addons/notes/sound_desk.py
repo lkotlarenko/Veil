@@ -142,7 +142,7 @@ class SoundDesk:
                 (file,) = self.context.inputs.open_all([params["ref"]], ("audio",))
                 path = file.path
             if not path.is_file():
-                raise Problem("This sound is not there any more. Please send it again.")
+                raise Problem("This sound is no longer available. Please send it again.")
             sound = self.sounds.add(
                 job, self.ffmpeg, params["name"], path, lambda part: job.progress(part=part)
             )

@@ -40,7 +40,7 @@ MAX_POPUPS = 20
 STOP_TIMEOUT = 3.0
 _AGAIN = 60.0  # A reminder that is planned while another one is due comes a minute later at the earliest.
 HIDE = ":hide"  # Kept like the choice of a topic. No topic can have this name.
-_GONE = N("This notification is not there any more.")
+_GONE = N("This notification is no longer available.")
 
 
 def _stamp() -> str:
@@ -515,7 +515,7 @@ class Notifications:
         """Switch one topic on or off, or without a topic everything of one part of Veil."""
         source = self._sources.get(owner)
         if source is None or (topic_id and source.topic(topic_id) is None):
-            raise Problem("This is not there any more.", status=404)
+            raise Problem("This is no longer available.", status=404)
         if not isinstance(enabled, bool):
             raise Problem("Choose on or off.")
         with self._lock:
@@ -531,7 +531,7 @@ class Notifications:
         """Choose whether one topic may pop up, or only goes to the list."""
         source = self._sources.get(owner)
         if source is None or source.topic(topic_id) is None:
-            raise Problem("This is not there any more.", status=404)
+            raise Problem("This is no longer available.", status=404)
         if not isinstance(pops, bool):
             raise Problem("Choose on or off.")
         self._store.make_calm(owner, topic_id, not pops)
@@ -541,7 +541,7 @@ class Notifications:
         """Choose whether messages outside of Veil keep to themselves what they are about."""
         source = self._sources.get(owner)
         if source is None:
-            raise Problem("This is not there any more.", status=404)
+            raise Problem("This is no longer available.", status=404)
         if not isinstance(hides, bool):
             raise Problem("Choose on or off.")
         self._store.choose(owner, HIDE, hides)

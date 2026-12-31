@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,8 @@ from veil.app import Application
 from veil.core.captions.store import fingerprint
 from veil.core.captions.words import SHORT
 from veil.core.job import FAILED, SUCCEEDED
+from veil.core.subtitles import Cue
+from veil.core.transcription import Transcript
 
 BASE = "/api/addons/caption/"
 
@@ -73,7 +76,7 @@ def test_a_picture_of_this_device_is_described(page: Page, eyes: Eyes) -> None:
     assert (one["id"], one["name"], one["text"]) == (number, "Sea.jpg", "")
     shown = page.browser.get(one["picture"])
     with Image.open(io.BytesIO(shown.body)) as small:
-        assert max(small.size) == 768 and shown.headers["Content-Type"] == "image/jpeg"
+        assert max(small.size) == 1024 and shown.headers["Content-Type"] == "image/jpeg"
     assert page.describe(number).state == SUCCEEDED
     assert page.list()[0]["text"] == SAID[SHORT]
     assert page.list("square")[0]["id"] == number and page.list("nothing") == []
@@ -97,7 +100,7 @@ def test_the_gallery_knows_the_words_too(page: Page, eyes: Eyes, gallery: Galler
     about = page.browser.post("/api/addons/gallery/captions/about", {"id": str(media)}).json
     assert [one["text"] for one in about["captions"]] == [SAID[SHORT]]
     listed = page.browser.post("/api/addons/gallery/browse", {"search": "square"}).json
-    assert listed["count"] == 1, "nobody had to open it in the Gallery first"
+    assert listed["count"] == 1, "no one had to open it in the Gallery first"
 
 
 def test_removing_leaves_the_words_with_the_picture(page: Page, eyes: Eyes) -> None:
@@ -194,3 +197,18 @@ def test_words_come_back_from_a_backup(
 def fingerprint_of(folder: Path, data: bytes) -> str:
     (folder / "same.png").write_bytes(data)
     return fingerprint(folder / "same.png")
+
+
+def test_the_statistics_count_the_videos_with_subtitles(page: Page) -> None:
+    spoken = page.addon.context.captions.spoken
+    spoken.write("one", Transcript((Cue(0, 1000, "Hello."),), "en"), "Fast")
+    spoken.write("one", Transcript((Cue(0, 1000, "Hola."),), "es"), "Translation", "es")
+    spoken.write("two", Transcript((), ""), "Fast")  # Nobody speaks there.
+    figures = page.addon.figures()
+    assert figures and [(item.label, item.value) for item in figures.numbers] == [
+        ("Videos with subtitles", "1")
+    ]
+    today = date.today()
+    assert sum(page.addon.measured("spoken", today - timedelta(days=1), today).values()) == 2
+    shown = {item.label: item.value for item in page.addon.insight(today, today).numbers}
+    assert (shown["Videos with subtitles"], shown["Translated subtitles"]) == ("1", "1")

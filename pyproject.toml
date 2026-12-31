@@ -58,7 +58,8 @@ Security = "https://github.com/lkotlarenko/Veil/security/policy"
 [dependency-groups]
 # requirements-dev.txt locks these with hashes. Regenerate it with:
 #   uv pip compile --group dev --universal --generate-hashes --python-version 3.11 -o requirements-dev.txt pyproject.toml
-dev = ["mypy", "pytest", "ruff"]
+# pytest-xdist runs the tests in several processes. Without it, they take more than an hour.
+dev = ["mypy", "pytest", "pytest-xdist", "ruff"]
 # For the tests in a real browser. requirements-ui.txt locks it:
 #   uv pip compile --group ui --universal --generate-hashes --python-version 3.11 -o requirements-ui.txt pyproject.toml
 ui = ["playwright"]
@@ -119,3 +120,7 @@ filterwarnings = ["error"]
 faulthandler_timeout = 60
 faulthandler_exit_on_timeout = true
 xfail_strict = true
+markers = [
+    "real_passwords: hashes passwords as slowly as Veil does",
+    "alone: measures time or load, so nothing else runs beside it",
+]

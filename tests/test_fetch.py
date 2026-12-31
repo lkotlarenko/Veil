@@ -176,7 +176,7 @@ def test_links_are_found_and_looked_at(desk: Desk) -> None:
     )
     small = found["https://files.example/a%20b.txt"]
     assert (small["name"], small["size"]) == ("a b.txt", 50)
-    assert "does not exist" in found["https://gone.example/x"]["error"]
+    assert "no longer exists" in found["https://gone.example/x"]["error"]
     assert found["https://pages.example/watch?v=1&t=2"]["page"] is True
     assert "Private" in found["http://192.168.1.1/router"]["error"]
     assert found["https://files.example:8443/x"]["error"]
@@ -331,7 +331,7 @@ def test_a_server_that_wants_fewer_connections(desk: Desk) -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "text"), [(404, "not exist"), (403, "log in"), (410, "not exist"), (451, "does not send")]
+    ("status", "text"), [(404, "no longer"), (403, "log in"), (410, "no longer"), (451, "does not send")]
 )
 def test_a_refusal_is_explained_at_once(desk: Desk, status: int, text: str) -> None:
     site = Site(desk.web)
@@ -475,6 +475,34 @@ def test_a_pause_costs_nothing(desk: Desk) -> None:
     assert desk.ended()[0]["state"] == "done"
     assert desk.saved() == {"Downloads/big.iso": DATA}
     assert "bytes=0-" not in site.asked and all(asked for asked in site.asked)
+
+
+def test_a_pause_before_the_last_part_began_costs_nothing(desk: Desk) -> None:
+    """Then the unfinished file ends before the place where that part begins."""
+    site = Site(desk.web)
+    site.first = 1 * MB
+    site.gate.clear()
+    late = threading.Event()
+    last: list[str] = []
+
+    def change(seen: Seen) -> Answer | None:
+        if seen.headers.get("Range", "").endswith(f"-{len(DATA) - 1}") and not late.is_set():
+            last.append(seen.headers["Range"])
+            late.wait(10)  # The connection for the last part gets no answer.
+        return None
+
+    site.change = change
+    desk.add(site.url)
+    desk.loading(desk.one()["id"], 1 * MB)
+    wait_for(lambda: last)
+    desk.do("pause")
+    late.set()
+    wait_for(lambda: not desk.addon.runner.running)
+    site.asked.clear()
+    site.gate.set()
+    desk.do("resume")
+    assert desk.ended()[0]["state"] == "done" and desk.saved() == {"Downloads/big.iso": DATA}
+    assert "bytes=0-" not in site.asked
 
 
 def test_the_list_goes_on_after_a_restart(desk: Desk, web: FakeWeb) -> None:
@@ -862,3 +890,58 @@ def test_a_stranger_gets_nothing(desk: Desk, server: Any) -> None:
         "remove",
     ):
         assert stranger.post(f"{API}{route}", {}).status in {401, 403}
+
+
+# --- One group with settings of its own ---
+
+
+def test_a_group_has_its_own_connections_and_speed(desk: Desk) -> None:
+    site = Site(desk.web)
+    desk.add(site.url, connections=1, speed=50_000)
+    (item,) = desk.ended()
+    assert (item["state"], item["limit"]) == ("done", 50_000)
+    assert site.asked == ["bytes=0-"]
+    link = [{"url": site.url, "name": "a"}]
+    for wrong in ({"connections": 9}, {"connections": -1}, {"connections": True}, {"connections": "2"}, {"speed": 1.5}, {"speed": 1_000_001}):  # fmt: skip
+        assert desk.post("add", links=link, **wrong).status == 400
+
+
+def test_a_wrong_link_does_not_stop_the_others(desk: Desk) -> None:
+    site = Site(desk.web)
+    links = [
+        {"url": site.url, "name": "good.iso"}, {"url": "file:///etc/passwd", "name": "bad"},
+        {"url": "https://a.example/b", "name": ""}, {"url": "https://a.example/c", "name": "c", "checksum": "xyz"},
+    ]  # fmt: skip
+    reply = desk.do("add", links=links, folder=desk.folder())
+    assert reply["added"] == 1 and [one["name"] for one in reply["left_out"]] == [
+        "bad",
+        "https://a.example/b",
+        "c",
+    ]
+    assert all(one["why"] for one in reply["left_out"])
+    assert [item["name"] for item in desk.ended()] == ["good.iso"]
+
+
+def test_files_that_are_there_are_left_out_if_wanted(desk: Desk) -> None:
+    site = Site(desk.web)
+    size = len(DATA)
+
+    def add(*links: dict[str, Any], **data: Any) -> tuple[int, int]:
+        reply = desk.do("add", links=list(links), folder=desk.folder(), **data)
+        return reply["added"], len(reply["left_out"])
+
+    big = {"url": site.url, "name": "big.iso", "size": size}
+    assert add(big, big, duplicates="skip") == (1, 1), "the same link twice in one group"
+    desk.ended()
+    other = {**big, "url": "https://mirror.example/big.iso"}
+    assert add(big, other, duplicates="skip", start=False) == (0, 2)
+    assert add({**other, "size": size + 1}, duplicates="skip", start=False) == (1, 0), (
+        "another file with this name"
+    )
+    assert add(big) == (1, 0)
+    desk.ended(2)
+    assert sorted(desk.saved()) == ["Downloads/big (2).iso", "Downloads/big.iso"]
+    # Somebody took both away. Then the file is wanted again.
+    for name in desk.saved():
+        (desk.media / name).unlink()
+    assert add(big, duplicates="skip", start=False) == (1, 0)

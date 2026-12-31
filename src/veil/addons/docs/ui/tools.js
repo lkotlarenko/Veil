@@ -10,9 +10,9 @@ import { changeTable, newTable, tableAt } from './tables.js';
 
 const STYLES = [
   { value: 'p', label: t('Text') }, { value: 'h1', label: t('Heading 1') }, { value: 'h2', label: t('Heading 2') }, { value: 'h3', label: t('Heading 3') }, { value: 'h4', label: t('Heading 4') },
-  { value: 'pre', label: t('Code') }, { value: 'quote', label: t('Quote'), note: t('With a line on its side') },
+  { value: 'pre', label: t('Code') }, { value: 'quote', label: t('Quote'), note: t('Quote') },
 ];
-const ALIGNS = /** @type {[string, string, string][]} */ ([['left', t('Left'), 'text-align-start'], ['center', t('Centred'), 'text-align-center'], ['right', t('Right'), 'text-align-end'], ['justify', t('Both sides even'), 'text-align-justify']]);
+const ALIGNS = /** @type {[string, string, string][]} */ ([['left', t('Left'), 'text-align-start'], ['center', t('Centred'), 'text-align-center'], ['right', t('Right'), 'text-align-end'], ['justify', t('Justified'), 'text-align-justify']]);
 /** @type {[string, string][]} */
 const COLOURS = [['red', t('Red')], ['orange', t('Orange')], ['yellow', t('Yellow')], ['green', t('Green')], ['teal', t('Teal')], ['blue', t('Blue')], ['purple', t('Purple')], ['pink', t('Pink')], ['gray', t('Gray')]];
 const PAINTS = ['yellow', 'green', 'blue', 'pink', 'purple'];
@@ -33,7 +33,7 @@ export function createTools(host, surface, { pictures, more }) {
   };
   /** @param {string} name @param {string} label @param {string} icon */
   const look = (name, label, icon) => ({ name, element: tool(label, icon, () => surface.look(name), false) });
-  const looks = [look('b', t('Bold'), 'bold'), look('i', t('Italic'), 'italic'), look('u', t('Underlined'), 'underline'), look('s', t('Struck through'), 'strikethrough')];
+  const looks = [look('b', t('Bold'), 'bold'), look('i', t('Italic'), 'italic'), look('u', t('Underlined'), 'underline'), look('s', t('Strikethrough'), 'strikethrough')];
   const rare = [look('sup', t('Raised'), 'superscript'), look('sub', t('Lowered'), 'subscript'), look('code', t('Code'), 'code')];
 
   const here = () => model.leavesOf(surface.blocks())[surface.marked().a.leaf];
@@ -129,10 +129,10 @@ export function createTools(host, surface, { pictures, more }) {
   const redo = tool(t('Redo'), 'redo-2', () => surface.redo());
   /** @param {'ul' | 'ol' | 'check'} kind @param {string} label @param {string} icon */
   const list = (kind, label, icon) => ({ kind, element: tool(label, icon, () => surface.run((blocks, marked) => model.toggleList(blocks, marked, kind)), false) });
-  const lists = [list('ul', t('List'), 'list'), list('ol', t('Numbered list'), 'list-ordered'), list('check', t('List to tick off'), 'list-checks')];
-  const less = tool(t('Further left'), 'list-indent-decrease', () => surface.run(model.outdent));
-  const deeper = tool(t('Further right'), 'list-indent-increase', () => surface.run(model.indent));
-  const clear = tool(t('Remove looks'), 'remove-formatting', () => surface.look('all'));
+  const lists = [list('ul', t('List'), 'list'), list('ol', t('Numbered list'), 'list-ordered'), list('check', t('Checklist'), 'list-checks')];
+  const less = tool(t('Decrease indent'), 'list-indent-decrease', () => surface.run(model.outdent));
+  const deeper = tool(t('Increase indent'), 'list-indent-increase', () => surface.run(model.indent));
+  const clear = tool(t('Clear formatting'), 'remove-formatting', () => surface.look('all'));
 
   /** What only counts for a table or a picture. */
   const special = h('div', { class: 'docs-special', role: 'group', hidden: true });
@@ -147,7 +147,7 @@ export function createTools(host, surface, { pictures, more }) {
     surface.focus();
   } }), button({ label: t('Delete picture'), icon: 'trash', kind: 'quiet', onClick: event => press(event, () => surface.run(model.remove)) })];
 
-  const main = h('div', { class: 'docs-tools', role: 'group', 'aria-label': t('Looks of the text') },
+  const main = h('div', { class: 'docs-tools', role: 'group', 'aria-label': t('Text formatting') },
     undo, redo, style, looks.map(item => item.element), button({ label: t('Text colour'), icon: 'baseline', iconOnly: true, kind: 'quiet', onClick: () => { void colours(t('Text colour'), 'c', COLOURS.map(([name]) => name)); } }),
     button({ label: t('Highlight'), icon: 'highlighter', iconOnly: true, kind: 'quiet', onClick: () => { void colours(t('Highlight'), 'm', PAINTS); } }), lists.map(item => item.element), less, deeper, align,
     button({ label: t('Insert'), icon: 'plus', kind: 'quiet', onClick: () => { void add(); } }), button({ label: t('Select'), icon: 'text-select', iconOnly: true, kind: 'quiet', onClick: () => { void choose(); } }), rare.map(item => item.element), clear, more);

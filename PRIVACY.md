@@ -40,6 +40,8 @@ from it. The owner password is only used by your own copy of Veil.
 - Presets of the Editor are kept in the database, with the text of their watermark, but never with hidden places.
 - **Descriptions of pictures** are made on your computer, and no picture leaves it. The texts, your notes and a checksum of each described file stay in your own database, and are part of a backup. Caption keeps small copies of the pictures on its page until you remove them.
   Other people in your Veil do not see any of this.
+- **Subtitles** are written and translated on your computer. The sound for that is deleted right afterwards. The texts stay in your own database, as with descriptions.
+- **Compressor** compresses short parts of a video to check their quality, and deletes them right away. Up to four pictures of it are kept in a private folder for an hour.
 - The Editor removes the details inside of pictures and videos unless you switch that off. It cannot remove what is part of the picture or sound itself: the name of the program that made it inside of MP3 and
   AAC sound, and technical notes inside of HEVC videos whose picture is copied.
 - ZIP files you request are kept in a private folder for up to 6 hours.
@@ -50,7 +52,7 @@ from it. The owner password is only used by your own copy of Veil.
 - **Cards** keeps your decks, your answers with their time, and pictures and sounds of cards on this computer. The
   import never loads anything from the internet: pictures that a package only links to are left out. An export
   contains what you learned only if you switch that on.
-- **Meds** keeps your medicines, their schedules, what you took and when, your reasons and a small photo of each box in the database and the data folder of this computer. The place, the time and the camera are removed from photos. Nothing of it goes
+- **Meds** keeps your medicines, their schedules, what you took and when, your reasons and a photo of each box in the database and the data folder of this computer. The place, the time and the camera are removed from photos. Nothing of it goes
   to a doctor, a company or a register. What you print or save as a file is up to you. A notification outside of Veil never names a medicine. If you share a medicine with another person, they see its schedule, its supply, its photo and the doses of today, and nothing else. A backup contains all of this, so choose one with encryption.
 - **Finances** keeps your accounts, entries, plans and photos of receipts in the database and the data folder of this computer. It never talks to a bank. Others only see a budget that you share, and never your accounts or entries.
 - **Health** keeps what you drank, measured and wrote down, your habits and your cravings in the database of this computer. Nothing of it goes anywhere. Another person who uses your Veil only sees a single habit that you share: its days and milestones, never your reasons or cravings. A notification outside of Veil and the calendar never say what a habit is about.
@@ -69,7 +71,7 @@ from it. The owner password is only used by your own copy of Veil.
 - **Folio** keeps your library, the place in each chapter with its time, the history, bookmarks and notes on this computer,
   also downloaded chapters. Pages from the internet stay in the cache, up to 1 GB. Logins, cookies and settings
   of extensions are encrypted. A backup contains your library, but no passwords and no cookies.
-- **Addons by other people** can keep their own values, a database and files on this computer, as far as you allowed that. When you uninstall one, you choose whether
+- **Third-party addons** can keep their own values, a database and files on this computer, as far as you allowed that. When you uninstall one, you choose whether
   they stay. Its secrets, such as an API key, are encrypted.
 - Text that you open from Drop or save to Drop passes through your computer. Everything else you do in
   **Text** never leaves the browser, see below.
@@ -128,6 +130,9 @@ Folio contacts a catalogue, a repository or a site only when you add it, open it
 **Check for new chapters**. They see your IP address and what you ask for. An extension decides which addresses it
 needs. Your browser gets every picture from Veil. Your own files are never looked up on the internet.
 
+If you open the verification window of Folio, a browser of your computer visits that site, with an empty profile. The site and its check see your IP address and what every website sees of a browser. Folio keeps the cookie of the passed check and the name of the browser,
+encrypted and only for you, until you choose **Clear source cookies** or remove the extension. The profile is deleted when the window closes.
+
 Tunes contacts the server of a podcast when you follow it, look for new episodes, or play or download an episode. If you switch on **Look for new episodes when I open Podcasts**, it also does so then,
 at most once an hour. The servers see your IP address and which episode you want. Veil sends no cookies and nothing about what you listen to.
 
@@ -166,4 +171,4 @@ Veil never looks for updates of these programs by itself.
 
 If you look for updates of Veil or yt-dlp, Veil asks GitHub. GitHub sees your IP address, but
 neither your version nor anything else about you. Veil only asks when you click, or once a day after you
-switched on **Look for updates once a day**. That is off by default.
+switched on **Check for updates daily**. That is off by default.

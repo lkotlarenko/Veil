@@ -16,12 +16,14 @@ from tests.animations import gif, gif_frame, moving, pictures_in, webp, webp_fra
 from tests.files import picture
 from tests.helpers import Answer, Browser, FakeWeb, finish
 from tests.test_gallery import BASE, add, media, open_gallery, scan  # noqa: F401 - fixture
+from tests.tools import film, needs_tools, use_tools
 from veil.addons.gallery import motion
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.motion import excerpt
 from veil.app import Application
 from veil.core.job import CANCELLED, SUCCEEDED
 from veil.core.media.animated import AnimatedPictures
+from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media.frame_plan import FramePlan, Step
 
 
@@ -60,7 +62,7 @@ def test_files_are_looked_at_once_when_they_are_seen(veil: Application, browser:
     }  # fmt: skip
     assert len(asked) == 6
     look(browser, *ids.values())
-    assert len(asked) == 6, "nobody has to look a second time"
+    assert len(asked) == 6, "no one has to look a second time"
     now = items(browser, veil)["party.gif"]
     assert now["motion"] == "GIF" and now["moving"].startswith(f"{BASE}moving/{now['id']}?")
 
@@ -134,7 +136,7 @@ def test_links_to_the_web_are_never_opened(veil: Application, browser: Browser, 
     reply = browser.post(f"{BASE}links/add", {"address": "https://pictures.example/party.gif"})
     look(browser, reply.json["id"])
     (row,) = veil.database.read("SELECT moving FROM gallery_media WHERE id = ?", reply.json["id"])
-    assert row["moving"] == 0, "nobody knows, so nobody says that it stands still"
+    assert row["moving"] == 0, "no one knows, so no one says that it stands still"
 
 
 @pytest.mark.parametrize("ids", [None, [], "1", ["1"], [True], [1.5], [None], list(range(51))])
@@ -175,3 +177,32 @@ def test_details_tell_how_long_it_moves(veil: Application, browser: Browser, med
     item = items(browser, veil)["party.gif"]
     facts = browser.get(f"{BASE}about/{item['id']}").json["facts"]
     assert (facts["frames"], facts["milliseconds"]) == (3, 1200)
+
+
+@needs_tools
+def test_videos_tell_how_long_they_are(
+    veil: Application, browser: Browser, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_tools(veil)
+    film(media / "talk.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p")
+    add(media, "broken.mp4")
+    before = items(browser, veil)
+    assert before["talk.mp4"]["seconds"] is None, "a list never waits for this"
+    ids = {name: item["id"] for name, item in before.items()}
+    found = look(browser, *ids.values()).json["seconds"]
+    assert found[str(ids["talk.mp4"])] == pytest.approx(2, abs=0.2) and found[str(ids["broken.mp4"])] == 0
+    monkeypatch.setattr(FFmpeg, "look_at", None)
+    look(browser, *ids.values())  # Nobody has to look a second time.
+    assert items(browser, veil)["talk.mp4"]["seconds"] == found[str(ids["talk.mp4"])]
+
+
+@needs_tools
+def test_one_request_never_waits_for_many_videos(
+    veil: Application, browser: Browser, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_tools(veil)
+    for name in ("a.mp4", "b.mp4"):
+        add(media, name)
+    ids = [items(browser, veil)[name]["id"] for name in ("a.mp4", "b.mp4")]
+    monkeypatch.setattr(motion, "PATIENCE", -1.0)
+    assert set(look(browser, *ids).json["seconds"].values()) == {None}, "the page asks again"

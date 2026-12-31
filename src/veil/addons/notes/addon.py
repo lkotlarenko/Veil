@@ -135,7 +135,7 @@ class NotesAddon(SharedNotes):
             " (SELECT COUNT(*) FROM notes_images) AS images, (SELECT COUNT(*) FROM notes_sounds) AS sounds"
         )[0]
         names = (
-            (t("Notes in all"), "notes"),
+            (t("Total notes"), "notes"),
             (t("Shared texts"), "clips"),
             (t("Pictures"), "images"),
             (t("Sounds"), "sounds"),

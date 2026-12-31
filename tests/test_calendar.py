@@ -361,7 +361,7 @@ def test_the_search_and_the_homepage(
     assert addon.glance("next") is None
     add(book, "Holiday", "2026-03-01", "2026-03-20", all_day=True)
     glance = addon.glance("next")
-    assert glance is not None and (glance.value, glance.text) == ("Goes on", "Holiday")
+    assert glance is not None and (glance.value, glance.text) == ("Continues", "Holiday")
     add(book, "Café with Ada", "2026-03-09T14:00", "2026-03-09T15:00", rule=WEEKLY, place="Old town")
     glance = addon.glance("next")
     assert glance is not None and (glance.value, glance.text, glance.path) == ("In 2 hours", "Café with Ada", "day/2026-03-09")  # fmt: skip

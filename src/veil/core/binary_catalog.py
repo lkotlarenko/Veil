@@ -73,6 +73,8 @@ class Package:
     one_part: bool = False
     suits: tuple[str, ...] = ()  # The languages of a browser, such as "pt", for which this part is suggested.
     memory: int = 0  # How much memory the work with it takes, for a check before the start.
+    # What a part is for, if it is not what the whole program is usually there for. It is only offered for that.
+    task: str = ""
 
 
 _BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/"
@@ -496,6 +498,7 @@ MODELS = (
 # The last version with files for all six kinds of computers.
 _LLAMA = "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-"
 _SEES = "llama-mtmd-cli"
+_WRITES = "llama-completion"
 
 
 def _llama_unix(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
@@ -513,7 +516,8 @@ def _llama_unix(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tu
     else:
         members = {f"lib{name}.so.{full}": f"lib{name}.so.1" for name, full in libraries.items()}
         members |= {f"libggml-cpu-{name}.so": f"libggml-cpu-{name}.so" for name in parts}
-    members |= {_SEES: _SEES, "LICENSE": "LICENSE.txt"}
+    inside = f"libllama-completion-impl.{'dylib' if kind.startswith('macos') else 'so'}"
+    members |= {_SEES: _SEES, _WRITES: _WRITES, inside: inside, "LICENSE": "LICENSE.txt"}
     return (
         Source(
             f"{_LLAMA}{kind}.tar.gz",
@@ -527,6 +531,8 @@ def _llama_unix(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tu
 def _llama_windows(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
     files = (
         f"{_SEES}.exe",
+        f"{_WRITES}.exe",
+        "llama-completion-impl.dll",
         "mtmd.dll",
         "llama.dll",
         "llama-common.dll",
@@ -542,11 +548,11 @@ def _llama_windows(kind: str, size: int, sha256: str, parts: tuple[str, ...]) ->
 LLAMA = Package(
     id="llama",
     name="llama.cpp",
-    purpose=N("Describes pictures in words, on this computer."),
+    purpose=N("Describes pictures in words and translates subtitles, on this computer."),
     version="1.1.1",
     licence="MIT",
     homepage="https://github.com/ggml-org/llama.cpp",
-    programs=(_SEES,),
+    programs=(_SEES, _WRITES),
     from_system=False,
     version_options=("--version",),
     version_pattern=r"version: (\d+(?:\.\d+)+)",
@@ -608,6 +614,42 @@ EYES = (
                    445053216, "f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82"),
         )},
     ),
+    Package(
+        id="llama-detailed", name=N("Detailed"), purpose=N("Describes much more, and makes fewer mistakes. Needs about 3.5 GB of memory, and half a minute or more for a picture."),
+        version="3", licence="Apache-2.0", homepage=f"{_HUGGING}Qwen/Qwen3-VL-4B-Instruct", programs=(), from_system=False,
+        part_of="llama", memory=3400 * 1024**2,
+        sources={ANY: (
+            Source(f"{_HUGGING}Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/1cd86afb9a95c410a6038ab3b40d8b578c892266/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+                   2497281664, "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a"),
+            Source(f"{_HUGGING}Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/1cd86afb9a95c410a6038ab3b40d8b578c892266/mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf",
+                   453974304, "30ba2c7dd3127a4561b6cba9d13d0f711c91bdb38742e2f56d73c8cb596bd06d"),
+        )},
+    ),
+    # Its makers took away the habit of refusing. The part that sees is the one of the original.
+    Package(
+        id="llama-frank", name=N("Detailed and frank"), purpose=N("The largest one. It describes everything that is there, also what other models leave out, such as nudity. Needs about 6.5 GB of memory, and a minute or more for a picture."),
+        version="3", licence="Apache-2.0", homepage=f"{_HUGGING}huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated", programs=(),
+        from_system=False, part_of="llama", memory=6600 * 1024**2,
+        sources={ANY: (
+            Source(f"{_HUGGING}mradermacher/Huihui-Qwen3-VL-8B-Instruct-abliterated-GGUF/resolve/03f1e8f28be1177d430866b31e0bc9a939c669d6/Huihui-Qwen3-VL-8B-Instruct-abliterated.Q4_K_M.gguf",
+                   5027785728, "c9592053aab8874021ecd3f80e45cc12dd167454bebfb215a36bdf690f22dc52"),
+            Source(f"{_HUGGING}Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf",
+                   752289728, "c6ba85508d82f42590e6eb77d5340369ab6fecf107a7561d809523d8aa5f3bfd"),
+        )},
+    ),
 )  # fmt: skip
 
-PACKAGES = (FFMPEG, YT_DLP, DENO, TESSERACT, *LANGUAGES, WHISPER, *MODELS, LLAMA, *EYES)
+TRANSLATE = "translate"
+TRANSLATORS = (
+    Package(
+        id="llama-translate", name=N("Translation"), purpose=N("Translates subtitles between many languages. Needs about 2.2 GB of memory."),
+        version="3", licence="Apache-2.0", homepage=f"{_HUGGING}tencent/Hy-MT3-1.8B", programs=(), from_system=False, part_of="llama",
+        memory=2200 * 1024**2, task=TRANSLATE,
+        sources={ANY: (
+            Source(f"{_HUGGING}tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf",
+                   1348432160, "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942"),
+        )},
+    ),
+)  # fmt: skip
+
+PACKAGES = (FFMPEG, YT_DLP, DENO, TESSERACT, *LANGUAGES, WHISPER, *MODELS, LLAMA, *EYES, *TRANSLATORS)

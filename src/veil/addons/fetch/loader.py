@@ -180,7 +180,9 @@ class Download:
         if self.state.parts:
             try:
                 file: BinaryIO = open_for_changes(self._path)
-                if os.fstat(file.fileno()).st_size >= max(at for _start, at, _end in self.state.parts):
+                # A part of which nothing arrived yet may begin behind the end of the file.
+                written = max((at for start, at, _end in self.state.parts if at > start), default=0)
+                if os.fstat(file.fileno()).st_size >= written:
                     return file
                 file.close()
             except OSError:

@@ -5,6 +5,7 @@
 import { t } from '../../kit/i18n.js';
 import { languageName } from './extensions.js';
 import { pickField, severalField } from './filters.js';
+import { openSession } from './session.js';
 
 /**
  * @typedef {import('./parts.js').Host} Host
@@ -39,13 +40,15 @@ export async function openOptions(host, site) {
   let changed = false;
   /** @type {Option[]} */
   let items = [];
+  /** What somebody took over from their browser. @type {import('./session.js').Session} */
+  let session = { agent: '', set: false, entered: false, hosts: [], url: '', window: '' };
   const body = h('div', { class: 'stack fill' });
 
   let run = 0;
   const load = async () => {
     const mine = run += 1;
     const now = await host.api(`options?${new URLSearchParams({ id: site.id })}`);
-    if (mine === run) { items = now.items; draw(); }
+    if (mine === run) { ({ items, session } = now); draw(); }
   };
   /** @param {string} key @param {unknown} value */
   const change = (key, value) => host.attempt(async () => { await host.api('option', { id: site.id, key, value }); changed = true; await load(); });
@@ -73,8 +76,8 @@ export async function openOptions(host, site) {
     }
     if (type === 'text' && item.secret) return line(item, item.set ? t('Saved') : t('Not set'), async () => { if (await askSecret(host, { title, confirm: t('Save') }, (_user, text) => host.api('option', { id: site.id, key, value: text }))) { changed = true; await load(); } });
     if (type === 'text') return line(item, value || item.placeholder || t('Not set'), () => host.askText({ title, label: title, value: value || '', confirm: t('Save') }, async text => { await host.api('option', { id: site.id, key, value: text }); changed = true; await load(); }));
-    if (type === 'editable-list') return line(item, value?.length ? value.join(', ') : t('Nothing yet'), () => host.askText({ title, label: t('One on each line'), value: (value || []).join('\n'), multiline: true, confirm: t('Save'), maxLength: 20000 }, async text => { await host.api('option', { id: site.id, key, value: text.split('\n').map(part => part.trim()).filter(Boolean) }); changed = true; await load(); }));
-    if (type === 'button') return h('div', {}, button({ label: title || t('Do it'), onClick: () => { void host.attempt(async () => { await host.api('option', { id: site.id, key }); changed = true; host.toast(t('Done.')); await load(); }); } }));
+    if (type === 'editable-list') return line(item, value?.length ? value.join(', ') : t('Nothing yet'), () => host.askText({ title, label: t('One per line'), value: (value || []).join('\n'), multiline: true, confirm: t('Save'), maxLength: 20000 }, async text => { await host.api('option', { id: site.id, key, value: text.split('\n').map(part => part.trim()).filter(Boolean) }); changed = true; await load(); }));
+    if (type === 'button') return h('div', {}, button({ label: title || t('Run'), onClick: () => { void host.attempt(async () => { await host.api('option', { id: site.id, key }); changed = true; host.toast(t('Done.')); await load(); }); } }));
     if (type === 'login') {
       if (item.method !== 'basic') return h('p', { class: 'soft' }, t`${title || t('Login')}: this site only allows a login on its own web page. Extensions in Veil cannot use that.`);
       return h('div', { class: 'row row-apart' }, h('span', { class: 'fo-text' }, h('span', {}, title || t('Login')), h('span', { class: 'soft small' }, value ? t('Logged in') : t('Not logged in'))), value
@@ -102,7 +105,7 @@ export async function openOptions(host, site) {
     const name = owner?.dataset.option;
     const at = owner && active ? [...owner.querySelectorAll('button, input')].indexOf(active) : -1;
     now = new Map(values(items));
-    fill(body, items.map(part));
+    fill(body, items.map(part), session.hosts.length > 0 && line(/** @type {Option} */ (/** @type {unknown} */ ({ title: t('Browser check and cookies') })), session.entered ? t('Your cookies are saved') : t('Not set'), async () => { if (await openSession(host, site)) { changed = true; await load(); } }));
     if (!name) return;
     const again = /** @type {HTMLElement | null} */ (body.querySelector(`[data-option="${CSS.escape(name)}"]`));
     const controls = again ? [...again.querySelectorAll('button, input')] : [];

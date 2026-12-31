@@ -16,11 +16,12 @@ const DEFAULTS = {
   theme: 'system',
   /** The values of an own theme, so that the page has them before anybody logs in. @type {Theme | null} */
   look: null,
-  /** What the homepage says about all devices, so that a page has it before Veil answers. @type {{ density: string, corners: string }} */
+  /** What the homepage says about all devices, so that a page has it before Veil answers. @type {{ density: string, corners: string, surfaces?: string, motion?: string, clock?: string, week?: string }} */
   shape: { density: 'theme', corners: 'theme' },
   /** In percent. Every size of Veil follows the size of the text. */
   textSize: 100,
   contrast: /** @type {'system' | 'high' | 'normal'} */ ('system'),
+  /** Only from earlier versions, and as long as nobody chose something for all devices. */
   motion: /** @type {'system' | 'less' | 'full'} */ ('system'),
   strongFocus: false,
   keyboard: /** @type {'auto' | 'always' | 'never'} */ ('auto'),
@@ -103,7 +104,10 @@ export function applyPrefs() {
   const theme = draft || (high ? { .../** @type {Theme} */ (chosen || PRESETS[plain]), contrast: /** @type {const} */ ('high') } : chosen);
   const made = theme && propertiesOf(theme);
   root.dataset.theme = made ? (made.dark ? 'dark' : 'light') : plain;
-  root.dataset.motion = prefs.motion === 'less' || (prefs.motion !== 'full' && lessMotion.matches) ? 'less' : 'full';
+  const motion = prefs.shape?.motion && prefs.shape.motion !== 'system' ? prefs.shape.motion : prefs.motion;
+  root.dataset.motion = motion === 'system' ? (lessMotion.matches ? 'less' : 'full') : motion;
+  root.dataset.contrast = high || (draft || chosen)?.contrast === 'high' ? 'high' : 'normal';
+  root.dataset.surfaces = prefs.shape?.surfaces || 'theme';
   root.dataset.focus = prefs.strongFocus || high ? 'strong' : 'normal';
   root.style.fontSize = TEXT_SIZES.includes(prefs.textSize) && prefs.textSize !== 100 ? `${prefs.textSize}%` : '';
   root.dataset.blur = prefs.blur ? 'on' : 'off';

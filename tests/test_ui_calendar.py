@@ -68,7 +68,7 @@ def test_every_page_is_easy_to_read(open_page: OpenPage, calendar: CalendarAddon
     page = open_page(f"#/calendar/month/{DAY}", color_scheme=theme, **size)
     for place, seen in (
         (f"month/{DAY}", "Monday, March 9"), (f"week/{DAY}", "Lunch"), (f"day/{DAY}", "Early"), (f"agenda/{DAY}", "Holiday by the sea"), (f"event/{first}/{DAY}T15:00", "Every 2 weeks on Monday and Thursday"),
-        (f"edit/{first}/{DAY}T15:00", "The day before"), ("new", "Repeats"), ("calendars", "Dates of your tools"), ("connect/dav", "Name of your account"), ("connect/ics", "What you call it"),
+        (f"edit/{first}/{DAY}T15:00", "The day before"), ("new", "Repeats"), ("calendars", "Dates from your tools"), ("connect/dav", "Name of your account"), ("connect/ics", "What you call it"),
     ):  # fmt: skip
         page.goto(page.url.split("#")[0] + f"#/calendar/{place}")
         text = "1 day before" if place.startswith("edit") else seen
@@ -94,8 +94,8 @@ def test_a_new_event_with_everything(open_page: OpenPage, calendar: CalendarAddo
     expect(page.get_by_role("button", name=re.compile("^Until"))).to_contain_text("12:30")
     page.get_by_role("button", name="Monthly").click()
     page.get_by_role("button", name="On the last day").click()
-    page.get_by_role("button", name="After some times").click()
-    page.get_by_role("spinbutton", name="How many times").fill("3")
+    page.get_by_role("button", name="After a number of times").click()
+    page.get_by_role("spinbutton", name="Number of times").fill("3")
     page.get_by_role("button", name="Add a reminder").click()
     page.get_by_role("button", name="1 hour before").click()
     page.get_by_role("button", name="Calendar", exact=True).last.click()
@@ -305,8 +305,8 @@ def test_a_day_in_a_note_stands_in_the_calendar(open_page: OpenPage, calendar: C
     expect(page.get_by_label("Text", exact=True)).to_have_value(f"- [ ] Pay the rent {today}")
     assert page.evaluate(CHECK_DESIGN) == []
     page.goto(page.url.split("#")[0] + "#/calendar/calendars")
-    page.get_by_role("switch", name="Notes: Things to tick off").check()
-    expect(page.get_by_role("button", name=re.compile("^Colour.*tick off"))).to_be_visible()
+    page.get_by_role("switch", name="Notes: Checklist items").check()
+    expect(page.get_by_role("button", name=re.compile("^Colour.*Checklist items"))).to_be_visible()
     page.goto(page.url.split("#")[0] + f"#/calendar/agenda/{today}")
     page.get_by_role("link", name=re.compile("^Pay the rent")).click()
     expect(page).to_have_url(re.compile("#/notes/note/[0-9]+$"))

@@ -81,7 +81,7 @@ def test_it_opens_from_everywhere_and_goes_to_the_place(open_page: OpenPage, bro
     page.keyboard.press("Control+k")
     page.keyboard.type("corners")
     page.get_by_role("region", name="Settings").get_by_role("link").first.click()
-    wait_for(lambda: address(page).startswith("#/settings/general/"))
+    wait_for(lambda: address(page).startswith("#/settings/appearance/"))
 
 
 def test_the_arrows_go_through_the_results_and_letters_go_back(open_page: OpenPage) -> None:
@@ -147,8 +147,8 @@ def test_the_page_that_is_open_can_be_searched_as_well(open_page: OpenPage) -> N
     expect(page.get_by_role("heading", name="Your notes")).to_be_visible()
     page.keyboard.press("Control+k")
     page.keyboard.type("milk")
-    page.get_by_role("button", name="Search in all notes").click()
-    own = page.get_by_role("searchbox", name="Search in all notes")
+    page.get_by_role("button", name="Search all notes").click()
+    own = page.get_by_role("searchbox", name="Search all notes")
     expect(own).to_be_focused()
     expect(own).to_have_value("milk")
 

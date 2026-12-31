@@ -44,7 +44,7 @@ class KeptPictures:
     def path(self, name: str) -> Path:
         path = self._folder / f"{name}{ENDING}"
         if not _NAME.fullmatch(name) or not path.is_file():
-            raise Problem("This photo is not there any more.", status=404)
+            raise Problem("This photo is no longer available.", status=404)
         return path
 
     def put(self, source: Path, connect: Callable[[str], str]) -> None:

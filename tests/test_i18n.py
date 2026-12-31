@@ -62,7 +62,7 @@ def test_a_text_comes_in_the_language_of_whoever_asks(words: None) -> None:
     assert t("Saved to {name}", name="Videos") == "Saved to Videos"
     with speaking("es"):
         assert t("Saved to {name}", name="Videos") == "Guardado en Videos"
-        assert t("Nobody translated this") == "Nobody translated this"
+        assert t("No one translated this") == "No one translated this"
         assert str(Problem("Not found.")) == "No se encontró."
         assert t("Gallery") == "Galería"
     with speaking("xx"):
@@ -228,7 +228,7 @@ def test_units_and_lists_of_files_are_translated_too(veil: Application, browser:
     (folder / "one").write_bytes(b"x")
     browser.cookie += "; veil_language=es"
     fetch = next(one for one in browser.get("/api/addons").json["addons"] if one["id"] == "fetch")
-    assert "KB por segundo" in {setting["unit"] for setting in fetch["settings"]}
+    assert "KB/s" in {setting["unit"] for setting in fetch["settings"]}
     texts = {item["id"]: item["text"] for item in browser.get("/api/statistics/room").json["items"]}
     assert "Imágenes en Notas" in texts["notes"]
 

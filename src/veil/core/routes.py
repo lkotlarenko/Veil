@@ -83,13 +83,15 @@ class Call:
     """A checked request from a logged-in browser.
 
     ``data`` is the JSON body of a POST, or the query of a GET or an upload. ``state`` is what
-    the addon remembers for this browser until it logs out.
+    the addon remembers for this browser until it logs out. ``here`` is true for a browser on the
+    computer that runs Veil.
     """
 
     data: dict[str, Any]
     params: dict[str, str] = field(default_factory=dict)
     byte_range: str = ""
     state: Any = None
+    here: bool = False
 
     def text(self, name: str, limit: int = 500) -> str:
         value = self.data.get(name, "")

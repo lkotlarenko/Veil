@@ -62,8 +62,8 @@ export function createCalendars(host) {
     let into = 0;
     const problem = h('p', { class: 'problem', role: 'alert' });
     const name = h('span', { class: 'any-name' }, t('A new calendar'));
-    const pick = h('button', { type: 'button', class: 'button when-field', 'aria-label': t('Where the events go'), on: { click: async () => {
-      const chosen = await host.choose(t('Where the events go'), [{ value: 0, label: t('A new calendar'), icon: 'plus' }, ...calendars.filter(item => item.kind === 'local').map(item => ({ value: item.id, label: item.name, sign: h('span', { class: `dot tag-${item.colour}` }) }))], into);
+    const pick = h('button', { type: 'button', class: 'button when-field', 'aria-label': t('Destination calendar'), on: { click: async () => {
+      const chosen = await host.choose(t('Destination calendar'), [{ value: 0, label: t('A new calendar'), icon: 'plus' }, ...calendars.filter(item => item.kind === 'local').map(item => ({ value: item.id, label: item.name, sign: h('span', { class: `dot tag-${item.colour}` }) }))], into);
       if (chosen === undefined) return;
       into = chosen;
       fill(name, calendars.find(item => item.id === into)?.name || t('A new calendar'));
@@ -85,7 +85,7 @@ export function createCalendars(host) {
     } });
     const field = host.fileField({ kinds: ['calendar'], most: 1, changed: chosen => { go.disabled = !chosen.length; } });
     let stop = () => {};
-    const dialog = host.openDialog({ title: t('Add a calendar file'), content: [h('p', { class: 'soft' }, t('Choose a file whose name ends with .ics. Every calendar program can save one.')), field.element, h('div', { class: 'field' }, h('span', { class: 'label' }, t('Where the events go')), pick), problem, h('div', { class: 'dialog-actions' }, go)] });
+    const dialog = host.openDialog({ title: t('Add a calendar file'), content: [h('p', { class: 'soft' }, t('Choose a file whose name ends with .ics. Every calendar program can save one.')), field.element, h('div', { class: 'field' }, h('span', { class: 'label' }, t('Destination calendar')), pick), problem, h('div', { class: 'dialog-actions' }, go)] });
     dialog.body.classList.add('fill');
     void field.load();
     if (files) field.set(files.slice(0, 1));
@@ -123,10 +123,10 @@ export function createCalendars(host) {
     const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || '' : '';
     fill(element,
       part(t('Calendars'), t('Switch off what you do not want to see at the moment.'),
-        h('ul', { class: 'list ca-calendars' }, state.calendars.map(calendar => row(calendar.name, [many(calendar.count || 0, '{n} event', '{n} events'), calendar.writable ? '' : t('only to read'), state.connections.find(item => item.id === calendar.source)?.host].filter(Boolean).join(' · '), calendar.colour, calendar.shown,
+        h('ul', { class: 'list ca-calendars' }, state.calendars.map(calendar => row(calendar.name, [many(calendar.count || 0, '{n} event', '{n} events'), calendar.writable ? '' : t('read-only'), state.connections.find(item => item.id === calendar.source)?.host].filter(Boolean).join(' · '), calendar.colour, calendar.shown,
           shown => host.api('calendar', { id: calendar.id, shown }), button({ label: t('More'), icon: 'ellipsis', iconOnly: true, kind: 'quiet', about: calendar.name, onClick: () => { void more(calendar); } })))),
         h('div', { class: 'row' }, button({ label: t('New calendar'), icon: 'plus', onClick: () => askLook({ title: t('New calendar'), name: '', colour: freeColour(state) }, data => host.api('calendar', data)) }), button({ label: t('Add a file'), icon: 'upload', onClick: () => { void importFile(); } }))),
-      state.overlays.length > 0 && part(t('Dates of your tools'), t('Veil can show these in the calendar. They stay where they are.'), h('ul', { class: 'list ca-calendars' }, state.overlays.map(overlay => row(`${overlay.name}: ${overlay.label}`, overlay.help, overlay.colour, !!overlay.colour,
+      state.overlays.length > 0 && part(t('Dates from your tools'), t('Veil can show these in the calendar. They stay where they are.'), h('ul', { class: 'list ca-calendars' }, state.overlays.map(overlay => row(`${overlay.name}: ${overlay.label}`, overlay.help, overlay.colour, !!overlay.colour,
         on => host.api('overlay', { source: overlay.source, feed: overlay.feed, colour: on ? freeColour(state) : '' }), !!overlay.colour && button({ label: t('Colour'), icon: 'palette', iconOnly: true, kind: 'quiet', about: `${overlay.name}: ${overlay.label}`, onClick: () => askLook({ title: overlay.label, colour: overlay.colour }, data => host.api('overlay', { source: overlay.source, feed: overlay.feed, ...data })) }))))),
       part(t('Calendars elsewhere'), t('Connect a calendar of a service or of your own server. Passwords are kept encrypted and are never shown again.'), state.connections.length > 0 && h('ul', { class: 'list' }, state.connections.map(connectionRow)),
         h('div', { class: 'row' }, button({ label: t('Connect an account'), icon: 'server', onClick: () => host.go('connect/dav') }), button({ label: t('Follow an address'), icon: 'link', onClick: () => host.go('connect/ics') }))));

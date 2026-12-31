@@ -78,7 +78,7 @@ HOME = Field(
 )  # fmt: skip
 PLAIN = Field(
     "plain", "switch", N("Allow a connection without encryption"), required=False, default=False,
-    help=N("Everybody in your network could read what Veil sends, also the password or key. Only use it if the device cannot do https."),
+    help=N("Everyone in your network could read what Veil sends, also the password or key. Only use it if the device cannot do https."),
 )  # fmt: skip
 FOLDER = Field(
     "folder", "text", N("Folder"), required=False, placeholder=N("Optional"),

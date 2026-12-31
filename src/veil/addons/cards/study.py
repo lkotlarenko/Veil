@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -36,6 +36,9 @@ PACE, PACE_LEAST = (
     10,
 )  # So many of the newest answers tell how fast somebody is, and so few are not enough.
 _FREE = "suspended = 0 AND buried <= ?"
+
+
+RECENT = 30  # Days after which a deck does not count as studied recently.
 
 
 @dataclass
@@ -68,6 +71,11 @@ class _Branch:
         new, review = self.left()
         total.new, total.review = min(total.new, new), min(total.review, review)
         return total
+
+    def family(self) -> Iterator[_Branch]:
+        yield self
+        for branch in self.inside:
+            yield from branch.family()
 
     def done(self) -> tuple[int, int]:
         parts = [branch.done() for branch in self.inside]
@@ -131,12 +139,21 @@ class Study:
     def overview(self) -> dict[str, Any]:
         now = self._clock()
         found = []
+        sizes = {row["deck"]: row["n"] for row in self._database.read("SELECT deck, COUNT(*) AS n FROM cards_cards GROUP BY deck")}  # fmt: skip
+        studied = {
+            row["deck"]: day_of(now) - row["last"]
+            for row in self._database.read(
+                "SELECT deck, MAX(day) AS last FROM cards_reviews WHERE day > ? GROUP BY deck", day_of(now) - RECENT
+            )
+        }  # fmt: skip
         for branch in self._tree(now).values():
             parts = branch.deck.name.split(BETWEEN)
+            family = [one.deck.id for one in branch.family()]
             found.append(
                 {
                     "id": branch.deck.id, "name": branch.deck.name, "short": parts[-1], "depth": len(parts) - 1,
-                    "inside": len(branch.inside), **branch.counts().public(),
+                    "inside": len(branch.inside), **branch.counts().public(), "pinned": branch.deck.pinned,
+                    "cards": sum(sizes.get(deck, 0) for deck in family), "studied": min((studied[deck] for deck in family if deck in studied), default=None),
                 }
             )  # fmt: skip
         today = self._database.read(
@@ -322,7 +339,7 @@ class Study:
         with self._database.transaction():
             rows = self._database.read("SELECT * FROM cards_reviews ORDER BY id DESC LIMIT 1")
             if not rows or not rows[0]["undo"]:
-                raise Problem("There is no answer to take back.")
+                raise Problem("There is no answer to undo.")
             review, undo = rows[0], json.loads(rows[0]["undo"])
             row = self._row(review["card"])
             if row["revision"] != undo["revision"]:

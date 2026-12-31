@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import io
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -12,7 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from veil.addons.folio.about import AboutFolio
-from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES, MAX_WORK_CHAPTERS
+from veil.addons.folio.asked import id_of, ids_of, picture
+from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES
 from veil.core.contract import Addon, AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -22,7 +22,7 @@ from veil.core.glances import Glance
 from veil.core.i18n import N, many, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.job import Job, JobHandler
-from veil.core.routes import Call, FileReply, Reply, Route, StreamReply
+from veil.core.routes import Call, FileReply, Reply, Route
 
 if TYPE_CHECKING:
     from veil.addons.folio.desk import Desk
@@ -151,7 +151,15 @@ class FolioAddon(AboutFolio, Addon):
             Route("GET", "site", lambda call: self.desk.sites.about(call.text("id"))),
             Route("GET", "home", lambda call: {"sections": self.desk.sites.home(call.text("id"))}),
             Route("POST", "browse", lambda call: self.desk.sites.browse(call.text("id"), call.data)),
-            Route("GET", "options", lambda call: {"items": self.desk.extensions.settings(call.text("id"))}),
+            Route("POST", "everywhere", self._everywhere),
+            Route(
+                "GET",
+                "everywhere/{job}",
+                lambda call: self.desk.everywhere.answers(call.params["job"], call.number("from", 0)),
+            ),
+            Route("GET", "options", self._options),
+            Route("POST", "session", self._session),
+            Route("POST", "window", lambda call: self.desk.checks.start(call.text("id"), here=call.here)),
             Route("POST", "option", self._option),
             Route("POST", "login", self._login),
             Route("POST", "keep", changing(self._keep)),
@@ -179,12 +187,19 @@ class FolioAddon(AboutFolio, Addon):
                 max_bytes=64 * 1024**3,
                 resume=True,
             ),
+            "everywhere": JobHandler(
+                lambda job, params: self.desk.everywhere.run(job, params),
+                parallel=2,
+                timeout=1800.0,
+                keep=600.0,
+            ),
             "install": JobHandler(
                 lambda job, params: self.desk.extensions.install(job, params),
                 timeout=1800.0,
                 keep=600.0,
                 max_bytes=8 * 1024**3,
             ),
+            "window": JobHandler(lambda job, params: self.desk.checks.run(job, params), timeout=360.0),
             "check": JobHandler(
                 lambda job, params: self.desk.downloader.check(job, params), timeout=2 * 3600.0, keep=600.0
             ),
@@ -227,7 +242,7 @@ class FolioAddon(AboutFolio, Addon):
         )  # fmt: skip
 
     def _work(self, call: Call) -> Reply:
-        found = self.desk.library.show(_id(call.params))
+        found = self.desk.library.show(id_of(call.params))
         return {**found, "source": self.desk.online.name(found["origin"])}
 
     def _change(self, call: Call) -> Reply:
@@ -235,28 +250,28 @@ class FolioAddon(AboutFolio, Addon):
         if len(call.text("notes", MAX_NOTES + 1)) > MAX_NOTES:
             raise Problem("These notes are too long.")
         self.desk.library.change(
-            _id(call.data), {name: call.data[name] for name in names if name in call.data}
+            id_of(call.data), {name: call.data[name] for name in names if name in call.data}
         )
         return {}
 
     def _read(self, call: Call) -> Reply:
         read = call.data.get("read") is True
         if "work" in call.data:
-            self.desk.library.mark_all(_id(call.data, "work"), read)
+            self.desk.library.mark_all(id_of(call.data, "work"), read)
         else:
-            self.desk.library.mark_read(_ids(call), read)
+            self.desk.library.mark_read(ids_of(call), read)
         return {}
 
     def _delete(self, call: Call) -> Reply:
         """Delete files that Folio keeps itself. Files in the folders of the user are never touched."""
-        return {"count": self.desk.delete(_ids(call))}
+        return {"count": self.desk.delete(ids_of(call))}
 
     # --- Reading ---
 
     def _open(self, call: Call) -> Reply:
         """Everything the reader needs to know about one chapter."""
         desk = self.desk
-        row = desk.library.chapter(_id(call.params))
+        row = desk.library.chapter(id_of(call.params))
         sizes = desk.books.sizes(row)
         if row["pages"] != len(sizes):  # It was not looked at yet.
             desk.library.count_pages(row["id"], len(sizes))
@@ -272,26 +287,26 @@ class FolioAddon(AboutFolio, Addon):
 
     def _page(self, call: Call) -> Reply:
         desk = self.desk
-        row = desk.library.chapter(_id(call.params))
+        row = desk.library.chapter(id_of(call.params))
         data, media_type = desk.books.page(row, call.number("at", 0), max(0, call.number("edge", 0)))
-        return _picture(data, media_type)
+        return picture(data, media_type)
 
     def _cover(self, call: Call) -> Reply:
-        path = self.desk.books.cover(_id(call.params))
+        path = self.desk.books.cover(id_of(call.params))
         if path is None:
             raise Problem("There is no cover.", status=404)
         return FileReply(path, "image/webp", immutable=True)
 
     def _progress(self, call: Call) -> Reply:
-        return self.desk.library.progress(_id(call.data), max(0, call.number("page", 0)))
+        return self.desk.library.progress(id_of(call.data), max(0, call.number("page", 0)))
 
     # --- Shelves, bookmarks, history ---
 
     def _shelf(self, call: Call) -> Reply:
-        return {"id": self.desk.library.save_shelf(call.text("name", MAX_NAME * 2), _id(call.data))}
+        return {"id": self.desk.library.save_shelf(call.text("name", MAX_NAME * 2), id_of(call.data))}
 
     def _remove_shelf(self, call: Call) -> Reply:
-        self.desk.library.remove_shelf(_id(call.data))
+        self.desk.library.remove_shelf(id_of(call.data))
         return {}
 
     def _order_shelves(self, call: Call) -> Reply:
@@ -301,14 +316,14 @@ class FolioAddon(AboutFolio, Addon):
 
     def _mark(self, call: Call) -> Reply:
         note = call.data.get("note")
-        chapter = _id(call.data)
+        chapter = id_of(call.data)
         self.desk.library.mark(
             chapter, call.number("page", -1), note[:MAX_NOTE] if isinstance(note, str) else None
         )
         return {"marks": self.desk.library.marks_of(chapter)}
 
     def _forget(self, call: Call) -> Reply:
-        self.desk.library.forget(None if call.data.get("all") is True else _ids(call))
+        self.desk.library.forget(None if call.data.get("all") is True else ids_of(call))
         return {}
 
     # --- Catalogs on the internet ---
@@ -370,6 +385,25 @@ class FolioAddon(AboutFolio, Addon):
         self.desk.extensions.remove(call.text("id"))
         return {}
 
+    def _everywhere(self, call: Call) -> Reply:
+        language, level = call.text("language", 40), call.number("level", 0)
+        return self.desk.everywhere.start(call.text("words", 1000), language, level)
+
+    def _options(self, call: Call) -> Reply:
+        extensions, name = self.desk.extensions, call.text("id")
+        # The dialog about a check comes when the site refuses everything, so it must not ask the extension.
+        items = [] if call.text("only") == "session" else extensions.settings(name)
+        return {"items": items, "session": self.desk.checks.session(name, here=call.here)}
+
+    def _session(self, call: Call) -> Reply:
+        if call.data.get("clear") is True:
+            self.desk.checks.clear(call.text("id"))
+            return {}
+        cookies = call.data.get("cookies")
+        cookies = cookies[:50_000] if isinstance(cookies, str) else None
+        self.desk.checks.enter(call.text("id"), call.text("agent", 1000), cookies)
+        return {}
+
     def _option(self, call: Call) -> Reply:
         self.desk.extensions.change(call.text("id"), call.text("key", 300), call.data.get("value"))
         return {}
@@ -383,7 +417,7 @@ class FolioAddon(AboutFolio, Addon):
         return {}
 
     def _keep(self, call: Call) -> Reply:
-        self.desk.library.keep(_id(call.data), call.data.get("kept") is True)
+        self.desk.library.keep(id_of(call.data), call.data.get("kept") is True)
         return {}
 
     def _keep_list(self, call: Call) -> Reply:
@@ -391,7 +425,7 @@ class FolioAddon(AboutFolio, Addon):
 
     def _refresh(self, call: Call) -> Reply:
         """Ask the source of one work for news while somebody waits."""
-        fresh = self.desk.online.update(_id(call.data))
+        fresh = self.desk.online.update(id_of(call.data))
         if fresh:
             self.context.tell_pages()
         return {"fresh": fresh}
@@ -431,7 +465,7 @@ class FolioAddon(AboutFolio, Addon):
     def _chosen(self, call: Call) -> list[int]:
         from veil.addons.folio.downloads import chosen
 
-        ids = chosen(self.context.database, _ids(call))
+        ids = chosen(self.context.database, ids_of(call))
         if not ids:
             raise Problem("These chapters are no longer there.", status=404)
         return ids
@@ -448,7 +482,7 @@ class FolioAddon(AboutFolio, Addon):
         return self.desk.find_files(search, start, limit) if "book" in kinds else FilePage([], 0)
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
-        return self.desk.locate_file(_id({"id": item_id}))
+        return self.desk.locate_file(id_of({"id": item_id}))
 
     # --- Files that are handed over ---
 
@@ -464,27 +498,3 @@ class FolioAddon(AboutFolio, Addon):
 
     def _run_take(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         return self.desk.taker.take(job, params)
-
-
-def _picture(data: bytes, media_type: str) -> StreamReply:
-    file = io.BytesIO(data)
-    return StreamReply(200, media_type, file.read, file.close, lambda: None, length=len(data), immutable=True)
-
-
-def _id(data: Mapping[str, Any], name: str = "id") -> int:
-    """Read a number of the database. Anything else cannot exist."""
-    value = data.get(name)
-    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 16:
-        return int(value)
-    return value if type(value) is int and 0 < value < 10**15 else 0
-
-
-def _ids(call: Call) -> list[int]:
-    ids = call.data.get("ids")
-    if (
-        not isinstance(ids, list)
-        or not 1 <= len(ids) <= MAX_WORK_CHAPTERS
-        or not all(type(i) is int for i in ids)
-    ):
-        raise Problem("Choose at least one chapter.")
-    return ids

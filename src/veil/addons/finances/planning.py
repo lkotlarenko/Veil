@@ -97,7 +97,7 @@ class Planning:
     # --- Bills and subscriptions ---
 
     def bill(self, bill: object) -> dict[str, Any]:
-        return self._row("finances_bills", bill, N("This bill is not there any more."))
+        return self._row("finances_bills", bill, N("This bill is no longer available."))
 
     def bills(self) -> list[dict[str, Any]]:
         """Every bill with the day on which it comes next, and what it costs in a year."""
@@ -124,7 +124,7 @@ class Planning:
         }  # fmt: skip
         if data.get("id") is None:
             values["asked"] = self._ledger.today().isoformat()  # Nobody wants to answer for the years before.
-        return self._store("finances_bills", data, values, N("This bill is not there any more."), MAX_BILLS)
+        return self._store("finances_bills", data, values, N("This bill is no longer available."), MAX_BILLS)
 
     def remove_bill(self, bill: object) -> None:
         """What was paid already stays."""
@@ -180,7 +180,7 @@ class Planning:
     # --- Budgets ---
 
     def budget(self, budget: object) -> dict[str, Any]:
-        return self._row("finances_budgets", budget, N("This budget is not there any more."))
+        return self._row("finances_budgets", budget, N("This budget is no longer available."))
 
     def budgets(self, on: date | None = None) -> list[dict[str, Any]]:
         """Every budget with what was spent in the month or year of a day."""
@@ -206,7 +206,7 @@ class Planning:
         }  # fmt: skip
         if data.get("id") is None:
             values["created"] = self._ledger.now()
-        return self._store("finances_budgets", data, values, N("This budget is not there any more."), MAX_BUDGETS)  # fmt: skip
+        return self._store("finances_budgets", data, values, N("This budget is no longer available."), MAX_BUDGETS)  # fmt: skip
 
     def remove_budget(self, budget: object) -> None:
         self._database.write("DELETE FROM finances_budgets WHERE id = ?", self.budget(budget)["id"])
@@ -226,7 +226,7 @@ class Planning:
 
     def remove_guest(self, line_id: object) -> None:
         if not self._database.write("DELETE FROM finances_guests WHERE id = ?", key(line_id)):
-            raise Problem("This is not there any more.", status=404, code="gone")
+            raise Problem("This is no longer available.", status=404, code="gone")
 
     def look_at_budgets(self) -> None:
         """Say once for each month or year that a budget is used up. This runs after a change, and never by itself."""
@@ -252,18 +252,18 @@ class Planning:
         }  # fmt: skip
         if data.get("id") is None:
             values["created"] = self._ledger.now()
-        return self._store("finances_goals", data, values, N("This goal is not there any more."), MAX_GOALS)
+        return self._store("finances_goals", data, values, N("This goal is no longer available."), MAX_GOALS)
 
     def put_aside(self, goal: object, more: object) -> None:
         """Add something to a goal, or take it out with a negative amount."""
-        row = self._row("finances_goals", goal, N("This goal is not there any more."))
+        row = self._row("finances_goals", goal, N("This goal is no longer available."))
         if row["account"]:
             raise Problem("This goal follows an account. Write the money down there.")
         saved = row["saved"] + amount(more, -row["saved"])
         self._database.write("UPDATE finances_goals SET saved = ?, version = version + 1 WHERE id = ?", saved, row["id"])  # fmt: skip
 
     def remove_goal(self, goal: object) -> None:
-        row = self._row("finances_goals", goal, N("This goal is not there any more."))
+        row = self._row("finances_goals", goal, N("This goal is no longer available."))
         self._database.write("DELETE FROM finances_goals WHERE id = ?", row["id"])
 
     # --- Debts and instalments ---
@@ -295,13 +295,13 @@ class Planning:
         }  # fmt: skip
         if data.get("id") is None:
             values["created"] = self._ledger.now()
-        return self._store("finances_debts", data, values, N("This debt is not there any more."), MAX_DEBTS)
+        return self._store("finances_debts", data, values, N("This debt is no longer available."), MAX_DEBTS)
 
     def pay_debt(self, data: dict[str, Any]) -> None:
         """Write down a payment, on an account as well if somebody wants that."""
         money, day = amount(data.get("amount")), day_of(data.get("day")).isoformat()
         with self._database.transaction():
-            debt = self._row("finances_debts", data.get("debt"), N("This debt is not there any more."))
+            debt = self._row("finances_debts", data.get("debt"), N("This debt is no longer available."))
             rows = self._database.read("SELECT COUNT(*) AS n FROM finances_payments WHERE debt = ?", debt["id"])  # fmt: skip
             if rows[0]["n"] >= MAX_PAYMENTS:
                 raise Problem(t("A debt can have up to {most} payments.", most=MAX_PAYMENTS), status=507)
@@ -314,14 +314,14 @@ class Planning:
 
     def undo_payment(self, payment: object) -> None:
         with self._database.transaction():
-            row = self._row("finances_payments", payment, N("This payment is not there any more."))
+            row = self._row("finances_payments", payment, N("This payment is no longer available."))
             self._database.write("DELETE FROM finances_payments WHERE id = ?", row["id"])
             if row["entry"]:
                 self._database.write("DELETE FROM finances_entries WHERE id = ?", row["entry"])
 
     def remove_debt(self, debt: object) -> None:
         """The entries of its payments stay, because that money really moved."""
-        row = self._row("finances_debts", debt, N("This debt is not there any more."))
+        row = self._row("finances_debts", debt, N("This debt is no longer available."))
         self._database.write("DELETE FROM finances_debts WHERE id = ?", row["id"])
 
 

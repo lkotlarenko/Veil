@@ -55,14 +55,14 @@ export function cleanSection(host, { change, silence }) {
   };
   const pairs = [
     pair(t('Remove background noise'), t('For a fan, traffic or a hissing microphone.'), NOISE, 'noise', { label: t('Strength'), min: 5, max: 100, text: value => `${value} %` }),
-    pair(t('Remove rumble'), t('Takes away what lies below a voice, such as wind and steps.'), RUMBLE, 'low', { label: t('Remove below'), min: 20, max: 300, step: 5, text: pitch }),
+    pair(t('Remove rumble'), t('Removes everything below a voice, such as wind and steps.'), RUMBLE, 'low', { label: t('Remove below'), min: 20, max: 300, step: 5, text: pitch }),
     pair(t('Remove hiss'), t('Takes away the highest tones.'), HISS, 'high', { label: t('Remove above'), min: 3000, max: 16000, step: 500, text: pitch }),
   ];
-  const hum = choices(host, { label: t('Hum of power lines'), options: [['0', t('Leave it')], ['50', t('50 Hz')], ['60', t('60 Hz')]], choose: key => change({ hum: Number(key) }) });
+  const hum = choices(host, { label: t('Mains hum'), options: [['0', t('Leave as is')], ['50', t('50 Hz')], ['60', t('60 Hz')]], choose: key => change({ hum: Number(key) }) });
   const border = host.sliderField({ label: t('Counts as silence below'), min: -60, max: -20, value: level, usual: level, text: value => t`${value} dB`, changed: value => { level = value; own = true; } });
   return {
     element: h('div', { class: 'stack fill' }, pairs.map(item => item.element),
-      fold(host, t('Hum of power lines'), hum.element, h('p', { class: 'soft small' }, t('50 Hz in most countries, 60 Hz in North America and parts of Asia.'))),
+      fold(host, t('Mains hum'), hum.element, h('p', { class: 'soft small' }, t('50 Hz in most countries, 60 Hz in North America and parts of Asia.'))),
       silence && h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Cut out silence')), h('div', { class: 'ed-pairs' },
         button({ label: t('At the ends'), icon: 'scissors', onClick: () => silence(level, false) }), button({ label: t('Everywhere'), icon: 'scissors', onClick: () => silence(level, true) }))),
       silence && fold(host, t('What counts as silence'), border.element)),
@@ -78,17 +78,17 @@ export function toneSection(host, { change, film = false }) {
   const { h, button } = host;
   /** @type {Look} */
   let last = PLAIN;
-  const loudness = choices(host, { label: t('Even loudness'), options: [['off', t('Leave it')], ['voice', t('Podcast')], ['music', t('Music')], ['broadcast', t('Radio and TV')]], choose: key => change({ loudness: key }) });
+  const loudness = choices(host, { label: t('Normalize loudness'), options: [['off', t('Leave as is')], ['voice', t('Podcast')], ['music', t('Music')], ['broadcast', t('Radio and TV')]], choose: key => change({ loudness: key }) });
   const gain = host.sliderField({ label: t('Volume'), min: -30, max: 30, value: 0, text: signed, changed: (value, reset) => change({ gain: value }, reset ? '' : 'gain') });
   const tone = choices(host, { label: t('Tone'), options: TONES.map(([key, name]) => [key, name]), choose: key => change({ bands: TONES.find(entry => entry[0] === key)?.[2] || PLAIN.bands }) });
   const bands = BANDS.map((band, index) => host.sliderField({ label: pitch(band), min: -12, max: 12, value: 0, text: signed, changed: (value, reset) => change({ bands: last.bands.with(index, value) }, reset ? '' : `band-${index}`) }));
   const speed = choices(host, { label: t('Speed'), options: SPEEDS, choose: key => change({ speed: Number(key) }) });
-  const tape = host.switchField({ label: t('Voices change like on a tape'), help: t('Faster is higher, slower is deeper.'), checked: false, onChange: on => change({ tape: on }) });
+  const tape = host.switchField({ label: t('Pitch changes with speed'), help: t('Faster is higher, slower is deeper.'), checked: false, onChange: on => change({ tape: on }) });
   const fades = /** @type {const} */ (['fade_in', 'fade_out']).map(key => ({ key, field: host.sliderField({ label: key === 'fade_in' ? t('Fade in') : t('Fade out'), min: 0, max: 30, step: 0.5, value: 0, text: value => `${value} s`, changed: (value, reset) => change({ [key]: value }, reset ? '' : key) }) }));
-  const sides = choices(host, { label: t('Channels'), options: [['stereo', t('As it is')], ['mono', 'Mono']], choose: key => change({ mono: key === 'mono' }) });
+  const sides = choices(host, { label: t('Channels'), options: [['stereo', t('Unchanged')], ['mono', 'Mono']], choose: key => change({ mono: key === 'mono' }) });
   return {
     element: h('div', { class: 'stack fill' }, loudness.element, !film && gain.element, tone.element,
-      fold(host, t('Own equalizer'), ...bands.map(field => field.element)), !film && speed.element, !film && tape.element,
+      fold(host, t('Custom equalizer'), ...bands.map(field => field.element)), !film && speed.element, !film && tape.element,
       fold(host, film ? t('Fades') : t('Fades and channels'), ...fades.map(({ field }) => field.element), !film && sides.element),
       h('div', {}, button({ label: t('Reset this section'), icon: 'rotate-ccw', kind: 'quiet', onClick: () => { const { noise, hum, low, high } = last; change(film ? PLAIN : { ...PLAIN, noise, hum, low, high }); } }))),
     update: ({ look }) => {
@@ -115,10 +115,10 @@ export function soundExport(host, { now, started, changed }) {
   let format = 'mp3';
   let together = true;
   const formats = h('div', { class: 'stack fill' });
-  const files = choices(host, { label: t('Create'), options: [['one', t('One sound')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
-  const folder = host.folderField({ inside: INSIDE });
+  const files = choices(host, { label: t('Create'), options: [['one', t('Combine into one file')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
+  const folder = host.folderField({ inside: INSIDE, both: true });
   folder.prefer('audio');
-  const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: false, folder: () => folder.value()?.id || '', started, changed });
+  const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: false, where: folder.question, started, changed });
   const guess = h('div', { class: 'stack stack-tight', role: 'status' });
   const go = button({ label: t('Export'), icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
 
@@ -127,7 +127,7 @@ export function soundExport(host, { now, started, changed }) {
     go.disabled = true;
     try {
       const { details: keep, tags } = details.question();
-      const { job } = await host.api('sounds/start', { ...question(), keep_tags: keep, tags, folder: folder.value()?.id || '' });
+      const { job } = await host.api('sounds/start', { ...question(), keep_tags: keep, tags, ...folder.question() });
       started(job);
     } catch (error) { host.toast(host.explain(error), { problem: true }); } finally { go.disabled = false; }
   };
@@ -150,7 +150,7 @@ export function soundExport(host, { now, started, changed }) {
   };
 
   const element = h('div', { class: 'stack fill' }, files.element, formats,
-    h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Where the results go')), folder.element),
+    h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Save results to')), folder.element),
     details.element, guess, h('div', {}, go), h('p', { class: 'soft small' }, t('Your original files always stay as they are.')));
   return {
     element, load: folder.load, owner: folder.owner,
@@ -160,6 +160,7 @@ export function soundExport(host, { now, started, changed }) {
     /** @param {Now} state */
     update: ({ parts }) => {
       files.element.hidden = parts.length < 2;
+      folder.expect(together ? 1 : parts.length);
       files.set(together ? 'one' : 'each');
       details.update();
       go.disabled = !totalOf(parts);

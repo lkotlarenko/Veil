@@ -127,7 +127,7 @@
     {
       "title": "Passwords",
       "path": "password",
-      "text": "Make a password or a passphrase that nobody can guess.",
+      "text": "Make a password or a passphrase that no one can guess.",
       "words": "password passphrase random generator secret pin secure",
       "icon": "key-round"
     },

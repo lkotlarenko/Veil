@@ -135,7 +135,13 @@ def test_the_helper_can_open_nothing_once_it_has_its_model(real: Bench) -> None:
     def work(job: Job, params: dict[str, Any]) -> Any:
         library = real.veil.binaries.find("whisper")
         (model,) = real.veil.binaries.files("whisper-tiny")
-        start = {"library": str(library), "model": str(model), "language": "en", "threads": 2}
+        start = {
+            "library": str(library),
+            "model": str(model),
+            "language": "en",
+            "threads": 2,
+            "english": False,
+        }
         with transcription._Listening(job, start) as listening:
             listening.hear(bytes(2 * RATE), lambda part: None)
             home = Path("/proc") / str(listening._process._process.pid)
@@ -267,6 +273,7 @@ def test_the_helper_takes_ten_minutes_at_most(real: Bench) -> None:
         "model": str(real.veil.binaries.files("whisper-tiny")[0]),
         "language": "en",
         "threads": 1,
+        "english": False,
     }
     question = json.dumps({"samples": speech_worker.MAX_SAMPLES + 1}).encode() + b"\n"
     data = json.dumps(start).encode() + b"\n" + question + bytes(2 * speech_worker.MAX_SAMPLES + 2)

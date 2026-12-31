@@ -117,7 +117,7 @@ def test_the_address_of_a_tool_that_needs_the_program_leads_to_the_downloads(vis
     page = visit("#/gallery")
     page.wait_for_url(f"{site}download/")
     page = visit("#/nonsense")
-    expect(page.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
+    expect(page.get_by_role("heading", name="Page not found")).to_be_visible()
 
 
 def test_text_works(visit: Open) -> None:
@@ -132,7 +132,7 @@ def test_the_tools_of_text_work_and_recipes_stay(visit: Open) -> None:
     page.get_by_role("button", name="All tools").click()
     page.get_by_role("button", name="Pin: Recipes").click()
     page.locator("[data-tool='recipes']").click()
-    page.get_by_role("button", name="Make an own one from: Make a clean list").click()
+    page.get_by_role("button", name="Create your own from: Make a clean list").click()
     page.get_by_role("textbox", name="Name").fill("My list")
     page.get_by_role("button", name="Save", exact=True).last.click()
     page.reload()
@@ -210,7 +210,7 @@ def test_a_new_card_is_shown_found_and_counted(visit: Open) -> None:
     page.get_by_role("button", name="Add", exact=True).or_(page.get_by_role("button", name="Add card")).first.click()  # fmt: skip
     expect(page.locator("[role=status]", has_text="1 card added.")).to_be_visible()
     page.goto(page.url.split("#")[0] + "#/cards/browse")
-    page.get_by_label("Search in all cards").fill("peru")
+    page.get_by_label("Search all cards").fill("peru")
     expect(page.locator(".cd-item")).to_have_count(1)
     page.goto(page.url.split("#")[0] + "#/cards/stats")
     expect(page.locator("main")).to_contain_text("Cards")
@@ -235,7 +235,7 @@ def test_the_bar_can_be_arranged_in_the_demo(visit: Open) -> None:
     expect(menu.get_by_role("link", name="Kana")).to_be_visible()
     expect(menu.get_by_role("link", name="Math")).to_have_count(0)
     page.get_by_role("button", name="Most used first").click()
-    expect(page.get_by_role("button", name="Forget what was used")).to_be_visible()
+    expect(page.get_by_role("button", name="Reset usage order")).to_be_visible()
     menu.get_by_role("link", name="Kana").click()
     expect(page.get_by_role("heading", name="Kana", exact=True)).to_be_visible()
     menu.get_by_role("link", name="Home").click()
@@ -243,7 +243,7 @@ def test_the_bar_can_be_arranged_in_the_demo(visit: Open) -> None:
 
 
 def test_own_themes_can_be_made_and_stay(visit: Open) -> None:
-    page = visit("#/settings/general")
+    page = visit("#/settings/appearance")
     page.get_by_role("button", name="Make your own theme").click()
     page.get_by_role("textbox", name="Name").fill("Mine")
     page.get_by_role("button", name="Save", exact=True).or_(page.get_by_role("button", name="Save theme")).first.click()  # fmt: skip
@@ -339,7 +339,7 @@ def test_notes_stay_in_the_browser(visit: Open) -> None:
     page.get_by_role("textbox", name="A text, a link or some code").fill("https://example.org/")
     page.get_by_role("button", name="Share", exact=True).click()
     expect(page.get_by_role("link", name="https://example.org/")).to_be_visible()
-    page.get_by_text("Delete by itself").click()
+    page.get_by_text("Delete automatically").click()
     page.get_by_role("button", name="1 hour").click()
     expect(page.get_by_text("deleted in 1 hour")).to_be_visible()
     page.get_by_role("link", name="Welcome").click()
@@ -423,7 +423,7 @@ def test_the_drawing_of_an_addon_is_in_the_demo(visit: Open) -> None:
 def test_the_demo_can_be_searched(visit: Open) -> None:
     page = visit("")
     for words, group, name in (("lisbon", "Cards", "Portugal"), ("ka", "Kana", "か"), ("install", "Notes", "Welcome"),
-                               ("percent", "Tools", "Percentages"), ("high contrast", "Settings", "Easier to see")):  # fmt: skip
+                               ("percent", "Tools", "Percentages"), ("high contrast", "Settings", "Accessibility")):  # fmt: skip
         page.evaluate("() => { location.hash = '#/'; }")
         expect(page.get_by_role("heading", name="What would you like to do?")).to_be_visible()
         page.keyboard.press("Control+k")
@@ -489,3 +489,13 @@ def test_the_own_veil_is_only_remembered_here_and_never_leads_away(visit: Open, 
         expect(field).to_have_value(address)
     page.get_by_role("button", name="Forget it").click()
     assert page.evaluate("localStorage.getItem('veil.own-address')") is None
+
+
+def test_a_ready_deck_can_be_added_in_the_demo(visit: Open) -> None:
+    page = visit("#/cards")
+    page.get_by_role("button", name="Find decks").first.click()
+    dialog = page.get_by_role("dialog", name="Find decks")
+    dialog.get_by_role("button", name="Add").first.click()
+    expect(page.get_by_text("is in your decks, with")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".cd-open")).to_have_count(4)

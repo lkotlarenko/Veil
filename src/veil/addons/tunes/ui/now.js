@@ -91,7 +91,7 @@ export function createNow(kit) {
   const ahead = button({ label: t('30 seconds ahead'), icon: 'rotate-cw', iconOnly: true, kind: 'quiet', onClick: () => player.skip(30) });
   const sleep = button({ label: t('Sleep timer'), icon: 'moon', onClick: async () => {
     const now = player.sleeping();
-    const minutes = await host.choose(t('Stop the music'), [...(now ? [{ value: 0, label: t('Switch the sleep timer off'), icon: 'x' }] : []), ...[15, 30, 45, 60, 90].map(value => ({ value, label: t`In ${value} minutes`, icon: 'moon' })), { value: -1, label: player.current()?.kind === 'episode' ? t('At the end of this episode') : t('At the end of this song'), icon: 'circle-stop' }]);
+    const minutes = await host.choose(t('Stop the music'), [...(now ? [{ value: 0, label: t('Turn off sleep timer'), icon: 'x' }] : []), ...[15, 30, 45, 60, 90].map(value => ({ value, label: t`In ${value} minutes`, icon: 'moon' })), { value: -1, label: player.current()?.kind === 'episode' ? t('At the end of this episode') : t('At the end of this song'), icon: 'circle-stop' }]);
     if (minutes !== undefined) player.setSleep(minutes);
   } });
   const speed = button({ label: t('Speed'), icon: 'gauge', onClick: async () => {
@@ -106,7 +106,7 @@ export function createNow(kit) {
     shuffle.setAttribute('aria-pressed', String(player.queue.shuffle()));
     const again = player.queue.repeat();
     fill(repeat, icon(again === 'one' ? 'repeat-1' : 'repeat'));
-    repeat.title = again === 'one' ? t('Repeat this song') : again === 'all' ? t('Repeat everything') : t('Repeat nothing');
+    repeat.title = again === 'one' ? t('Repeat this song') : again === 'all' ? t('Repeat all') : t('Repeat off');
     repeat.setAttribute('aria-label', repeat.title);
     repeat.setAttribute('aria-pressed', String(again !== 'off'));
     const song = player.current()?.song;
@@ -147,7 +147,7 @@ export function createNow(kit) {
     row: (/** @type {import('./queue.js').Entry} */ entry, index) => {
       const track = tracks.get(entry.key);
       return [h('button', { type: 'button', class: 'tn-song grow', on: { click: () => { void player.jump(player.queue.index() + 1 + index); } } }, pictureOf(kit, track?.art || '', track?.kind === 'episode' ? 'podcast' : 'music'), h('span', { class: 'tn-text' }, h('span', { class: 'tn-title' }, track?.title || ''), h('span', { class: 'soft small' }, track?.artist || ''))),
-        button({ label: t('Take out of the queue'), about: track?.title, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => player.arrange(items => items.filter((_, other) => other !== index)) })];
+        button({ label: t('Remove from queue'), about: track?.title, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => player.arrange(items => items.filter((_, other) => other !== index)) })];
     },
     changed: items => player.arrange(all => [...items, ...all.slice(items.length)]),
   });
@@ -158,7 +158,7 @@ export function createNow(kit) {
     tracks = new Map(later.slice(0, SHOWN).map(entry => [entry.key, /** @type {Track} */ (player.track(entry.key))]));
     // The list has just changed itself, and the focus is on one of its buttons.
     if (queueList.items().map(entry => entry.uid).join() !== later.slice(0, SHOWN).map(entry => entry.uid).join()) queueList.set(later.slice(0, SHOWN));
-    fill(body, later.length ? [queueList.element, later.length > SHOWN && h('p', { class: 'soft small' }, many(later.length - SHOWN, 'One more song follows.', '{n} more songs follow.')), h('div', { class: 'row' }, button({ label: t('Empty the queue'), icon: 'trash', onClick: () => player.arrange(() => []) }))].flat()
+    fill(body, later.length ? [queueList.element, later.length > SHOWN && h('p', { class: 'soft small' }, many(later.length - SHOWN, 'One more song follows.', '{n} more songs follow.')), h('div', { class: 'row' }, button({ label: t('Clear queue'), icon: 'trash', onClick: () => player.arrange(() => []) }))].flat()
       : h('p', { class: 'soft' }, t('Nothing comes after this. “Play next” in the menu of a song puts it here.')));
   };
   const drawWords = async () => {
@@ -191,11 +191,11 @@ export function createNow(kit) {
     fill(body, h('div', { class: 'stack fill' },
       player.canFade && host.sliderField({ label: t('Volume'), min: 0, max: 100, value: Math.round(choice.volume * 100), usual: 100, text: value => `${value} %`, changed: value => player.setVolume(value / 100) }).element,
       host.presetCards({ label: t('Equalizer'), presets: Object.entries(PRESETS).map(([id, { label, help }]) => ({ id, name: label, help })), value: choice.preset, onChange: id => player.setPreset(id) }),
-      player.canFade && host.sliderField({ label: t('Blend songs into each other'), min: 0, max: 12, value: choice.fade, usual: 0, text: value => (value ? many(value, '{n} second', '{n} seconds') : t('No, without a gap')), changed: value => player.setFade(value) }).element,
+      player.canFade && host.sliderField({ label: t('Crossfade'), min: 0, max: 12, value: choice.fade, usual: 0, text: value => (value ? many(value, '{n} second', '{n} seconds') : t('Off (gapless)')), changed: value => player.setFade(value) }).element,
       player.canFade && h('p', { class: 'soft small' }, t('Songs of an album that follow each other are never blended.')),
-      host.switchField({ label: t('Show the sound as a moving picture'), help: t('On some phones the music then stops when the screen is locked.'), checked: choice.waves, onChange: on => player.setWaves(on) }).element));
+      host.switchField({ label: t('Show visualizer'), help: t('On some phones the music then stops when the screen is locked.'), checked: choice.waves, onChange: on => player.setWaves(on) }).element));
   };
-  const parts = h('div', { class: 'choice', role: 'group', 'aria-label': t('More about this') });
+  const parts = h('div', { class: 'choice', role: 'group', 'aria-label': t('Details') });
   const draw = () => {
     const track = player.current();
     if (!track) return;

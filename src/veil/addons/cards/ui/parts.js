@@ -6,7 +6,7 @@ import { LOCALE, many, t } from '../../kit/i18n.js';
 
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
- * @typedef {{ id: number, name: string, short: string, depth: number, inside: number, new: number, learning: number, review: number }} Deck
+ * @typedef {{ id: number, name: string, short: string, depth: number, inside: number, new: number, learning: number, review: number, pinned: boolean, cards: number, studied: number | null }} Deck
  * @typedef {{ element: HTMLElement, show: (id: number) => Promise<unknown> | void, hide?: () => void, writing?: () => boolean, changed?: () => void, attach?: (files: import('../../../web/static/components/send-to.js').InputFile[]) => Promise<void> }} View
  */
 

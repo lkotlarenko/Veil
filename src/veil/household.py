@@ -509,7 +509,7 @@ class Household:
             for folder in (folders.cache, folders.data):
                 shutil.rmtree(folder, ignore_errors=True)
                 if folder.exists():
-                    raise Problem("Some files of this profile are still in use. Nobody can log in to it any more. Delete it again in a moment.", status=409)  # fmt: skip
+                    raise Problem("Some files of this profile are still in use. No one can log in to it now. Delete it again in a moment.", status=409)  # fmt: skip
             # Also what waits next to the present data after a restore, so that nothing of it can ever come back.
             self._own.swap.leave_out(self.copies.place(profile_id), profile_id)
             self.copies.forget(profile_id, self._own.swap.new, self._own.swap.old)

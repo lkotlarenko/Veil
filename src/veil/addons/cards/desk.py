@@ -15,6 +15,7 @@ from veil.addons.cards.notes import Notes
 from veil.addons.cards.receiving import Receiver
 from veil.addons.cards.stats import Stats
 from veil.addons.cards.study import Study
+from veil.addons.cards.tables import Tables
 from veil.core.contract import AddonContext
 
 GIGABYTE = 1000**3
@@ -33,4 +34,5 @@ class Desk:
         self.stats = Stats(database, self.decks, clock)
         self.importer = Importer(context, self.decks, self.notes, self.media, clock)
         self.receiver = Receiver(context, self.decks, self.notes, self.media, clock)
+        self.tables = Tables(self.receiver, self.decks, database)
         self.exporter = Exporter(context, self.decks, self.notes, self.media, clock)

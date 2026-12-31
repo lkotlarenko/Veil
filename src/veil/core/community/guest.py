@@ -123,7 +123,7 @@ class Guest(Addon):
         name, data = self._function(call)
         wanted = call.data.get("files") or []
         if not isinstance(wanted, list) or any(not isinstance(ref, str) or ref not in call.state for ref in wanted):  # fmt: skip
-            raise Problem("Nobody gave these files to the addon.", status=403)
+            raise Problem("No one gave these files to the addon.", status=403)
         title = " ".join(call.text("title", 100).split()) or self.name
         seconds = call.number("seconds", USUAL_TIME)
         if not LEAST_TIME <= seconds <= MAX_TIME:

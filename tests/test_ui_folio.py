@@ -170,13 +170,13 @@ def test_the_look_of_the_pages(open_page: OpenPage, folio: FolioAddon) -> None:
     page.get_by_role("group", name="Pages side by side").get_by_role("button", name="One").click()
     expect(page.locator(".fo-page")).to_have_count(1)
     page.get_by_role("group", name="Pages side by side").get_by_role("button", name="Two").click()
-    page.get_by_role("switch", name="The first page stands alone").uncheck()
+    page.get_by_role("switch", name="Show the first page alone").uncheck()
     expect(page.locator(".fo-position")).to_have_text("1–2 / 6")
     width = "() => document.querySelector('.fo-sheet').getBoundingClientRect().width"
     page.get_by_role("button", name="Full width").click()
     page.wait_for_function("() => document.querySelector('.fo-area').scrollHeight > innerHeight + 50")
     page.get_by_role("group", name="Size").get_by_role("button", name="Own").click()
-    page.get_by_role("slider", name="Width of the pages").fill("150")
+    page.get_by_role("slider", name="Page width").fill("150")
     page.wait_for_function(f"() => ({width})() > innerWidth * 1.4")
     page.get_by_role("button", name="Sepia").click()
     assert (

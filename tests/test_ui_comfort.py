@@ -15,7 +15,7 @@ from tests.helpers import FakeWeb, wait_for
 from veil.app import Application
 
 expect = playwright.expect
-APPEARANCE = "#/settings/general"
+APPEARANCE = "#/settings/appearance"
 STYLE = "name => getComputedStyle(document.documentElement).getPropertyValue(name)"
 
 
@@ -35,12 +35,12 @@ def test_text_and_buttons_grow_together_and_stay_so(open_page: OpenPage) -> None
     button = page.get_by_role("button", name="Make your own theme")
     expect(button).to_be_visible()
     before = height(button)
-    choose(page, "Size of text and buttons", "Largest")
+    choose(page, "Text and button size", "Largest")
     assert height(button) == pytest.approx(before * 1.5, abs=1)
     page.reload()
     expect(button).to_be_visible()
     assert height(button) == pytest.approx(before * 1.5, abs=1)
-    choose(page, "Size of text and buttons", "Normal")
+    choose(page, "Text and button size", "Normal")
     assert height(button) == before
 
 
@@ -67,13 +67,13 @@ def test_the_wishes_of_the_device_count_until_somebody_chooses(open_page: OpenPa
     expect(html).to_have_attribute("data-motion", "less")
     assert page.evaluate(STYLE, "--quick") == "0ms"
     choose(page, "Contrast", "Normal")
-    choose(page, "Motion", "Full")
+    choose(page, "Animations", "Normal")
     expect(html).to_have_attribute("data-focus", "normal")
     assert page.evaluate(STYLE, "--quick") == "140ms"
-    choose(page, "Motion", "Like this device")
+    choose(page, "Animations", "Match this device")
     page.emulate_media(reduced_motion="no-preference")
     expect(html).to_have_attribute("data-motion", "full")
-    choose(page, "Motion", "Less")
+    choose(page, "Animations", "Off")
     expect(html).to_have_attribute("data-motion", "less")
 
 
@@ -81,7 +81,7 @@ def test_everything_can_be_chosen_with_a_gamepad(open_page: OpenPage) -> None:
     page = open_page(APPEARANCE)
     page.context.add_init_script(FAKE_PAD)
     page.reload()
-    expect(page.get_by_role("heading", name="Easier to see and use")).to_be_visible()
+    expect(page.get_by_role("heading", name="Accessibility")).to_be_visible()
     pad = Pad(page)
     pad.press("DOWN")
     page.get_by_role("group", name="Contrast").get_by_role("button", name="High").focus()
@@ -114,26 +114,26 @@ def test_a_message_never_covers_what_a_dialog_asks_for(open_page: OpenPage, size
           const { openDialog, toast } = await import('/kit/dialog.js');
           const { button, h } = await import('/kit/dom.js');
           const lines = Array.from({ length: 40 }, (_, at) => h('p', {}, `Line ${at}`));
-          const go = button({ label: 'Go on', kind: 'primary', onClick: () => { document.title = 'pressed'; } });
+          const go = button({ label: 'Continue', kind: 'primary', onClick: () => { document.title = 'pressed'; } });
           openDialog({ title: 'A long one', content: [...lines, h('div', { class: 'dialog-actions' }, go)] });
           toast('A message with a button that stays for a while.', { action: { label: 'Look', run: () => {} } });
         }"""
     )
     expect(page.locator(".dialog .toast")).to_be_visible()
-    for name in ("Go on", "Close"):  # What is under the middle of the button is the button.
+    for name in ("Continue", "Close"):  # What is under the middle of the button is the button.
         pressed = page.get_by_role("dialog").get_by_role("button", name=name)
         pressed.scroll_into_view_if_needed()
         assert pressed.evaluate(
             """button => { const { x, y, width, height } = button.getBoundingClientRect();
               return button.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }"""
         ), name
-    page.get_by_role("dialog").get_by_role("button", name="Go on").click(timeout=3000)
+    page.get_by_role("dialog").get_by_role("button", name="Continue").click(timeout=3000)
     assert page.title() == "pressed"
 
 
 def test_an_address_without_a_page_explains_itself(open_page: OpenPage) -> None:
     page = open_page("#/nothing-here")
-    expect(page.get_by_role("heading", level=1)).to_have_text("There is nothing at this address")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Page not found")
     page.get_by_role("button", name="Go to the homepage").click()
     expect(page.get_by_role("heading", level=1)).to_have_text("What would you like to do?")
 

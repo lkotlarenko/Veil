@@ -63,7 +63,7 @@ def test_a_tool_tells_its_numbers_and_those_before(browser: Browser, music: None
     assert (listened["total"], listened["before"], listened["unit"]) == (30, 60, "min")
     assert found["step"] == "day" and len(listened["points"]) == 30
     assert listened["points"][-1] == {"name": ago(0), "value": 10}
-    assert [ranking["title"] for ranking in found["rankings"]] == ["Genres heard most", "Artists heard most"]
+    assert [ranking["title"] for ranking in found["rankings"]] == ["Top genres", "Top artists"]
     assert [(part["label"], part["part"]) for part in found["rankings"][0]["parts"]] == [("Folk", 1), ("Jazz", 0.5)]  # fmt: skip
 
 
@@ -138,7 +138,7 @@ def test_amounts_stay_hidden_until_somebody_wants_them(veil: Application, browse
     found = look(browser, "finances")
     numbers = measured(found)
     assert (numbers["in"]["total"], numbers["out"]["total"], numbers["out"]["unit"]) == (1000, 400, "EUR")
-    assert {one["label"]: one["value"] for one in found["numbers"]} == {"Left over": "€600.00", "Part of the income that was saved": "60 %"}  # fmt: skip
+    assert {one["label"]: one["value"] for one in found["numbers"]} == {"Remaining": "€600.00", "Part of the income that was saved": "60 %"}  # fmt: skip
     most, budgets = found["rankings"]
     assert [(one["label"], one["value"]) for one in most["parts"]] == [("Groceries", "€300.00"), ("Without a category", "€100.00")]  # fmt: skip
     assert budgets["parts"][0]["value"] == "€300.00 / €600.00"

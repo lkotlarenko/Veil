@@ -72,7 +72,7 @@ def checked_link(value: object) -> str:
     except OutboundError as exc:
         raise Problem(str(exc)) from exc
     if parts.port != (443 if value.lower().startswith("https:") else 80):
-        raise Problem("Only the usual web addresses are allowed, without a number after the name.")
+        raise Problem("Only standard web addresses are allowed, without a port number.")
     return value
 
 
@@ -135,7 +135,7 @@ def refusal(status: int) -> str:
     if status in {401, 402, 403, 407}:
         return t("The server does not give out this file. You may have to log in on its website first.")
     if status in {404, 410}:
-        return t("This file does not exist any more.")
+        return t("This file no longer exists.")
     if status == 429:
         return t("The server wants a break. Try again later.")
     if status >= 500:

@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import tempfile
 import threading
-from collections.abc import Callable, Iterable
+import time
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.media.animated import AnimatedPictures, Moving, Options
+from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media.frame_plan import FramePlan, Shape, Step, limit_rate
 from veil.core.routes import Call, FileReply, Reply, Route
 
@@ -31,6 +33,7 @@ SHORTEST = 66  # Milliseconds of a frame in a preview.
 MOST_LENGTH = 6000  # Milliseconds, so there are up to 90 frames.
 QUALITY = 60
 TIMEOUT = 30.0
+PATIENCE = 1.5  # Seconds that one request may take to look at videos.
 _CAN = ", ".join(f"'{mime}'" for mime in MAY_MOVE)
 _UNKNOWN = f"moving = 0 AND folder <> {WEB} AND mime IN ({_CAN})"
 # ruff: noqa: S608 - only fixed names and question marks are put together here.
@@ -51,10 +54,11 @@ def excerpt(plan: FramePlan) -> FramePlan:
 
 
 class Motion:
-    def __init__(self, context: AddonContext, index: MediaIndex, previews: Previews, changed: Callable[[], None]) -> None:  # fmt: skip
+    def __init__(self, context: AddonContext, index: MediaIndex, previews: Previews, films: FFmpeg, changed: Callable[[], None]) -> None:  # fmt: skip
         self._context = context
         self._index = index
         self._previews = previews
+        self._films = films
         self._changed = changed
         self._looking = AnimatedPictures()
         self._making = AnimatedPictures()  # Somebody who waits for a preview does not hold up the signs.
@@ -80,16 +84,30 @@ class Motion:
     # --- Which ones move ---
 
     def look(self, call: Call) -> Reply:
-        """Tell which of these files move. The page asks for what it shows, after it was shown."""
+        """Tell which of these files move, and how long videos are. The page asks for what it shows, after it was shown."""
         ids = call.data.get("ids")
         if not isinstance(ids, list) or not 1 <= len(ids) <= MOST_AT_ONCE or not all(type(one) is int for one in ids):  # fmt: skip
             raise Problem(t("Choose between 1 and {most_at_once} files.", most_at_once=MOST_AT_ONCE))
         unknown = [media_id for media_id in ids if self._may_move(media_id)]
         self._remember([(media_id, self.of(media_id) is not None) for media_id in unknown])
-        items = self._index.describe(ids)
+        self._measure_films(ids)
+        items = {number: item for number, item in zip(ids, self._index.describe(ids), strict=True) if item}
         return {
-            "motion": {str(number): item["motion"] for number, item in zip(ids, items, strict=True) if item}
+            "motion": {str(number): item["motion"] for number, item in items.items()},
+            "seconds": {str(number): item["seconds"] for number, item in items.items()},
         }
+
+    def _measure_films(self, ids: Sequence[int]) -> None:
+        """Read how long these videos are, as far as that is quick. The page asks again for the rest."""
+        ends = time.monotonic() + PATIENCE
+        for number, item in zip(ids, self._index.describe(ids), strict=True):
+            if item is None or item["seconds"] is not None or time.monotonic() > ends:
+                continue
+            if (found := self._index.locate(number)) is not None:
+                try:
+                    self._index.lasts(number, self._films.look_at(found[0]).duration)
+                except Problem:
+                    self._index.lasts(number, 0)
 
     def _may_move(self, media_id: int) -> bool:
         """Whether nobody looked yet if this file moves, although it could."""

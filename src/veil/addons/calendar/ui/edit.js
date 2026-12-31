@@ -53,7 +53,7 @@ export function createEdit(host, leave, done) {
     let rhythm = !rule ? 'never' : plain ? rule.freq : 'same';
     /** @type {Set<number>} */
     const weekly = new Set(plain && rule?.freq === 'weekly' && rule.days.length ? rule.days.map(([, item]) => item) : [weekdayOf(host, day)]);
-    const every = host.textField({ label: t('Every how many'), type: 'number', inputMode: 'numeric', steps: true, min: 1, max: 999, value: rule?.interval || 1 });
+    const every = host.textField({ label: t('Interval'), type: 'number', inputMode: 'numeric', steps: true, min: 1, max: 999, value: rule?.interval || 1 });
     const [short, long] = [weekdays(host, 'short'), weekdays(host, 'long')];
     const week = h('div', { class: 'field' }, h('span', { class: 'label' }, t('On these days')));
     const drawWeek = () => fill(week, h('span', { class: 'label' }, t('On these days')), h('div', { class: 'choice', role: 'group', 'aria-label': t('Days of the week') }, short.map((label, index) => h('button', { type: 'button', 'aria-pressed': weekly.has(index + 1), 'aria-label': long[index], on: { click: (/** @type {MouseEvent} */ press) => {
@@ -81,8 +81,8 @@ export function createEdit(host, leave, done) {
     drawMonthly();
     let end = rule?.count ? 'count' : rule?.until ? 'until' : 'never';
     const last = host.dayField({ label: t('Last day'), value: rule?.until || days.addMonths(day, 3), today });
-    const count = host.textField({ label: t('How many times'), type: 'number', inputMode: 'numeric', steps: true, min: 1, max: 1000, value: rule?.count || 10 });
-    const ends = host.choiceField({ label: t('Ends'), options: [['never', t('Never')], ['until', t('On a day')], ['count', t('After some times')]], value: end, onChange: next => { end = next; showRhythm(); } });
+    const count = host.textField({ label: t('Number of times'), type: 'number', inputMode: 'numeric', steps: true, min: 1, max: 1000, value: rule?.count || 10 });
+    const ends = host.choiceField({ label: t('Ends'), options: [['never', t('Never')], ['until', t('On a day')], ['count', t('After a number of times')]], value: end, onChange: next => { end = next; showRhythm(); } });
     const unit = h('span', { class: 'soft small' });
     every.element.append(unit);
     const details = h('div', { class: 'stack fill' }, every.element, week, month, ends, last.element, count.element);

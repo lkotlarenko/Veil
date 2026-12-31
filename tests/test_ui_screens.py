@@ -215,6 +215,10 @@ def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str
         page.evaluate("place => { location.hash = `#/${place}`; }", screen)
         page.wait_for_timeout(120)
         page.wait_for_function("() => !document.querySelector('main .spinner')", timeout=30_000)
+        # A page that shows one thing gets its heading together with it.
+        page.wait_for_function(
+            "() => ![...document.querySelectorAll('main h1')].some(e => e.checkVisibility() && !e.textContent.trim())"
+        )
         with suppress(
             playwright.TimeoutError
         ):  # A busy computer draws later. A page that never gets a heading is reported below.

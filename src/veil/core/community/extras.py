@@ -172,7 +172,7 @@ class Extras:
         """Copy a file that the user handed over."""
         ref = given.get("ref")
         if not isinstance(ref, str) or ref not in files:
-            raise Problem("Nobody gave this file to the addon.", status=403)
+            raise Problem("No one gave this file to the addon.", status=403)
         file = self._context.inputs.open(ref)
         if job is None and file.size > SMALL:
             raise Problem(ONLY_TASKS)
@@ -311,7 +311,7 @@ class Extras:
             return self._places.library.path(self._addon, given["id"]), self._places.library.about(self._addon, given["id"])["name"]  # fmt: skip
         ref = given.get("ref")
         if not isinstance(ref, str) or ref not in files:
-            raise Problem("Nobody gave this file to the addon.", status=403)
+            raise Problem("No one gave this file to the addon.", status=403)
         file = self._context.inputs.open(ref)
         return file.path, file.name
 

@@ -47,7 +47,7 @@ def folder(page: Any, name: str) -> Any:
 
 
 def where(page: Any) -> Any:
-    return page.get_by_role("navigation", name="Where you are")
+    return page.get_by_role("navigation", name="Current location")
 
 
 def view(page: Any, name: str) -> Any:
@@ -82,7 +82,7 @@ def test_folders_open_one_by_one(open_page: OpenPage, media: Path, size: dict[st
     expect(folder(page, "Ribeira at night")).to_be_visible()
     # The way back up, which has no room for every folder on a phone.
     if size is PHONE:
-        page.get_by_role("button", name="Folders in between").click()
+        page.get_by_role("button", name="Parent folders").click()
         page.get_by_role("dialog").get_by_role("button", name="Trips", exact=True).click()
     else:
         where(page).get_by_role("link", name="Trips", exact=True).click()
@@ -123,7 +123,7 @@ def test_a_new_folder_is_made_and_taken_back(open_page: OpenPage, media: Path, s
     name.press("Enter")
     expect(page.get_by_role("dialog").get_by_role("alert")).to_be_visible()
     name.fill("Oslo")
-    page.get_by_role("button", name="Make folder").click()
+    page.get_by_role("button", name="Create folder").click()
     expect(folder(page, "Oslo")).to_be_focused()
     assert (media / "Trips/Oslo").is_dir()
     folder(page, "Oslo").click()

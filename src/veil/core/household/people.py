@@ -52,7 +52,7 @@ _LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # No characters that look alike.
 _PEOPLE = (
     "SELECT profiles.*, pictures.version FROM profiles LEFT JOIN pictures ON pictures.profile = profiles.id"
 )
-NO_PROFILE = N("This profile does not exist any more.")
+NO_PROFILE = N("This profile no longer exists.")
 
 
 @dataclass(frozen=True)
@@ -159,7 +159,7 @@ class People:
     def check(self, name: object, colour: object, but: str = "") -> tuple[str, str]:
         clean = clean_name(name)
         if self.is_taken(clean, but):
-            raise Problem("Somebody has this name already. Choose another one, so that nobody mixes them up.")
+            raise Problem("Someone has this name already. Choose another one, so that no one mixes them up.")
         if colour not in COLOURS:
             raise Problem("Choose one of the colours.")
         return clean, str(colour)

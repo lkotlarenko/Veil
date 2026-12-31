@@ -55,7 +55,7 @@ export function createEntry(host, leave) {
     const left = () => (amount.read() || 0) - parts.reduce((all, part) => all + (part.amount.read() || 0), 0);
     const tellRest = () => {
       const now = left();
-      fill(rest, parts.length > 0 && (now === 0 ? t('The parts add up.') : now > 0 ? t`${money(now, currencyOf(account.read()))} are left to share out.` : t`The parts are ${money(-now, currencyOf(account.read()))} more than the whole.`));
+      fill(rest, parts.length > 0 && (now === 0 ? t('The parts match the total.') : now > 0 ? t`${money(now, currencyOf(account.read()))} are left to share out.` : t`The parts are ${money(-now, currencyOf(account.read()))} more than the whole.`));
     };
     /** @param {import('./parts.js').Part} [given] */
     const addPart = given => {

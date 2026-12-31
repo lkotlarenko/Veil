@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.2.0 — Said and seen
+
+### Added
+- **Subtitles for videos.** Veil listens to a video and writes its subtitles, on your own computer. You find this in Caption, in the details of a video in the Gallery, and in the player under **Subtitles**. Make them for one video, for many at once, or for every video that you open. Correct a line, lock the text, save it as SRT or VTT, or put it next to the video.
+- **Translated subtitles.** Each language is a track of its own, and every line keeps its time. A small model for translations is set up with one click.
+- **Media Downloader** can write subtitles after a download. That is off at first. Subtitles of the website stay, too.
+- **Compressor: check the quality first.** Veil compresses three short parts of a video, or the whole video if you want, and compares every picture with the original. You see a score from 0 to 100, the worst moment, the new size and the speed, and the same picture before and after with a line that you can move. If your settings lose too much or save nothing, Veil suggests better ones. You always decide.
+- **Compressor: more formats and settings.** H.264, HEVC, AV1 and VP9, a slider for the quality, the size of the picture, the pictures per second, and the sound: as in the original, new, or none. Pictures can become JPG, WebP or AVIF.
+- **Compressor: help from the graphics card** of AMD, NVIDIA, Intel or Apple, much faster. Veil first lets it write a small video and looks at the result, so you only see what really works on your computer. If the card fails later, the processor does the work and Veil tells you.
+- **Caption describes much more.** Choose between short, rich and complete descriptions, or write your own question. Two larger models are new. One of them also describes plainly what other models leave out, such as nudity. Nothing of this is set up unless you choose it.
+- **Meds:** a photo of the box or the tablet, chosen, pasted or dropped. It is shown large when you tap it.
+- **Folio: Search all sites.** One search asks all your extensions, and the answers appear as they arrive. A site that does not answer holds nobody up.
+- **Folio: pass a browser check yourself.** Some sites ask for a check before they let anyone in. **Open in verification window** opens a browser that you have, with an empty profile. You pass the check there, the window closes, and Folio goes on. **Clear source cookies** forgets it again. On another device, you can enter the cookies by hand.
+- **Settings in clear groups:** Personal, Tools and data, People and safety, and System. Each part says in one line what is there, and the search finds everyday words such as *tray*, *port* or *whisper*. Old links still work.
+- **More ways to make Veil yours:** the bar from A to Z, with labels, only icons, or by itself; descriptions of tools on or off; the style of cards; animations; and how the time and the first day of the week are written. All of it belongs to you, counts on all your devices and is part of a backup.
+- **Cards:** drop packages from Anki, or tables as CSV and TSV, anywhere on the page. **Find decks** has five small decks that work at once, and links to decks that other people share. Search, sort, filter and pin your decks.
+- **Boards:** if a site needs a user ID and an API key, a field for it is where you add or edit the site, and Veil checks the key right away.
+- **Fetch:** folder, speed and connections for a whole group of links at once. Files that you have already are left out if you want.
+- **Editor, Compressor and Converter:** download the result, save it in a folder, or both. Several files come as one ZIP or one by one.
+- **Gallery:** videos show a play sign and how long they are.
+- **For addons:** `createSplit`, and `both` for the choice of a folder.
+
+### Better
+- **Clearer words everywhere,** in English, Spanish and Portuguese: usual names such as **Import**, **Archive** and **Speed limit** instead of long descriptions.
+- **A calmer look:** softer lines in lists, a slight depth for cards, clear signs for empty pages, and buttons that answer when you press them, in all themes.
+
+### Fixed
+- **On a phone, a tap always hides the controls of a video again,** and they go away by themselves while it plays.
+- **Descriptions of pictures were short and vague.** Veil itself asked for one short sentence. The new questions ask for people, clothes, places, light and words in the picture.
+- **Fetch** keeps a pause that you choose in the very first moment of a download.
+
+### Good to know
+- **Folio does not get around browser checks.** It never solves one, never disguises its connections, and never uses services that do. After your check, it sends the cookie together with the name of the browser in which you passed it, because sites expect both. Some sites refuse programs such as Veil even after a check that you passed. Then read there in your browser.
+- **How good are translated subtitles?** We compared four models. The one that Veil offers keeps every line in its place and is good from English into Spanish, Portuguese and Japanese. From Japanese, you can follow the story, but there are real mistakes. The models that describe pictures were too weak for this, so Veil does not use them.
+- **How good are the descriptions?** The usual model needs 5 to 11 seconds for a picture and makes some mistakes. The larger ones need 20 to 65 seconds without a graphics card, and see clearly more. Read a text before you publish it.
+- A graphics card is fast, but its files are larger for the same quality. For the smallest files, leave the work to the processor.
+
 ## 2.1.1 — The whole picture
 
 A small version that repairs what did not work.

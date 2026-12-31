@@ -2,17 +2,11 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Everything about one file, beside the picture.
 
+import { clock } from '../../kit/clock.js';
 import { LOCALE, many, t } from '../../kit/i18n.js';
 import { chooseAlbum } from './parts.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
-
-/** @param {number} seconds */
-const clock = seconds => {
-  const whole = Math.round(seconds);
-  const parts = [Math.floor(whole / 60) % 60, whole % 60].map(part => String(part).padStart(2, '0'));
-  return whole < 3600 ? `${Math.floor(whole / 60)}:${parts[1]}` : `${Math.floor(whole / 3600)}:${parts.join(':')}`;
-};
 
 /** @param {Record<string, any>} facts @returns {[string, string][]} */
 function describeFacts(facts) {
@@ -22,7 +16,7 @@ function describeFacts(facts) {
   if (facts.format) rows.push([t('Format'), `${String(facts.format).toUpperCase()}${facts.moving ? `, ${t('moving')}` : ''}`]);
   if (facts.seconds) rows.push([t('Duration'), clock(facts.seconds)]);
   if (facts.frames) rows.push([t('Movement'), t`${facts.frames.toLocaleString(LOCALE)} frames in ${(facts.milliseconds / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} seconds`]);
-  if (facts.rate) rows.push([t('Pictures per second'), String(Math.round(facts.rate * 100) / 100)]);
+  if (facts.rate) rows.push([t('Frame rate'), String(Math.round(facts.rate * 100) / 100)]);
   if (facts.sound === false) rows.push([t('Sound'), t('None')]);
   if (facts.taken) rows.push([t('Taken on'), String(facts.taken).replace(/^(\d+):(\d+):/, '$1-$2-')]);
   const camera = [facts.camera?.startsWith(facts.maker) ? '' : facts.maker, facts.camera].filter(Boolean).join(' ');
@@ -106,7 +100,7 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
     drawAlbums(inside);
     drawFacts(describeFacts(reply.facts));
     note.hidden = !(reply.facts.place || reply.address);
-    note.textContent = reply.address ? t`Address: ${reply.address}` : t('The place where it was taken is written in this file. Whoever gets the file can read it.');
+    note.textContent = reply.address ? t`Address: ${reply.address}` : t('The place where it was taken is written in this file. Anyone who gets the file can read it.');
   }, error => { note.hidden = false; note.textContent = host.explain(error); });
 
   // --- What it shows, in words ---

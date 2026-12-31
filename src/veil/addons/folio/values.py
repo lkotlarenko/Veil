@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from veil.addons.folio import packages
@@ -88,3 +88,38 @@ def checked(item: Mapping[str, Any], value: Any) -> list[Any] | None:
     if not isinstance(value, str) or len(value) > MAX_VALUE or (kind == "select" and value not in known):
         raise wrong
     return ["text", value]
+
+
+def own_settings(about: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The choice of a language and an address, which Folio itself adds if the extension wants that."""
+    first: list[dict[str, Any]] = []
+    plain = {"notification": "", "requires": "", "requires_not": ""}
+    languages = [{"id": name, "name": name} for name in about["languages"]]
+    if about["choose"] == "single" or (len(languages) > 1 and about["choose"]):
+        kind = "select" if about["choose"] == "single" else "multi-select"
+        key = "language" if kind == "select" else "languages"
+        first.append({**plain, "type": kind, "key": key, "title": t("Language"), "options": languages, "language": True,
+                      "default": about["languages"][0] if kind == "select" else about["languages"]})  # fmt: skip
+    if len(about["urls"]) > 1:
+        options = [{"id": url, "name": url.partition("://")[2].strip("/")} for url in about["urls"]]
+        first.append({**plain, "type": "select", "key": "url", "title": t("Address of the site"), "options": options, "default": about["urls"][0]})  # fmt: skip
+    return first
+
+
+def with_values(items: Sequence[Mapping[str, Any]], saved: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Add the present values to settings. Passwords are left out."""
+    found = []
+    for item in items:
+        if "items" in item:
+            found.append({**item, "items": with_values(item["items"], saved)})
+            continue
+        shown = dict(item)
+        if item["type"] == "login":
+            shown["value"] = item["key"] in saved
+        elif item.get("secret"):
+            shown["value"], shown["set"] = "", bool(saved.get(item["key"], ["", ""])[1])
+        elif item["type"] not in {"button", "link"}:
+            value = saved.get(item["key"])
+            shown["value"] = value[1] if value else item.get("default")
+        found.append(shown)
+    return found

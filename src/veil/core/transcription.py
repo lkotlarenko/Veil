@@ -147,8 +147,8 @@ class Transcriber:
         """Wait until nobody else needs the processors for this."""
         return self._turns.take(job, "Waiting for another recording")
 
-    def write_down(self, job: Job, sound: Path, model: str, language: str, tell: Callable[[float], None]) -> Transcript:  # fmt: skip
-        """Return what is said in a file of plain samples. ``tell`` hears how much is done, from 0 to 1."""
+    def write_down(self, job: Job, sound: Path, model: str, language: str, tell: Callable[[float], None], *, english: bool = False) -> Transcript:  # fmt: skip
+        """Return what is said in a file of plain samples. ``tell`` hears how much is done, from 0 to 1. With ``english``, it is translated at once."""
         model, language = self.check(model, language)
         library = self._binaries.find(LIBRARY)
         (file,) = self._binaries.files(model)  # Compared with its checksum now.
@@ -157,7 +157,13 @@ class Transcriber:
             raise Problem(_too_long())
         job.check()
         threads = max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2, int(job.threads())))
-        start = {"library": str(library), "model": str(file), "language": language, "threads": threads}
+        start = {
+            "library": str(library),
+            "model": str(file),
+            "language": language,
+            "threads": threads,
+            "english": english,
+        }
         with _Listening(job, start) as listening:
             return _Writing(listening, language).all(sound, total, tell)
 

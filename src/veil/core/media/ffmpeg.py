@@ -29,6 +29,10 @@ ONLY_FILES = ("-protocol_whitelist", "file", "-format_whitelist",
 # Moving pictures that Veil's own helper wrote for FFmpeg, and the colours for a GIF. No file of a user is ever read this way.
 OWN_REEL = ("-protocol_whitelist", "file", "-format_whitelist", "apng,png_pipe")
 PROBE_TIMEOUT = 20.0
+TRY_TIMEOUT = 10.0
+_TEST_CARD = ("-f", "lavfi", "-i", "testsrc2=s=256x256:r=30:d=0.1")
+_LIKENESS = re.compile(rb"PSNR .*average:([0-9.]+|inf)")
+SEEN = 20.0  # Decibels. A broken picture has less than 15.
 # Files that Veil itself wrote, to put them into another one: names and chapters, subtitles, and a cover.
 OWN_KINDS = ("ffmetadata", "srt", "jpeg_pipe")
 MAX_REMEMBERED = 500
@@ -266,7 +270,37 @@ class FFmpeg:
             raise Problem(UNREADABLE)
         return describe(answer)
 
-    def _has_filter(self, name: str) -> bool:
+    def identity(self) -> str:
+        """Tell this FFmpeg from another one, such as after an update."""
+        path = self._program("ffmpeg")
+        stat = path.stat()
+        return f"{path}|{stat.st_mtime_ns}|{stat.st_size}"
+
+    def encoders(self) -> set[str]:
+        """The names of what this FFmpeg could write, whether or not this computer can."""
+        options = ["-hide_banner", "-v", "error", "-encoders"]
+        result = self._context.run(None, self._program("ffmpeg"), options, timeout=PROBE_TIMEOUT)
+        lines = (line.split() for line in result.output.decode("utf-8", "replace").splitlines())
+        return {words[1] for words in lines if len(words) > 1}
+
+    def try_out(self, options: Sequence[str], path: Path) -> bool:
+        """Whether these options of Veil can write a small picture, and what they write can be seen. Nothing is kept."""
+        program, quiet = self._program("ffmpeg"), ["-hide_banner", "-nostdin"]
+        try:
+            command = [*quiet, "-v", "error", *_TEST_CARD, *options, "-y", _file(path)]
+            if self._context.run(None, program, command, timeout=TRY_TIMEOUT).code != 0:
+                return False
+            command = [*quiet, *ONLY_FILES, "-i", _file(path), *_TEST_CARD, "-lavfi",
+                       "[0:v]format=yuv420p[a];[1:v]format=yuv420p[b];[a][b]psnr", "-f", "null", "-"]  # fmt: skip
+            result = self._context.run(None, program, command, timeout=TRY_TIMEOUT)
+            found = _LIKENESS.search(result.errors)
+            return result.code == 0 and found is not None and float(found[1]) > SEEN
+        except ProcessError:
+            return False
+        finally:
+            path.unlink(missing_ok=True)
+
+    def has_filter(self, name: str) -> bool:
         result = self._context.run(
             None, self._program("ffmpeg"), ["-hide_banner", "-v", "error", "-filters"], timeout=PROBE_TIMEOUT
         )
@@ -285,7 +319,7 @@ class FFmpeg:
     def normal_colours(self, info: Info) -> list[str]:
         """Return the filter that a film in HDR needs before anything else."""
         hdr = info.picture is not None and info.picture.hdr
-        return [_TONE_MAP] if hdr and self._has_filter("zscale") else []
+        return [_TONE_MAP] if hdr and self.has_filter("zscale") else []
 
     def write(
         self,

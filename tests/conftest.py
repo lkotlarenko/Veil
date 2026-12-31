@@ -28,6 +28,7 @@ from veil.core import packaged
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.governor import Governor, SystemSenses
+from veil.security import auth
 
 # One browser for all files with tests of the page.
 pytest_plugins = ["tests.browser"] if importlib.util.find_spec("playwright") else []
@@ -47,6 +48,21 @@ class _SecondTries(logging.Handler):
 
 
 _second_tries = _SecondTries()
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--part", default="1/1", help="2/4 runs the second of four equal parts")
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Every part takes one test after another in turns, so a file with many slow tests is spread over all of them."""
+    part, parts = (int(word) for word in config.getoption("--part").split("/"))
+    assert 1 <= part <= parts, "--part starts with 1"
+    left = [item for at, item in enumerate(items) if at % parts != part - 1]
+    if left:
+        items[:] = items[part - 1 :: parts]
+        config.hook.pytest_deselected(items=left)
 
 
 def pytest_configure() -> None:
@@ -139,6 +155,21 @@ def _today_is_today(request: pytest.FixtureRequest) -> None:
     if left < 30:
         time.sleep(left + 0.1)
     request.module.TODAY = date.today()
+
+
+@pytest.fixture(autouse=True)
+def _quick_passwords(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A real hash takes a tenth of a second on purpose, and thousands of tests log in. Tests about passwords keep the real one."""
+    if request.node.get_closest_marker("real_passwords") is None:
+        for record in (auth.SCRYPT, auth._NOBODY):
+            monkeypatch.setitem(record, "n", 2**4)
+
+
+@pytest.fixture(autouse=True)
+def _no_loss_of_power(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Forcing thousands of small files to the disk takes most of the time, and only matters if the computer goes off."""
+    monkeypatch.setattr(os, "fsync", lambda number: None)
+    monkeypatch.setattr("veil.core.database.SAFETY", "OFF")
 
 
 @pytest.fixture(autouse=True)
@@ -288,3 +319,11 @@ def browser(veil: Application, server: Browser) -> Browser:
     veil.owner.set(PASSWORD)
     server.login()
     return server
+
+
+@pytest.fixture(autouse=True)
+def no_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test opens a browser on the screen of whoever runs the tests."""
+    from veil.security import window
+
+    monkeypatch.setattr(window, "installed_browser", lambda: None)

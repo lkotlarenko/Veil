@@ -8,6 +8,7 @@ never read or changed. No icon appears on their desktop, and nothing is opened t
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -15,6 +16,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -342,13 +344,16 @@ def test_the_start_at_login_uses_the_launcher(monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.fixture
-def bus(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[str]:
+def bus(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     """A message bus of its own. The real desktop never sees these icons."""
     daemon = shutil.which("dbus-daemon")
     if sys.platform != "linux" or daemon is None:
         pytest.skip("needs a message bus")
-    options = ["--session", "--nofork", "--print-address", f"--address=unix:dir={tmp_path}"]
-    with subprocess.Popen([daemon, *options], stdout=subprocess.PIPE) as process:
+    # The name of a socket has at most 108 letters, and the folder of a test may have more.
+    with (
+        tempfile.TemporaryDirectory(prefix="bus", dir="/tmp") as folder,
+        subprocess.Popen([daemon, "--session", "--nofork", "--print-address", f"--address=unix:dir={folder}"], stdout=subprocess.PIPE) as process,
+    ):  # fmt: skip
         assert process.stdout is not None
         address = process.stdout.readline().decode().strip()
         monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", address)
@@ -480,8 +485,14 @@ def test_a_crash_is_written_down_and_veil_comes_back(desktop: Desktop) -> None:
     first = json.loads(book._running.read_bytes())["pid"]
     os.kill(first, signal.SIGSEGV)
     wait_for(lambda: book.all(), 30)
-    wait_for(lambda: tray.can("open") and book._running.exists(), 30)
-    assert json.loads(book._running.read_bytes())["pid"] != first
+
+    def another() -> bool:  # The report is written a moment before the note about the old run goes away.
+        with contextlib.suppress(FileNotFoundError):
+            return bool(json.loads(book._running.read_bytes())["pid"] != first)
+        return False
+
+    wait_for(another, 30)
+    wait_for(lambda: tray.can("open"), 30)
     crash = book.all()[0]
     assert (crash.kind, crash.code) == ("fault", -signal.SIGSEGV) and crash.trace[
         0

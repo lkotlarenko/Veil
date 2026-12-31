@@ -20,7 +20,7 @@ const FLAT = BANDS.map(() => 0);
 export const PLAIN = { noise: 0, hum: 0, low: 0, high: 0, gain: 0, loudness: 'off', bands: FLAT, speed: 1, tape: false, mono: false, fade_in: 0, fade_out: 0 };
 /** @type {[string, string, number[]][]} */
 export const TONES = [
-  ['flat', t('As it is'), FLAT], ['voice', t('Voice clarity'), [-4, -2, -2, 0, 3, 3, 1, 0]], ['bass', t('Bass boost'), [6, 4, 1, 0, 0, 0, 0, 0]],
+  ['flat', t('Unchanged'), FLAT], ['voice', t('Voice clarity'), [-4, -2, -2, 0, 3, 3, 1, 0]], ['bass', t('Bass boost'), [6, 4, 1, 0, 0, 0, 0, 0]],
   ['warm', t('Warm'), [2, 3, 2, 0, -1, -2, -2, -2]], ['treble', t('Treble'), [0, 0, 0, 0, 1, 3, 4, 4]],
 ];
 const QUIET = -64;

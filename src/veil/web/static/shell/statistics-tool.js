@@ -42,7 +42,7 @@ function measureCard(measure, { step, range }) {
   const say = (/** @type {number | null} */ value) => (value === null ? t('Nothing') : valueText(value, measure));
   const title = h('h3', {}, measure.label);
   return h('section', { class: 'card tool-measure', 'aria-label': measure.label }, title,
-    h('p', { class: 'tool-total' }, h('strong', {}, say(measure.total)), ' ', h('span', { class: 'soft small' }, measure.mean ? t('on average') : t('in all'))),
+    h('p', { class: 'tool-total' }, h('strong', {}, say(measure.total)), ' ', h('span', { class: 'soft small' }, measure.mean ? t('on average') : t('in total'))),
     range !== 'all' && measure.before !== null && h('p', { class: 'soft small' }, t`Same time before: ${say(measure.before)}`),
     measure.points.length > 1 && columnChart({ label: EACH[step], names: [STEPS[step], measure.label], most: measure.most, scale: say,
       marks: measure.points.map(point => ({ name: dateText(point.name), value: point.value, text: say(point.value) })) }));

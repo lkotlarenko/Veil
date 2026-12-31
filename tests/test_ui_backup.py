@@ -149,7 +149,7 @@ def test_automatic_backups_with_a_service(
     wait_for(lambda: filled.backups._state()["last"] > 0)
 
     restore = card(page, "Restore")
-    restore.get_by_role("button", name="Look at Box in the hall").click()
+    restore.get_by_role("button", name="Review Box in the hall").click()
     expect(restore.get_by_role("heading", name="Backups at Box in the hall")).to_be_focused()
     expect(restore.get_by_text("Encrypted")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == [], "the list"
@@ -170,7 +170,7 @@ def test_a_failed_backup_is_explained(open_page: OpenPage, filled: Application, 
     page = open_page("#/settings/backup", expect=FAULTS, **PHONE)
     expect(
         page.get_by_text(
-            "The last try did not work. The service does not answer. Veil tries again by itself."
+            "The last attempt failed. The service does not answer. Veil tries again automatically."
         )
     ).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
@@ -206,7 +206,7 @@ def test_what_happened_after_a_restore(
     expect(shown).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
     if state == "done":
-        shown.get_by_role("button", name="Delete the data from before").click()
+        shown.get_by_role("button", name="Delete the previous data").click()
         page.get_by_role("dialog").get_by_role("button", name="Delete", exact=True).click()
     else:
         shown.get_by_role("button", name="OK").click()

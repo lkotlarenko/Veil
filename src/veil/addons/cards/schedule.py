@@ -85,8 +85,8 @@ class Options:
         for value, least, most, name in (
             (found.new, 0, 9999, t("New cards a day")),
             (found.reviews, 0, 9999, t("Reviews a day")),
-            (found.retention, 70, 97, t("How much you want to remember")),
-            (found.longest, 1, fsrs.MAX_INTERVAL, t("The longest pause")),
+            (found.retention, 70, 97, t("Target retention")),
+            (found.longest, 1, fsrs.MAX_INTERVAL, t("The maximum interval")),
             (found.leech, 0, 99, t("Difficult cards")),
         ):
             if not least <= value <= most:

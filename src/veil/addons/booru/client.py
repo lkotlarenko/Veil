@@ -301,7 +301,7 @@ class SourceClient:
         env_key = environment.get(prefix + "_API_KEY", "").strip()
         user_id, api_key = ("", "") if env_user and env_key else self._credentials()
         user_id, api_key = env_user or user_id, env_key or api_key
-        if user_id.isdigit() and api_key and not api_key.lower().startswith("replace_with_your_"):
+        if user_id and api_key and not api_key.lower().startswith("replace_with_your_"):
             return user_id, api_key
         return None
 

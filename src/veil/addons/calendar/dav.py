@@ -115,7 +115,7 @@ class Dav:
         found: dict[str, FoundCalendar] = {}
         for url in dict.fromkeys(item for item in (home, place) if item):
             if not self._remote.may_know(url):
-                raise RemoteProblem("The server sends Veil to somebody else, who must not get your password. Check the address.")  # fmt: skip
+                raise RemoteProblem("The server sends Veil to someone else, who must not get your password. Check the address.")  # fmt: skip
             names = "<d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/>"
             for address, known in self._look(url, names, "1"):
                 item = _calendar(address, known)

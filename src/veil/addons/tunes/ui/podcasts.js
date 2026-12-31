@@ -63,7 +63,7 @@ export function createPodcasts(kit) {
     if (!shows.length) { fill(place, host.emptyState({ icon: 'podcast', title: t('No podcasts yet'), text: t('Veil does not suggest any. Follow the ones that you like with their address. Nothing is asked for on the internet before.') })); return; }
     const rows = (/** @type {string} */ title, /** @type {Episode[]} */ list) => list.length > 0 && h('section', { class: 'stack stack-tight fill' }, h('h2', {}, title), h('ul', { class: 'tn-list' }, list.map(episode => episodeRow(kit, episode, { show: true, drawn: () => { void live.reload(); } }))));
     fill(place, h('div', { class: 'tn-tiles' }, shows.map((/** @type {any} */ show) => tile(kit, { name: show.title, note: show.problem ? t('Could not be read the last time') : show.fresh ? many(show.fresh, 'One new episode', '{n} new episodes') : show.author, picture: pictureOf(kit, showPicture(host, { show: show.id, picture: show.picture }), 'podcast'), open: () => host.go(`podcasts/${show.id}`) }))),
-      rows(t('Go on listening'), going), rows(t('Not heard yet'), newest));
+      rows(t('Continue listening'), going), rows(t('Not heard yet'), newest));
   });
   return { element, load: () => live.reload() };
 }
@@ -108,7 +108,7 @@ export function createEpisode(kit) {
     const play = at => { void player.playEpisode(episode, at); host.go('now'); };
     const chapters = h('div');
     fill(element, h('header', { class: 'tn-head' }, pictureOf(kit, showPicture(host, episode, true), 'podcast'), h('div', { class: 'stack stack-tight' }, h('h2', {}, episode.title), h('p', { class: 'soft' }, [episode.show_title, day(episode.published), episode.seconds > 0 && clock(episode.seconds)].filter(Boolean).join(' · ')),
-      h('div', { class: 'row' }, button({ label: episode.position ? t`Go on at ${clock(episode.position)}` : t('Play'), icon: 'play', kind: 'primary', first: true, onClick: () => play() }), !episode.loaded && button({ label: t('Download'), icon: 'download', onClick: () => { void loadEpisode(kit, episode); } }),
+      h('div', { class: 'row' }, button({ label: episode.position ? t`Continue at ${clock(episode.position)}` : t('Play'), icon: 'play', kind: 'primary', first: true, onClick: () => play() }), !episode.loaded && button({ label: t('Download'), icon: 'download', onClick: () => { void loadEpisode(kit, episode); } }),
         button({ label: t('More'), about: episode.title, icon: 'ellipsis', iconOnly: true, onClick: () => { void episodeMenu(kit, episode, () => { void host.attempt(begin); }); } })))),
     chapters, episode.about && h('p', { class: 'tn-words' }, episode.about), episode.link && h('p', {}, h('a', { href: episode.link, target: '_blank', rel: 'noopener noreferrer' }, t('Web page of this episode'))));
     const found = (await host.api(`episode/chapters/${id}`).catch(() => ({ chapters: [] }))).chapters;

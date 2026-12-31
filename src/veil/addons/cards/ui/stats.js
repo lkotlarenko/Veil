@@ -104,7 +104,7 @@ export function createStats(host) {
     if (mine !== run) return; // Another deck was chosen meanwhile.
     const { retention } = numbers;
     fill(body, h('div', { class: 'cd-tiles' },
-      tile(t('Days in a row'), numbers.streak.toLocaleString(LOCALE), t`Longest: ${many(numbers.longest, '{n} day', '{n} days')}`),
+      tile(t('Streak in days'), numbers.streak.toLocaleString(LOCALE), t`Longest: ${many(numbers.longest, '{n} day', '{n} days')}`),
       tile(t('Today'), many(numbers.today_answers, '{n} answer', '{n} answers'), numbers.today_answers ? t`in ${duration(numbers.today_seconds)}` : t('Nothing yet')),
       tile(t('Remembered'), percent(retention.all), retention.all === null ? t('No reviews in the last 30 days') : t`of ${many(retention.reviews, '{n} review', '{n} reviews')} in 30 days. Young ${percent(retention.young)}, mature ${percent(retention.mature)}`),
       tile(t('Learned'), (numbers.cards.young + numbers.cards.mature).toLocaleString(LOCALE), t`of ${many(numbers.cards.total, '{n} card', '{n} cards')}`)),

@@ -274,7 +274,7 @@ class Notes:
                 many(
                     len(gone),
                     "{n} card has no content any more and would be deleted.",
-                    "{n} cards have no content any more and would be deleted.",
+                    "{n} cards have no content left and would be deleted.",
                 ),
                 status=409,
                 code="removes",

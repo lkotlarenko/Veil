@@ -75,15 +75,15 @@ function feelSection(again) {
   const small = (/** @type {string} */ text) => h('p', { class: 'soft small' }, text);
   return [
     section(t('Pointer'), 'mouse-pointer-2',
-      choiceField({ label: t('A pointer like the one of a mouse'), options: [['button', t('With its button')], ['stick', t('Also with the right stick')], ['off', t('Never')]], value: now.cursor, onChange: cursor => save({ cursor }) }),
+      choiceField({ label: t('Mouse-style pointer'), options: [['button', t('With its button')], ['stick', t('Also with the right stick')], ['off', t('Never')]], value: now.cursor, onChange: cursor => save({ cursor }) }),
       small(t('The right stick moves it and the left stick scrolls. The button for “Select” clicks. Hold it to drag. The button for “More, or save” does what a right click does. A direction button, a mouse or a finger hides it again.')),
-      slider(t('Speed of the pointer'), 'speed', 0, 100), slider(t('Fine control'), 'curve', 0, 100),
+      slider(t('Pointer speed'), 'speed', 0, 100), slider(t('Fine control'), 'curve', 0, 100),
       small(t('With more fine control, small movements of the stick are slower and large ones stay fast.'))),
     section(t('Sticks'), 'move',
-      slider(t('Rest area'), 'deadZone', 5, 60), small(t('Make this larger if something moves although nobody touches the stick.')),
-      slider(t('Speed of scrolling'), 'scroll', 0, 100),
-      switchField({ label: t('Scroll the other way round'), checked: now.invert, onChange: invert => save({ invert }) }).element,
-      choiceField({ label: t('Letters on the buttons'), options: [['auto', t('Like my gamepad')], ['xbox', 'Xbox'], ['playstation', 'PlayStation'], ['nintendo', 'Nintendo'], ['generic', t('Only places')]], value: now.glyphs, onChange: glyphs => { save({ glyphs }); again(); } })),
+      slider(t('Dead zone'), 'deadZone', 5, 60), small(t('Increase this if things move while you are not touching the stick.')),
+      slider(t('Scroll speed'), 'scroll', 0, 100),
+      switchField({ label: t('Invert scrolling'), checked: now.invert, onChange: invert => save({ invert }) }).element,
+      choiceField({ label: t('Button labels'), options: [['auto', t('Match my gamepad')], ['xbox', 'Xbox'], ['playstation', 'PlayStation'], ['nintendo', 'Nintendo'], ['generic', t('Positions only')]], value: now.glyphs, onChange: glyphs => { save({ glyphs }); again(); } })),
   ];
 }
 
@@ -147,8 +147,8 @@ export function gamepadPart() {
     const buttons = buttonsSection();
     test.onOther(buttons.draw);
     fill(place, test.element, buttons.element, ...feelSection(() => { test.letters(); buttons.draw(); }), keyboardSection(),
-      section(t('Start over'), 'rotate-ccw', h('p', { class: 'soft' }, t('These choices apply only to this device.')),
-        h('div', { class: 'row' }, button({ label: t('Reset to defaults'), icon: 'rotate-ccw', onClick: () => { setPrefs({ pad: null }); draw(); /** @type {HTMLElement | null} */ (place.querySelector('section:last-child button'))?.focus(); toast(t('Buttons, sticks and pointer are back to normal.')); } }))));
+      section(t('Start over'), 'rotate-ccw', h('p', { class: 'soft' }, t('These settings apply to this device only.')),
+        h('div', { class: 'row' }, button({ label: t('Reset to defaults'), icon: 'rotate-ccw', onClick: () => { setPrefs({ pad: null }); draw(); /** @type {HTMLElement | null} */ (place.querySelector('section:last-child button'))?.focus(); toast(t('Buttons, sticks and pointer have been reset.')); } }))));
   };
   draw();
   return { element: place, stop: test.stop };

@@ -10,7 +10,7 @@ import { LOCALE, t } from '../kit/i18n.js';
 
 /** @typedef {import('../kit/events.js').Job} Job */
 
-const STATES = { queued: t('Waiting'), running: t('Working'), succeeded: t('Done'), failed: t('Did not work'), cancelled: t('Stopped') };
+const STATES = { queued: t('Waiting'), running: t('Working'), succeeded: t('Done'), failed: t('Failed'), cancelled: t('Stopped') };
 
 /** @param {number} bytes */
 export function sizeText(bytes) {

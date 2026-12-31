@@ -248,7 +248,7 @@ def test_ids_go_into_the_text(page: Any) -> None:
     area(page).fill("id: ")
     open_tool(page, "ids")
     page.get_by_role("spinbutton", name="How many").fill("3")
-    press(page, "Make new ones")
+    press(page, "Generate new ones")
     press(page, "Put into the text")
     assert len(area(page).input_value().split("\n")) == 3
 

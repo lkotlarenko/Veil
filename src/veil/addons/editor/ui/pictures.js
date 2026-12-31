@@ -74,7 +74,7 @@ export function createPictures(host, { started, named }) {
   let splitting = false;
   const sides = button({ label: t('Before and after side by side'), icon: 'columns-2', iconOnly: true, pressed: false, onClick: () => { splitting = !splitting; sides.setAttribute('aria-pressed', String(splitting)); bench.showBefore(false); stage.split(splitting); } });
   const zoomButtons = h('div', { class: 'ed-zoom' }, sides, button({ label: t('Smaller'), icon: 'zoom-out', iconOnly: true, onClick: () => stage.zoom.zoom(1 / 1.5) }), button({ label: t('Larger'), icon: 'zoom-in', iconOnly: true, onClick: () => stage.zoom.zoom(1.5) }));
-  const scope = choices(host, { label: t('Changes count for'), options: [['all', t('All pictures')], ['one', t('Only this one')]], choose: key => { forAll = key === 'all'; update(); } });
+  const scope = choices(host, { label: t('Apply changes to'), options: [['all', t('All pictures')], ['one', t('Only this one')]], choose: key => { forAll = key === 'all'; update(); } });
   const differs = h('div', { class: 'stack stack-tight' }, h('p', { class: 'small' }, t('This picture has its own edits.')), h('div', { class: 'row' },
     button({ label: t('Use them for all'), onClick: () => {
       const { shared, own } = history.now();
@@ -83,7 +83,7 @@ export function createPictures(host, { started, named }) {
       history.set(change({ shared: { ...shared, ...look }, own: Object.fromEntries(shapes) }, ref, {}, false));
       toast(t('All pictures use these edits now. Undo brings the others back.'));
     } }),
-    button({ label: t('Drop them'), onClick: () => { const { shared, own } = history.now(); history.set({ shared, own: Object.fromEntries(Object.entries(own).filter(([key]) => key !== ref)) }); } })));
+    button({ label: t('Discard them'), onClick: () => { const { shared, own } = history.now(); history.set({ shared, own: Object.fromEntries(Object.entries(own).filter(([key]) => key !== ref)) }); } })));
   const batch = h('div', { class: 'stack fill' }, scope.element, differs);
 
   const others = h('div', { class: 'row ed-others' }, copy, paste, resetAll);

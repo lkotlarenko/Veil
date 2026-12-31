@@ -110,7 +110,7 @@ export function createDrill(desk, page) {
     next = () => { next = null; if (number >= length()) finish(); else ask(); };
     const result = h('div', { class: `kn-result ${right ? 'right' : 'wrong'}` },
       h('p', { class: 'row', role: 'status' }, icon(right ? 'circle-check' : 'x'), h('strong', {}, right ? t('Right') : t('Not quite')), h('span', {}, text)),
-      h('div', { class: 'row' }, go, open ? button({ label: t('Look at it'), icon: 'info', onClick: () => { void openDetail(desk, open); } }) : null, compare ? compare.map(item => button({ label: item.label, icon: 'volume-2', onClick: () => voice.say(item.say, item.sound) })) : say ? sayButton(desk, say, t('Say it'), sound) : null));
+      h('div', { class: 'row' }, go, open ? button({ label: t('View'), icon: 'info', onClick: () => { void openDetail(desk, open); } }) : null, compare ? compare.map(item => button({ label: item.label, icon: 'volume-2', onClick: () => voice.say(item.say, item.sound) })) : say ? sayButton(desk, say, t('Say it'), sound) : null));
     host.showPrompts(result, [[['south'], t('Next')], [['east'], t('Back')]]);
     place.append(result);
     go.focus({ preventScroll: true });

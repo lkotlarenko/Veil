@@ -562,7 +562,7 @@ def test_a_watermark_cannot_name_a_path(ref: str, engine: Engine, tmp_path: Path
         }
     )
     for ask in (lambda: engine.preview(path, recipe, 240, "png"), lambda: engine.export(job(tmp_path), path, recipe, "png", False)):  # fmt: skip
-        with pytest.raises(Problem, match="not there any more"):
+        with pytest.raises(Problem, match="no longer available"):
             ask()
 
 

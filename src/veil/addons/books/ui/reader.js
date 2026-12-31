@@ -272,7 +272,7 @@ export async function openReader(host, id, wish) {
   const bottom = h('div', { class: 'stage-bar' }, aloud.bar, scrubber, h('div', { class: 'stage-buttons' }, listButton, lookButton, pickButton, aloudButton, document.fullscreenEnabled && fullButton));
   const stage = h('div', { class: 'stage bk-stage' }, area, foot, top, bottom, picking.bar);
   const dialog = h('dialog', { class: 'viewer', 'aria-label': t('Reader') }, stage);
-  host.showPrompts(dialog, [[['l1', 'r1'], t('Turn page')], [['l2', 'r2'], t('Size of the text')], [['south'], t('Menu')], [['west'], t('Bookmark')], [['north'], t('Contents')], [['east'], t('Close')]]);
+  host.showPrompts(dialog, [[['l1', 'r1'], t('Turn page')], [['l2', 'r2'], t('Text size')], [['south'], t('Menu')], [['west'], t('Bookmark')], [['north'], t('Contents')], [['east'], t('Close')]]);
   const panel = h('aside', { class: 'stage-panel' });
   let shownPanel = '';
 
