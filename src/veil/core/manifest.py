@@ -92,6 +92,7 @@ _OWN_PERMISSIONS = {
     "language_models",
     "agent_tools",
     "link_finders",
+    "web_search",
     "make_addons",
 }
 # What only addons by other people need, because the others have tables and folders of their own.
@@ -371,7 +372,7 @@ def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
         folders=tuple(folders), network=tuple(dict.fromkeys(hosts)), shared_folders=_switch(item, "shared_folders"),
         input_files=_switch(item, "input_files"), study_cards=_switch(item, "study_cards"), calendar_feeds=_switch(item, "calendar_feeds"),
         other_measures=_switch(item, "other_measures"), own_servers=_switch(item, "own_servers"),
-        captions=_switch(item, "captions"), language_models=_switch(item, "language_models"), agent_tools=_switch(item, "agent_tools"), link_finders=_switch(item, "link_finders"), make_addons=_switch(item, "make_addons"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
+        captions=_switch(item, "captions"), language_models=_switch(item, "language_models"), agent_tools=_switch(item, "agent_tools"), link_finders=_switch(item, "link_finders"), web_search=_switch(item, "web_search"), make_addons=_switch(item, "make_addons"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
         library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
         badge=_switch(item, "badge"), **{name: _switch(item, name) for name in sorted(_SECOND_PERMISSIONS)},
         resolve_links=tuple(resolves), **{name: _switch(item, name) for name in ("tools", "speech", "read_text", "voice_input", "own_times")},

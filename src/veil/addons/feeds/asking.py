@@ -11,21 +11,19 @@ from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlsplit
 
-from veil.addons.feeds.page import main_part
 from veil.addons.feeds.reading import (
-    Article,
     BadFeed,
     Feed,
     feeds_in_page,
-    read_article,
     read_feed,
-    web_address,
 )
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.media_types import picture_type
+from veil.core.web.articles import Article, decoded, main_part, read_article
+from veil.core.web.links import web_address
 from veil.security.outbound import OutboundError, OutboundResponse
 
 MAX_FEED, MAX_PAGE, MAX_PICTURE = 16 * 1024**2, 8 * 1024**2, 16 * 1024**2
@@ -168,18 +166,3 @@ class Asker:
         if not picture_type(data[:32]):
             raise Problem("This picture cannot be shown.", status=404)
         return data
-
-
-_CHARSET = re.compile(rb"<meta[^>]{0,300}charset\s*=\s*[\"']?\s*([A-Za-z0-9_-]{2,30})", re.IGNORECASE)
-
-
-def decoded(data: bytes, charset: str) -> str:
-    """The text of a web page, in the way of writing that it names."""
-    named = _CHARSET.search(data[:4096])
-    for name in (charset, named[1].decode() if named else "", "utf-8"):
-        try:
-            if name:
-                return data.decode(name)
-        except (LookupError, UnicodeDecodeError):
-            continue
-    return data.decode("utf-8", "replace")

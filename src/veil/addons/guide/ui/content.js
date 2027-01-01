@@ -31,9 +31,9 @@ export const WALKS = {
     { id: 'backup', icon: 'archive', title: t('Make a first backup'), text: t('One file with your settings and everything that you wrote. Keep it on another device.'), href: 'settings/backup', go: t('Make a backup') },
   ] },
   phone: { intro: t('Do this on the computer that runs Veil. The phone, tablet or TV has to be in the same Wi-Fi.'), steps: [
-    { id: 'allow', icon: 'wifi', title: t('Allow devices on your Wi-Fi'), text: t('At first, only the computer itself can open Veil. One switch changes that. A password protects everything.'), href: 'settings/security/devices/allow-devices-on-my-wi-fi', go: t('Open the switch') },
-    { id: 'code', icon: 'qr-code', title: t('Scan the code'), text: t('Choose “Connect a phone”, and point the camera of the phone at the code. It works once, for two minutes. A device without a camera takes the short code.'), href: 'settings/security/devices/connect-a-phone', go: t('Show me the code') },
-    { id: 'trust', icon: 'shield-check', title: t('Remove the warning of the browser'), text: t('Veil protects the connection with a certificate that it made itself, so the browser asks once. The guide shows the steps for your device.'), href: 'settings/security/devices/remove-the-browser-warning', go: t('Open the guide') },
+    { id: 'allow', icon: 'wifi', title: t('Allow devices on your Wi-Fi'), text: t('At first, only the computer itself can open Veil. One switch changes that. A password protects everything.'), href: 'settings/remote/devices/allow-devices-on-my-wi-fi', go: t('Open the switch') },
+    { id: 'code', icon: 'qr-code', title: t('Scan the code'), text: t('Choose “Connect a phone”, and point the camera of the phone at the code. It works once, for two minutes. A device without a camera takes the short code.'), href: 'settings/remote/devices/connect-a-phone', go: t('Show me the code') },
+    { id: 'trust', icon: 'shield-check', title: t('Remove the warning of the browser'), text: t('Veil protects the connection with a certificate that it made itself, so the browser asks once. The guide shows the steps for your device.'), href: 'settings/remote/devices/remove-the-browser-warning', go: t('Open the guide') },
     { id: 'icon', icon: 'house', title: t('Keep it at hand'), text: t('In the menu of the browser on the phone, choose “Add to Home Screen”. Veil then has an icon of its own.') },
     { id: 'try', icon: 'inbox', title: t('Try it'), text: t('Write a note or add a file on the phone. It is on the computer at once.') },
   ] },
@@ -100,7 +100,7 @@ export const FLOWS = [
 /** What people want to know before they trust a program. @type {Step[]} */
 export const PRIVACY = [
   { id: 'place', icon: 'hard-drive', title: t('Everything stays on your computer'), text: t('There is no account and no company behind it. Veil only counts which tools you open, for your own statistics. No one else sees them, and you can switch that off.'), href: 'settings/statistics', go: t('See your statistics') },
-  { id: 'closed', icon: 'lock', title: t('Closed until you open it'), text: t('At first, no other device can reach Veil. If you allow it, each one needs your password or a code that works once.'), href: 'settings/security/devices', go: t('See your devices') },
+  { id: 'closed', icon: 'lock', title: t('Closed until you open it'), text: t('At first, no other device can reach Veil. If you allow it, each one needs your password or a code that works once.'), href: 'settings/remote/devices', go: t('See your devices') },
   { id: 'people', icon: 'users', title: t('Everyone has a place of their own'), text: t('If several people use this Veil, no one finds the things of someone else in it. Only the person who looks after the computer can reach all files on it.') },
   { id: 'line', icon: 'shield-check', title: t('Encrypted in your home'), text: t('What goes to your phone or tablet is encrypted, so that no one in the same Wi-Fi can read it.') },
   { id: 'keys', icon: 'key-round', title: t('Passwords are kept like passwords'), text: t('Keys of services are stored encrypted. No page ever shows them again.'), href: 'settings/services', go: t('See your services'), owner: true },

@@ -4,6 +4,7 @@
 
 import { LOCALE, many, t } from '../../kit/i18n.js';
 import { createSteps } from './agent.js';
+import { cited, markNumbers, sourcesOf } from './sources.js';
 import { portrait } from './character.js';
 import { placesFor, placesIn, withoutPlaces } from './places.js';
 import { helpText, speedText } from './power.js';
@@ -20,6 +21,7 @@ export function stageText(stage, share = 0) {
     case 'reading': return `${t('Reading…')}${part}`;
     case 'thought': return t('Thinking…');
     case 'text': return t('Writing…');
+    case 'looking': return t('Searching the web…');
     case 'step': return t('Using a tool…');
     default: return t('Waiting for its turn…');
   }
@@ -56,7 +58,8 @@ export function createMessage(host, message, does, who = null) {
     timer = 0;
     drawn = Date.now();
     // What somebody wrote is shown as it is. Only models write Markdown on purpose.
-    fill(words, mine ? h('p', { class: 'chat-plain' }, host.linked(text)) : text && host.markdown(withoutPlaces(text, places), { copy }));
+    fill(words, mine ? h('p', { class: 'chat-plain' }, host.linked(text)) : text && host.markdown(cited(withoutPlaces(text, places), message.facts.sources || []), { copy }));
+    if (message.facts.sources) markNumbers([words], message.facts.sources);
     fill(thinking, thought && h('p', { class: 'chat-plain' }, thought));
     thoughts.hidden = !thought;
   };
@@ -84,6 +87,7 @@ export function createMessage(host, message, does, who = null) {
     fill(foot,
       message.state === 'failed' && h('div', { class: 'chat-problem', role: 'alert' }, icon('info'), h('p', { class: 'grow' }, message.error), does.settle && button({ label: t('Show models'), onClick: does.settle })),
       goals().length > 0 && h('ul', { class: 'chat-places', 'aria-label': t('Places in Veil') }, goals().map(({ path, title }) => h('li', {}, h('a', { class: 'button', href: `#/${path}` }, icon('compass'), h('span', {}, title))))),
+      !mine && sourcesOf(host, message.facts),
       notes().map(note => h('p', { class: 'soft small' }, note)),
       message.state !== 'writing' && message.state !== 'waiting' && h('div', { class: 'row chat-does' }, arrows(),
         text && button({ label: t('Copy'), icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => copy(text) }),

@@ -66,7 +66,7 @@ def test_every_theme_of_veil_is_readable_everywhere(open_page: OpenPage, theme: 
     page.locator(f'[data-theme="{theme}"].theme-tile').click()
     expect(page.locator(f'[data-theme="{theme}"].theme-tile')).to_have_attribute("aria-pressed", "true")
     for place, shown in (("settings/appearance", ".theme-tile"), ("", ".addon-card"), ("gallery", ".tile"),
-                         ("settings/security", ".settings .danger"), ("text", "textarea")):  # fmt: skip
+                         ("settings/remote", ".settings .danger"), ("text", "textarea")):  # fmt: skip
         page.evaluate(f"location.hash = '#/{place}'")
         expect(page.locator(shown).first).to_be_visible()
         assert page.evaluate(CHECK_DESIGN) == [], f"{theme}: {place}"

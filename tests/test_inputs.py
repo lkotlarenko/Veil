@@ -197,6 +197,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
         {"id": "feeds", "name": "Feeds", "kinds": ["text"]},
         {"id": "docs", "name": "Docs", "kinds": ["text"]},
         {"id": "scan", "name": "Scan", "kinds": ["image"]},
+        {"id": "seek", "name": "Seek", "kinds": ["image", "text"]},
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
         {"id": "downloader", "name": "Media Downloader", "kinds": ["video", "audio"]},
     ]

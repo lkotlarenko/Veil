@@ -224,7 +224,7 @@ def test_it_shows_somebody_around_in_veil(open_page: OpenPage, mouth: Mouth) -> 
     answers = [
         uses(("veil_find_place", {"words": "pair phone"})),
         says(
-            "Open [Connect a phone](#/settings/security/devices/connect-a-phone), not [Magic](#/settings/magic)."
+            "Open [Connect a phone](#/settings/remote/devices/connect-a-phone), not [Magic](#/settings/magic)."
         ),
     ]
     mouth.answers = lambda question: answers.pop(0)
@@ -238,7 +238,7 @@ def test_it_shows_somebody_around_in_veil(open_page: OpenPage, mouth: Mouth) -> 
     check(page, "places")
     expect(page.locator('a[href*="magic"]')).to_have_count(0)
     places.get_by_role("link").click()
-    page.wait_for_url("**/#/settings/security/devices/connect-a-phone")
+    page.wait_for_url("**/#/settings/remote/devices/connect-a-phone")
     expect(page.get_by_role("heading", name="Devices", exact=True)).to_be_visible()
 
 

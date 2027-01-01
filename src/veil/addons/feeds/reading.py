@@ -13,13 +13,11 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html.entities import html5
 from typing import Any
-from urllib.parse import urljoin, urlsplit
 from xml.etree.ElementTree import Element
 
 from veil.core.glances import one_line
 from veil.core.markup import tokens
-from veil.core.text.blocks import plain_text
-from veil.core.text.html_reader import HtmlReader
+from veil.core.web.links import web_address
 from veil.core.xml import BadXml, read_xml
 
 MAX_ENTRIES = 1000  # A feed with more is read up to here.
@@ -71,24 +69,6 @@ class Feed:
     site: str
     icon: str
     entries: list[Entry] = field(default_factory=list)
-
-
-def web_address(value: object, base: str = "") -> str:
-    """A complete address that begins with https://, or nothing."""
-    if not isinstance(value, str) or not value.strip():
-        return ""
-    try:
-        address = urljoin(base, value.strip())
-        parts = urlsplit(address)
-        if parts.scheme == "http":  # Nearly all of these can be reached securely, too.
-            address = f"https{address[4:]}"
-            parts = urlsplit(address)
-        good = (
-            parts.scheme == "https" and parts.hostname and not parts.username and len(address) <= MAX_ADDRESS
-        )
-    except ValueError:
-        return ""
-    return address if good and not _NO_SPACE.search(address) else ""
 
 
 def line_of(html: str) -> str:
@@ -298,35 +278,3 @@ def feeds_in_page(data: bytes, base: str) -> list[tuple[str, str]]:
             if address and len(found) < 20:
                 found.setdefault(address, one_line(attributes.get("title", ""))[:200])
     return list(found.items())
-
-
-# --- Articles ---
-
-
-@dataclass(frozen=True)
-class Article:
-    """The text as blocks, which cannot hold anything that runs. Pictures are numbers in the list ``pictures``."""
-
-    blocks: list[dict[str, Any]]
-    pictures: list[str]
-    words: str
-
-
-def read_article(html: str, base: str, *, trackers: bool = False) -> Article:
-    pictures: dict[str, int] = {}
-
-    def picture(address: str) -> str:
-        full = web_address(address, base)
-        if not full or (full not in pictures and len(pictures) >= 200):
-            return ""
-        return str(pictures.setdefault(full, len(pictures)))
-
-    def link(address: str) -> str:
-        return (
-            address
-            if address.lower().startswith("mailto:") and len(address) < 300
-            else web_address(address, base)
-        )
-
-    told = HtmlReader(picture, link, names=False, tiny=trackers).read(html)
-    return Article(told.blocks, list(pictures), plain_text(told.blocks))

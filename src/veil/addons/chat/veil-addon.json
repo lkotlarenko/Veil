@@ -14,6 +14,7 @@
     "storage": true,
     "study_cards": true,
     "language_models": true,
+    "web_search": true,
     "agent_tools": true,
     "programs": [
       "llama-server"

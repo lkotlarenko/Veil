@@ -40,6 +40,7 @@ from it. The owner password is only used by your own copy of Veil.
 - **Text** keeps your recipes and which tools you pinned. A recipe contains what you typed into its steps, such as words to replace, but never your text.
   The patterns that you save stay in your own database, with their names and tags.
 - **Feeds** keeps which websites you follow, their articles, and what you read or gave a star. Veil asks the servers of your feeds only when you want it or at the times that you chose. They see the address of your internet connection, but not your device, and get no cookies. Pictures come through Veil, without the invisible ones that only count readers.
+- **Seek** keeps your search engines, rules, saved searches and collections, and, if you allow it, the last words that you searched for. A private search is not kept. Nobody else in your Veil sees any of this, not even the owner. Results are only in the memory, for five minutes.
 - Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them. Text is recognised on this computer, and no picture or text leaves it. The
   text stays in the database until you delete its page, and is part of a backup that contains the pages.
 - Presets of the Editor are kept in the database, with the text of their watermark, but never with hidden places.
@@ -123,6 +124,10 @@ That server sees your IP address, your search terms and what you open. Your brow
 gets the media from Veil, so sources receive no cookies or details from it. Opening
 a source or post in a new tab visits that site directly.
 
+Private remote access is off until the owner turns it on. Your devices then find each other with the help of the servers of Tailscale.
+Tailscale knows your account, the names and addresses of your devices, and when they are connected. What you do in Veil is
+encrypted from device to device, and Tailscale cannot read it. Veil itself sends nothing to Tailscale.
+
 If you add something from the web to the Gallery, Veil contacts that address. If you keep only the link, Veil asks the
 site again whenever you look at the picture. The site sees your IP address, but not which device you use.
 
@@ -162,6 +167,10 @@ whoever runs the service could read them. It does not learn their names: a file 
 database on your computer. The service also sees your IP address, when files come and go, and how large they are. A copy stays on
 your computer for an hour after a file was sent, and for a day after another tool needed it. When you delete a file in Drop, Veil deletes it at the service, too.
 Without a connection, this happens as soon as there is one. When you remove a service from Veil, what is stored there stays.
+
+When you search in Seek, each search engine that you chose gets your words, and sees the address of your internet connection, but not your device. It gets no cookies. Pictures come through Veil. If you read a page in Seek, its website sees the same address.
+If a chat searches the web, your search engines get the words that the model chose for your question, and Veil opens up to three of the pages that they found. What it read there is sent to the model, so to a service, if you chose one.
+An agent shows you the words before each search.
 
 If you connect a service that describes pictures and choose it, a small copy of each picture that you let it describe is sent there, without the name of the file, the place and the camera. If you also switched on **Describe every picture that I open**, that
 is every picture you open in the Gallery. Whoever runs the service can see them.

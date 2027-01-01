@@ -118,7 +118,7 @@ def test_nobody_is_asked_before_somebody_wants_it(
         monkeypatch.setattr(addon, "glance", lambda name, me=addon.id: asked.append(me))
     assert shown(browser) == {} and asked == []
     offered = {item["id"] for item in browser.get("/api/home/glances").json["all"]}
-    assert offered == {"veil/network", "veil/tasks", "veil/computer", "gallery/random", "kana/streak", "tunes/continue", "health/today", "tunes/listened", "books/reading", "books/goal", "feeds/unread", "finances/budget", "finances/bills", "health/water", "health/habit", "health/days", "docs/last", "drop/meter", "notes/pinned", "cards/due", "folio/reading", "meds/today", "calendar/next", "calendar/countdown"}  # fmt: skip
+    assert offered == {"veil/network", "veil/tasks", "veil/computer", "gallery/random", "kana/streak", "tunes/continue", "health/today", "tunes/listened", "books/reading", "books/goal", "feeds/unread", "finances/budget", "finances/bills", "health/water", "health/habit", "health/days", "docs/last", "drop/meter", "notes/pinned", "cards/due", "folio/reading", "meds/today", "calendar/next", "calendar/countdown", "seek/saved"}  # fmt: skip
     veil.home.change({"widgets": ["cards/due"]})
     assert shown(browser) == {} and asked == ["cards"], "and nothing to say is no fault"
 

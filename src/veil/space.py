@@ -51,6 +51,7 @@ from veil.core.services import registry as services
 from veil.core.services.registry import Services
 from veil.core.settings import Setting
 from veil.core.themes import Themes
+from veil.core.web import tables as web_search
 from veil.security import secrets
 from veil.security.outbound import OutboundClient
 from veil.security.paths import FolderRights
@@ -94,6 +95,7 @@ def steps(addons: Sequence[type[Described]]) -> dict[str, Sequence[Migration]]:
         "stands": stands.MIGRATIONS,
         "statistics": statistics.MIGRATIONS,
         "captions": captions.MIGRATIONS,
+        "web_search": web_search.MIGRATIONS,
         # Only the number: an older version must notice that the database of the computer is newer than it knows.
         "household": tuple(() for _ in people.MIGRATIONS),
         **AddonRegistry.migrations(addons),

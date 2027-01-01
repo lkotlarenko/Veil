@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict
 from datetime import datetime
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -46,6 +46,7 @@ from veil.security.secrets import SecretStore
 if TYPE_CHECKING:
     from veil.core.community.workshop import Workshop
     from veil.core.language.center import Language, LocalModels
+    from veil.core.web.search import WebSearch
 
 _ROUTE = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*(/\{[a-z]+\})?")
 
@@ -106,12 +107,18 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Described]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms, self._language, self.tools, self.link_finders, self.sounds, lambda: self.workshop()
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms, self._language, self.tools, self.link_finders, self.sounds, lambda: self.workshop(), lambda: self.web
         )  # fmt: skip
         jobs.wake = self._wake_for_jobs
         for addon in addons:
             if self._switches.get(addon.id):
                 self._place(addon)
+
+    @cached_property
+    def web(self) -> WebSearch:
+        from veil.core.web.search import WebSearch
+
+        return WebSearch(self._database, self._outbound, self._services)
 
     def _language(self) -> Language:
         from veil.core.language.center import Language
@@ -126,7 +133,7 @@ class AddonRegistry:
         from veil.core.agent.own import OwnTools
 
         own = OwnTools(lambda: {name: stand for name, stand in self.stands.items() if not stand.about.private}, self.inputs, self._outbound,
-                       self._jobs.folder.parent / "agent", lambda: datetime.fromtimestamp(self._clock()))  # fmt: skip
+                       self._jobs.folder.parent / "agent", lambda: datetime.fromtimestamp(self._clock()), lambda: self.web)  # fmt: skip
         guide = VeilGuide(lambda: [stand.about for stand in self.stands.values()],
                           lambda: [addon for name, addon in self._known.items() if name not in self.stands and not addon.frame], owner=self._is_owner)  # fmt: skip
         return [guide.source(), *own.sources(), *self._servers.sources()]

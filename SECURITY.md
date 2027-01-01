@@ -1,6 +1,6 @@
 # Security policy
 
-*This describes Veil 2.8.0.*
+*This describes Veil 2.9.0.*
 
 ## Report a vulnerability
 
@@ -29,8 +29,24 @@ Until a device trusts that certificate, its browser shows a warning.
 > certificate, compare its fingerprint with the one shown on your computer.
 
 - A QR code or six-digit code logs a device in, with the profile of the person who shows it. For somebody else, add an own profile under **Settings**, **Users**.
-- Never forward Veil's port to the internet. Use a VPN such as WireGuard instead.
+- Never forward Veil's port to the internet. For access from outside, use the [private way](#from-outside-your-home) or a VPN such as WireGuard.
 - Do not reuse a password that protects something else.
+
+## From outside your home
+
+Under **Settings**, **Phone & Remote Access**, the owner can turn on private remote access. It uses
+[Tailscale](https://tailscale.com), a program of another maker that you install yourself. Your devices then reach Veil from
+mobile data, or in a Wi-Fi that keeps devices apart. No port of your router is opened, and Veil never listens to more than before.
+
+- Tailscale passes requests on to the address of this computer that only this computer can use (`127.0.0.1`), and only to the port of Veil.
+- **Nothing is public.** Veil never uses Funnel, subnet routers or exit nodes. It can only ask Tailscale a few fixed questions, and everything else is refused before the program starts. After turning it on, Veil looks whether the address is private, and takes it back if it is not. Visitors from the public internet get no answer.
+- **Everybody still has to log in.** Tailscale names the user in a header. Veil ignores it. Passwords, limits for guesses, sessions and the separation of people work as in your home network.
+- **A request that was passed on never counts as this computer**, whatever address it names. Veil only takes it if the switch is on, if it names exactly the address that you turned on, and if it comes from a device in your Tailscale network. It then counts as that device. Without this, a device outside could pretend to sit at your computer and ask for a new password.
+- **Turning it off** ends the access in Veil at once, and then removes the entry of Veil in Tailscale. Entries of other programs stay as they are. Tailscale remembers its entries when Veil is closed. If the port of Veil changes, Veil corrects its entry.
+- On Linux, only an administrator may change Tailscale. Veil can ask the system to allow that for your user account. The system then asks for your password itself. From then on, programs of your user account can change all settings of Tailscale, not only Veil.
+
+Whoever can sign in to your Tailscale account can reach the login of Veil. The name of your computer in Tailscale is part of its
+certificate, and certificates are listed in public. Choose a name there that says nothing about you.
 
 ## Where the walls are
 
@@ -223,6 +239,8 @@ flowchart TB
 | Words in a picture that give orders to the model | The model can only write. Its answer is shown as plain text, is short, loses invisible signs, and starts nothing |
 | A language model that wants to do something | It has no access to anything. It can only name a tool and its values. Veil checks both, and a tool that changes something never runs before you have seen with what and agreed. What you agreed to is kept word for word, so nothing can be swapped afterwards. There is no tool that runs commands or programs |
 | Web pages and files that give orders to a model | Nobody can prevent that a model believes them. So everything it does after that still needs your yes: each change, and each website that it has not opened in this chat. What comes back from a tool is marked as such for the model, and shown to you as plain text |
+| Results of a search that give orders to a model | They are cut short, put into a frame that they cannot end, and named as the words of strangers. The model can only write an answer with them: it chooses no address, and uses no tool. A number in the answer only becomes a link if Veil really found that source |
+| Search engines and pages that attack Veil | Every request goes through the one way out, so an engine can never lead Veil to your computer or your network. Answers have a limit for size and time. Veil takes titles, addresses and short texts from them, and nothing else. Results that lead to numbers or names of a home network are left out |
 | An agent that carries something personal away | Health, medicines and money are off until you switch them on in a chat. A page is only opened after you have seen its whole address. Tools of a server from outside ask every time, and you see what they get. Pages are loaded through the one way out, so the agent never reaches your computer or your home network |
 | Answers of a model that are code | They are shown as formatted text without HTML. Pictures in them are not loaded, and a link only opens if you press it |
 | Files with language models | Only GGUF, a kind of file that holds numbers and cannot run anything. Veil reads its beginning within fixed limits, and compares the whole file with the checksum of its maker, if there is one. The program that runs the model is checked too. It only listens on this computer, with a random key for each start |

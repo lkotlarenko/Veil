@@ -16,14 +16,14 @@ from tests.files import picture
 from tests.helpers import Answer, Browser, FakeWeb, Seen, finish, wait_for
 from veil.addons.feeds import asking, refreshing, store
 from veil.addons.feeds.addon import FeedsAddon
-from veil.addons.feeds.cleaning import clean_link
 from veil.addons.feeds.opml import read_opml
-from veil.addons.feeds.page import main_part
-from veil.addons.feeds.reading import BadFeed, feeds_in_page, moment, read_article, read_feed, web_address
+from veil.addons.feeds.reading import BadFeed, feeds_in_page, moment, read_feed
 from veil.addons.feeds.store import Which
 from veil.app import Application
 from veil.core.errors import Problem
 from veil.core.finding import Query
+from veil.core.web.articles import main_part, read_article
+from veil.core.web.links import clean_link, web_address
 
 BASE = "/api/addons/feeds/"
 SITE = "news.example"

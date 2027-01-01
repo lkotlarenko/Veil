@@ -15,7 +15,6 @@ from typing import Any
 from urllib.parse import urljoin
 
 from veil.addons.feeds.asking import Asker, typed_address
-from veil.addons.feeds.cleaning import clean_blocks, clean_link
 from veil.addons.feeds.opml import MAX_FILE, read_opml, write_opml
 from veil.addons.feeds.refreshing import Refresher
 from veil.addons.feeds.store import Store, Which
@@ -34,6 +33,7 @@ from veil.core.media.cache import PictureCache
 from veil.core.media_types import picture_type
 from veil.core.routes import Call, FileReply, Reply, Route
 from veil.core.text.markdown_writer import MarkdownWriter
+from veil.core.web.links import clean_blocks, clean_link
 from veil.security.files import private_folder, write_private
 
 KEEP = {N("50 articles"): 50, N("200 articles"): 200, N("500 articles"): 500}

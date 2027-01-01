@@ -53,7 +53,7 @@ def _ways() -> dict[str, str]:
         return f"“{shell_text(text)}”"
 
     return {
-        "security/devices": f"On the computer that runs Veil, switch on {name('Allow devices on my Wi-Fi')}. Then choose {name('Connect a phone')}, and point the camera of the phone at the code. It works once, for two minutes. Both have to be in the same Wi-Fi.",
+        "remote/devices": f"On the computer that runs Veil, switch on {name('Allow devices on my Wi-Fi')}. Then choose {name('Connect a phone')}, and point the camera of the phone at the code. It works once, for two minutes. Both have to be in the same Wi-Fi.",
         "general/veil-as-an-app": "On a phone, first trust the certificate of Veil, then choose “Install app” or “Add to Home Screen” in the menu of the browser.",
         "users/people": f"Choose {name('Add a person')}. Everybody gets an own password and own things. The owner decides which folders each of them may see.",
         "backup/make-a-backup": "Choose the kind of backup and a password for it. Veil makes one file. Keep it on another device.",

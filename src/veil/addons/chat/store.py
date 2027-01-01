@@ -11,6 +11,7 @@ from typing import Any
 
 from veil.addons.chat.characters import Characters
 from veil.addons.chat.files import ChatFiles
+from veil.addons.chat.looking import MODES
 from veil.addons.chat.steps import Steps, agent_of, checked_agent
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -29,20 +30,20 @@ OPTIONS: dict[str, tuple[float, float, bool]] = {
     "temperature": (0, 2, False), "top_p": (0, 1, False), "longest": (1, 1_000_000, True), "length": (1024, 1_048_576, True),
     "layers": (0, 10_000, True), "seed": (0, 2**31 - 1, True),
 }  # fmt: skip
-THINK = ("on", "off")
+CHOICES = {"think": ("on", "off"), "web": MODES}  # Without "web", nothing is looked up.
 PANELS = ("side", "panel", "focus")  # The list of chats, the settings of a chat, and only the chat itself.
 
 
 def checked_options(given: object) -> dict[str, Any]:
     """What is missing is left to Veil and the model."""
-    if not isinstance(given, dict) or set(given) - set(OPTIONS) - {"think"}:
+    if not isinstance(given, dict) or set(given) - set(OPTIONS) - set(CHOICES):
         raise Problem("Veil could not read this choice.")
     found: dict[str, Any] = {}
     for name, value in given.items():
         if value is None or value == "":
             continue
-        if name == "think":
-            if value not in THINK:
+        if name in CHOICES:
+            if value not in CHOICES[name]:
                 raise Problem("Veil could not read this choice.")
             found[name] = value
             continue

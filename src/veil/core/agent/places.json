@@ -460,9 +460,9 @@
   ]
  },
  {
-  "id": "security",
-  "name": "Privacy & Security",
-  "text": "Devices, password and certificate",
+  "id": "remote",
+  "name": "Phone & Remote Access",
+  "text": "Your devices at home, and a private way from outside",
   "owner": false,
   "cards": [
    {
@@ -479,6 +479,21 @@
      "Allow devices on my Wi-Fi"
     ]
    },
+   {
+    "title": "Away from home and blocked Wi-Fi",
+    "options": [],
+    "words": "tailscale vpn tunnel remote mobile data 4g 5g hotel campus internet outside anywhere",
+    "owner": true,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "security",
+  "name": "Privacy & Security",
+  "text": "Password, certificate and security activity",
+  "owner": false,
+  "cards": [
    {
     "title": "Password and certificate",
     "options": [

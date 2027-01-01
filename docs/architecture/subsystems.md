@@ -1,10 +1,11 @@
 # Shared parts
 
-*This describes Veil 2.8.0.* Larger parts that several tools use, and the website.
+*This describes Veil 2.9.0.* Larger parts that several tools use, and the website.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Moving pictures](#moving-pictures)
 - [Language models](#language-models)
+- [Searching the web](#searching-the-web)
 - [Agents](#agents)
 - [Formatted texts](#formatted-texts)
 - [Tables](#tables)
@@ -43,6 +44,20 @@ A helper can say how far it is: in place of a length it sends `0xFFFFFFFF` and f
 | `speaking.py`, `calls.py` | Speaks with the program or a service, and puts words, thoughts and wishes for tools together as they arrive |
 
 Nothing is started before somebody asks. After an answer, one timer ends the program. It also ends when the governor needs the memory for a game.
+
+## Searching the web
+
+`core/web` searches with the engines of one person, for Seek, Chat and agents. An addon needs the permission `web_search`, which addons by others cannot get.
+
+| Part | Task |
+|---|---|
+| `search.py` | Asks all engines at the same time, keeps answers for five minutes, and lets an engine rest that refuses |
+| `own_engines.py` | Engines by address: a page with results, a feed, or a wiki. They only need `{query}` in an address |
+| `ranking.py` | Puts several lists together by reciprocal rank fusion, joins what is the same, and applies the rules for websites |
+| `asking.py`, `links.py`, `tables.py` | A question and its results, addresses without the parts that follow people, and the tables |
+| `fetching.py`, `articles.py` | A page as plain text, and a small picture |
+
+Search services with a key are a kind of service in `core/services/search.py`. Everything else goes through `security/outbound.py`. Nothing runs between two searches.
 
 ## Voices
 

@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from veil.addons.feeds.reading import Article, Entry, Feed, read_article
+from veil.addons.feeds.reading import Entry, Feed
 from veil.addons.feeds.schema import MAX_ARTICLES, MAX_FEEDS, MAX_FOLDERS, MAX_NAME, MAX_STARRED, MAX_TITLE
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -21,6 +21,7 @@ from veil.core.finding import plain
 from veil.core.glances import one_line, shorten
 from veil.core.i18n import N, number_text, t
 from veil.core.text.blocks import walk
+from veil.core.web.articles import Article, read_article
 
 PAGE = 50
 MAX_WORDS = 50_000  # Characters of an article that the search looks through.

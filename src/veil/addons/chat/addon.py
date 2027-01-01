@@ -64,7 +64,13 @@ class ChatAddon(WithCharacters):
         self.chats.nobody_writes()
         self.agent = Agent(self.chats, lambda: context.tools, lambda: self.language)
         self.answers = Answers(
-            self.chats, self.files, self.characters, lambda: self.language, self.agent, context.tell_pages
+            self.chats,
+            self.files,
+            self.characters,
+            lambda: self.language,
+            self.agent,
+            context.tell_pages,
+            lambda: context.web,
         )
 
     @property
@@ -122,7 +128,7 @@ class ChatAddon(WithCharacters):
 
     def overview(self, call: Call) -> Reply:
         return {"folders": self.chats.folders(), "prompts": self.chats.prompts(), "models": self.language.models(),
-                "usual": self.chats.usual_model(), "most_files": MAX_IN_MESSAGE, "keepers": self.context.card_keepers(), "view": self.chats.view(), "ready": self.language.ready, "beginning": self.chats.beginning()}  # fmt: skip
+                "usual": self.chats.usual_model(), "most_files": MAX_IN_MESSAGE, "keepers": self.context.card_keepers(), "view": self.chats.view(), "ready": self.language.ready, "web": self.context.web.is_ready(), "beginning": self.chats.beginning()}  # fmt: skip
 
     def list(self, call: Call) -> Reply:
         words = call.text("search").casefold().split()[:MAX_WORDS]

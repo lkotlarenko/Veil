@@ -4,9 +4,14 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from typing import Any
 
 from veil.core.markup import tokens
+from veil.core.text.blocks import plain_text
+from veil.core.text.html_reader import HtmlReader
+from veil.core.web.links import web_address
 
 _EMPTY = {"br", "hr", "img", "input", "link", "meta", "col", "wbr", "area", "base", "embed", "source", "track", "param"}  # fmt: skip
 _LEFT_OUT = {"nav", "footer", "aside", "form", "script", "style", "noscript", "template", "iframe", "button", "dialog", "svg", "select", "textarea"}  # fmt: skip
@@ -96,3 +101,47 @@ def _weigh(part: _Part, ends: int) -> tuple[float, int, int]:
         return 0.0, 0, 0
     factor = {"article": 1.6, "main": 1.3, "body": 0.7}.get(part.tag, 1.0)
     return part.score * factor * (1 - part.linked / part.texts), part.begins, ends
+
+
+@dataclass(frozen=True)
+class Article:
+    """The text as blocks, which cannot hold anything that runs. Pictures are numbers in the list ``pictures``."""
+
+    blocks: list[dict[str, Any]]
+    pictures: list[str]
+    words: str
+
+
+def read_article(html: str, base: str, *, trackers: bool = False) -> Article:
+    pictures: dict[str, int] = {}
+
+    def picture(address: str) -> str:
+        full = web_address(address, base)
+        if not full or (full not in pictures and len(pictures) >= 200):
+            return ""
+        return str(pictures.setdefault(full, len(pictures)))
+
+    def link(address: str) -> str:
+        return (
+            address
+            if address.lower().startswith("mailto:") and len(address) < 300
+            else web_address(address, base)
+        )
+
+    told = HtmlReader(picture, link, names=False, tiny=trackers).read(html)
+    return Article(told.blocks, list(pictures), plain_text(told.blocks))
+
+
+_CHARSET = re.compile(rb"<meta[^>]{0,300}charset\s*=\s*[\"']?\s*([A-Za-z0-9_-]{2,30})", re.IGNORECASE)
+
+
+def decoded(data: bytes, charset: str) -> str:
+    """The text of a web page, in the way of writing that it names."""
+    named = _CHARSET.search(data[:4096])
+    for name in (charset, named[1].decode() if named else "", "utf-8"):
+        try:
+            if name:
+                return data.decode(name)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return data.decode("utf-8", "replace")

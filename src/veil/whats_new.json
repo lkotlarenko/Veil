@@ -1,23 +1,20 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "notes": {
     "en": [
-      "Speak instead of typing: look for the microphone in search fields, in Chat and on the keyboard on the screen.",
-      "Chat reads its answers aloud, and with Talk live you speak with it like on the phone.",
-      "The Addon Creator has many more templates. Ten of them work like tools of Veil that you know.",
-      "The Media Downloader has a history, so you find what you saved or load it again."
+      "Use Veil away from home: the settings have a new page, Phone & Remote Access, with three steps for your phone.",
+      "Seek, a new tool: search the web in private, with the search engines that you choose.",
+      "Chat can search the web before it answers, and shows its sources."
     ],
     "es": [
-      "Habla en lugar de escribir: busca el micrófono en los campos de búsqueda, en Chat y en el teclado en pantalla.",
-      "Chat lee sus respuestas en voz alta, y con Hablar en vivo conversas como por teléfono.",
-      "El Creador de complementos tiene muchas más plantillas. Diez funcionan como herramientas de Veil que ya conoces.",
-      "Media Downloader tiene un historial para encontrar lo que guardaste o descargarlo otra vez."
+      "Usa Veil fuera de casa: los ajustes tienen una página nueva, Teléfono y acceso remoto, con tres pasos para tu teléfono.",
+      "Seek, una herramienta nueva: busca en la web en privado, con los buscadores que tú eliges.",
+      "Chat puede buscar en la web antes de responder, y muestra sus fuentes."
     ],
     "pt-BR": [
-      "Fale em vez de digitar: procure o microfone nos campos de busca, no Chat e no teclado na tela.",
-      "O Chat lê as respostas em voz alta, e com Conversar ao vivo você conversa como ao telefone.",
-      "O Criador de complementos tem muito mais modelos. Dez funcionam como ferramentas do Veil que você já conhece.",
-      "O Media Downloader tem um histórico para você achar o que salvou ou baixar de novo."
+      "Use o Veil fora de casa: as configurações têm uma página nova, Celular e acesso remoto, com três passos para o seu celular.",
+      "Seek, uma ferramenta nova: pesquise na web com privacidade, com os buscadores que você escolhe.",
+      "O Chat pode pesquisar na web antes de responder, e mostra as fontes."
     ]
   }
 }

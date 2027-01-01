@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.8.0.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.9.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -20,6 +20,7 @@ The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 - [Text](#text)
 - [Cards](#cards)
 - [Feeds](#feeds)
+- [Seek](#seek)
 - [Kana](#kana)
 - [Math](#math)
 - [Tunes](#tunes)
@@ -492,6 +493,7 @@ without capitals and accents is there for the search. The PDF with invisible wor
 | `answers.py` | Writes an answer as a job, tells the page what is new, and keeps an unfinished one every 5 seconds |
 | `agent.py`, `steps.py` | Which tools a chat may use, what was decided, and the steps that the page shows |
 | `files.py` | Words and small pictures of attached files. The files themselves are not kept |
+| `looking.py` | Looks something up on the web before an answer: finds the words, searches, reads three pages, and frames what strangers wrote |
 | `cards.py` | Finds questions and answers in a text, for the addon that keeps cards |
 | `characters.py`, `charcards.py`, `people.py` | Characters, the cards that come from strangers, and what the page asks about both |
 | `ui/workspace.js` | The chat in the middle and a panel on each side, which become drawers without enough room |
@@ -640,13 +642,22 @@ only when somebody sends it again.
 | Module | Task |
 |---|---|
 | `reading.py` | RSS, Atom and JSON Feed, and web pages that name a feed. It refuses entities and everything that is too large or too deep |
-| `page.py`, `cleaning.py` | The text of an article without what is around it, and links without the parts that only follow people |
 | `asking.py`, `refreshing.py` | Every request, through `security/outbound.py` and with `ETag` and `Last-Modified`, and when the next one is due |
 | `store.py`, `schema.py`, `opml.py` | Feeds, folders, articles and the search, and lists of other readers |
 | `tools.py` | What an agent in Chat may do: look at new articles, find some, and read one |
 
 Veil sleeps until the next feed is due. Feeds whose turn comes within five minutes go together. A server that asks for a rest gets it, and one that fails is asked less and less often. HTML of an article never reaches the page as it came:
 it becomes a short list of allowed parts, and the page builds its own elements from them.
+
+## Seek
+
+| Module | Task |
+|---|---|
+| `store.py`, `schema.py` | Lenses, saved searches, collections, shortcuts and the history of one person |
+| `answers.py` | Sums, units and colours, without the internet |
+| `ui/results.js`, `ui/reader.js`, `ui/kept.js`, `ui/engines.js` | The results, a page as plain text, what was kept, and who is asked |
+
+The search itself is [`core/web`](subsystems.md#searching-the-web), because Chat and agents use it, too. Pictures and texts of results are files of this addon, so every tool that accepts them can take them.
 
 ## Kana
 

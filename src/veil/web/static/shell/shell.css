@@ -273,6 +273,10 @@
   .steps { display: grid; gap: var(--space-3); counter-reset: step; }
   .steps > li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); counter-increment: step; }
   .steps > li::before { content: counter(step); display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-strong); }
+  .remote-sign { display: inline-flex; justify-self: start; align-items: center; gap: var(--space-2); max-width: 100%; padding: var(--space-1) var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-round); background: var(--surface-sunken); font-weight: var(--weight-strong); }
+  .remote-sign:empty { display: none; }
+  .remote-sign.good { color: var(--good); }
+  .remote-sign.bad { color: var(--danger); }
   .inset { padding-inline-start: var(--space-4); border-inline-start: calc(var(--hairline) * 2) solid var(--line); }
   .hours > .field { flex: 1 1 8rem; width: auto; }
   .job { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); width: 100%; min-width: 0; }

@@ -16,7 +16,7 @@ import { attempt, section } from './settings-parts.js';
 /** @typedef {{ id: string, type: string, type_name: string, purpose: string, name: string, values: Record<string, any>, ready: boolean, used_by: string[] }} Service */
 
 /** What the other kinds are there for. Nobody has to choose them in the settings of an addon. @type {Record<string, string>} */
-const READY = { vision: t('Ready for everything that describes pictures.'), chat: t('Ready for everything that uses a language model.'), tools: t('You switch it on in a chat with an agent.') };
+const READY = { vision: t('Ready for everything that describes pictures.'), chat: t('Ready for everything that uses a language model.'), tools: t('You switch it on in a chat with an agent.'), search: t('Ready for every search on the web.') };
 
 /** The form for a new service, or for one that is there. @param {ServiceType} type @param {Preset | null} preset @param {Service | null} service @param {(services: Service[]) => void} saved */
 function openForm(type, preset, service, saved) {

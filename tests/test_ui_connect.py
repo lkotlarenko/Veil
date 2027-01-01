@@ -27,7 +27,7 @@ def allowed(veil: Application, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("width", [320, 1280])
 def test_the_warning_of_each_browser_is_explained_next_to_the_code(open_page: OpenPage, width: int) -> None:
     """Firefox calls it "Secure Connection Failed". Without a word about that, everybody stops there."""
-    page = open_page("#/settings/security", viewport={"width": width, "height": 800})
+    page = open_page("#/settings/remote", viewport={"width": width, "height": 800})
     page.get_by_role("button", name="Connect a phone").click()
     dialog = page.get_by_role("dialog")
     expect(dialog.get_by_role("img", name="QR code")).to_be_visible()
@@ -42,7 +42,7 @@ def test_the_warning_of_each_browser_is_explained_next_to_the_code(open_page: Op
 def test_a_phone_sees_the_steps_of_its_own_browser(
     open_page: OpenPage, agent: str, steps: int, last: str
 ) -> None:
-    page = open_page("#/settings/security", viewport={"width": 360, "height": 740}, user_agent=agent)
+    page = open_page("#/settings/remote", viewport={"width": 360, "height": 740}, user_agent=agent)
     page.get_by_role("button", name="Remove the browser warning").click()
     items = page.get_by_role("dialog").locator(".steps > li")
     expect(items).to_have_count(steps)

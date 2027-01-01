@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from veil.core.community.workshop import Workshop
     from veil.core.language.center import Language
     from veil.core.recognition import TextReader
+    from veil.core.web.search import WebSearch
 
 # Where programs look for the files of a person. They get an empty folder instead.
 _HOMES = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "DENO_DIR")
@@ -67,7 +68,7 @@ class AddonContext:
                  services: Services, notifications: Notifications, transcriber: Transcriber, captions: Captions,
                  feeds: CalendarFeeds, measures: Measures, rights: FolderRights, seat: Seat, alarms: Alarms,
                  language: Callable[[], Language], tools: ToolBox, link_finders: LinkFinders, sounds: Sounds,
-                 workshop: Callable[[], Workshop]) -> None:  # fmt: skip
+                 workshop: Callable[[], Workshop], web: Callable[[], WebSearch]) -> None:  # fmt: skip
         self._addon = addon
         self._alarms = alarms
         self._feeds = feeds
@@ -79,6 +80,7 @@ class AddonContext:
         self._link_finders = link_finders
         self._sounds = sounds
         self._workshop = workshop
+        self._web = web
         self._sender = Sender(notifications, addon.id)
         self._events = events
         self._storage = storage / addon.id
@@ -315,6 +317,13 @@ class AddonContext:
         if not self._addon.loads_sounds and not self._addon.keeps_sounds:
             raise ContractError(f"{self._addon.id} did not declare anything about songs.")
         return self._sounds
+
+    @property
+    def web(self) -> WebSearch:
+        """The search engines of this person. Whoever uses them sends words to the internet."""
+        if not self._addon.capabilities.web_search:
+            raise ContractError(f"{self._addon.id} did not declare that it searches the web.")
+        return self._web()
 
     @property
     def link_finders(self) -> LinkFinders:

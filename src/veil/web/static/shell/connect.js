@@ -70,7 +70,13 @@ function firstTime() {
 }
 
 /** @param {(network: Network) => void} [changed] */
-export async function openConnect(changed = () => {}) {
+export const openConnect = (changed = () => {}) => openPairing(changed);
+
+/** Connect a device of the owner that comes from outside. The owner has switched that on before. */
+export const openRemotePairing = () => openPairing(null);
+
+/** @param {((network: Network) => void) | null} changed null for a device from outside */
+async function openPairing(changed) {
   const area = h('div', { class: 'pairing' });
   const top = h('div', {});
   const dialog = openDialog({ title: t('Connect a phone or another device'), content: [top, area] });
@@ -80,7 +86,7 @@ export async function openConnect(changed = () => {}) {
   const offer = async () => {
     clearInterval(timer);
     try {
-      const pairing = await api('/api/pairing', { turn });
+      const pairing = changed ? await api('/api/pairing', { turn }) : await api('/api/tunnel/pairing', {});
       let left = pairing.seconds;
       const clock = h('span', {});
       const tick = () => {
@@ -88,12 +94,12 @@ export async function openConnect(changed = () => {}) {
         if (left <= 0) { clearInterval(timer); fill(area, h('p', {}, t('This code has ended.')), button({ label: t('Show a new code'), icon: 'refresh-cw', kind: 'primary', onClick: () => { void offer(); } })); }
         left -= 1;
       };
-      fill(area, h('p', {}, t('Scan this with the camera of the other device. It must be in the same Wi-Fi.')), qrPicture(pairing.qr),
+      fill(area, h('p', {}, changed ? t('Scan this with the camera of the other device. It must be in the same Wi-Fi.') : t('Scan this with the camera of the phone. Tailscale must be switched on there, with the same account as on this computer.')), qrPicture(pairing.qr),
         h('p', { class: 'soft' }, woven(t('No camera? Open {0}, choose “Use a code instead” and enter:'), h('strong', {}, pairing.address))),
         h('p', { class: 'code' }, `${pairing.code.slice(0, 3)} ${pairing.code.slice(3)}`),
         h('p', { class: 'soft small' }, woven(t('Works once. Ends in {0}'), clock)),
         pairing.more && button({ label: t('Page does not open? Try another address'), icon: 'refresh-cw', kind: 'quiet', onClick: () => { turn += 1; void offer(); } }),
-        firstTime());
+        changed && firstTime());
       tick();
       timer = setInterval(tick, 1000);
     } catch (error) { fill(area, h('p', { class: 'problem' }, explain(error))); }
@@ -101,12 +107,13 @@ export async function openConnect(changed = () => {}) {
   /** @param {Network} network */
   const show = network => {
     clearInterval(timer);
-    fill(top, networkSwitch(network, next => { changed(next); show(next); }));
+    fill(top, networkSwitch(network, next => { changed?.(next); show(next); }));
     if (network.enabled) void offer();
     else fill(area, h('p', { class: 'soft' }, t('Switch this on to use Veil on your phone, tablet or TV.')));
   };
   const stop = onNews('paired', detail => { dialog.close(); toast(t`${deviceName(detail.device)} is connected.`); });
   void dialog.closed.then(() => { clearInterval(timer); stop(); api('/api/pairing/cancel', {}).catch(() => {}); });
+  if (!changed) { await offer(); return; }
   try { show(await api('/api/network')); } catch (error) { fill(area, h('p', { class: 'problem' }, explain(error))); }
   /** @type {HTMLElement | null} */ (top.querySelector('input'))?.focus();
 }

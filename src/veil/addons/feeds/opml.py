@@ -10,9 +10,9 @@ from typing import Any
 from xml.etree import ElementTree
 from xml.etree.ElementTree import Element
 
-from veil.addons.feeds.reading import web_address
 from veil.core.errors import Problem
 from veil.core.glances import one_line
+from veil.core.web.links import web_address
 from veil.core.xml import BadXml, read_xml
 
 MAX_FILE = 4 * 1024**2

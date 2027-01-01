@@ -57,6 +57,7 @@ class Exchange:
     params: dict[str, str] = field(default_factory=dict)
     held: Space | None = None  # It stays open until the answer has ended.
     stand: Stand | None = None  # The addon that has to stay awake until the answer has ended.
+    tunnel: bool = False  # It came through the private way from outside, see ``tunnel``.
 
     @property
     def session(self) -> BrowserSession:

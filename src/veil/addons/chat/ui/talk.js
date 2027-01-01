@@ -10,6 +10,7 @@ import { createMessage, fileChip, stageText } from './message.js';
 import { portrait } from './character.js';
 import { openInstructions } from './instructions.js';
 import { createSettings } from './settings.js';
+import { chooseWeb } from './sources.js';
 import { createAloud } from './aloud.js';
 import { openLive } from './live.js';
 
@@ -72,6 +73,10 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
   } });
   const agent = button({ label: t('Agent'), icon: 'bot', kind: 'quiet', pressed: false, onClick: () => { void settings.switchAgent(); } });
   agent.classList.add('chat-agent');
+  const web = button({ label: t('Web'), icon: 'globe', kind: 'quiet', pressed: false, onClick: () => { void switchWeb(); } });
+  web.hidden = true;
+  web.classList.add('chat-web');
+  fill(web, icon('globe'), h('span', {}, t('Web')));
   /** Who offers tools. Veil only tells it when an agent works here. @type {import('./types.js').Source[]} */
   let sources = [];
   const attach = button({ label: t('Attach files'), icon: 'paperclip', iconOnly: true, kind: 'quiet', onClick: () => { void chooseFiles(); } });
@@ -90,7 +95,7 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
     });
   } });
   const ready = createReady(host, refresh);
-  const form = h('form', { class: 'chat-form', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void send(); } } }, chips, field, h('div', { class: 'chat-line' }, attach, host.speakButton(field), agent, model, h('span', { class: 'grow' }), live, go, stop));
+  const form = h('form', { class: 'chat-form', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void send(); } } }, chips, field, h('div', { class: 'chat-line' }, attach, host.speakButton(field), agent, web, model, h('span', { class: 'grow' }), live, go, stop));
   const element = h('div', { class: 'chat-talk' },
     h('div', { class: 'chat-head' }, before, who, title, rules, more, after),
     h('div', { class: 'chat-body' }, empty, list), h('div', { class: 'chat-foot' }, status, form, ready.element));
@@ -127,6 +132,11 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
     agent.setAttribute('aria-label', now.agent.on && count > 0 ? many(count, 'Agent, {n} tool', 'Agent, {n} tools') : t('Agent'));
     fill(agent, icon('bot'), h('span', {}, t('Agent')), now.agent.on && count > 0 && h('span', { class: 'agent-badge small' }, many(count, '{n} tool', '{n} tools')));
     if (now.agent.on && !sources.length && !asking) { asking = true; void host.api('tools').then(found => { ({ sources } = found); head(); }).catch(() => {}).finally(() => { asking = false; }); }
+    const places = host.pageOf('seek', 'engines');
+    const searches = now.agent.on ? !!now.agent.tools?.['~web'] : !!now.options.web;
+    web.hidden = !about().web && !places;
+    web.setAttribute('aria-pressed', String(about().web && searches));
+    web.setAttribute('aria-label', !about().web || !searches ? t('Search the web') : now.options.web === 'auto' && !now.agent.on ? t('Search the web if it helps') : t('Search the web: on'));
     settings.show(now, !!chat);
     const loaded = about().ready;
     ready.show(loaded && loaded.id === now.model ? loaded : null, messages.findLast(one => one.message.facts.speed && one.message.facts.helped)?.message.facts.speed || 0);
@@ -300,6 +310,21 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
     if (chat?.id === id) draw(found.chat);
   };
   const settings = createSettings(host, { about, refresh, pickModel: () => { void pickModel(); }, sources: () => sources, forgetSites: () => (chat ? host.api('sites', { id: chat.id }) : undefined), save: keep });
+  /** An agent has a tool for it. For everybody else, Veil searches before the model answers. */
+  const switchWeb = async () => {
+    const page = host.pageOf('seek', 'engines');
+    if (!about().web) {
+      if (page && await host.ask({ title: t('Whom should Veil ask?'), text: t('Choose the search engines first. Then chats can use them.'), confirm: page.title })) location.hash = page.href;
+      return;
+    }
+    const now = choice();
+    if (now.agent.on) { await host.attempt(() => keep({ agent: { ...now.agent, tools: { ...now.agent.tools, '~web': !now.agent.tools?.['~web'] } } })); return; }
+    const chosen = await chooseWeb(host, now.options.web || '');
+    if (chosen === undefined) return;
+    const options = { ...now.options };
+    if (chosen === 'auto' || chosen === 'always') options.web = chosen; else delete options.web;
+    await host.attempt(() => keep({ options }));
+  };
   const instruct = () => { const { prompt, preset } = choice(); return openInstructions(host, { about, refresh, current: { prompt, preset }, character: chat?.character?.name, save: keep }); };
   /** The whole branch as a text. */
   const written = () => [`# ${chat?.title}`, ...(chat?.messages || []).map(one => `## ${one.role === 'user' ? t('You') : chat?.character?.name || one.model || t('Answer')}\n\n${[...one.files.map(file => `*${file.name}*`), one.text].join('\n\n')}`)].join('\n\n') + '\n';

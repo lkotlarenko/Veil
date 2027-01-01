@@ -18,7 +18,7 @@ const PAGE = 50;
 export default function start(host) {
   const { h, fill, icon, button } = host;
   /** @type {Overview} */
-  let overview = { folders: [], prompts: [], models: [], usual: '', most_files: 10, keepers: [], view: { side: false, panel: false, focus: false }, ready: null, beginning: { prompt: '', preset: '' } };
+  let overview = { folders: [], prompts: [], models: [], usual: '', most_files: 10, keepers: [], view: { side: false, panel: false, focus: false }, ready: null, web: false, beginning: { prompt: '', preset: '' } };
   let folder = 0;
   /** Only chats with this character. @type {import('./types.js').Person | null} */
   let only = null;

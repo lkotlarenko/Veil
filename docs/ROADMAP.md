@@ -43,7 +43,7 @@ the [changelog](../CHANGELOG.md).
 | 2.6 Easy to reach | 2.6.0 | A page that never gets stuck, Veil as an app on Android, server health with a history of faults, more choices for the navigation bar and the homepage, a library of instructions, characters, the graphics card and a guide to Veil in Chat, tags made together with descriptions in the Gallery, favourites of Boards in a folder, downloads that go straight to Tunes | Done |
 | 2.7 Read and learn | 2.7.0 | Feeds, a path through Japanese from the first sign on, an Editor made for phones, a compressor for texts and a workshop for regular expressions | Done |
 | 2.8 Say it, make it | 2.8.0 | Speaking instead of typing everywhere, voices that read aloud, talking live in Chat, and an Addon Creator with more templates, formulas and the built-in addons as a beginning | Done |
-| 2.9 From anywhere, and the web | 2.9.0 | A private way to Veil from outside the home through Tailscale, and Seek, a private search of the web that asks several search engines at once | Planned |
+| 2.9 From anywhere, and the web | 2.9.0 | A private way to Veil from outside the home through Tailscale, and Seek, a private search of the web that asks several search engines at once, also for Chat | Done |
 | 3.0 In your pocket | 3.0.0 | An Android app that needs one QR code and no account, and a pass over the whole project: no open warnings, no dead code, tests that never fail by chance, documents without mistakes | Planned |
 
 ## What the principles mean for each milestone
@@ -406,20 +406,20 @@ text exists in English, Spanish and Brazilian Portuguese, and everything works b
 **Private access from anywhere** with Tailscale Serve, for networks that keep devices apart and for mobile data. No port of the
 router is opened, nothing is reachable from the public internet, and the certificate is one that every phone trusts.
 
-- [ ] **A guide of three steps** under **Settings → Phones and remote access**. Veil looks whether Tailscale is installed and signed in, only while the page is open. One press turns the access on. A QR code with a pairing code that works once opens Veil on the phone.
-- [ ] **A clear state** (on and private, off, needs to sign in) and one press that turns it off. Only the entry of Veil is removed, never another service that somebody has in Tailscale.
-- [ ] **Never public.** Veil never uses Funnel, subnet routers or exit nodes, and checks after every change that its port is not public. The tunnel ends at the loopback address of Veil and at no other port or device.
-- [ ] **No way around the login.** Headers that name a user of Tailscale count for nothing. The password, the limits for guesses, CSRF and the separation of people stay as they are. Only the exact address of this computer in the private network is accepted as host and origin, and only while the access is on.
-- [ ] **Only the owner** can set it up, see it and turn it off. Tests use a pretended Tailscale, and cover injection, foreign services, a public port and every protection that is taken away.
+- [x] **A guide of three steps** under **Settings → Phone & Remote Access**. Veil looks whether Tailscale is installed and signed in, only while the page is open. One press turns the access on. A QR code with a pairing code that works once opens Veil on the phone.
+- [x] **A clear state** (on and private, off, needs to sign in) and one press that turns it off. Only the entry of Veil is removed, never another service that somebody has in Tailscale.
+- [x] **Never public.** Veil never uses Funnel, subnet routers or exit nodes, and checks after every change that its port is not public. The tunnel ends at the loopback address of Veil and at no other port or device.
+- [x] **No way around the login.** Headers that name a user of Tailscale count for nothing. The password, the limits for guesses, CSRF and the separation of people stay as they are. Only the exact address of this computer in the private network is accepted as host and origin, and only while the access is on.
+- [x] **Only the owner** can set it up, see it and turn it off. Tests use a pretended Tailscale, and cover injection, foreign services, a public port and every protection that is taken away.
 
-**Seek.** Open before work begins: Veil ships no default online sources and no brand names, and search engines are both. The owner decides
-whether there is an exception for Seek, or whether everybody adds their engines themselves.
+**Seek.** Veil ships no default online sources and no brand names, and search engines are both. So Seek brings no engine: everybody adds
+their own, by an address or as a service. The owner can still decide on an exception, which would be a list and no new code.
 
-- [ ] **Search core** `core/web_search.py`: several engines at once, each with a short time limit, one list without duplicates, and a rest for engines that refuse. It never gets around a challenge of a website. Every request goes through `security/outbound.py`. Keys of search services are kept like all other secrets.
-- [ ] **Seek**: web, pictures, videos, news, technology and science, filters, previews as plain text, and answers that are worked out on this computer. Pictures come through Veil, so no website sees the browser.
-- [ ] **Own rules** for each person: sites to prefer or hide, sets of engines, shortcuts with an exclamation mark, saved searches, collections, and a history that is optional.
-- [ ] **Chat** that can search the web with every model, shows its sources, and treats what websites say as data, never as an instruction.
-- [ ] **Other addons** through the core only: Gallery, Editor, Notes, Drop, Docs, Cards, Feeds, Media Downloader, Fetch and Tunes, and the search, Guide, statistics, homepage and speech input of Veil.
+- [x] **Search core** `core/web/`: several engines at once, each with a short time limit, one list without duplicates, and a rest for engines that refuse. It never gets around a challenge of a website. Every request goes through `security/outbound.py`. Keys of search services are kept like all other secrets.
+- [x] **Seek**: web, pictures, videos, news, technology and science, filters, previews as plain text, and answers that are worked out on this computer. Pictures come through Veil, so no website sees the browser.
+- [x] **Own rules** for each person: sites to prefer or hide, sets of engines, shortcuts with an exclamation mark, saved searches, collections, and a history that is optional.
+- [x] **Chat** that can search the web with every model, shows its sources, and treats what websites say as data, never as an instruction.
+- [x] **Other addons** through the core only: pictures and texts go to every tool that takes them, and answers become cards. Also the search, Guide, statistics, homepage and speech input of Veil.
 
 ### 3.0.0 — The Android app, and a pass over everything
 

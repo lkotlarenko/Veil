@@ -176,7 +176,7 @@ def test_members_only_see_settings_that_are_theirs(open_page: OpenPage, anna: Pe
     login_here(page, anna)
     page.locator(".settings-rail").wait_for()
     names = page.locator(".rail-part .name").all_text_contents()
-    assert names == ["General", "Appearance", "Home & Navigation", "Notifications", "Gamepad & Input", "Addons", "Folders", "Backup & Restore", "Statistics", "Users", "Privacy & Security", "Credits & About"]  # fmt: skip
+    assert names == ["General", "Appearance", "Home & Navigation", "Notifications", "Gamepad & Input", "Addons", "Folders", "Backup & Restore", "Statistics", "Users", "Phone & Remote Access", "Privacy & Security", "Credits & About"]  # fmt: skip
     for name in names:
         page.get_by_role("link", name=name, exact=True).click()
         page.locator(".settings-place .card").first.wait_for()

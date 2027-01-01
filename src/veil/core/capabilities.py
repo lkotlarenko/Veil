@@ -80,6 +80,9 @@ class Capabilities:
     read_text: bool = False
     voice_input: bool = False
     own_times: bool = False
+    web_search: bool = (
+        False  # Only for addons of Veil: whether it searches the web with the engines of this person.
+    )
     link_finders: bool = (
         False  # Only for addons of Veil: whether others may find the files behind a link for it.
     )

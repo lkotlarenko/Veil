@@ -42,7 +42,7 @@ function showInvitation({ profile, code, hours, address, link, qr }) {
     qr ? h('div', { class: 'pairing' }, h('p', {}, t`${profile.name} scans this with the camera of a phone in your Wi-Fi, and chooses a password.`), qrPicture(qr),
       h('p', { class: 'soft' }, woven(t('No camera? Open {0}, choose {1} and enter:'), h('strong', {}, address), profile.name)), h('p', { class: 'code' }, code), copy)
       : h('div', { class: 'pairing' }, h('p', {}, t`${profile.name} opens Veil on this computer, chooses a name and enters this code:`), h('p', { class: 'code' }, code),
-        h('p', { class: 'soft' }, t('To let other devices in, switch on “Allow devices on my Wi-Fi” under “Privacy & Security”.')), copy),
+        h('p', { class: 'soft' }, t('To let other devices in, switch on “Allow devices on my Wi-Fi” under “Phone & Remote Access”.')), copy),
     h('p', { class: 'soft small' }, t`The code works once and ends after ${hours} hours. Veil does not show it again, but you can always make a new one.`)] });
 }
 

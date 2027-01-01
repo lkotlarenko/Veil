@@ -107,6 +107,7 @@ class Network:
                 self._app.options = before.write(self._app.folders.data)
                 raise
             self._app.pairing.cancel()
+        self._app.tunnel.follow()
         self._app.tell_everybody("moved", {"port": self._app.server.port})
         self._app.changed()
 

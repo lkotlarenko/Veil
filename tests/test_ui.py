@@ -94,7 +94,7 @@ def test_every_screen_is_readable_and_easy_to_touch(
         check("all tools")
     page.get_by_role("link", name="Settings").click()
     for part, text in (("General", "Run Veil automatically"), ("Addons", "Built-in addons"),
-                       ("Advanced", "Helper programs"), ("Privacy & Security", "Logged in now")):  # fmt: skip
+                       ("Advanced", "Helper programs"), ("Phone & Remote Access", "Logged in now"), ("Privacy & Security", "Change password")):  # fmt: skip
         page.evaluate("location.hash = '#/settings'")
         page.locator(".settings").get_by_role("link", name=part).first.click()
         expect(page.locator(".settings-part").get_by_text(text).first).to_be_visible()

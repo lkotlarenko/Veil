@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.9.0 — From anywhere
+
+### Added
+- **Use Veil away from home.** Three steps in the settings under **Phone & Remote Access** connect your phone over mobile data, or in a Wi-Fi that keeps devices apart. Veil uses Tailscale for this. No port of your router is opened, the address is never public, and everybody still has to log in. One press turns it off again.
+- **Seek**, a new tool. Search the web in private, with the search engines that you choose. Veil asks all of them at once and puts what several of them found first. Look for pages, pictures, videos, news, technology and science, and read a page here without adverts. Move websites up, down or out for ever, build lenses for one purpose, and keep results in collections.
+- **Seek: answers at once.** Sums, units and colours are worked out on your own computer.
+- **Chat: search the web.** Press **Web** below your question. Veil looks things up first, and the answer has numbers that lead to its sources. This works with every model. An agent has a tool for it, and asks you first.
+
+### Better
+- **Settings:** your devices have a page of their own, **Phone & Remote Access**.
+- **Services:** connect a search server of your own, or a search service with a key.
+
+### Good to know
+- Seek brings no search engine. You add the address of a website with a search, a wiki or a news feed, or you connect a service. Some websites do not allow programs to read their results, so look at their terms first. Veil leaves those alone that refuse.
+- Search engines see the address of your internet connection, but not your device, and get no cookies.
+
 ## 2.8.0 — Say it, make it
 
 ### Added

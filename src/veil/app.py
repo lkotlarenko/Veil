@@ -39,6 +39,7 @@ from veil.addons.meds.about import AboutMeds
 from veil.addons.notes.about import AboutNotes
 from veil.addons.pdf.about import AboutPdf
 from veil.addons.scan.about import AboutScan
+from veil.addons.seek.about import AboutSeek
 from veil.addons.text.about import AboutText
 from veil.addons.tunes.about import AboutTunes
 from veil.core.addresses import network_addresses
@@ -66,6 +67,7 @@ from veil.core.settings import Setting, Settings
 from veil.core.shortcut import DesktopIcon
 from veil.core.start_options import StartOptions
 from veil.core.startup import BackgroundService
+from veil.core.tailnet import Tailnet
 from veil.core.updates import Updates
 from veil.core.versions import Versions
 from veil.household import Household
@@ -82,6 +84,7 @@ from veil.security.service_client import ServiceClient
 from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
 from veil.space import Space
+from veil.tunnel import Tunnel
 from veil.web.guard import Guard
 from veil.web.server import WebServer
 
@@ -105,6 +108,7 @@ ADDONS: tuple[type[Described], ...] = (
     AboutFeeds,
     AboutDocs,
     AboutScan,
+    AboutSeek,
     AboutMeds,
     AboutFinances,
     AboutHealth,
@@ -126,6 +130,7 @@ ADDONS: tuple[type[Described], ...] = (
 )
 SETTINGS = (
     Setting("network", "switch", N("Network access"), default=False),
+    Setting("tunnel", "text", N("Private way from outside"), default=""),
     Setting("look_for_updates", "switch", N("Look for new versions once a day"), default=False),
     Setting("rest", "choice", N("Put unused parts to rest"), default=USUAL, choices=tuple(PATIENCE)),
     Setting(
@@ -169,6 +174,7 @@ class Application:
         versions: Versions | None = None,
         keys: Mapping[str, TrustedKey] = TRUSTED_KEYS,
         careful: bool = False,
+        tailnet: Tailnet | None = None,
     ) -> None:
         """Load everything. ``old`` is a folder that may hold files of version 0.10.0 or older.
 
@@ -266,6 +272,7 @@ class Application:
         self.binaries.card_for = lambda memory: self.local_models().graphics.help_for(memory)
         self.binaries.goes_with = lambda wanted: self.local_models().graphics.goes_with(wanted)
         self.network = Network(self)
+        self.tunnel = Tunnel(self, tailnet or Tailnet())
         self._open_browser = open_browser
         self._guard: Guard | None = None
         self._setup_opened = -SETUP_LINK_PAUSE
@@ -431,7 +438,7 @@ class Application:
     def may_listen(self, exchange: Any) -> bool:
         """Tell whether an open event stream may go on."""
         session = exchange.session_or_none
-        return (is_loopback(exchange.address) or self.network.allowed) and session is not None and self.sessions.is_open(session.id)  # fmt: skip
+        return (self.tunnel.is_open if exchange.tunnel else is_loopback(exchange.address) or self.network.allowed) and session is not None and self.sessions.is_open(session.id)  # fmt: skip
 
     # --- Life ---
 
@@ -491,6 +498,7 @@ class Application:
         if self.background.state() == "on":
             self.background.switch(False)
         self.desktop_icon.remove()
+        self.tunnel.leave()
         self.removing = "everything" if delete_data else "program"
         self.server.stop()
 
@@ -516,6 +524,7 @@ class Application:
             return
         self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
         self.own.start()
+        self.tunnel.follow()
         self.household.start()
         self.lifecycle.join(self.household)
         self.lifecycle.start()

@@ -18,6 +18,7 @@ import { usersPart } from './settings-users.js';
 import { findSettings, GROUPS, MOVED, sectionsFor, slug } from './settings-map.js';
 import { notificationsPart } from './settings-notifications.js';
 import { advancedPart, programCards } from './settings-program.js';
+import { remotePart } from './settings-remote.js';
 import { securityPart } from './settings-security.js';
 import { servicesPart } from './settings-services.js';
 
@@ -32,7 +33,7 @@ const HEALTH = 'health';
 const PERMISSIONS = 'permissions';
 const INNER = [STUDIO, PERMISSIONS];
 /** Places outside that ask for something to be opened, and the part that does it. @type {Record<string, string>} */
-const ORDERS = { connect: 'security', uninstall: 'advanced' };
+const ORDERS = { connect: 'remote', uninstall: 'advanced' };
 /** From this width on, measured in letters, the list has room at the side. */
 const WIDE = 48;
 
@@ -142,7 +143,7 @@ export function settingsPage(list, shell) {
     credits: () => laterPart('', async () => { const { creditsPart } = await import('./credits.js'); return () => creditsPart(list()); }),
     general: generalPart, appearance: () => appearancePart(shapeCard(homeShell)), users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart, folders: () => foldersPart({ list, changed: shell.changed }),
-    backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: () => advancedPart(list, shell.use),
+    backup: () => backupPart(list()), gamepad: gamepadPart, remote: () => remotePart(list()), security: () => securityPart(list()), advanced: () => advancedPart(list, shell.use),
     [STATISTICS]: () => laterPart(charts(), async () => (await import('./statistics.js')).statisticsPart),
     [HEALTH]: () => laterPart(charts(), async () => (await import('./health.js')).healthPage),
     [PERMISSIONS]: () => laterPart('', async () => { const { safetyPart } = await import('./safety.js'); return () => safetyPart({ use: shell.use }); }), [STUDIO]: () => studioPart(list()),

@@ -1,6 +1,6 @@
 # Architecture
 
-*This describes Veil 2.8.0.* It is the short version: how the parts fit together, and where to read on. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+*This describes Veil 2.9.0.* It is the short version: how the parts fit together, and where to read on. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md), and what protects Veil in [SECURITY.md](SECURITY.md).
 
 **New here?** Read this page and [How to add an addon](docs/architecture/addons.md#how-to-add-an-addon). They are enough for a first change.
@@ -74,6 +74,8 @@ removed, and the rest still works.
 | `core/database.py`, `core/settings.py` | SQLite with numbered updates, typed settings |
 | `core/process.py` | The only way to start another program |
 | `core/addresses.py` | Which address other devices can use, also while a VPN runs |
+| `tunnel.py`, `core/tailnet.py`, `web/tunnel.py` | The private way from outside: what the owner switched on, the few questions that Veil may ask Tailscale, and the page for it |
+| `security/forwarded.py` | Which requests were passed on by another program, and whose they are |
 | `core/picker.py` | Choosing folders without showing real paths |
 | `core/workers.py` | Separate processes for risky work, ended after 20 idle seconds |
 | `core/startup.py` | Starting Veil with the user account |
@@ -95,6 +97,7 @@ removed, and the rest still works.
 | `security/service_client.py` | The way to a storage service or a calendar server, which may be in the home network |
 | `core/household/` | Who there is, which folders are open for them, what they share, and how they get into a backup |
 | `core/calendar_feeds.py` | Dates of addons that a calendar can show, without either knowing the other |
+| `core/web/` | Searching the web with the engines of one person, and reading the text of a page |
 | `core/services/` | Storage services: S3, WebDAV and the folder that a part of Veil has there |
 | `security/proxy.py` | The way to the internet for programs that Veil starts |
 | `core/media/` | FFmpeg, writing pictures, fonts, and jobs that make new files |

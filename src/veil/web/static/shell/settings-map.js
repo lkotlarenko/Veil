@@ -65,8 +65,10 @@ export const SECTIONS = [
     { title: t('People'), owner: true, options: [t('Add a person')], words: t('profiles family members users accounts user account child children guest password folders permission') },
     { title: t('Shared things'), words: t('share give offer inbox notes albums') },
     { title: t('Shared with everyone'), owner: true, words: t('household family common together') }] },
-  { id: 'security', group: 'people', name: t('Privacy & Security'), icon: 'shield-check', text: t('Devices, password and certificate'), cards: [
+  { id: 'remote', group: 'people', name: t('Phone & Remote Access'), icon: 'smartphone', text: t('Your devices at home, and a private way from outside'), member: t('Your devices, and how to connect another one'), cards: [
     { title: t('Devices'), options: [t('Allow devices on my Wi-Fi'), t('Connect a phone'), t('Remove the browser warning'), t('Log out all devices')], hidden: [t('Allow devices on my Wi-Fi')], words: t('network lan pair qr code tablet sessions https wifi wi-fi') },
+    { title: t('Away from home and blocked Wi-Fi'), owner: true, words: t('tailscale vpn tunnel remote mobile data 4g 5g hotel campus internet outside anywhere') }] },
+  { id: 'security', group: 'people', name: t('Privacy & Security'), icon: 'shield-check', text: t('Password, certificate and security activity'), cards: [
     { title: t('Password and certificate'), options: [t('Change password'), t('Own certificate'), t('Log out')], hidden: [t('Own certificate')], words: t('login tls https key') },
     { title: t('Security activity'), options: [t('Clear this list')], words: t('activity log failed wrong password attempts history who security') }] },
   { id: 'advanced', group: 'system', name: t('Advanced'), icon: 'sliders-horizontal', owner: true, text: t('Performance, network port, helper programs, diagnostics and uninstalling'), cards: [

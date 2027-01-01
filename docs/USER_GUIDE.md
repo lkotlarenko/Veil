@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.8.0.*
+*This describes Veil 2.9.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -47,6 +47,22 @@ the page for logging in. With it, they choose a password that only they know. Th
 - **What only you see:** you look after the computer, so the network, updates, helper programs, addons by other people, services and automatic backups are only in your settings.
 
 Whoever can use this computer with your account can open all files on it. So profiles keep things apart in Veil, but they do not hide anything from you as the owner of the computer.
+
+## Use Veil away from home
+
+With mobile data, or in a Wi-Fi that keeps devices apart such as in a hotel, your phone cannot find your computer by itself.
+**Tailscale** connects your own devices with each other, wherever they are. It is a program of another maker, free for personal use,
+and needs an account.
+
+1. Open **Settings**, **Phone & Remote Access** on the computer with Veil. Under **Away from home and blocked Wi-Fi**, choose **Get Tailscale**. Install it and sign in.
+2. Come back to the page and choose **Turn on private remote access**. The first time, Tailscale may ask you to allow encrypted addresses in your account. On Linux, your system may ask for your password.
+3. Install Tailscale on the phone, and sign in with the same account. Choose **Show the code** on the computer, and scan it with the phone.
+
+The phone then opens Veil at an address that ends in `.ts.net`. Save it or add it to the home screen. It works at home, too, and the browser
+shows no warning. Your computer has to be on, and Veil has to run.
+
+Only your own devices can open the address, and everybody still has to log in. **Turn off** ends the access at once. More about this is in
+[SECURITY.md](../SECURITY.md#from-outside-your-home).
 
 ## Gallery: show your own files
 
@@ -148,6 +164,29 @@ Open **Feeds**, choose **Follow a website** and enter its address. Veil looks fo
 - **Further:** send an article to Notes, Books, Cards or Fetch.
 
 With the keyboard, **J** and **K** go to the next and the previous article, **M** marks it as read and **S** gives it a star.
+
+## Seek: search the web
+
+Seek asks several search engines at once, and shows first what more than one of them found. It brings no engine of its own, so the first step is yours.
+
+1. Open **Seek**, then **Search engines**, and choose **Add a search engine**.
+2. Choose what it is. A **wiki** only needs the address of one of its pages. For a **website with results**, search there for the word `test`, copy the address, and replace the word `test` by `{query}`. A **feed** works the same way.
+3. Press **Try and add**. Veil makes a real search, and tells you if it cannot read the results.
+
+You can also connect a search server of your own or a search service with a key under **Settings**, **Services & Cloud**.
+
+Some websites do not allow programs to read their results. Look at their terms first. If a website wants to see a person or asks for a break, Veil leaves it alone for a while.
+
+- **Kinds:** web, pictures, videos, news, technology and science. Narrow them by age, language and size.
+- **Read here** shows the text of a page without menus and adverts. Nothing of the page runs.
+- **Your rules:** the arrows next to a result put its website first, later, or never again.
+- **Lenses** are for one purpose, such as recipes: only some engines, and some websites first.
+- **Shortcuts:** `!news`, `!img` or the short word of an engine in front of your words. Your own ones open the search of another website.
+- **Keep** a result with the bookmark, in collections. Save a search that you need often, also on the homepage.
+- **Answers at once:** a sum, a unit or a colour is worked out on your own computer.
+- **Private** keeps nothing of this search. Under **Kept**, you delete what Veil remembers.
+
+**Search from the address bar:** under **Search engines**, Veil shows an address that you can add to your browser.
 
 ## Drop: pass files between your devices
 
@@ -688,7 +727,9 @@ Chat talks with a language model. The model can run on your own computer, and th
 - **Settings of this chat** are on the right: how freely the model writes, and more. **Only the chat** hides everything else.
 - **Help with Veil** in the library knows every tool and setting of Veil, and shows buttons that lead there.
 
-Models can be wrong, and say it with confidence. Check what matters.
+- **Web** looks things up before the model answers: never, if it helps, or always. The numbers in the answer lead to its sources, which are listed below it. Veil uses your search engines from [Seek](#seek-search-the-web).
+
+Models can be wrong, and say it with confidence, also when they name a source. Check what matters.
 
 **Without restrictions:** some models were changed by other people so that they refuse nothing. They are marked. What they write can be wrong, hurtful or dangerous, so judge it yourself.
 

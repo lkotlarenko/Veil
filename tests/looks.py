@@ -46,7 +46,7 @@ CHECK_STRUCTURE = """() => {
 }"""
 
 SCREENS = [
-    "", "settings", "settings/general", "settings/appearance", "settings/navigation", "settings/addons", "settings/notifications", "settings/users", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
+    "", "settings", "settings/general", "settings/appearance", "settings/navigation", "settings/addons", "settings/notifications", "settings/users", "settings/services", "settings/backup", "settings/gamepad", "settings/remote", "settings/security", "settings/advanced",
     "settings/permissions", "settings/studio", "settings/studio/build", "settings/studio/look",
     "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "drop/everybody", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
@@ -58,7 +58,7 @@ SCREENS = [
     "health", "health/body", "health/habits", "health/habit/1", "health/habit/2", "health/trends/weight", "health/trends/water", "health/trends/mood", "health/import",
     "finances", "finances/entries", "finances/entry/1", "finances/plans", "finances/insights", "finances/account/1", "finances/categories", "finances/import", "finances/new/out",
     "books", "books/library", "books/book/1", "books/marks", "books/statistics", "books/read/1", "docs", "docs/document/1", "docs/paper/1", "settings/credits",
-    "notes", "scan", "scan/document/1", "scan/page/1", "chat", "chat/chat/1", "chat/models", "creator", *(f"creator/p/PROJECT/{part}" for part in ("pages", "data", "about", "words", "code", "share", "preview")), "pdf", "caption", "caption/picture/1", "fetch", "feeds", "feeds/all", "feeds/feed/1", "feeds/article/25", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
+    "notes", "scan", "scan/document/1", "scan/page/1", "chat", "chat/chat/1", "chat/models", "creator", *(f"creator/p/PROJECT/{part}" for part in ("pages", "data", "about", "words", "code", "share", "preview")), "pdf", "caption", "caption/picture/1", "fetch", "feeds", "feeds/all", "feeds/feed/1", "feeds/article/25", "seek", "seek/kept", "seek/engines", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
 PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip

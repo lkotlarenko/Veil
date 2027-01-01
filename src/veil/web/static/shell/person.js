@@ -38,7 +38,7 @@ function openPerson({ person }) {
       person.owner && h('a', { class: 'button', href: '#/settings/users/people' }, icon('users'), t('People who use this Veil')),
       h('a', { class: 'button', href: '#/shared' }, icon('share-2'), t('Shared things')),
       h('a', { class: 'button', href: '#/settings/users/you' }, icon('user'), t('Name and picture')),
-      h('a', { class: 'button', href: '#/settings/security' }, icon('key-round'), t('Password and devices')))] });
+      h('a', { class: 'button', href: '#/settings/security' }, icon('key-round'), t('Password')), h('a', { class: 'button', href: '#/settings/remote' }, icon('smartphone'), t('Devices')))] });
 }
 
 /** The button with the own name. As long as there is only one person, nobody needs it. @param {() => AddonList} list */

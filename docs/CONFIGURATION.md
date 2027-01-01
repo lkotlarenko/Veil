@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.8.0.*
+*This describes Veil 2.9.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
@@ -16,7 +16,8 @@ want the details. The settings have these parts:
 | **Services & Cloud** | Clouds and network drives that Veil may use |
 | **Backup & Restore** | Make, plan and restore backups |
 | **Gamepad & Input** | Buttons, sticks, pointer and a test for your gamepad, for this device. All keys of the keyboard |
-| **Privacy & Security** | Devices in your network, logged-in devices, password, certificate, security activity |
+| **Phone & Remote Access** | Devices in your network, logged-in devices, private access from outside |
+| **Privacy & Security** | Password, certificate, security activity |
 | **Server health** | How busy the computer is, tools at rest, tasks, helper programs, and a history of problems |
 | **Advanced** | Performance, the network port, helper programs, bug reports and safe mode, help to build an addon, removing Veil |
 

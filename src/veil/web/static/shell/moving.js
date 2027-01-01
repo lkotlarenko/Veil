@@ -4,6 +4,7 @@
 
 import { api } from '../kit/api.js';
 import { onNews } from '../kit/events.js';
+import { isRemote } from '../kit/remote.js';
 import { memory } from '../kit/memory.js';
 
 const OWN = 'veil.';
@@ -11,7 +12,8 @@ let moving = false;
 
 /** @param {number} port */
 export async function moveTo(port) {
-  if (moving || String(port) === location.port) return;
+  // From outside, the address stays, and Veil itself lets it lead to the new port.
+  if (moving || isRemote() || String(port) === location.port) return;
   moving = true;
   try {
     await api('/api/handover', { items: memory.all() });

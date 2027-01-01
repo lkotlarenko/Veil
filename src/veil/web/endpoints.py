@@ -23,6 +23,7 @@ from veil.web import (
     statistics,
     studio,
     system,
+    tunnel,
     upkeep,
     users,
 )
@@ -52,6 +53,7 @@ def core_endpoints() -> list[Endpoint]:
         *diagnostics.ENDPOINTS,
         *dictation.ENDPOINTS,
         *speech.ENDPOINTS,
+        *tunnel.ENDPOINTS,
         *statistics.ENDPOINTS,
     ]
 

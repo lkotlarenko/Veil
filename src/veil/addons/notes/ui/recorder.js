@@ -29,7 +29,7 @@ export async function record(host) {
   if (!navigator.mediaDevices?.getUserMedia || !('MediaRecorder' in window)) {
     const dialog = host.openDialog({ title: t('No recording here yet'), content: [
       h('p', {}, isSecureContext ? t`This browser cannot record sound. ${ELSE}` : t`Browsers only allow the microphone on pages that they trust, and this device does not trust the certificate of Veil yet. The settings show how to change that once. ${ELSE}`),
-      !isSecureContext && h('div', { class: 'dialog-actions' }, h('a', { class: 'button', href: '#/settings/security', on: { click: () => dialog.close() } }, t('Open the settings')))] });
+      !isSecureContext && h('div', { class: 'dialog-actions' }, h('a', { class: 'button', href: '#/settings/remote', on: { click: () => dialog.close() } }, t('Open the settings')))] });
     await dialog.closed;
     return null;
   }

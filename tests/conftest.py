@@ -344,6 +344,13 @@ def no_windows(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_tailscale(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test asks or changes the Tailscale of whoever runs the tests."""
+    monkeypatch.setattr("veil.core.tailnet.find_binary", lambda name: None)
+    monkeypatch.setattr("veil.core.tailnet._usual_places", lambda: [])
+
+
+@pytest.fixture(autouse=True)
 def no_graphics_card(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests behave the same on every computer. Those about graphics cards bring their own."""
     monkeypatch.setattr(graphics, "may_have_card", lambda: False)

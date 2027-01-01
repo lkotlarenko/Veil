@@ -99,7 +99,7 @@ def test_the_oldest_version_that_fits() -> None:
     {"tools": [{**TOOL, "inputs": {"a": {"type": "string"}}}]}, {"tools": [{**TOOL, "changes": "no"}]}, {"entry_backend": ""},
     {"settings_schema": []}, {"settings_schema": [{"name": "other", "kind": "folders", "label": "Other"}]},
     {"permissions": {**NEW, "resolve_links": ["other.example"]}}, {"permissions": {**NEW, "network": ["*"], "resolve_links": ["*"]}},
-    {"permissions": {**NEW, "link_finders": True}}, {"permissions": {**NEW, "own_servers": True}}, {"permissions": {**NEW, "shared_folders": True}},
+    {"permissions": {**NEW, "link_finders": True}}, {"permissions": {**NEW, "web_search": True}}, {"permissions": {**NEW, "own_servers": True}}, {"permissions": {**NEW, "shared_folders": True}},
 ])  # fmt: skip
 def test_wrong_descriptions_are_refused(changes: dict[str, Any]) -> None:
     check_manifest(manifest(permissions=NEW, **FIELDS))

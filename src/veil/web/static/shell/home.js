@@ -10,6 +10,7 @@ import { isFinished, listedJobs, onNews } from '../kit/events.js';
 import { learn, t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
 import { prefs } from '../kit/prefs.js';
+import { isRemote } from '../kit/remote.js';
 import { inOrder } from './home-choices.js';
 import { openJobs } from './jobs.js';
 import { personButton } from './person.js';
@@ -173,7 +174,7 @@ export function homePage(shell, network, refresh) {
   newer.className = 'pill on';
   // Offered once on a device that came over the network.
   const guide = h('div', { hidden: true });
-  if (!demo && location.protocol === 'https:' && !prefs.guideSeen) void learn('shell').then(() => import('./connect.js')).then(({ certificateOffer }) => { guide.append(certificateOffer(() => { guide.hidden = true; })); guide.hidden = false; }, () => {});
+  if (!demo && location.protocol === 'https:' && !isRemote() && !prefs.guideSeen) void learn('shell').then(() => import('./connect.js')).then(({ certificateOffer }) => { guide.append(certificateOffer(() => { guide.hidden = true; })); guide.hidden = false; }, () => {});
   const element = h('div', { class: 'home' },
     h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle), searchBar(shell.search),
       h('div', { class: 'status' },

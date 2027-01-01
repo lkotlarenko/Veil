@@ -16,7 +16,17 @@ from urllib.parse import urlsplit
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.i18n import t, together
-from veil.core.services.base import CHAT, SPEECH, STORAGE, TOOLS, VISION, Field, Service, StorageService
+from veil.core.services.base import (
+    CHAT,
+    SEARCH,
+    SPEECH,
+    STORAGE,
+    TOOLS,
+    VISION,
+    Field,
+    Service,
+    StorageService,
+)
 from veil.core.services.folder import ScopedFolder
 from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
@@ -24,6 +34,7 @@ from veil.security.service_client import ServiceClient
 if TYPE_CHECKING:
     from veil.core.language.speaking import Speaker
     from veil.core.services.mcp import ToolService
+    from veil.core.services.search import SearchService
     from veil.core.services.speech import SpeechService
     from veil.core.services.vision import VisionService
 
@@ -63,13 +74,22 @@ class Services:
         from veil.core.services.chat import ChatService
         from veil.core.services.mcp import ToolService
         from veil.core.services.s3 import S3Storage
+        from veil.core.services.search import SearchService
         from veil.core.services.speech import SpeechService
         from veil.core.services.vision import VisionService
         from veil.core.services.webdav import WebDavStorage
 
         return {
             service.type: service
-            for service in (S3Storage, WebDavStorage, VisionService, ChatService, SpeechService, ToolService)
+            for service in (
+                S3Storage,
+                WebDavStorage,
+                VisionService,
+                ChatService,
+                SpeechService,
+                SearchService,
+                ToolService,
+            )
         }
 
     # --- What there is ---
@@ -303,6 +323,27 @@ class Services:
         service = self._service(service_id)
         if not isinstance(service, SpeechService):
             raise Problem("This service cannot read aloud.")
+        return service
+
+    def searchers(self) -> list[dict[str, Any]]:
+        """The services that search the web: how each is called, what it can look for, and how far a question travels."""
+        from veil.core.services.search import kinds_of
+
+        found = []
+        for row in self._rows():
+            kind = self._types.get(row["type"])
+            if kind is not None and kind.purpose == SEARCH:
+                values = json.loads(row["config"])
+                where = "here" if values.get("here") else "home" if values.get("home") else "cloud"
+                found.append({"id": row["id"], "name": row["name"], "where": where, "kinds": kinds_of(str(values.get("url") or ""))})  # fmt: skip
+        return found
+
+    def searcher(self, service_id: str) -> SearchService:
+        from veil.core.services.search import SearchService
+
+        service = self._service(service_id)
+        if not isinstance(service, SearchService):
+            raise Problem("This service cannot search the web.")
         return service
 
     def tool_servers(self) -> list[tuple[str, str]]:

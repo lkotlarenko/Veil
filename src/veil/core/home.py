@@ -172,7 +172,7 @@ class Home:
             return Glance(
                 t("Open to your Wi-Fi") if online else t("Only on this computer"),
                 t("{free} GB free of {total} GB", free=disk.free // GIGABYTE, total=disk.total // GIGABYTE),
-                part=1 - disk.free / disk.total if disk.total else None, path="settings/security",
+                part=1 - disk.free / disk.total if disk.total else None, path="settings/remote",
             )  # fmt: skip
         if name == COMPUTER:  # The page measures, and only while somebody looks at it.
             return Glance("–", path="settings/health")

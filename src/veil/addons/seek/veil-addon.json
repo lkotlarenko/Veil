@@ -1,0 +1,90 @@
+{
+  "sdk_version": 1,
+  "id": "seek",
+  "name": "Seek",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Search the web in private, with the search engines that you choose.",
+  "category": "browse",
+  "icon": "compass",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "network": [
+      "*"
+    ],
+    "web_search": true,
+    "study_cards": true
+  },
+  "provides": {
+    "files": [
+      "image",
+      "text"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "history",
+      "kind": "switch",
+      "label": "Remember what I searched for",
+      "default": false,
+      "help": "Only on this computer, and only for you. Private searches are never kept."
+    },
+    {
+      "name": "safe",
+      "kind": "choice",
+      "label": "Leave out adult content",
+      "choices": [
+        "No",
+        "Some",
+        "Everything"
+      ],
+      "default": "Some",
+      "help": "Each search engine decides itself what that is. Engines that you added with an address do not know this choice."
+    },
+    {
+      "name": "language",
+      "kind": "choice",
+      "label": "Results in",
+      "choices": [
+        "All languages",
+        "My language"
+      ],
+      "default": "All languages"
+    },
+    {
+      "name": "pictures",
+      "kind": "switch",
+      "label": "Show pictures",
+      "default": true,
+      "help": "They come through Veil, so their servers never see your device."
+    }
+  ],
+  "widgets": [
+    {
+      "id": "saved",
+      "name": "Saved searches"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Saved searches",
+      "path": "kept",
+      "text": "Your searches, and results that you kept.",
+      "words": "bookmarks collections pins history web",
+      "icon": "bookmark"
+    },
+    {
+      "title": "Search engines",
+      "path": "engines",
+      "text": "Choose who is asked, and which websites count more.",
+      "words": "engines add searxng rules block boost lenses shortcuts bangs",
+      "icon": "sliders-horizontal"
+    }
+  ],
+  "tips": [
+    "Put !news, !img or the shortcut of an engine in front of the words.",
+    "The arrows next to a result decide whether its website comes first or never again.",
+    "Veil only asks the engines that you chose, and they never see your device."
+  ]
+}

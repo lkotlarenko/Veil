@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// Who may use Veil: devices, the network, the password and certificates.
+// Who may use Veil: the password, certificates and what happened at the door. The devices have a page of their own.
 
 import { api } from '../kit/api.js';
 import { ask, openDialog, toast } from '../kit/dialog.js';
@@ -16,7 +16,7 @@ import { attempt, section } from './settings-parts.js';
 const placeName = address => (['127.0.0.1', '::1'].includes(address) ? t('this computer') : address);
 
 /** @param {boolean} owner */
-function devices(owner) {
+export function deviceSection(owner) {
   const top = h('div', { class: 'stack fill' });
   const list = h('ul', { class: 'list' });
   const loadSessions = async () => {
@@ -123,10 +123,9 @@ function openOwnCertificate() {
 
 /** @param {import('./settings-addons.js').AddonList} list */
 export function securityPart({ person: { owner } }) {
-  const device = devices(owner);
-  const element = h('div', { class: 'settings-part' }, device.element, section(t('Password and certificate'), 'key-round', h('div', { class: 'row' },
+  const element = h('div', { class: 'settings-part' }, section(t('Password and certificate'), 'key-round', h('div', { class: 'row' },
     button({ label: t('Change password'), onClick: () => { openPasswordDialog(); } }),
     owner && button({ label: t('Own certificate'), kind: 'quiet', onClick: openOwnCertificate }),
     button({ label: t('Log out'), icon: 'log-out', onClick: () => { void attempt(async () => { await api('/api/logout', {}); location.reload(); }); } }))), activity());
-  return { element, stop: device.stop, open: (/** @type {string} */ place) => { if (place === 'connect') device.connect(); } };
+  return { element };
 }

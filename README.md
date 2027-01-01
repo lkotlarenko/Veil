@@ -74,7 +74,8 @@ on a phone, a tablet, a TV or the computer itself.
 | **Docs** | Writes documents with tables, pictures and older versions, opens and makes Word and OpenDocument files. Puts texts, pictures and signatures on PDFs, and fills in forms |
 | **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device. Reads the text on them, too |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
-| **Chat** | Ask a language model on your own computer, also with its graphics card, and also about pictures, PDFs and documents. Instructions for each chat, and characters of your own. As an agent, it works with your other tools and asks before it changes something |
+| **Seek** | Searches the web in private, with the search engines that you choose, and shows first what several of them found. Reads pages without adverts, and keeps results. Veil ships with no engines |
+| **Chat** | Ask a language model on your own computer, also with its graphics card, and also about pictures, PDFs and documents. Looks things up on the web and names its sources, if you want that. Instructions for each chat, and characters of your own. As an agent, it works with your other tools and asks before it changes something |
 | **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them. Writes and translates subtitles for videos, too |
 | **Editor** | Pictures: crop, light and colours, arrows, boxes and texts, hide private places, up to 100 at once. Made for phones, too. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |
@@ -150,7 +151,7 @@ settings. Your pictures and videos always stay.
    computer yet. Veil shows the few steps that remove it.
 
 The connection is encrypted. [SECURITY.md](SECURITY.md#use-in-your-network) explains the
-warning. Under **Settings**, **Privacy & Security** you can see and log out all devices.
+warning. Under **Settings**, **Phone & Remote Access** you can see and log out all devices.
 
 ## Update from an older version
 

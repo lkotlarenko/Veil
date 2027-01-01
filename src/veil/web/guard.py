@@ -28,6 +28,7 @@ from veil.core.described import Frame
 from veil.core.errors import Problem
 from veil.core.i18n import N, choose, language, languages, speaking, spoken
 from veil.core.routes import FileReply, Receiver, RemoteReply, Reply, StreamReply
+from veil.security.forwarded import device_of, was_passed_on
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
 from veil.web.endpoints import core_endpoints
@@ -170,6 +171,7 @@ class Guard:
 
         try:
             try:
+                self._find_sender(exchange, request.headers)
                 response = await self._answer(request, exchange)
             except Exception as exc:
                 response = self._explain(exc, exchange)
@@ -239,9 +241,18 @@ class Guard:
 
     # --- Checks ---
 
+    def _find_sender(self, exchange: Exchange, headers: Headers) -> None:
+        """A request that a program on this computer passes on is not from this computer. It counts as the device that
+        sent it, for every check that follows."""
+        if is_loopback(exchange.address) and was_passed_on(headers):
+            exchange.address = device_of(headers, self._app.tunnel.host)
+            exchange.secure = exchange.tunnel = True
+
     async def _answer(self, request: Request, exchange: Exchange) -> Response:
         app, headers, local = self._app, request.headers, str(request.scope["server"][0])
         hosts = headers.getlist("host")
+        if exchange.tunnel:
+            return await self._answer_path(request, exchange, hosts[0], moved=False)
         here = is_loopback(exchange.address) and is_loopback(local)
         # Someone who typed the address without https:// is only sent to the encrypted one.
         encrypted = exchange.secure or not here
@@ -251,8 +262,6 @@ class Guard:
             raise Problem("This address does not belong to Veil.", status=403, code="wrong_host")
         if not here and not app.network.allowed:
             raise Problem("Network access is switched off.", status=403, code="network_off")
-        if exchange.method not in {"GET", "POST"}:
-            raise Problem("This is not supported.", status=501)
         if encrypted and not exchange.secure:
             if exchange.method != "GET":
                 raise Problem("Open Veil with https://.", status=403, code="not_encrypted")
@@ -260,16 +269,21 @@ class Guard:
             target = request.scope["raw_path"].decode("ascii", "replace") + (f"?{query}" if query else "")
             address = f"https://{hosts[0]}/{target.lstrip('/')}"
             return Response(status_code=307, headers={"location": address, "cache-control": "no-store"})
+        return await self._answer_path(request, exchange, hosts[0], moved=moved)
+
+    async def _answer_path(self, request: Request, exchange: Exchange, host: str, *, moved: bool) -> Response:
+        if exchange.method not in {"GET", "POST"}:
+            raise Problem("This is not supported.", status=501)
         if not exchange.path.startswith("/api/"):
             if exchange.method != "GET":
                 raise Problem("Not found.", status=404)
             query = request.scope["query_string"].decode("ascii", "replace")
             if moved and exchange.path == "/":
-                scheme, name = "https" if exchange.secure else "http", hosts[0].rpartition(":")[0]
-                address = f"{scheme}://{name}:{app.server.port}/"
+                scheme, name = "https" if exchange.secure else "http", host.rpartition(":")[0]
+                address = f"{scheme}://{name}:{self._app.server.port}/"
                 return Response(status_code=307, headers={"location": address, "cache-control": "no-store"})
             if exchange.path.startswith("/guests/"):
-                base = f"{'https' if exchange.secure else 'http'}://{hosts[0]}"
+                base = f"{'https' if exchange.secure else 'http'}://{host}"
                 return await anyio.to_thread.run_sync(
                     frame_response, exchange.path, base, self._frames(), limiter=self._threads
                 )

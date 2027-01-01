@@ -247,7 +247,7 @@ def test_a_new_card_is_shown_found_and_counted(visit: Open) -> None:
 
 
 def test_what_needs_the_program_is_explained(visit: Open) -> None:
-    page = visit("#/settings/security")
+    page = visit("#/settings/remote")
     expect(page.locator("main")).to_contain_text("This is part of the desktop app")
     page = visit("#/cards")
     page.get_by_role("button", name="Import", exact=True).click()
@@ -351,7 +351,7 @@ def test_an_unknown_address_has_a_way_back(visit: Open) -> None:
     expect(page.locator(".addon-card").first).to_be_visible()
 
 
-@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/navigation", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "#/settings/statistics", "download/", "download/es/", "download/pt-BR/"])  # fmt: skip
+@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/remote", "#/settings/navigation", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "#/settings/statistics", "download/", "download/es/", "download/pt-BR/"])  # fmt: skip
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width", [320, 390, 1024, 1366, 1920])
 def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, width: int) -> None:

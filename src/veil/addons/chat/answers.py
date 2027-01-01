@@ -8,11 +8,13 @@ import json
 import threading
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Any
 
 from veil.addons.chat.agent import Agent, needs_tools
 from veil.addons.chat.characters import Characters
 from veil.addons.chat.files import ChatFiles
+from veil.addons.chat.looking import Looked, look_up
 from veil.addons.chat.store import DONE, FAILED, STOPPED, WAITING, ChatStore
 from veil.addons.chat.tools import ALOUD
 from veil.core.agent.adapter import Way
@@ -32,7 +34,9 @@ from veil.core.language.speaking import (
     Wish,
 )
 from veil.core.language.speaking import STOPPED as INTERRUPTED
+from veil.core.web.search import WebSearch
 
+LOOKING = "looking"  # What a page shows while Veil searches.
 TELL = 0.1  # Seconds between two pieces for the pages.
 KEEP = 5.0  # Seconds after which an unfinished answer is written down again, in case of a loss of power.
 TRIES = 6  # How often the beginning of a chat is left out, if it is too long.
@@ -105,7 +109,8 @@ class Writing:
 
 class Answers:
     def __init__(self, store: ChatStore, files: ChatFiles, characters: Characters, language: Callable[[], Language], agent: Agent,
-                 tell: Callable[[dict[str, Any]], None]) -> None:  # fmt: skip
+                 tell: Callable[[dict[str, Any]], None], web: Callable[[], WebSearch]) -> None:  # fmt: skip
+        self._web = web
         self._agent = agent
         self._store, self._files, self._characters = store, files, characters
         self._language = language
@@ -141,6 +146,7 @@ class Answers:
         ).start()
         name = params["name"]
         way = ""
+        looked: Looked | None = None
         try:
             chat = self._store.get(self._store.message(number)["chat"])
             if chat["agent"].get("on"):
@@ -149,9 +155,10 @@ class Answers:
                     self._end(ended, writing, number, WAITING, name, "", {"way": way})
                     return {"message": number}
             else:
-                answer, left_out = self._ask(job, writing, number, model, params)
+                looked = self._look_up(job, writing, number, model, params)
+                answer, left_out = self._ask(job, writing, number, model, params, looked=looked)
         except Stopped:
-            self._end(ended, writing, number, STOPPED, name)
+            self._end(ended, writing, number, STOPPED, name, "", looked.facts() if looked else None)
             raise
         except Problem as problem:
             self._end(ended, writing, number, FAILED, name, needs_tools(problem), {"code": problem.code})
@@ -159,7 +166,7 @@ class Answers:
         except BaseException:
             self._end(ended, writing, number, FAILED, name, t("Something went wrong. Please try again."))
             raise
-        facts = {"read": answer.read, "written": answer.written, "speed": answer.speed, "end": answer.end, "left_out": left_out, **({"way": way} if way else {}), **({"helped": answer.helped.public()} if answer.helped else {})}  # fmt: skip
+        facts = {"read": answer.read, "written": answer.written, "speed": answer.speed, "end": answer.end, "left_out": left_out, **({"way": way} if way else {}), **(looked.facts() if looked else {}), **({"helped": answer.helped.public()} if answer.helped else {})}  # fmt: skip
         state = STOPPED if answer.end == INTERRUPTED else DONE
         if state == DONE and not answer.text.strip():
             empty = t("The model only thought, and then had no room left for an answer. Allow longer answers, or switch the thinking off.") if answer.thought else t("The model gave no answer. Try again, or choose another model.")  # fmt: skip
@@ -211,8 +218,19 @@ class Answers:
             writing.settle(answer.text)
         return waits, answer, way, left_out
 
+    def _look_up(self, job: Job, writing: Writing, number: int, model: str, params: dict[str, Any]) -> Looked | None:  # fmt: skip
+        """Search the web first, if this chat should."""
+        options = params["options"]
+        if not (mode := options.get("web")):
+            return None
+
+        def speak(turns: Sequence[Turn], wish: Wish) -> Answer:
+            return self._language().speak(job, model, turns, wish, lambda kind, value: None, length=options.get("length", 0), layers=options.get("layers"))  # fmt: skip
+
+        return look_up(job, self._web(), mode, self._turns(number, False), speak, lambda: writing.hear(LOOKING, 0.0))  # fmt: skip
+
     def _ask(self, job: Job, writing: Writing, number: int, model: str, params: dict[str, Any], more: Sequence[Turn] = (),
-             way: Way | None = None, hear: Hear | None = None) -> tuple[Answer, int]:  # fmt: skip
+             way: Way | None = None, hear: Hear | None = None, looked: Looked | None = None) -> tuple[Answer, int]:  # fmt: skip
         """``more`` is what an agent adds: its rules, and what it did so far for this answer."""
         options = params["options"]
         wish = Wish(
@@ -220,6 +238,8 @@ class Answers:
             think=options.get("think") or ("off" if params.get("live") and not model.startswith(SERVICE) else ""), tools=way.tools if way else (), grammar=way.grammar if way else "",
         )  # fmt: skip
         turns = self._turns(number, params["sees"], way)
+        if looked and turns:
+            turns[-1] = replace(turns[-1], text=f"{turns[-1].text}\n\n{looked.told()}".strip())
         told = self._characters.rules(params["character"], params["prompt"]) if params.get("character") else params["prompt"]  # fmt: skip
         aloud = ALOUD if params.get("aloud") else ""
         rules = "\n\n".join(filter(None, [told, aloud, *(turn.text for turn in more if turn.role == SYSTEM)]))  # fmt: skip

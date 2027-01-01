@@ -504,7 +504,7 @@ def test_the_guide_only_names_places_that_exist(veil: Application, browser: Brow
         return guide.VeilGuide(lambda: on, lambda: [], owner=owner).find_place(words)
 
     told = find("pair my phone")
-    assert "(#/settings/security/devices/connect-a-phone)" in told and "Allow devices on my Wi-Fi" in told
+    assert "(#/settings/remote/devices/connect-a-phone)" in told and "Allow devices on my Wi-Fi" in told
     assert "(#/compressor" in find("compress a folder").split("\n")[0]
     assert "](#/scan/text)" in find("extract text from a photo")
     assert (

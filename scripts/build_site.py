@@ -30,7 +30,6 @@ from veil import __version__  # noqa: E402 - needs the path above
 from veil.addons.books.formats.common import prepared  # noqa: E402
 from veil.addons.books.formats.texts import read_text  # noqa: E402
 from veil.addons.cards.starters import starters  # noqa: E402
-from veil.addons.feeds.reading import read_article  # noqa: E402
 from veil.addons.feeds.store import excerpt_of  # noqa: E402
 from veil.addons.finances.checked import CURRENCIES, digits  # noqa: E402
 from veil.addons.finances.ledger import FIRST, ICONS  # noqa: E402
@@ -56,6 +55,7 @@ from veil.core.i18n import (  # noqa: E402  # fmt: skip
 from veil.core.i18n import language as reading  # noqa: E402
 from veil.core.manifest import CATEGORIES  # noqa: E402
 from veil.core.text.blocks import length  # noqa: E402
+from veil.core.web.articles import read_article  # noqa: E402
 
 REPOSITORY = "https://github.com/lkotlarenko/Veil"
 ADDRESS = "https://lkotlarenko.github.io/Veil/"
