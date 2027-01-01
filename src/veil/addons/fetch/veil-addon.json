@@ -31,6 +31,10 @@
       ".md"
     ]
   },
+  "accepts_links": {
+    "action": "Download with Fetch",
+    "what": "file"
+  },
   "provides": {
     "files": [
       "image",

@@ -44,6 +44,8 @@ REASONS = {
     "other": N("This video could not be loaded. The website may have changed, or it does not allow it."),
 }
 
+NEWER_HELPS = {"robot", "other"}  # A newer yt-dlp often knows what a website changed.
+
 
 def check_address(context: AddonContext, value: object) -> str:
     """Return a web address that points to the public internet. Everything else is refused here already."""
@@ -156,7 +158,13 @@ class Fetcher:
             if "problem" in answers.last or not answers.last:
                 if proxy.refused:
                     raise Problem(proxy.refused)
-                raise Problem(REASONS.get(str(answers.last.get("problem")), REASONS["other"]))
+                reason = str(answers.last.get("problem"))
+                if reason not in REASONS or reason in NEWER_HELPS:
+                    job.result = {
+                        **job.result,
+                        "newer_helps": True,
+                    }  # The page offers to look for a newer yt-dlp.
+                raise Problem(REASONS.get(reason, REASONS["other"]))
         return answers.last
 
     def look(self, job: Job, url: str) -> dict[str, Any]:

@@ -120,7 +120,7 @@ export function createTyping(desk) {
       fill(element, h('div', { class: 'empty' }, host.icon(speed > before ? 'sparkles' : 'circle-check'), h('h2', { tabIndex: -1 }, many(Math.round(speed), '{n} character in a minute', '{n} characters in a minute')),
         h('p', { class: 'soft' }, speed > before && before ? t`That is your fastest round. Before, it was ${Math.round(before)}.` : before ? t`Your fastest round: ${Math.round(before)}.` : t('From now on, Veil remembers your fastest round.')),
         h('p', {}, wrong ? many(wrong, '{n} letter was wrong.', '{n} letters were wrong.') : t('Not a single wrong letter.')),
-        h('div', { class: 'row kn-steps' }, again, button({ label: t('Done'), onClick: () => host.go('') }))));
+        h('div', { class: 'row kn-steps' }, again, button({ label: t('Done'), onClick: () => host.go('training') }))));
       again.focus();
     };
     fill(element, h('div', { class: 'row kn-head' }, h('div', { class: 'grow' }, bar), count), h('div', { class: 'kn-ask' }, word, hint), field, said,

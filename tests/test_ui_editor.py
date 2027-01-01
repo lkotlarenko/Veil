@@ -65,7 +65,10 @@ def unfold(page: Any, title: str) -> None:
 
 
 def section(page: Any, name: str) -> None:
-    page.get_by_role("group", name="Tools").get_by_role("button", name=name, exact=True).click()
+    """Show a tool. On a phone, another tap on the same one would close it."""
+    tab = page.get_by_role("group", name="Tools").get_by_role("button", name=name, exact=True)
+    if tab.get_attribute("aria-pressed") != "true" or page.locator(".ed-shut:visible").count():
+        tab.click()
 
 
 def slide(page: Any, name: str, value: int) -> None:

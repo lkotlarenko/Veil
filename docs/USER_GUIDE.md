@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.6.0.*
+*This describes Veil 2.7.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -62,6 +62,9 @@ Open the Gallery and choose the folders with your pictures and videos. All optio
 - **Blur everything:** if somebody looks over your shoulder, press the button with the crossed-out eye, the key B, or the right stick of a gamepad. Press again to see everything. You can hide the button in the settings of the Gallery.
 - **Small pictures:** the ones on the screen come first. Veil makes the others while the computer has nothing else to do, and waits while you play or record. You can turn
   that off in the settings of the Gallery.
+- **Videos that move:** switch on **Moving previews of videos** in the settings of the Gallery. Point at a video, or walk to it with the keys, and it shows
+  some of its moments. The settings say how much space all of them would need, with and without sound, and you choose a limit. Your videos do not change.
+- **Another small picture:** under **Details** of a video, choose the moment that stands for it.
 - **Tidy up:** **New folder** makes a folder in the open one. To move files, choose **Select**, then the files, then **More** and **Move to a folder**. **Undo** in
   the message puts them back. Tags, stars and albums stay with a file.
 - **Collect:** choose **Select**, then some files, and give them tags or stars or put them into an album. Your
@@ -133,6 +136,18 @@ the sites you add and the law where you live.
 stored once, and its file stays when you take the star away. If you like, Veil writes the tags into a small text file beside it.
 
 Veil is careful with these sites. It waits between two questions, keeps small pictures for a few minutes, and leaves a site alone that asks for a rest.
+
+## Feeds: read your websites in one place
+
+Open **Feeds**, choose **Follow a website** and enter its address. Veil looks for its feed. If you come from another reader, open your OPML file instead.
+
+- **Read:** the list shows what is new. An article opens without menus and adverts. If a feed only brings the beginning, **Get the whole text** brings the rest from the website.
+- **Order:** put feeds into folders, give articles a star, and search in everything. Articles with a star stay, older ones go after 50, 200 or 500 of each feed.
+- **Quiet:** Veil only looks for news when you ask, or at the times that you choose in the settings. It asks each server only for what is new.
+- **Private:** pictures come through Veil, and trackers are left out. The websites see your Veil, but not your device.
+- **Further:** send an article to Notes, Books, Cards or Fetch.
+
+With the keyboard, **J** and **K** go to the next and the previous article, **M** marks it as read and **S** gives it a star.
 
 ## Drop: pass files between your devices
 
@@ -267,12 +282,13 @@ Open **Text** and paste. Veil counts everything that cannot be seen and names ea
 code. **Show them in the text** marks the places, and **Clean the text** removes them. Emoji, accents and
 line breaks stay.
 
-There are 19 more tools behind **All tools**, with a search. Pin the ones you use, and they stay above the text on all your devices. They tidy up and
+There are 20 more tools behind **All tools**, with a search. Pin the ones you use, and they stay above the text on all your devices. They tidy up and
 number lines, find and replace, compare, take links apart, count words, turn JSON, YAML, TOML and tables into each other, show Markdown and HTML, explain
 schedules, and make checksums, IDs and passwords.
 
 - **Recipes** do several steps with one press. Try one of the ready ones, or press **New recipe** and choose the steps.
-- **Patterns** are for people who know regular expressions. You see at once what one finds and what would take its place.
+- **Patterns** find everything that looks alike, such as dates or prices. See [below](#build-a-pattern).
+- **Compress** puts a text into as few characters as possible. See [below](#make-a-text-very-short).
 - **Passwords** are made on your device and shown only there. Longer is better than more complicated, and a passphrase of six words is strong and easy to type.
 
 ### Encrypt a text
@@ -284,6 +300,27 @@ schedules, and make checksums, IDs and passwords.
 Send the password separately from the text. If it is lost, nobody can open the text. People who know keys can use one of 32 bytes instead, and choose between AES-256-GCM and ChaCha20-Poly1305.
 
 **Codes and ciphers** has Base64, Base32, Base58, Hex, binary, Morse, ROT13, Caesar, Atbash, Vigenère and XOR. They are not for secrets: anyone can turn them back. **Token** shows what is written in a JWT, and does not check whether it is genuine.
+
+### Make a text very short
+
+1. Open **Compress**. The list shows how many characters your text would have in each way.
+2. **Fewest characters** is the shortest. **Ordinary letters** works in almost every chat, and **Plain keyboard** everywhere.
+3. Press **Compress**. Veil opens the result again right away and compares it, so nothing can get lost.
+4. To read it, paste all of it and press **Decompress**. Veil sees by itself how it was made.
+
+This is no encryption: whoever has Veil can read it. A checksum is something else again, because nobody can get the text back from it. Very short or random
+texts do not get shorter, and then Veil leaves them as they are.
+
+### Build a pattern
+
+Open **Patterns** and press **Add a block**. Put blocks below each other: a text, any digit, one of some characters, a group, or a ready one such as a phone number.
+
+- Below the blocks you see the same pattern as a regular expression. You can also write or paste one there, and it becomes blocks.
+- **Step by step** says in plain words what it looks for.
+- Everything that it finds in your text is marked at once, and each group has its own colour. **Replace with** shows what would take its place.
+- **Save this pattern** keeps it with a name and tags under **My patterns**, on all your devices and in your backups.
+
+Veil stops a pattern that takes longer than two seconds, and warns you if one is likely to.
 
 ## Cards: learn anything
 
@@ -303,9 +340,21 @@ To be reminded, switch on **Cards** under **Notifications**. Choose the time and
 | Keyboard | Space or Enter | 1, 2, 3, 4 | U | R |
 | Gamepad (Xbox) | A | X, LT, A, Y | LB | RB |
 
-## Kana: learn hiragana and katakana
+## Kana: learn Japanese
 
-Open **Kana** and choose **Start**. It shows five new characters with their strokes and something to remember them by, and then
+**Path** leads you from the first sign to whole texts, in 10 units with 140 short lessons. Each lesson takes a few minutes and mixes several kinds of questions: choose, listen,
+match, type, fill a gap and put a sentence in order. What was wrong comes back before the lesson ends. If you know something already, jump ahead with a short test. Nobody takes points
+or lives away from you.
+
+- **Library** has 272 words and 200 kanji with their readings, by theme and level. Send what you like to Cards.
+- **Grammar** explains particles, endings and forms, with examples. **Texts** are short stories to read and hear, with help above the kanji if you want it.
+- The levels N5 to N1 are an estimate by Veil, not an official list. Strokes are shown for hiragana and katakana, not for kanji.
+
+Everything is part of Veil and works without the internet.
+
+### Practise the characters
+
+Choose **Start** on the page with the characters. It shows five new characters with their strokes and something to remember them by, and then
 asks for them. The next row comes when you can read all of the last one, or you choose your own rows under **My choice**. Besides
 reading, you can write, draw, listen, match the two scripts, and practise the ones that look alike. **Words** opens
 as soon as you can read five of them.
@@ -508,6 +557,9 @@ Crop, straighten, colour and mark up to 100 pictures at once.
 
 - **Adjust** has the main sliders. **Fine adjustments** has more: clarity brings out edges, and structure small details. **Individual colours** changes only one range, for example a
   bluer sky. Vignette and film grain are under **Effects**.
+- **On a phone,** the tools are at the bottom, and the picture stays above them while you move a slider. Press the same tool again to put it away. Two fingers make the picture larger and move it.
+- **Notes:** put arrows, boxes and texts on a picture, for example to explain a screenshot. Drag them, and pull their ends or corners.
+- **Shape:** under **Crop**, choose 1:1, 4:5, 16:9, 9:16, 4:3 or any shape you like.
 - **Before and after:** the button with two halves shows both. Drag the line, or move it with the arrow keys or the right stick.
 - **Hide:** press **Hide a place** and drag the box over what nobody should see. **Cover** is the safest choice for passwords, numbers and other texts. Hidden places count for one
   picture only.
@@ -746,6 +798,7 @@ This is for the owner of Veil. Under **Settings**, **Performance**:
 - **Give way to other programs** says when Veil makes room for others. Then, what it does by itself waits, such as looking for new files, for up to 12 hours. Tasks that you start run
   one after the other and more slowly, and messages stay off the screen of the computer. The list of tasks says so, and **Start now** does not wait.
 - If Veil does not notice your game or recorder, write its name under **Priority programs**.
+- **Restart Veil** lets everything begin afresh. All devices lose the connection for a few seconds and come back by themselves. The same button is next to **Quit Veil**.
 
 **Server health** shows memory, processor and disk right now, which tools are awake, who is connected, and the helper programs. Pin a tool if it should stay awake, or put all of them to rest.
 Veil only measures while this page is open.
@@ -844,6 +897,9 @@ At first, Veil follows the settings of your device for contrast and motion. Ever
 - **On Android,** Chrome only installs Veil as a real app if the phone trusts the certificate. Whoever only taps **Proceed** at the warning gets a bookmark. The steps are on the same page.
 
 If Veil cannot be reached, the app says so. It never keeps your things on the device.
+
+If Veil works on its computer and only one device cannot reach it, press **Confirm the connection** on that page. The browser then asks whether to trust Veil, which happens after Veil got a new
+certificate and this device never followed the guide to trust it for good. **Connect a device** in the settings shows that guide, and after that no browser asks again.
 
 ## Update Veil
 

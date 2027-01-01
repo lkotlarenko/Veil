@@ -17,6 +17,7 @@ from urllib.parse import quote
 from veil.addons.gallery.changes import Changes
 from veil.addons.gallery.choice import SHOWN, Choice
 from veil.addons.gallery.desk import Desk
+from veil.addons.gallery.drawing import LATER, Drawing
 from veil.addons.gallery.explorer import TOP, Explorer
 from veil.addons.gallery.index import FROM_WEB, MediaIndex
 from veil.addons.gallery.library import Library
@@ -24,10 +25,10 @@ from veil.addons.gallery.links import Links
 from veil.addons.gallery.lists import GalleryLists
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
 from veil.addons.gallery.motion import Motion
+from veil.addons.gallery.overviews import Overviews
 from veil.addons.gallery.places import MOVING
-from veil.addons.gallery.previews import TILE, Previews
+from veil.addons.gallery.previews import Previews
 from veil.addons.gallery.swapping import Swaps
-from veil.addons.gallery.tables import WEB
 from veil.addons.gallery.tools import GalleryTools
 from veil.addons.gallery.words import Words
 from veil.core.contract import AddonContext
@@ -46,14 +47,7 @@ from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
 from veil.security.paths import is_safe_relative
 
 RESCAN_AFTER = 60.0
-FRAME_AT = 3.0  # Seconds. The very first picture of a film is often black.
-LATER = 3600.0  # Seconds that previews are made in advance until other work gets a turn.
-MOST_FAILURES = 5  # After so many in a row, something is wrong that has nothing to do with the files.
 SHORT_WAIT = 1.5  # Seconds that a list for other addons waits for new files.
-
-
-class _NoFrame(Problem):
-    """There is no picture of a film."""
 
 
 def _moment(value: object) -> int:
@@ -79,6 +73,8 @@ class GalleryAddon(GalleryTools):
         self.links = Links(context, self.index)
         self.previews = Previews(context)
         self.motion = Motion(context, self.index, self.previews, self.films, self._list_changed)
+        self.drawing = Drawing(context, self.index, self.marks, self.links, self.previews, self.films)
+        self.overviews = Overviews(context, self.index, self.films)
         self.library = Library(
             context, self.index, self.marks, self.previews, self.films, self.links, self.motion,
             lambda: len(self.changes.deleted()), self._list_changed,
@@ -92,7 +88,6 @@ class GalleryAddon(GalleryTools):
         self._scan_lock = threading.Lock()
         self._quick = self._complete = ""  # The ids of the last searches for files, of both kinds.
         self._scanned = -RESCAN_AFTER
-        self._later = ""  # The id of the last job that made previews in advance.
         context.settings.on_change.append(self._folders_changed)
 
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
@@ -124,7 +119,6 @@ class GalleryAddon(GalleryTools):
             Route("GET", "version", lambda call: {"version": self._version}),
             Route("GET", "items", self.items),
             Route("POST", "scan", self.refresh),
-            Route("POST", "prepare", self.prepare),
             Route("POST", "saved/change", self.change_saved, MAX_LIST_BODY),
             Route("POST", "saved/import", self.import_saved, MAX_LIST_BODY),
             Route("GET", "media/{id}", lambda call: self.file(call, download=False)),
@@ -133,7 +127,9 @@ class GalleryAddon(GalleryTools):
             Route("GET", "view/{id}", lambda call: self.preview(call, tile=False)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
             *self.library.routes,
+            *self.drawing.routes,
             *self.motion.routes,
+            *self.overviews.routes,
             *self.explorer.routes,
             *self.desk.routes,
             *self.captions.routes,
@@ -144,12 +140,13 @@ class GalleryAddon(GalleryTools):
         return {
             "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
             "scan": JobHandler(run=self._run_scan, timeout=3600.0, keep=1.0),
-            "prepare": JobHandler(run=self._run_prepare, timeout=12 * 3600.0, keep=600.0),
-            "later": JobHandler(run=self._run_later, timeout=2 * LATER, keep=1.0),
+            "prepare": JobHandler(run=self.drawing.run, timeout=12 * 3600.0, keep=600.0),
+            "later": JobHandler(run=self.drawing.run_later, timeout=2 * LATER, keep=1.0),
             "measure": JobHandler(run=self.library.run_measure, timeout=6 * 3600.0, keep=1.0),
             "motion": JobHandler(run=self.motion.run, timeout=6 * 3600.0, keep=1.0),
             "move": JobHandler(run=self.desk.run_move, timeout=12 * 3600.0, keep=3600.0),
             **self.captions.handlers,
+            **self.overviews.handlers,
             "links": JobHandler(run=self.desk.run_links, timeout=12 * 3600.0, keep=3600.0),
         }
 
@@ -273,7 +270,8 @@ class GalleryAddon(GalleryTools):
             self._list_changed()
         if quick and self.index.is_overdue():
             self.start_scan(background=True)
-        self._draw_later()
+        self.drawing.start_later()
+        self.overviews.go_on()
         return result
 
     # --- Browsing ---
@@ -352,96 +350,11 @@ class GalleryAddon(GalleryTools):
             raise Problem("The file no longer exists.", status=404)
         media_id = int(call.params["id"][:15])
         content = self.index.content(media_id)
-        picture = None if self.index.is_broken(media_id) else self._preview(media_id, tile)
+        picture = None if self.index.is_broken(media_id) else self.drawing.get(media_id, tile)
         if picture is None:
             self.index.mark_broken(media_id, content)
             raise Problem("This picture cannot be shown.", status=404)
         return FileReply(picture, "image/webp", immutable=True)
-
-    def _preview(self, media_id: int, tile: bool) -> Path | None:
-        if tile and self.index.place_of(media_id)[0] == WEB:
-            address = self.links.address(media_id)
-            return self.previews.get_made(address, lambda new: self.links.fetch_picture(str(media_id), new))
-        found = self.index.locate(media_id)
-        if found is None:
-            raise Problem("The file no longer exists.", status=404)
-        path, key, mime = found
-        if mime.startswith("image/"):
-            picture = self.previews.get(path, key, tile=tile)
-            if tile and picture is not None:
-                self.index.drawn(media_id)
-            return picture
-        if not tile or not mime.startswith("video/") or not self.films.ready:
-            raise Problem("This file has no picture.", status=404)
-
-        def frame(new: Path) -> None:
-            try:
-                length = self.films.look_at(path).duration
-                self.index.lasts(media_id, length)
-                new.write_bytes(self.films.frame(path, min(FRAME_AT, length / 4), 2 * TILE))
-            except Problem as problem:
-                raise _NoFrame(str(problem)) from None
-
-        try:
-            picture = self.previews.get_made(key, frame)
-        except _NoFrame:
-            return (
-                None  # A film that FFmpeg cannot read. Every other problem has nothing to do with the film.
-            )
-        if picture is not None:
-            self.index.drawn(media_id)
-        return picture
-
-    def _drawable(self) -> tuple[str, ...]:
-        return ("image", "video") if self.films.ready else ("image",)
-
-    def prepare(self, call: Call) -> Reply:
-        """Make all previews now instead of when they are first seen."""
-        total = len(self.index.without_preview(self._drawable()))
-        return {"job": self.context.submit("prepare", {}, title="Preparing previews", total=total).snapshot()}
-
-    def _run_prepare(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        self._draw(job)
-        return {}
-
-    def _draw_later(self) -> None:
-        """Make the previews that are missing while the computer has nothing else to do."""
-        if not self.context.settings.get("previews") or self._unfinished(self._later) is not None:
-            return
-        if total := len(self.index.without_preview(self._drawable())):
-            job = self.context.submit("later", {}, title="Preparing previews", total=total, background=True)
-            self._later = job.id
-
-    def _run_later(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        job.told = True  # Nobody asked for it.
-        if self.previews.cache.is_nearly_full():
-            self.index.draw_no_more(self._drawable())
-        elif self.context.settings.get("previews") and not self._draw(job, LATER):
-            self._later = ""  # Whatever is left waits for a calmer moment.
-            self._draw_later()
-        return {}
-
-    def _draw(self, job: Job, seconds: float = 0.0) -> bool:
-        """Make the previews that are missing, newest first. Return whether there is nothing left to go on with."""
-        ends, failed = time.monotonic() + seconds, 0
-        for number, media_id in enumerate(self.index.without_preview(self._drawable())):
-            job.check()
-            if job.has_to_step_back() or (seconds and time.monotonic() > ends):
-                return False
-            job.progress(done=number)
-            content = self.index.content(media_id)
-            try:
-                if self._preview(media_id, tile=True) is None:
-                    self.index.mark_broken(media_id, content)
-                failed = 0
-            except Problem as problem:  # One file that has gone does not hold up the others.
-                failed += problem.status != 404
-                if problem.status == 507 or failed >= MOST_FAILURES:
-                    if job.background:
-                        return True  # The next visit tries again.
-                    raise
-            job.progress(done=number + 1)
-        return True
 
     # --- Saved files ---
 

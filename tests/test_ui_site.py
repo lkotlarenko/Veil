@@ -16,9 +16,12 @@ import build_site
 import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, Pad, playwright  # type: ignore[attr-defined]
+from tests.helpers import Browser
 from tests.local_server import LocalServer
 from tests.looks import CHECK_STRUCTURE
 from veil.addons.cards import fsrs
+from veil.addons.kana.path import CHECK, lessons, things, units
+from veil.addons.kana.walked import REVIEW
 from veil.app import ADDONS
 
 expect = playwright.expect
@@ -167,6 +170,30 @@ def test_kana_shows_its_characters_and_keeps_the_progress(visit: Open, site: str
     expect(page.locator("main h1")).to_have_text("Kana")
     again = page.evaluate(ask, ["/api/addons/kana/state", None])
     assert again == state
+
+
+def test_the_path_through_japanese_goes_on_like_in_the_program(visit: Open, browser: Browser) -> None:
+    """The rules exist twice, in Python and for the demo."""
+    page = visit("#/kana")
+    expect(page.locator("main .kn-unit").first).to_be_visible()
+    ask = """async ([path, data]) => { const { api } = await import('./kit/api.js'); return api(path, data); }"""
+    steps = list(lessons().values())
+    check = next(lesson for lesson in steps if lesson.kind == CHECK)
+    words = list(things())[:12]
+    first = [{"id": item, "skill": "read", "right": True} for item in steps[0].items[:3]]
+    for lesson, answers, kana in (
+        (steps[0].id, [], first),
+        (steps[0].id, [{"id": words[0], "right": True}, {"id": words[1], "right": False}], first),
+        (check.id, [{"id": word, "right": index > 5} for index, word in enumerate(words)], []),  # Not enough.
+        (check.id, [{"id": word, "right": True} for word in words], []),
+        (REVIEW, [{"id": words[0], "right": False}], []),
+    ):
+        done: Any = ["/api/addons/kana/lesson", {"lesson": lesson, "answers": answers, "kana": kana}]
+        here, there = page.evaluate(ask, done), browser.post(done[0], done[1]).json
+        assert here["result"] == there["result"]
+        assert here["walk"] == there["walk"]
+    later: Any = ["/api/addons/kana/open", {"unit": units()[3].id}]
+    assert page.evaluate(ask, later)["walk"] == browser.post(later[0], later[1]).json["walk"]
 
 
 def test_learning_with_cards_works_without_a_program(visit: Open) -> None:

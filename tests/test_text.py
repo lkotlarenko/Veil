@@ -11,8 +11,17 @@ import pytest
 
 from tests.helpers import Browser
 from veil.addons.drop.addon import DropAddon
+from veil.addons.text import memory
 from veil.addons.text.addon import MAX_FILE, TextAddon
-from veil.addons.text.memory import MAX_OPTION, MAX_PINNED, MAX_RECIPES, MAX_STEPS
+from veil.addons.text.memory import (
+    MAX_NAME,
+    MAX_OPTION,
+    MAX_PATTERN,
+    MAX_PINNED,
+    MAX_RECIPES,
+    MAX_STEPS,
+    MAX_TAGS,
+)
 from veil.app import Application
 
 API = "/api/addons/text"
@@ -173,3 +182,25 @@ def test_all_devices_hear_about_a_new_recipe(browser: Browser, veil: Application
     context.tell_pages = lambda *_: heard.append(True)  # type: ignore[method-assign]
     browser.post(f"{API}/prefs", {"prefs": {"pinned": ["data"]}})
     assert heard == [True]
+
+
+def test_patterns_are_kept_changed_and_deleted(browser: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
+    good = {"name": "Days", "pattern": r"\d+", "instead": "", "tags": ["dates"], "exact": True, "dot": False}
+
+    def keep(**change: Any) -> int:
+        return browser.post(f"{API}/pattern", good | change).status
+
+    assert keep() == 200
+    (one,) = browser.get(f"{API}/patterns").json["patterns"]
+    assert {key: one[key] for key in good} == good
+    for wrong in (
+        {"name": ""}, {"name": "x" * (MAX_NAME + 1)}, {"name": 5}, {"pattern": ""}, {"pattern": "x" * (MAX_PATTERN + 1)},
+        {"instead": "x" * (MAX_PATTERN + 1)}, {"tags": "dates"}, {"tags": ["x"] * (MAX_TAGS + 1)}, {"tags": [5]}, {"id": one["id"] + 99},
+    ):  # fmt: skip
+        assert keep(**wrong) in {400, 404}, wrong
+    assert keep(id=one["id"], name="Years") == 200
+    monkeypatch.setattr(memory, "MAX_PATTERNS", 1)
+    assert keep(name="One too many") == 400
+    assert [item["name"] for item in browser.get(f"{API}/patterns").json["patterns"]] == ["Years"]
+    assert browser.post(f"{API}/pattern-delete", {"id": one["id"]}).status == 200
+    assert browser.get(f"{API}/patterns").json["patterns"] == []

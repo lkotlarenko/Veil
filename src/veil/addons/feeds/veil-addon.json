@@ -1,0 +1,116 @@
+{
+  "sdk_version": 1,
+  "id": "feeds",
+  "name": "Feeds",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Read the news of the websites that you choose, in one calm place.",
+  "category": "browse",
+  "icon": "rss",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "network": [
+      "*"
+    ],
+    "input_files": true,
+    "study_cards": true
+  },
+  "accepts": {
+    "action": "Follow the feeds in it",
+    "kinds": [
+      "text"
+    ],
+    "endings": [
+      ".opml"
+    ]
+  },
+  "provides": {
+    "files": [
+      "text"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "every",
+      "kind": "choice",
+      "label": "Look for new articles",
+      "choices": [
+        "Only when I ask",
+        "Every 30 minutes",
+        "Every hour",
+        "Every 3 hours",
+        "Once a day"
+      ],
+      "default": "Only when I ask",
+      "help": "Veil then asks the servers of your feeds by itself, and waits while somebody needs the whole computer."
+    },
+    {
+      "name": "pictures",
+      "kind": "switch",
+      "label": "Show pictures in articles",
+      "default": true,
+      "help": "They come through Veil, so their servers never see your device."
+    },
+    {
+      "name": "trackers",
+      "kind": "switch",
+      "label": "Remove trackers",
+      "default": true,
+      "help": "Leaves out invisible pictures, and the parts of links that only tell where you come from."
+    },
+    {
+      "name": "scroll_reads",
+      "kind": "switch",
+      "label": "Mark as read while scrolling",
+      "default": false,
+      "help": "Articles count as read when they leave the top of the list."
+    },
+    {
+      "name": "keep",
+      "kind": "choice",
+      "label": "Keep of each feed",
+      "choices": [
+        "50 articles",
+        "200 articles",
+        "500 articles"
+      ],
+      "default": "200 articles",
+      "help": "Older ones are deleted. Articles with a star always stay."
+    }
+  ],
+  "widgets": [
+    {
+      "id": "unread",
+      "name": "Unread articles"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Unread articles",
+      "path": "unread",
+      "text": "Everything new of all your feeds.",
+      "words": "news rss atom blog articles new latest",
+      "icon": "newspaper"
+    },
+    {
+      "title": "Articles with a star",
+      "path": "starred",
+      "text": "What you wanted to keep.",
+      "words": "favourites favorites saved bookmarks star articles",
+      "icon": "star"
+    },
+    {
+      "title": "Follow a website",
+      "path": "add",
+      "text": "Add a feed with the address of a website.",
+      "words": "subscribe rss atom json feed add website blog news opml import",
+      "icon": "plus"
+    }
+  ],
+  "tips": [
+    "The address of a website is enough. Veil looks for its feed.",
+    "J and K go to the next and the previous article, M marks it, and S gives it a star.",
+    "Bring your feeds from another reader with an OPML file."
+  ]
+}

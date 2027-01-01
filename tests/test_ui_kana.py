@@ -101,7 +101,7 @@ def draw(page: Any, sign: str, *, backwards: bool = False, stroke: int = -1) -> 
 def test_a_first_row_is_learned(
     open_page: OpenPage, browser: Browser, theme: str, size: dict[str, Any]
 ) -> None:
-    page = open_page("#/kana", color_scheme=theme, **size)
+    page = open_page("#/kana/training", color_scheme=theme, **size)
 
     def check(place: str) -> None:
         assert page.evaluate(CHECK_DESIGN) == [], place
@@ -136,7 +136,7 @@ def test_a_first_row_is_learned(
 
 
 def test_a_late_answer_never_brings_back_old_numbers(open_page: OpenPage, browser: Browser) -> None:
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     expect(page.get_by_text("0 of 26 rows known")).to_be_visible()
     late: list[Any] = []
 
@@ -240,7 +240,7 @@ def test_lookalikes_are_offered_together(open_page: OpenPage, browser: Browser) 
 
 
 def test_words_open_with_the_characters(open_page: OpenPage, browser: Browser) -> None:
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     page.get_by_role("button", name=re.compile("^Words Opens when")).click()
     expect(page.get_by_text("Opens when you know enough characters for five words.").last).to_be_visible()
     know(browser, *(f"h-{name}" for name in ("a", "i", "u", "e", "o", "ka", "ki", "ku", "ke", "ko")))
@@ -346,7 +346,7 @@ def test_movement_ends_by_itself(open_page: OpenPage) -> None:
 
 
 def test_only_voices_of_this_device_speak(open_page: OpenPage) -> None:
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     page.context.add_init_script(speaking(local=True))
     page.reload()
     page.get_by_role("button", name=re.compile("^Listen Hear a sound")).click()
@@ -363,7 +363,7 @@ def test_only_voices_of_this_device_speak(open_page: OpenPage) -> None:
     ids=["none", "only online", "silent"],
 )
 def test_every_character_can_be_heard_without_a_voice(open_page: OpenPage, voices: str | None) -> None:
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     page.context.add_init_script(PLAYING)
     page.context.add_init_script(
         voices or "Object.defineProperty(window, 'speechSynthesis', { value: undefined })"
@@ -383,7 +383,7 @@ def test_every_character_can_be_heard_without_a_voice(open_page: OpenPage, voice
 
 def test_somebody_can_choose_the_voice_of_veil(open_page: OpenPage, filled: Application) -> None:
     filled.addons.addons["kana"].context.settings.set("voice", "The voice of Veil")
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     page.context.add_init_script(PLAYING)
     page.context.add_init_script(speaking(local=True))
     page.goto(re.sub("#.*", "#/kana/words/ai", page.url))
@@ -404,7 +404,7 @@ def test_a_browser_that_holds_the_sound_back_is_explained(open_page: OpenPage) -
 
 def test_the_calculated_voice_says_everything_there_is(open_page: OpenPage) -> None:
     """Every character and every word gives a clean sound that is as long as it has beats, and no two characters are alike."""
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     found = page.evaluate("""async () => {
       const { speak, beats, wave, RATE } = await import('/addons/kana/synth.js');
       const content = await (await fetch('/api/addons/kana/content')).json();
@@ -443,7 +443,7 @@ def test_the_calculated_voice_says_everything_there_is(open_page: OpenPage) -> N
 
 
 def test_own_choice_of_rows(open_page: OpenPage, browser: Browser) -> None:
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     press(page, "My choice")
     page.get_by_role("button", name="か き く け こ").click()
     expect(page.get_by_text("10 characters")).to_be_visible()
@@ -491,7 +491,7 @@ def test_words_are_found_and_hidden(open_page: OpenPage, browser: Browser) -> No
 
 
 def test_characters_go_to_cards_and_only_once(open_page: OpenPage, browser: Browser) -> None:
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     press(page, "Practise in Cards")
     dialog = page.get_by_role("dialog")
     expect(dialog.get_by_role("button", name=re.compile("^My weakest"))).to_be_disabled()
@@ -506,7 +506,7 @@ def test_characters_go_to_cards_and_only_once(open_page: OpenPage, browser: Brow
     expect(page.locator(".cd-face")).to_contain_text("antenna")
     shown = page.locator(".cd-face img")
     wait_for(lambda: shown.evaluate("image => image.naturalWidth") == 320)
-    page.goto(re.sub("#.*", "#/kana", page.url))
+    page.goto(re.sub("#.*", "#/kana/training", page.url))
     press(page, "Practise in Cards")
     page.get_by_role("dialog").get_by_role("button", name="Add to Cards").click()
     expect(page.get_by_text("Done: 5 were up to date already.")).to_be_visible()
@@ -514,7 +514,7 @@ def test_characters_go_to_cards_and_only_once(open_page: OpenPage, browser: Brow
 
 def test_everything_works_with_a_gamepad(open_page: OpenPage, browser: Browser) -> None:
     prefer(browser, length=10)
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     page.context.add_init_script(FAKE_PAD)
     page.reload()
     expect(page.get_by_text("0 of 26 rows known")).to_be_visible()
@@ -562,7 +562,7 @@ def test_a_review_asks_what_waits_and_ends(
     open_page: OpenPage, browser: Browser, filled: Application
 ) -> None:
     know(browser, "h-a", "h-i", "h-u")
-    page = open_page("#/kana", **PHONE)
+    page = open_page("#/kana/training", **PHONE)
     page.context.add_init_script(PLAYING)
     page.reload()
     expect(
@@ -588,7 +588,7 @@ def test_a_review_asks_what_waits_and_ends(
 @pytest.mark.parametrize("mode", ["marks", "joined", "length", "loan"])
 def test_sounds_are_practised_by_ear_and_eye(open_page: OpenPage, browser: Browser, mode: str) -> None:
     all_known(browser, "hk")
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     page.context.add_init_script(PLAYING)
     page.goto(re.sub("#.*", f"#/kana/practise/{mode}", page.url))
     page.reload()
@@ -645,7 +645,7 @@ def test_sentences_open_with_the_characters(open_page: OpenPage, browser: Browse
      ("マッチ", "macchi", True), ("マッチ", "matchi", True), ("そんな", "sonna", False), ("そんな", "sonnna", True)],
 )  # fmt: skip
 def test_every_usual_way_to_type_counts(open_page: OpenPage, word: str, typed: str, fits: bool) -> None:
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     found = page.evaluate("""async ([word, typed]) => {
       const { cut, follow } = await import('/addons/kana/typing.js');
       const { kana } = await (await fetch('/api/addons/kana/content')).json();
@@ -695,7 +695,7 @@ def test_the_weakest_stay_in_cards_after_each_round(open_page: OpenPage, browser
 
 def test_new_pages_with_a_gamepad(open_page: OpenPage, browser: Browser) -> None:
     all_known(browser)
-    page = open_page("#/kana")
+    page = open_page("#/kana/training")
     page.context.add_init_script(FAKE_PAD)
     page.reload()
     expect(page.get_by_role("heading", name="Words and sentences")).to_be_visible()

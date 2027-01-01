@@ -131,7 +131,8 @@ def post_quit(exchange: Exchange) -> dict[str, Any]:
 
 
 def post_restart(exchange: Exchange) -> dict[str, Any]:
-    exchange.host.restart()
+    """Begin again, with a new version if one is ready. The answer is still sent."""
+    exchange.host.start_again()
     return {}
 
 

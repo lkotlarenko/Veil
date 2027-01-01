@@ -20,7 +20,7 @@ from tests.browser import (  # type: ignore[attr-defined]
 )
 from tests.helpers import wait_for
 from tests.test_sounds import Heard, tone
-from tests.test_ui_editor import unfold
+from tests.test_ui_editor import section, unfold
 from tests.test_ui_film import handle
 from tests.tools import needs_tools, use_tools
 from veil.app import Application
@@ -60,10 +60,6 @@ def ready(page: Any) -> None:
     """The sound was read, so its picture is drawn."""
     expect(page.get_by_role("slider", name="Position in the sound")).to_be_visible(timeout=20_000)
     expect(page.locator(".ed-wave[aria-busy=false]")).to_be_visible(timeout=20_000)
-
-
-def section(page: Any, name: str) -> None:
-    page.get_by_role("group", name="Tools").get_by_role("button", name=name, exact=True).click()
 
 
 def state(page: Any) -> dict[str, Any]:

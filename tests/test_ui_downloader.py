@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -266,3 +267,48 @@ def test_sound_goes_into_the_library_and_the_choice_is_remembered(
     page.reload()
     look(page, rich(site, clip), "Sea song")
     expect(page.get_by_role("button", name="Library of Tunes")).to_have_attribute("aria-pressed", "true")
+
+
+@needs_tools
+@SIZES
+def test_a_refused_video_can_be_tried_with_a_newer_program(
+    open_page: OpenPage, filled: Application, site: Any, monkeypatch: pytest.MonkeyPatch, size: dict[str, Any]
+) -> None:
+    answers = [{"problem": "robot"}, {"title": "Found it", "sizes": [[720, 1000]]}]
+    looked: list[str] = []
+
+    def run_script(job: Any, name: str, task: bytes, *, timeout: float, watch: Any) -> None:
+        watch(json.dumps(answers.pop(0)).encode() + b"\n")
+
+    monkeypatch.setattr(filled.addons.addons["downloader"].context, "run_script", run_script)
+    monkeypatch.setattr(filled.binaries, "look", looked.append)
+    page = open_page("#/downloader", **size)
+    page.get_by_label("Address of the page").fill("http://videos.example/refused")
+    page.get_by_role("button", name="Look for videos").click()
+    expect(page.get_by_role("main").get_by_text("The website wants proof")).to_be_visible(timeout=SLOW)
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="Update yt-dlp and try again").click()
+    expect(page.get_by_role("heading", name="Found it")).to_be_visible(timeout=SLOW)
+    assert looked == ["yt-dlp"]
+
+
+@needs_tools
+@SIZES
+def test_a_long_title_leaves_room_for_the_buttons_in_the_tasks(
+    open_page: OpenPage, filled: Application, site: Any, clip: bytes, size: dict[str, Any]
+) -> None:
+    title = ("A very long title of a video that somebody gave it " * 4).strip()
+    page = open_page("#/downloader", **size)
+    look(page, playlist(site, clip, 2), "All parts")
+    saved(page)
+    filled.jobs._database.write("UPDATE jobs SET title = ?, file = 'clip.mp4', size = 9", title)
+    page.reload()
+    page.get_by_role("button", name="Tasks").first.click()
+    dialog = page.get_by_role("dialog")
+    button = dialog.get_by_role("button", name="Download", exact=True).first
+    expect(button).to_be_visible()
+    inside = dialog.evaluate(
+        "(box, button) => { const [a, b] = [box, button].map(one => one.getBoundingClientRect()); return b.left >= a.left && b.right <= a.right; }",
+        button.element_handle(),
+    )
+    assert inside and page.evaluate(CHECK_DESIGN) == []

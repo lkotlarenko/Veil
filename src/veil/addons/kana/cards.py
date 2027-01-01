@@ -8,7 +8,9 @@ import hashlib
 from collections.abc import Sequence
 
 from veil.addons.kana.content import KANA, SCRIPTS, Kana, Word, words
+from veil.addons.kana.grammar import sentences
 from veil.addons.kana.material import Phrase, loanwords, phrases
+from veil.addons.kana.vocabulary import Entry, all_kanji, entries
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.learning import StudyCard
@@ -58,12 +60,38 @@ def cards_for(
     return decks
 
 
+def _cards_of_path(wanted: object, most: int) -> dict[str, list[StudyCard]]:
+    """Words, kanji and sentences of the learning path. Each level has decks of its own."""
+    if not isinstance(wanted, list) or not 1 <= len(wanted) <= most:
+        raise Problem(t("Choose between 1 and {most} words.", most=most))
+    decks: dict[str, list[StudyCard]] = {}
+    for name in dict.fromkeys(str(value) for value in wanted):
+        key = f"path.{hashlib.sha256(name.encode()).hexdigest()[:20]}"
+        if kanji := all_kanji().get(name):
+            lines = [f"**{t(kanji.meaning)}**"]
+            if kanji.on:
+                lines.append(t("From China: {readings}", readings=", ".join(kanji.on)))
+            if kanji.kun:
+                lines.append(t("From Japan: {readings}", readings=", ".join(kanji.kun)))
+            examples = [f"- {word.text} ({word.reading}): {t(word.meaning)}" for word in entries().values() if kanji.sign in word.text][:EXAMPLES]  # fmt: skip
+            decks.setdefault(f"{ROOT}::{kanji.level} Kanji", []).append(StudyCard(key, kanji.sign, "\n\n".join([*lines, "\n".join(examples)]), ("kana", kanji.level.lower())))  # fmt: skip
+        elif entry := entries().get(name) or sentences().get(name):
+            said = entry.reading if isinstance(entry, Entry) else entry.sound
+            deck = f"{ROOT}::{entry.level} {'Words' if isinstance(entry, Entry) else 'Sentences'}"
+            decks.setdefault(deck, []).append(StudyCard(key, entry.text, f"**{said}** · {entry.romaji}\n\n{t(entry.meaning)}", ("kana", entry.level.lower())))  # fmt: skip
+        else:
+            raise Problem("One of these words does not exist.")
+    return decks
+
+
 def cards_of_words(kind: str, wanted: object, most: int) -> dict[str, list[StudyCard]]:
     """Return a card for each of these words or sentences. ``kind`` names the list they come from."""
     known: dict[str, dict[str, Phrase | Word]] = {
         "words": {word.kana: word for word in words()}, "loanwords": {word.kana: word for word in loanwords()},
         "phrases": {phrase.kana: phrase for phrase in phrases()},
     }  # fmt: skip
+    if kind == "path":
+        return _cards_of_path(wanted, most)
     if kind not in known or not isinstance(wanted, list) or not 1 <= len(wanted) <= most:
         raise Problem(t("Choose between 1 and {most} words.", most=most))
     deck = {"words": WORDS, "loanwords": LOANWORDS, "phrases": SENTENCES}[kind]

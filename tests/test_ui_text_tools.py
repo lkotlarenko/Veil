@@ -27,7 +27,7 @@ ZOOMED = {"viewport": {"width": 640, "height": 400}, "device_scale_factor": 2}
 CLIPBOARD = {"permissions": ["clipboard-read", "clipboard-write"]}
 API = "/api/addons/text"
 TOOLS = ["hidden", "format", "lines", "recipes", "letters", "find", "pattern", "convert", "data", "markup", "address",
-         "encrypt", "codes", "token", "compare", "statistics", "checksums", "schedule", "password", "ids"]  # fmt: skip
+         "encrypt", "codes", "token", "compress", "compare", "statistics", "checksums", "schedule", "password", "ids"]  # fmt: skip
 
 
 @pytest.fixture
@@ -118,7 +118,10 @@ def test_a_pattern_is_tried_while_somebody_writes(page: Any) -> None:
     field.fill(r"(?<who>\w+)@(\w+)")
     expect(page.get_by_text("Found 2 times.")).to_be_visible()
     seen = page.get_by_role("region", name="The beginning of your text")
-    assert seen.locator("mark").all_inner_texts() == ["ann@home", "bob@work"] and "<b>" in seen.inner_text()
+    assert (
+        seen.locator("mark").all_inner_texts() == ["ann", "@", "home", "bob", "@", "work"]
+        and "<b>" in seen.inner_text()
+    )
     page.locator("summary", has_text="Every match and its groups").click()
     expect(page.locator(".tx-groups").first).to_contain_text("who")
     page.get_by_role("button", name="Line 1 bob@work").click()

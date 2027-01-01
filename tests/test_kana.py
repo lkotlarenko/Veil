@@ -204,6 +204,8 @@ def test_choices_stay_for_every_device(browser: Browser) -> None:
         "latin": True,
         "meaning": True,
         "keep": False,
+        "goal": 30,
+        "furigana": True,
     }
     changed = {"path": "free", "rows": ["k-ka", "h-a", "k-ka"], "length": 40}
     assert browser.post(f"{API}/prefs", {"prefs": changed}).status == 200
@@ -218,7 +220,7 @@ def test_choices_stay_for_every_device(browser: Browser) -> None:
 @pytest.mark.parametrize(
     "prefs",
     [None, {}, [], {"path": "x"}, {"script": "kh"}, {"rows": ["h-zz"]}, {"rows": "h-a"}, {"rows": [["h-a"]]}, {"length": 15}, {"length": True},
-     {"length": 10.0}, {"outline": 1}, {"typing": "yes"}, {"other": 1}, {"path": ["free"]}],
+     {"length": 10.0}, {"outline": 1}, {"typing": "yes"}, {"goal": 20}, {"furigana": 1}, {"other": 1}, {"path": ["free"]}],
 )  # fmt: skip
 def test_strange_choices_are_refused(browser: Browser, prefs: Any) -> None:
     before = browser.get(f"{API}/state").json["prefs"]
@@ -244,7 +246,7 @@ def test_nothing_is_open_to_strangers(server: Browser) -> None:
 
 def test_characters_come_back_later_each_time(kana: KanaAddon, monkeypatch: pytest.MonkeyPatch) -> None:
     now = [datetime(2026, 3, 9, 18).timestamp()]
-    monkeypatch.setattr(kana.progress, "_clock", lambda: now[0])
+    monkeypatch.setattr(kana.progress, "now", lambda: now[0])
     monkeypatch.setattr(kana, "_clock", lambda: now[0])
 
     def say(right: bool, name: str = "h-a") -> None:
@@ -447,7 +449,7 @@ def test_without_cards_nothing_is_offered(veil: Application, browser: Browser) -
 
 def test_days_in_a_row(kana: KanaAddon, monkeypatch: pytest.MonkeyPatch) -> None:
     now = [datetime(2026, 3, 25, 20, 0).timestamp()]
-    monkeypatch.setattr(kana.progress, "_clock", lambda: now[0])
+    monkeypatch.setattr(kana.progress, "now", lambda: now[0])
     monkeypatch.setattr(kana, "_clock", lambda: now[0])
     asked = Reminder(STREAK, "Time", "Five are enough", key=STREAK, at=now[0])
     one = [{"id": "h-a", "skill": "read", "right": True, "other": None}]

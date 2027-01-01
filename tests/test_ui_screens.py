@@ -28,6 +28,7 @@ from tests.test_household_drop import put, switch
 from tests.test_tunes_podcasts import FEED, XML, feed, item
 from tests.test_ui_books import books  # noqa: F401 - a fixture
 from tests.test_ui_cards import Cards
+from tests.test_ui_feeds import subscribe
 from tests.test_ui_folio import folio  # noqa: F401 - a fixture
 from veil.addons.scan.addon import ScanAddon
 from veil.addons.tunes.addon import TunesAddon
@@ -223,6 +224,7 @@ def lived_in(
     talk(filled, browser)
     build(browser)
     listen(filled, web, tmp_path / "songs")
+    subscribe(browser, web)
     allow(filled)
     Repository(web).offer(manifest(permissions=NEW, **FIELDS), {"backend.js": PROGRAM})
     addon = install(filled)

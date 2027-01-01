@@ -110,19 +110,17 @@ def test_certificates_survive_a_restart_and_are_renewed_in_time(setup: Setup) ->
     assert setup.manager.authority_pem() != trusted
 
 
-def test_a_certificate_of_an_older_version_gets_a_short_life(
-    setup: Setup, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("days", [90, 397])
+def test_an_update_keeps_a_certificate_that_still_works(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch, days: int
 ) -> None:
-    """Certificates for 397 days could be refused by a browser one day. They are replaced, and no device has to do anything."""
-    monkeypatch.setattr(tls, "CERTIFICATE_DAYS", 397)
+    """Somebody who accepted it by hand would be locked out by another one. Veil 2.6.0 did that to everybody."""
+    monkeypatch.setattr(tls, "CERTIFICATE_DAYS", days)
     setup.manager.context("192.168.1.5")
-    trusted, old = setup.manager.authority_pem(), setup.manager._load("tls/certificate")
+    before = setup.manager._load("tls/certificate")
     monkeypatch.undo()
-    handshake(setup.restart().context("192.168.1.5"), trusted, "192.168.1.5")
-    new = setup.manager._load("tls/certificate")
-    assert new != old and setup.manager.authority_pem() == trusted
     setup.restart().context("192.168.1.5")
-    assert setup.manager._load("tls/certificate") == new, "once is enough"
+    assert setup.manager._load("tls/certificate") == before
 
 
 def test_private_keys_are_never_stored_readable(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -229,7 +227,7 @@ def test_the_certificates_are_what_phones_demand(setup: Setup) -> None:
     assert stored is not None
     leaf = x509.load_pem_x509_certificate(stored["certificate"].encode())
     authority = x509.load_pem_x509_certificate(setup.manager.authority_pem())
-    assert leaf.not_valid_after_utc - leaf.not_valid_before_utc <= datetime.timedelta(days=90)
+    assert leaf.not_valid_after_utc - leaf.not_valid_before_utc <= datetime.timedelta(days=398)
     leaf.verify_directly_issued_by(authority)
 
     def of(certificate: x509.Certificate, kind: type[x509.ExtensionType]) -> Any:

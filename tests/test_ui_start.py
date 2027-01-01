@@ -208,3 +208,41 @@ def test_without_veil_the_app_shows_a_calm_page_and_nothing_private(
     assert page.evaluate(CHECK_DESIGN) == []
     page.context.set_offline(False)  # It comes back by itself.
     expect(page.locator(".tile").first).to_be_visible(timeout=20_000)
+
+
+def test_a_browser_that_refuses_the_certificate_can_ask_again(
+    open_page: OpenPage, filled: Application
+) -> None:
+    """The helper cannot tell a refused certificate from a computer that is off. It must not hide the question of the browser."""
+    page = open_page("#/settings/veil-as-an-app", expect="ERR_")
+    wait_for(
+        lambda: page.evaluate(
+            "navigator.serviceWorker.ready.then(helper => helper.active?.state === 'activated')"
+        )
+    )
+    page.reload()
+    (helper,) = [worker for worker in page.context.service_workers if "/worker.js" in worker.url]
+    helper.evaluate("self.fetch = () => Promise.reject(new TypeError('The certificate is not valid.')); 0")
+    page.reload()
+    expect(page.get_by_role("heading", name="Veil cannot be reached")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="Confirm the connection").click()
+    expect(page.get_by_role("heading", name="Veil as an app")).to_be_visible()
+
+
+@pytest.mark.parametrize("busy", [False, True])
+def test_the_owner_can_restart_veil(open_page: OpenPage, filled: Application, monkeypatch: pytest.MonkeyPatch, busy: bool) -> None:  # fmt: skip
+    restarts: list[bool] = []
+    monkeypatch.setattr(filled, "start_again", lambda: restarts.append(True))
+    page = open_page("#/settings/advanced")
+    if busy:
+        page.route("**/api/update", lambda route: route.fulfill(json={**route.fetch().json(), "busy": True}))
+    page.get_by_role("button", name="Restart Veil").click()
+    dialog = page.get_by_role("dialog", name="Restart Veil?")
+    expect(dialog).to_contain_text("would stop it" if busy else "continue by themselves")
+    dialog.get_by_role("button", name="Cancel").click()
+    assert not restarts
+    page.get_by_role("button", name="Restart Veil").click()
+    dialog.get_by_role("button", name="Restart", exact=True).click()
+    expect(page.get_by_role("heading", name="Veil is restarting")).to_be_visible()
+    assert restarts == [True]

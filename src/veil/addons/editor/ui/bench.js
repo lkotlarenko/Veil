@@ -1,7 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What editing pictures, videos and sound has in common: the bar at the top with undo, redo, before and
-// export, and the tools as a few tabs. Only one tool is shown at a time.
+// export, and the tools as a few tabs. Only one tool is shown at a time. On a phone, the tabs are at the bottom,
+// where the thumb is, and the tool opens above them. Another tap on the same tab closes it, so that more is seen.
 
 import { t } from '../../kit/i18n.js';
 
@@ -9,6 +10,9 @@ import { t } from '../../kit/i18n.js';
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ undo: () => void, redo: () => void, canUndo: () => boolean, canRedo: () => boolean }} Steps
  */
+
+/** The same as in the style: there is no room for the tools next to the picture. */
+const DOCKED = matchMedia('not ((min-width: 60rem) or ((min-width: 36rem) and (max-height: 32rem)))');
 
 /**
  * ``parts`` are the tools with the ids of ``sections``. ``above`` and ``below`` stay with all of them.
@@ -21,6 +25,8 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
   const { h, button } = host;
   let section = first;
   let before = false;
+  /** Whether only the tabs are shown. */
+  let shut = false;
 
   const undo = button({ label: t('Undo'), icon: 'undo-2', iconOnly: true, onClick: steps.undo });
   const redo = button({ label: t('Redo'), icon: 'redo-2', iconOnly: true, onClick: steps.redo });
@@ -30,9 +36,10 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
   finish.append(h('span', {}, t('Export')));
   const bar = h('div', { class: 'ed-bar', role: 'group', 'aria-label': t('Edits') }, undo, redo, compare, finish);
 
-  const tabs = sections.map(([id, name, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { section: id }, on: { click: () => open(id) } }, host.icon(symbol), h('span', {}, name)));
+  const tabs = sections.map(([id, name, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { section: id }, on: { click: () => (DOCKED.matches && id === section && !shut ? close(true) : open(id)) } }, host.icon(symbol), h('span', {}, name)));
   const row = h('div', { class: 'choice ed-tabs', role: 'group', 'aria-label': t('Tools') }, tabs);
-  const panel = h('div', { class: 'ed-panel stack fill', data: { column: '' } }, row, above, Object.values(parts).map(part => part.element), below);
+  const sheet = h('div', { class: 'ed-sheet' }, above, Object.values(parts).map(part => part.element), below);
+  const panel = h('div', { class: 'ed-panel stack fill', data: { column: '' } }, row, sheet);
 
   /** @param {string} id */
   const tabOf = id => tabs[sections.findIndex(entry => entry[0] === id)];
@@ -51,8 +58,12 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
     tabOf(id).hidden = away;
     if (away && section === id) open(first);
   };
+  /** @param {boolean} on */
+  const close = on => { shut = on; panel.classList.toggle('ed-shut', on); };
   /** @param {string} next */
   const open = next => {
+    close(false);
+    if (next !== section) sheet.scrollTop = 0;
     section = next;
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.section === next));
     for (const [id, part] of Object.entries(parts)) part.element.hidden = id !== next;

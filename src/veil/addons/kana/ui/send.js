@@ -91,3 +91,16 @@ export async function openSend(desk) {
   await dialog.closed;
   stopped = true;
 }
+
+/** Give words, kanji and sentences of the learning path to an addon with cards. @param {import('./parts.js').Desk} desk @param {string[]} things */
+export async function sendThings(desk, things) {
+  const { host, state } = desk;
+  const [keeper] = state.keepers;
+  const words = [...new Set(things)];
+  if (!keeper || !words.length) return;
+  let added = 0;
+  const worked = await host.attempt(async () => {
+    for (let at = 0; at < words.length; at += PART) added += (await host.api('cards', { to: keeper.id, set: 'path', words: words.slice(at, at + PART) })).added;
+  });
+  if (worked) host.toast(added ? many(added, `{n} new card in ${keeper.name}.`, `{n} new cards in ${keeper.name}.`) : t`These cards are in ${keeper.name} already.`);
+}

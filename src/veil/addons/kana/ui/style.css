@@ -54,6 +54,7 @@
   .addon-kana { container-type: inline-size; }
   @container (min-width: 40rem) {
     .kn-detail { grid-template-columns: 1fr 1fr; }
+    .kn-kanji { grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; }
   }
 
   .kn-round { max-width: var(--reading); width: 100%; margin-inline: auto; }
@@ -86,6 +87,65 @@
   .kn-result.right > p > .icon, .kn-result.right > p > strong { color: var(--good); }
   .kn-result.wrong > p > .icon, .kn-result.wrong > p > strong { color: var(--danger); }
   .kn-center { justify-items: center; }
+
+  .kn-ruby { ruby-align: center; }
+  .kn-ruby rt { font-size: max(0.45em, var(--text-small)); color: var(--text-soft); user-select: none; }
+  .kn-steps-of > li { display: grid; }
+  .kn-sentence-face.kn-sentence-face { font-size: clamp(1.5rem, 6vw, 2.25rem); line-height: 1.9; word-break: keep-all; overflow-wrap: anywhere; }
+  .kn-gap-here { color: var(--accent); }
+  .kn-tiles { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: var(--space-2); min-width: 0; }
+  .kn-line-up { min-height: calc(var(--tap) * 1.6); padding: var(--space-3); border-bottom: var(--focus-width) solid var(--line-strong); }
+  .kn-tile-piece { min-width: var(--tap); min-height: calc(var(--tap) * 1.3); padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); font-size: var(--text-large); }
+  .kn-tile-piece:hover:not(:disabled) { background: var(--surface-hover); }
+  .kn-goal { display: grid; gap: var(--space-2); width: min(100%, 20rem); margin-inline: auto; }
+  .kn-goal > .progress { width: 100%; }
+
+  .kn-said { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+  .kn-said > .grow { min-width: 0; }
+  .kn-spoken { font-size: var(--text-large); line-height: 2; overflow-wrap: anywhere; }
+  .kn-said.large .kn-spoken { font-size: clamp(1.25rem, 5vw, 1.75rem); }
+  .kn-mark { padding-inline: 0.1em; border-bottom: var(--focus-width) solid var(--accent); background: none; color: inherit; }
+  .no-furigana rt, .no-latin .kn-latin, .no-translation .kn-translation { display: none; }
+  .kn-kanji { display: grid; gap: var(--space-4); justify-items: center; }
+  .kn-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); }
+  .kn-facts > dt { color: var(--text-soft); }
+  .kn-kanji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr)); gap: var(--space-2); }
+  .kn-kanji-grid .kn-sign { font-size: var(--space-6); }
+  .kn-kanji-grid .small { text-align: center; overflow-wrap: anywhere; }
+  .kn-entry.kn-entry { padding: 0; }
+  .kn-entry { display: flex; flex: 1 1 0; align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--tap); text-align: start; }
+  .kn-entry:hover { color: var(--accent); }
+  .kn-rule { border-bottom: var(--hairline) solid var(--line); }
+  .kn-rule > summary { display: flex; align-items: center; min-height: var(--tap); font-weight: var(--weight-medium); cursor: pointer; }
+  .kn-rule > div { padding-bottom: var(--space-4); }
+  .kn-forms { display: grid; }
+  .kn-forms > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-bottom: var(--hairline) solid var(--line); }
+  .kn-forms .grow { flex: 1 1 8rem; min-width: min-content; }
+  .kn-made { display: grid; justify-items: end; text-align: end; overflow-wrap: anywhere; }
+
+  .kn-unit, .kn-node, .kn-entry { border: 0; background: none; color: inherit; font: inherit; }
+  .kn-go { border-color: var(--accent); background: var(--accent-soft); }
+  .kn-unit-title { font-size: inherit; }
+  .kn-unit { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap); padding: 0; text-align: start; }
+  .kn-unit > .icon { flex: none; }
+  .kn-unit[aria-expanded="true"] > .icon { rotate: 180deg; }
+  .kn-unit strong { font-size: var(--text-large); }
+  .kn-unit-number { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--radius-round); background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-strong); }
+  .kn-steps-of { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); gap: var(--space-4) var(--space-2); }
+  .kn-node { display: grid; justify-items: center; align-content: start; gap: var(--space-2); width: 100%; min-height: var(--tap); padding: var(--space-2) var(--space-1); border-radius: var(--radius-1); text-align: center; }
+  .kn-node:hover { background: var(--surface-hover); }
+  .kn-node-name { overflow-wrap: break-word; word-break: keep-all; max-width: 100%; }
+  .kn-step { position: relative; display: grid; place-items: center; width: calc(var(--tap) * 1.5); height: calc(var(--tap) * 1.5); border: var(--focus-width) solid var(--line-strong); border-radius: var(--radius-round); background: var(--surface-raised); font-size: var(--text-title); }
+  .kn-node.check .kn-step { border-radius: var(--radius-2); }
+  .kn-node.open .kn-step { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .kn-node:is(.done, .mastered) .kn-step { border-color: var(--good); }
+  .kn-node.mastered .kn-step { background: color-mix(in oklab, var(--good) 18%, var(--surface-raised)); }
+  .kn-node.skipped .kn-step { border-style: dashed; }
+  .kn-node.locked { color: var(--text-soft); }
+  .kn-node.locked .kn-step { border-color: var(--line); background: transparent; }
+  .kn-stage { position: absolute; inset-block-end: calc(var(--space-2) * -1); inset-inline-end: calc(var(--space-2) * -1); display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-round); background: var(--surface-raised); color: var(--text); }
+  .kn-stage > .icon { width: var(--space-4); height: var(--space-4); }
+  .kn-node.locked .kn-stage { display: none; }
 
   .kn-words { display: grid; }
   .kn-words > li { display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--tap) + var(--space-3)); border-bottom: var(--hairline) solid var(--line); }

@@ -7,6 +7,14 @@
     .grid[data-size="small"] { --tile: 4.5rem; }
     .grid[data-size="large"] { --tile: 11rem; --columns-least: 1; }
   }
+  .grid.wide { --tile: 18rem; --columns-least: 1; }
+  .grid.wide[data-size="small"] { --tile: 12rem; }
+  .grid.wide[data-size="large"] { --tile: 27rem; }
+  @media (max-width: 48rem) {
+    .grid.wide { --tile: 15rem; }
+    .grid.wide[data-size="small"] { --tile: 9rem; --columns-least: 2; }
+    .grid.wide[data-size="large"] { --tile: 22rem; }
+  }
   .gallery-stars { display: flex; }
   .gallery-stars > [aria-pressed] { color: var(--accent); background: transparent; border-color: transparent; }
   .gallery-tag-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); }

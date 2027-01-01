@@ -1,23 +1,23 @@
 {
-  "version": "2.6.0",
+  "version": "2.7.0",
   "notes": {
     "en": [
-      "Chat: make characters to talk to, give each chat its own instructions, and use your graphics card for much faster answers.",
-      "Fetch collects links in batches first, and shows the speed and every connection.",
-      "Tunes imports songs, albums and playlists from web pages, with covers and tidy folders. Boards can store your favorites as files.",
-      "Server health shows how this computer is doing. On Android, a check helps you to install Veil as an app."
+      "Feeds is new: read the websites you follow in one calm place, without trackers.",
+      "Kana has a path of short lessons, from the first sign to whole texts.",
+      "The Editor fits into your hand: tools at the bottom, the picture always in view. Add arrows, boxes and texts.",
+      "Videos in the Gallery can move when you point at them. Text compresses long texts and builds patterns from blocks."
     ],
     "es": [
-      "Chat: crea personajes con los que hablar, da a cada chat sus propias instrucciones y usa tu tarjeta gráfica para respuestas mucho más rápidas.",
-      "Fetch reúne primero los enlaces en lotes, y muestra la velocidad y cada conexión.",
-      "Tunes importa canciones, álbumes y listas de páginas web, con portadas y carpetas ordenadas. Boards puede guardar tus favoritos como archivos.",
-      "Estado del servidor muestra cómo está este ordenador. En Android, una comprobación te ayuda a instalar Veil como aplicación."
+      "Feeds es nuevo: lee en un lugar tranquilo los sitios que sigues, sin rastreadores.",
+      "Kana tiene un camino de lecciones cortas, desde el primer signo hasta textos enteros.",
+      "El Editor cabe en tu mano: las herramientas abajo y la imagen siempre a la vista. Añade flechas, recuadros y textos.",
+      "Los vídeos de la Galería pueden moverse cuando los señalas. Texto comprime textos largos y crea patrones con bloques."
     ],
     "pt-BR": [
-      "Chat: crie personagens para conversar, dê a cada chat suas próprias instruções e use sua placa de vídeo para respostas muito mais rápidas.",
-      "O Fetch reúne primeiro os links em lotes, e mostra a velocidade e cada conexão.",
-      "O Tunes importa músicas, álbuns e playlists de páginas da web, com capas e pastas organizadas. O Boards pode guardar seus favoritos como arquivos.",
-      "Saúde do servidor mostra como este computador está. No Android, uma verificação ajuda você a instalar o Veil como aplicativo."
+      "O Feeds é novo: leia em um lugar tranquilo os sites que você segue, sem rastreadores.",
+      "O Kana tem um caminho de lições curtas, do primeiro sinal até textos inteiros.",
+      "O Editor cabe na sua mão: ferramentas embaixo e a imagem sempre à vista. Adicione setas, caixas e textos.",
+      "Os vídeos da Galeria podem se mover quando você aponta para eles. O Texto comprime textos longos e cria padrões com blocos."
     ]
   }
 }

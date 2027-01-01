@@ -364,7 +364,7 @@ def test_a_copy_from_the_source_folder_can_only_look(
     monkeypatch.setattr(veil.updates, "_keys", github.signer.keys)
     assert browser.post("/api/update/look").json["state"] == "installer"
     assert browser.post("/api/update/install").status == 400
-    assert browser.post("/api/restart").status == 400
+    assert browser.post("/api/restart").status == 200 and veil.restarting, "it can still begin again"
 
 
 def test_all_of_this_needs_a_login(app: Application, serve: Callable[[Application], Browser]) -> None:

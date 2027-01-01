@@ -1,6 +1,6 @@
 # Security policy
 
-*This describes Veil 2.6.0.*
+*This describes Veil 2.7.0.*
 
 ## Report a vulnerability
 

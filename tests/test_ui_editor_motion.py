@@ -16,6 +16,7 @@ from tests.animations import drawn, moving, pictures_in
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.files import picture
 from tests.helpers import wait_for
+from tests.test_ui_editor import section
 from tests.tools import film, needs_tools, use_tools
 from veil.app import Application
 from veil.core.binaries import Binaries
@@ -65,10 +66,6 @@ def ready(page: Any, count: int) -> None:
 
 def press(page: Any, name: str) -> None:
     page.get_by_role("button", name=name, exact=True).locator("visible=true").click()
-
-
-def section(page: Any, name: str) -> None:
-    page.get_by_role("group", name="Tools").get_by_role("button", name=name, exact=True).click()
 
 
 def cell(page: Any, number: int) -> Any:

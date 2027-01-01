@@ -292,8 +292,9 @@ class MediaIndex:
             return []
         marks = ",".join("?" * len(ids))
         sql = (
-            f"SELECT m.*, f.path, s.created AS saved, r.stars, p.id AS around {_FROM}"
+            f"SELECT m.*, f.path, s.created AS saved, r.stars, c.at AS cover, p.id AS around {_FROM}"
             " LEFT JOIN gallery_folders f ON f.id = m.folder"
+            " LEFT JOIN gallery_covers c ON c.folder = m.folder AND c.relative = m.relative"
             " LEFT JOIN gallery_places p ON p.folder = m.folder AND p.directory = m.directory"
         )
         rows = self._database.read(f"{sql} WHERE m.id IN ({marks})", *ids)  # only question marks
@@ -363,12 +364,7 @@ class MediaIndex:
     def moved(self, media_id: int, folder: int, relative: str) -> None:
         """Write down the new place of a file. It keeps its number, so open pages still know it."""
         root = self.folders()[folder]
-        self._database.write(
-            "DELETE FROM gallery_media WHERE folder = ? AND relative = ? AND id <> ?",
-            folder,
-            relative,
-            media_id,
-        )
+        self._database.write("DELETE FROM gallery_media WHERE folder = ? AND relative = ? AND id <> ?", folder, relative, media_id)  # fmt: skip
         row = row_of(folder, root, relative, 0, 0.0)
         self.places.add(folder, row[2])
         self._database.write(
@@ -475,6 +471,7 @@ def _public(row: Any, pictured: tuple[str, ...], names: Mapping[str, str]) -> di
     # The page asks for motion that is None, see motion.py.
     may_move = not web and row["mime"] in MAY_MOVE and row["moving"] != 2
     motion = "" if not may_move else MAY_MOVE[row["mime"]] if row["moving"] else None
+    chosen = f"-{round(row['cover'] * 100)}" if row["cover"] is not None else ""
     return {
         "id": media_id,
         "name": _text(row["relative"].rpartition("/")[2]),
@@ -485,6 +482,7 @@ def _public(row: Any, pictured: tuple[str, ...], names: Mapping[str, str]) -> di
         "modified": version,
         "saved": row["saved"] is not None,
         "stars": row["stars"] or 0,
+        "cover": row["cover"] is not None,
         "web": web,
         "motion": motion,
         # None means that nobody looked yet, see motion.py.
@@ -492,7 +490,7 @@ def _public(row: Any, pictured: tuple[str, ...], names: Mapping[str, str]) -> di
         if not web and row["mime"].startswith("video/") and row["mime"].startswith(pictured)
         else 0,
         "moving": f"{base}moving/{media_id}?v={version}" if motion else "",
-        "thumb": f"{base}tile/{media_id}?v={version}"
+        "thumb": f"{base}tile/{media_id}?v={version}{chosen}"
         if not row["broken"] and row["mime"].startswith(pictured)
         else "",
         "url": f"{base}{way}/{media_id}?v={version}",

@@ -143,7 +143,8 @@ older version allows. Creative Commons lists the GPL 3.0 as compatible with it, 
 3.0. The same applies to the pictures of strokes on cards that Kana makes. The material comes without any
 warranty.
 
-The memory aids, the explanations and the list of words in Kana were written for Veil.
+The memory aids, the explanations, the list of words and the whole learning path in Kana, with its lessons, sentences and short texts, were written for Veil. So were the texts from which Compress in Text knows
+usual words.
 
 ## Added to the installers
 

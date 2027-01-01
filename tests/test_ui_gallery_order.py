@@ -126,7 +126,9 @@ def test_quick_filters_are_one_press_away(
         chip.click()
         expect(chip).to_have_attribute("aria-pressed", "false")
     quick.get_by_role("button", name="Pictures", exact=True).click()
-    expect(tiles).to_have_count(4)
+    expect(
+        page.get_by_text("4 files", exact=True)
+    ).to_be_visible()  # A phone only draws the cards near the screen.
     quick.get_by_role("button", name="Videos", exact=True).click()
     expect(tiles).to_have_count(1)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -147,7 +149,8 @@ def test_previews_have_three_sizes(open_page: OpenPage, media: Path, size: dict[
         page.wait_for_function("() => !document.querySelector('dialog[open]')")
         page.wait_for_timeout(100)
         seen[name] = tile.bounding_box()["width"]
-    assert 44 <= seen["Small"] < seen["Medium"] < seen["Large"]
+    # On a phone, one card already takes the whole width.
+    assert 44 <= seen["Small"] < seen["Medium"] and (seen["Medium"] < seen["Large"] or size["viewport"]["width"] < 500)  # fmt: skip
     page.keyboard.press("+")
     page.wait_for_timeout(100)
     assert tile.bounding_box()["width"] == seen["Large"]

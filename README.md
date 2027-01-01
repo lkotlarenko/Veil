@@ -52,8 +52,9 @@ on a phone, a tablet, a TV or the computer itself.
 
 | Addon | What it does |
 |---|---|
-| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags that Veil can find by itself, stars and filters, and moving pictures that move. Adds pictures from the web. Reads HEIC photos |
+| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags that Veil can find by itself, stars and filters, moving pictures that move, and videos that show a few moments when you point at them. Adds pictures from the web. Reads HEIC photos |
 | **Boards** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery, also every favorite by itself. Asks the sites slowly and never twice for the same. Veil ships with no sites |
+| **Feeds** | Reads the news of websites that you choose: RSS, Atom and JSON Feed, folders, search, whole articles without clutter or trackers. Brings your feeds from another reader and gives them back |
 | **Tunes** | Plays the music in your folders, with playlists, lyrics, an equalizer and mixes, and follows podcasts that you add yourself. Brings songs from links into tidy folders |
 | **Books** | Reads e-books: EPUB, FB2, MOBI, PDF and more. Marks, notes, shelves, reading aloud, and your place on every device |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
@@ -62,9 +63,9 @@ on a phone, a tablet, a TV or the computer itself.
 | **Health** | Water, weight, sleep, mood and trackers of your own with trends, and support for leaving a habit behind. Reads Apple Health, Health Connect and tables, and gives you everything back |
 | **Calendar** | Month, week, day and list, with reminders and events that repeat. Reads and writes `.ics` files, connects your calendars elsewhere, and shows dates of your other tools |
 | **Finances** | Accounts in any currency, income, expenses, bills, budgets, savings goals and debts, with charts. Reads and makes CSV and Excel files. Never talks to your bank |
-| **Text** | Finds and removes hidden characters, for example from AI chats. 17 small tools: tidy up, compare, patterns, JSON and tables, passwords, recipes with several steps. Your text never leaves the browser |
+| **Text** | Finds and removes hidden characters, for example from AI chats. 20 small tools: tidy up, compare, JSON and tables, passwords, recipes with several steps, patterns built from blocks, and a compressor that puts a text into very few characters. Your text never leaves the browser |
 | **Cards** | Learning with cards that come back right before you would forget them. Pictures, sound, gaps and typed answers. Opens and makes packages for Anki |
-| **Kana** | Teaches the Japanese scripts hiragana and katakana: strokes in their order, drawing, memory aids, a voice that always works, reviews in time, loanwords, sentences and typing. Makes cards for Cards |
+| **Kana** | Teaches Japanese from the first sign on: a path of short lessons through hiragana, katakana, words, kanji, grammar and short texts, all without the internet. Strokes, drawing, typing, a voice that always works, and reviews in time. Makes cards for Cards |
 | **Math** | Rule of three, percentages, units, equations, statistics, money and dates, each step explained. And a calculator with a history |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get, and shows how much of the picture is lost before you start. H.264, HEVC, AV1 and VP9, also with the graphics card |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG, or a video into a GIF |
@@ -75,7 +76,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
 | **Chat** | Ask a language model on your own computer, also with its graphics card, and also about pictures, PDFs and documents. Instructions for each chat, and characters of your own. As an agent, it works with your other tools and asks before it changes something |
 | **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them. Writes and translates subtitles for videos, too |
-| **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
+| **Editor** | Pictures: crop, light and colours, arrows, boxes and texts, hide private places, up to 100 at once. Made for phones, too. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |
 | **Addon Creator** | Build a tool of your own by arranging parts, or write it as code, with a live preview. Under **Settings**, **Advanced** |
 | **Guide** | Explains all of this inside Veil: every tool with tips, first steps, ways through several tools, and your keys and buttons |

@@ -27,7 +27,7 @@ import veil.web
 PLACE = Path(veil.addons.text.__file__).parent / "ui"
 KIT = Path(veil.web.__file__).parent / "static" / "kit"
 FILES = {
-    **{file.name: file for file in PLACE.glob("*.js")},
+    **{file.name: file for file in PLACE.rglob("*.js")},
     **{name: KIT / name for name in ("i18n.js", "memory.js")},
 }
 VALUES: list[Any] = [
@@ -258,7 +258,7 @@ def test_quick_patterns_find_what_people_look_for(call: Any) -> None:
 def test_groups_names_and_places_of_matches(call: Any) -> None:
     search = {"find": r"(?<who>\w+)@(\w+)(x)?|(?:z)[(]", "replace": "$2", "pattern": True, "exact": False, "words": False}  # fmt: skip
     found = call("patterns", "m.test(a[0], a[1])", "one\nann@home, bob@work", search)
-    assert (found["count"], found["groups"], found["marks"]) == (2, 3, [[4, 12], [14, 22]])
+    assert (found["count"], found["groups"], found["marks"]) == (2, 3, [[4, 7, 1, 0], [7, 8, 0, 0], [8, 12, 2, 0], [14, 17, 1, 1], [17, 18, 0, 1], [18, 22, 2, 1]])  # fmt: skip
     first = found["shown"][0]
     assert (first["line"], first["at"], first["match"]) == (2, 4, "ann@home")
     assert first["groups"] == [{"name": "who", "text": "ann"}, {"name": "2", "text": "home"}, {"name": "3", "text": None}]  # fmt: skip

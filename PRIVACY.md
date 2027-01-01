@@ -35,6 +35,8 @@ from it. The owner password is only used by your own copy of Veil.
 - Frames for playing moving pictures and their small previews are kept in the cache of Veil. You can delete them at any time.
 - **Fetch** keeps your links, the names of files and how far they are, until you remove them from its list. They are never part of a backup.
 - **Text** keeps your recipes and which tools you pinned. A recipe contains what you typed into its steps, such as words to replace, but never your text.
+  The patterns that you save stay in your own database, with their names and tags.
+- **Feeds** keeps which websites you follow, their articles, and what you read or gave a star. Veil asks the servers of your feeds only when you want it or at the times that you chose. They see the address of your internet connection, but not your device, and get no cookies. Pictures come through Veil, without the invisible ones that only count readers.
 - Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them. Text is recognised on this computer, and no picture or text leaves it. The
   text stays in the database until you delete its page, and is part of a backup that contains the pages.
 - Presets of the Editor are kept in the database, with the text of their watermark, but never with hidden places.

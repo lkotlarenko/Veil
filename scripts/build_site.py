@@ -32,8 +32,12 @@ from veil.addons.books.formats.texts import read_text  # noqa: E402
 from veil.addons.cards.starters import starters  # noqa: E402
 from veil.addons.finances.checked import CURRENCIES, digits  # noqa: E402
 from veil.addons.finances.ledger import FIRST, ICONS  # noqa: E402
+from veil.addons.kana.conjugation import public as kana_conjugation  # noqa: E402
 from veil.addons.kana.content import public as kana_content  # noqa: E402
+from veil.addons.kana.grammar import public as kana_grammar  # noqa: E402
 from veil.addons.kana.material import public as kana_material  # noqa: E402
+from veil.addons.kana.path import public as kana_path  # noqa: E402
+from veil.addons.kana.vocabulary import public as kana_vocabulary  # noqa: E402
 from veil.app import ADDONS  # noqa: E402
 from veil.core.home import USUAL  # noqa: E402
 from veil.core.i18n import (  # noqa: E402  # fmt: skip
@@ -56,6 +60,7 @@ ADDRESS = "https://lkotlarenko.github.io/Veil/"
 SITE = ROOT / "docs" / "site"
 STATIC = ROOT / "src" / "veil" / "web" / "static"
 SHARED = ("components", "input", "kit", "shell", "studio", "base.css", "tokens.css", "favicon.svg", "tab.svg")
+KANA = (kana_content, kana_material, kana_vocabulary, kana_grammar, kana_conjugation, kana_path)
 LIVE = (
     "notes",
     "scan",
@@ -92,7 +97,7 @@ CARD = (
 SHOTS = (
     ("gallery", N("The Gallery shows your own folders")),
     ("math", N("Math explains every step")),
-    ("kana", N("Kana teaches the Japanese scripts")),
+    ("kana", N("Kana teaches Japanese, step by step")),
     ("cards", N("Cards come back right before you forget them")),
     ("own-home", N("The homepage looks the way you like it")),
     ("creator", N("Veil helps you to build a tool of your own")),
@@ -313,7 +318,10 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
                 for one in starters()
             ]  # fmt: skip
             write_json(folder / "demo" / f"starters.{language}.json", ready)
-            write_json(folder / "demo" / f"kana.{language}.json", spoken(kana_content() | kana_material()))
+            write_json(
+                folder / "demo" / f"kana.{language}.json",
+                spoken({name: value for part in KANA for name, value in part().items()}),
+            )
         if language != ENGLISH:
             write_words(folder / "words" / language, language)
     names = json.dumps(dict(languages()), ensure_ascii=False)

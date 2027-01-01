@@ -27,7 +27,7 @@ const MORE = [['highlights', t('Highlights'), -100], ['shadows', t('Shadows'), -
 const LOOK = [['vignette', t('Vignette'), -100], ['grain', t('Film grain'), 0]];
 const TONES = [t('Hue'), t('Saturation'), t('Brightness')];
 /** @type {[string, string, [number, number] | null][]} */
-const RATIOS = [['free', t('Free'), null], ['1:1', '1:1', [1, 1]], ['4:3', '4:3', [4, 3]], ['16:9', '16:9', [16, 9]], ['4:5', '4:5', [4, 5]]];
+const RATIOS = [['free', t('Free'), null], ['1:1', '1:1', [1, 1]], ['4:5', '4:5', [4, 5]], ['16:9', '16:9', [16, 9]], ['9:16', '9:16', [9, 16]], ['4:3', '4:3', [4, 3]]];
 const PLACES = ['top-left', 'top-centre', 'top-right', 'middle-left', 'middle-centre', 'middle-right', 'bottom-left', 'bottom-centre', 'bottom-right'];
 const MAX_TEXT = 80;
 const MAX_NAME = 40;
@@ -127,7 +127,7 @@ export function cropSection({ host, set, recipe: now, moving }, { turn, flip, re
       h('div', {}, button({ label: t('Reset this section'), icon: 'rotate-ccw', kind: 'quiet', onClick: reset }))),
     update: ({ ratio: value, angle }) => {
       const lying = value && [value[1], value[0]];
-      ratio.set(RATIOS.find(entry => same(entry[2], value) || same(entry[2], lying))?.[0] || '');
+      ratio.set((RATIOS.find(entry => same(entry[2], value)) || RATIOS.find(entry => same(entry[2], lying)))?.[0] || '');
       swap.disabled = !value || value[0] === value[1];
       if (Number(straighten.input.value) !== angle) straighten.set(angle);
     },
@@ -243,7 +243,7 @@ function presetPart(editor) {
       } }),
     ]);
   };
-  return { element: h('div', { class: 'stack fill' }, row.element, own, h('div', {}, save), h('p', { class: 'soft small' }, t('A preset keeps light, colours, shape, size and watermark, but not the frame or the hidden places of a single picture.'))), update, show };
+  return { element: h('div', { class: 'stack fill' }, row.element, own, h('div', {}, save), h('p', { class: 'soft small' }, t('A preset keeps light, colours, shape, size and watermark, but not the frame, the notes or the hidden places of a single picture.'))), update, show };
 }
 
 /** Presets, and vignette, grain and the watermark behind one line each. @param {Editor} editor */

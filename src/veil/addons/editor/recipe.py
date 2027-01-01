@@ -35,6 +35,9 @@ HUES = {
 HIDES = ("cover", "pixels", "blur")
 MAX_HIDDEN = 20
 SMALLEST_HIDDEN = 0.004  # Of each side.
+NOTE_COLOURS = ("red", "orange", "yellow", "green", "blue", "black", "white")
+MAX_NOTES = 30
+MAX_THICK = 10
 PLACES = tuple(
     f"{row}-{column}" for row in ("top", "middle", "bottom") for column in ("left", "centre", "right")
 )
@@ -44,10 +47,10 @@ MAX_TEXT = 80
 SMALLEST_PART = 0.02  # Of each side, when cropping.
 PLAIN: dict[str, Any] = {
     "turn": 0, "mirror": False, "angle": 0.0, "crop": None, "ratio": None, "size": [0, 0],
-    **dict.fromkeys(_AMOUNTS, 0), "hues": None, "hide": [], "mark": None,
+    **dict.fromkeys(_AMOUNTS, 0), "hues": None, "hide": [], "notes": [], "mark": None,
 }  # fmt: skip
 # What belongs to one picture only. The rest can be a preset.
-SHAPE = ("turn", "mirror", "angle", "crop", "hide")
+SHAPE = ("turn", "mirror", "angle", "crop", "hide", "notes")
 
 
 def wrong_edits() -> Problem:
@@ -165,6 +168,33 @@ def _hide(value: object) -> list[dict[str, Any]]:
     return found
 
 
+def _note(value: object) -> dict[str, Any] | None:
+    """An arrow, a box or a text. Without words, there is no text."""
+    if not isinstance(value, dict) or value.get("colour") not in NOTE_COLOURS:
+        raise wrong_edits()
+    kind, colour = value.get("kind"), value["colour"]
+    if kind == "text" and isinstance(value.get("plate"), bool):
+        text = clean_text(value.get("text"))
+        note = {"kind": kind, "colour": colour, "plate": value["plate"], "text": text}
+        return {**note, "box": _box(value.get("box"), SMALLEST_HIDDEN)} if text else None
+    thick = _whole(value.get("thick"), 1, MAX_THICK)
+    if kind == "arrow":
+        line = [round(number_between(part, 0, 1), 5) for part in _list(value.get("line"), 4)]
+        return {"kind": kind, "colour": colour, "thick": thick, "line": line}
+    if kind != "box":
+        raise wrong_edits()
+    return {"kind": kind, "colour": colour, "thick": thick, "box": _box(value.get("box"), SMALLEST_HIDDEN)}
+
+
+def _notes(value: object) -> list[dict[str, Any]]:
+    """What is drawn on top. Like the hidden places, it belongs to the original."""
+    if not isinstance(value, list):
+        raise wrong_edits()
+    if len(value) > MAX_NOTES:
+        raise Problem(t("A picture can have up to {most} arrows, boxes and texts.", most=MAX_NOTES))
+    return [note for note in map(_note, value) if note]
+
+
 _CHECKS: dict[str, Callable[[object], Any]] = {
     "turn": _turn,
     "mirror": _mirror,
@@ -174,6 +204,7 @@ _CHECKS: dict[str, Callable[[object], Any]] = {
     "size": _size,
     "hues": _hues,
     "hide": _hide,
+    "notes": _notes,
     "mark": _mark,
 }
 

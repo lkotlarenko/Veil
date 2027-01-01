@@ -6,7 +6,7 @@ import { many, t } from '../../kit/i18n.js';
 
 /** @typedef {import('../../../web/static/shell/host.js').Host} Host */
 /** @typedef {import('../../../web/static/kit/events.js').Job} Job */
-/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, change: boolean, motion: string | null, seconds: number | null, moving: string, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
+/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, cover: boolean, web: boolean, change: boolean, motion: string | null, seconds: number | null, moving: string, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
 /** ``motion`` of a file is its kind if it moves, '' if it does not, and null as long as nobody looked. */
 /** @typedef {{ id: number, name: string, count: number, cover: string }} Album */
 /** @typedef {{ id: number, name: string, inside: boolean, count?: number, covers?: string[] }} Folder ``inside`` tells whether there are folders in it. */
@@ -56,4 +56,14 @@ export async function newAlbum(host) {
     made = { id: (await host.api('albums/new', { name })).id, name: name.trim() };
   });
   return made;
+}
+
+/** Versions before 0.12.0 kept saved files in the browser. Hand them over once. @param {Host} host */
+export async function takeOldList(host) {
+  const key = 'veil.saved.local.v1';
+  /** @type {string[]} */
+  let paths = [];
+  try { paths = JSON.parse(host.memory.getItem(key) || '[]').map((/** @type {any} */ item) => item?.relative).filter(Boolean); } catch { return; }
+  if (paths.length) await host.api('saved/import', { paths: paths.reverse().slice(0, 1000) });
+  host.memory.removeItem(key);
 }

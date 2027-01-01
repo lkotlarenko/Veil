@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +45,7 @@ def test_the_homepage_groups_the_addons(open_page: OpenPage, size: dict[str, Any
     expect(groups.nth(2).get_by_role("heading", name="Everyday life")).to_be_visible()
     expect(groups.nth(2).get_by_role("link", name="Calendar")).to_be_visible()
     expect(groups.nth(3).get_by_role("heading", name="Words, numbers and learning")).to_be_visible()
-    expect(groups.nth(3).get_by_role("link", name="Text")).to_be_visible()
+    expect(groups.nth(3).get_by_role("link", name=re.compile("^Text "))).to_be_visible()
     expect(groups.nth(4).get_by_role("heading", name="Media tools")).to_be_visible()
     expect(groups.nth(4).get_by_role("link", name="Compressor")).to_be_visible()
     expect(groups.nth(5).get_by_role("link", name="Guide")).to_be_visible()

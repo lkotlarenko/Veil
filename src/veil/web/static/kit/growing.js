@@ -61,6 +61,8 @@ export function growingList({ signal, load, draw, list, empty, drawn }) {
   return {
     element: h('div', { class: 'stack fill' }, list, none, rest),
     items: () => items, total: () => total,
+    /** Load the next part now, for somebody who goes on without seeing the list. */
+    more: () => next(false),
     /** Begin again. */
     start: async () => {
       const mine = run += 1;

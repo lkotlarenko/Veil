@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Learn to read and write Japanese hiragana and katakana.",
+  "description": "Learn Japanese step by step, from the first hiragana to whole texts.",
   "category": "words",
   "icon": "languages",
   "entry_frontend": "ui/index.js",
@@ -54,6 +54,13 @@
   ],
   "shortcuts": [
     {
+      "title": "Japanese learning path",
+      "path": "path",
+      "text": "Lessons of a few minutes, from hiragana to N1.",
+      "words": "start course lesson beginner japanese learn streak",
+      "icon": "route"
+    },
+    {
       "title": "Kana chart",
       "path": "chart",
       "text": "All hiragana and katakana with their sounds.",
@@ -98,11 +105,33 @@
       "text": "Type words in Latin letters, as on a Japanese keyboard.",
       "words": "romaji typing speed ime keyboard",
       "icon": "keyboard"
+    },
+    {
+      "title": "Kanji and words from N5 to N1",
+      "path": "library",
+      "text": "Readings, meanings, radicals and examples.",
+      "words": "kanji vocabulary jlpt dictionary japanese",
+      "icon": "library"
+    },
+    {
+      "title": "Japanese grammar",
+      "path": "grammar",
+      "text": "Particles, patterns and the forms of verbs.",
+      "words": "particles conjugation verbs japanese",
+      "icon": "puzzle"
+    },
+    {
+      "title": "Japanese texts",
+      "path": "texts",
+      "text": "Short texts with readings and translations.",
+      "words": "reading furigana comprehension japanese",
+      "icon": "book-open"
     }
   ],
   "tips": [
+    "The learning path begins with a few characters. If you know them already, jump ahead with a short test.",
     "Five characters at a time are enough. The next ones come when you know these.",
     "Practise in Cards makes a deck of the characters that are hard for you.",
-    "Characters come back for a review just before you would forget them. Look at the top of the page Practise."
+    "What you learned comes back for a review just before you would forget it. Look at the top of the learning path."
   ]
 }

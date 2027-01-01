@@ -41,7 +41,7 @@ the [changelog](../CHANGELOG.md).
 | 2.4 Talk about it | 2.4.0 | Chat with models on the own computer, or with a service that somebody connects. An agent that uses the tools of Veil and asks before it changes something, servers with more tools, an SDK with which every built-in addon could be written, and one page for the permissions of addons by others | Done |
 | 2.5 Make your own | 2.5.0 | An addon in which people build addons by arranging parts, or by writing code, with a preview, tests, installation and export | Done |
 | 2.6 Easy to reach | 2.6.0 | A page that never gets stuck, Veil as an app on Android, server health with a history of faults, more choices for the navigation bar and the homepage, a library of instructions, characters, the graphics card and a guide to Veil in Chat, tags made together with descriptions in the Gallery, favourites of Boards in a folder, downloads that go straight to Tunes | Done |
-| 2.7 Read and learn | 2.7.0 | Feeds, a path through Japanese from the first sign on, an Editor made for phones, a compressor for texts and a workshop for regular expressions | Planned |
+| 2.7 Read and learn | 2.7.0 | Feeds, a path through Japanese from the first sign on, an Editor made for phones, a compressor for texts and a workshop for regular expressions | Done |
 | 2.8 Say it, make it | 2.8.0 | Speaking instead of typing everywhere, and an Addon Creator with more templates, several pages and the built-in addons as a beginning | Planned |
 | 2.9 Search the web | 2.9.0 | Seek, a private search of the web that asks several search engines at once, and works with Chat and the other addons | Planned |
 
@@ -387,11 +387,11 @@ text exists in English, Spanish and Brazilian Portuguese, and everything works b
 
 ### 2.7.0 — Gallery as a wall of videos, Feeds, Kana, Editor and Text
 
-- [ ] **Gallery** with wide cards as the usual view, moving previews of videos that are made when somebody looks at them, an honest estimate of the space they need, and a thumbnail from any moment of a video.
-- [ ] **Feeds**: RSS, Atom and JSON Feed, folders, OPML, search, a calm way to read, and ways to other addons. Every request is checked and asks only for what is new.
-- [ ] **Kana** with a path from the first sign to advanced reading, short lessons of many kinds, grammar, words, kanji and texts, all offline.
-- [ ] **Editor** for phones, with tools in reach of a thumb, own presets and annotations.
-- [ ] **Text** with a reversible compressor for very short results, and a builder, a test place and a library for regular expressions.
+- [x] **Gallery** with wide cards as the usual view, moving previews of videos that are made when somebody looks at them, an honest estimate of the space they need, and a thumbnail from any moment of a video.
+- [x] **Feeds**: RSS, Atom and JSON Feed, folders, OPML, search, a calm way to read, and ways to other addons. Every request is checked and asks only for what is new.
+- [x] **Kana** with a path from the first sign to advanced reading, short lessons of many kinds, grammar, words, kanji and texts, all offline.
+- [x] **Editor** for phones, with tools in reach of a thumb, own presets and annotations.
+- [x] **Text** with a reversible compressor for very short results, and a builder, a test place and a library for regular expressions.
 
 ### 2.8.0 — Speaking, and a stronger Addon Creator
 

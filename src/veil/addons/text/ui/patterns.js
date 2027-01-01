@@ -6,6 +6,7 @@ import { t } from '../../kit/i18n.js';
 import { TextProblem } from './convert.js';
 import { matches, replaceAll } from './find.js';
 import { joined } from './lines.js';
+import { QUICK } from './quick.js';
 
 /** @typedef {import('./find.js').Search} Search */
 
@@ -14,16 +15,6 @@ const MAX_GROUPS = 20;
 const MAX_PIECE = 300;
 /** So much of the text is shown with its marks. */
 const SEEN = 6000;
-
-/** Patterns for what people look for most. Each has a limit for every part, so none of them can take long. @type {{ id: string, name: string, find: string }[]} */
-export const QUICK = [
-  { id: 'links', name: t('Web addresses'), find: String.raw`https?:\/\/[^\s<>"'\u201c\u201d]{1,2000}[^\s<>"'\u201c\u201d.,;:!?)\]]` },
-  { id: 'emails', name: t('E-mail addresses'), find: String.raw`[\p{L}\p{N}._%+\-]{1,64}@(?:[\p{L}\p{N}\-]{1,63}\.){1,8}\p{L}{2,24}` },
-  { id: 'ips', name: t('IP addresses'), find: String.raw`(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])|(?<![\p{L}\p{N}:])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\p{L}\p{N}:])|(?<![\p{L}\p{N}:])(?:[0-9a-f]{1,4}:){1,6}(?::[0-9a-f]{1,4}){1,6}(?![\p{L}\p{N}:])` },
-  { id: 'dates', name: t('Dates'), find: String.raw`(?<!\d)(?:\d{4}-(?:0?[1-9]|1[0-2])-(?:3[01]|[12]\d|0?[1-9])|(?:3[01]|[12]\d|0?[1-9])[.\/](?:3[01]|[12]\d|0?[1-9])[.\/](?:\d{4}|\d{2}))(?!\d)` },
-  { id: 'numbers', name: t('Numbers'), find: String.raw`(?<![\p{L}\p{N}_.,])[+\-\u2212]?(?:\d{1,3}(?:[ ,.\u00a0\u202f]\d{3}){1,8}(?:[.,]\d{1,15})?|\d{1,30}(?:[.,]\d{1,15})?)(?![\p{L}\p{N}_])` },
-  { id: 'times', name: t('Times of day'), find: String.raw`(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])` },
-];
 
 /** The names of the groups in the order of their numbers, or nothing for one without a name. @param {string} source */
 function groupNames(source) {
@@ -43,6 +34,17 @@ function groupNames(source) {
   return names;
 }
 
+/**
+ * The parts of a match, each with the number of the innermost group that it belongs to.
+ * @param {RegExpExecArray} match @returns {[number, number, number][]}
+ */
+function parts(match) {
+  const ranges = [.../** @type {([number, number] | undefined)[]} */ (match.indices || [])].slice(0, MAX_GROUPS + 1).map((range, group) => ({ from: range?.[0] ?? -1, to: range?.[1] ?? -1, group }));
+  const [{ from, to }] = ranges;
+  const cuts = [...new Set(ranges.flatMap(range => [range.from, range.to]))].filter(at => at >= from && at <= to).sort((a, b) => a - b);
+  return cuts.length < 2 ? [[from, to, 0]] : cuts.slice(1).map((end, at) => [cuts[at], end, Math.max(...ranges.filter(range => range.from <= cuts[at] && range.to >= end).map(range => range.group))]);
+}
+
 /** @param {string} text */
 const short = text => (text.length > MAX_PIECE ? `${text.slice(0, MAX_PIECE)}\u2026` : text);
 
@@ -53,27 +55,33 @@ const short = text => (text.length > MAX_PIECE ? `${text.slice(0, MAX_PIECE)}\u2
 export function test(text, search) {
   /** @type {{ at: number, line: number, match: string, groups: { name: string, text: string | null }[] }[]} */
   const shown = [];
-  /** @type {[number, number][]} */
+  /** From, to, the group, and which match it is. @type {[number, number, number, number][]} */
   const marks = [];
+  let last = 0;
   /** @type {string[]} */
   const instead = [];
   const names = groupNames(search.pattern ? search.find : '');
   let line = 1;
   let from = 0;
   let groups = 0;
-  const count = search.find ? matches(text, search, match => {
+  let number = 0;
+  const count = search.find ? matches(text, { ...search, places: true }, match => {
     const { index, 0: whole } = match;
     groups = match.length - 1;
-    if (index < SEEN) marks.push([index, Math.min(index + whole.length, SEEN)]);
+    if (index < SEEN) {
+      last = index + whole.length;
+      marks.push(...parts(match).filter(([start]) => start < SEEN).map(([start, end, group]) => /** @type {[number, number, number, number]} */ ([start, Math.min(end, SEEN), group, number])));
+      number += 1;
+    }
     if (shown.length >= MAX_SHOWN) return;
     for (let next = text.indexOf('\n', from); next >= 0 && next < index; next = text.indexOf('\n', from)) { line += 1; from = next + 1; }
-    shown.push({ at: index, line, match: short(whole), groups: match.slice(1, MAX_GROUPS + 1).map((part, number) => ({ name: names[number] || String(number + 1), text: part === undefined ? null : short(part) })) });
+    shown.push({ at: index, line, match: short(whole), groups: match.slice(1, MAX_GROUPS + 1).map((part, place) => ({ name: names[place] || String(place + 1), text: part === undefined ? null : short(part) })) });
   }) : 0;
   const seen = text.slice(0, SEEN);
   if (count) {
     // Only what the preview shows, so that this is quick.
-    const last = marks.length ? text.slice(0, Math.max(SEEN, marks[marks.length - 1][1])) : seen;
-    try { instead.push(replaceAll(last, search).text.slice(0, SEEN)); } catch (error) { if (!(error instanceof TextProblem)) throw error; }
+    const first = text.slice(0, Math.max(SEEN, last));
+    try { instead.push(replaceAll(first, search).text.slice(0, SEEN)); } catch (error) { if (!(error instanceof TextProblem)) throw error; }
   }
   return { count, groups: Math.min(groups, MAX_GROUPS), shown, seen, more: text.length > SEEN, marks, after: instead[0] || '' };
 }

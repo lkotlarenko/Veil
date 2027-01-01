@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from veil.addons.gallery.about import AboutGallery
 from veil.addons.gallery.choice import Choice
+from veil.addons.gallery.drawing import Drawing
 from veil.addons.gallery.index import MediaIndex
 from veil.addons.gallery.marks import Marks
 from veil.addons.gallery.swapping import Swaps
@@ -30,14 +31,13 @@ class SharedMedia(AboutGallery, Addon):
     index: MediaIndex
     marks: Marks
     swaps: Swaps
+    drawing: Drawing
 
     if TYPE_CHECKING:
 
         def _freshen(self) -> None: ...
 
         def _list_changed(self) -> None: ...
-
-        def _preview(self, media_id: int, tile: bool) -> Path | None: ...
 
     def offered_folders(self) -> Sequence[OfferedFolder]:
         return self.swaps.tops()
@@ -87,6 +87,6 @@ class SharedMedia(AboutGallery, Addon):
 
     def shared_file(self, kind: str, item: str, file_id: str, *, small: bool) -> OfferedFile | None:
         if small:
-            picture = self._preview(_number(file_id), tile=True)
+            picture = self.drawing.get(_number(file_id), tile=True)
             return OfferedFile(picture, "small.webp") if picture else None
         return self.locate_file(file_id)

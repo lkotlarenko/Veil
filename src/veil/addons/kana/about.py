@@ -27,7 +27,7 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutKana(Described):
-    migrations = Later(3, _tables)
+    migrations = Later(4, _tables)
     notifies = (
         Topic(
             STREAK, N("Practice reminder"), N("If you have not practised yet, on the days that you choose. It says what waits for a review, and how many days in a row you have."),
@@ -37,6 +37,7 @@ class AboutKana(Described):
     tells_figures = True
     measures = (
         Measure("answers", N("Answers")),
+        Measure("points", N("Points from lessons")),
         Measure("right", N("Right answers"), "%", 100, mean=True),
         Measure("speed", N("Fastest typing, characters in a minute"), mean=True),
     )

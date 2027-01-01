@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
-from tests.test_ui_film import DESKTOP, clips, expect, from_gallery, ready, section  # noqa: F401
+from tests.test_ui_editor import section
+from tests.test_ui_film import DESKTOP, clips, expect, from_gallery, ready  # noqa: F401
 from tests.test_ui_sound import from_gallery as sounds_from_gallery
 from tests.tools import film, needs_tools, pretend_speech, use_tools
 from veil.core.subtitles import Cue

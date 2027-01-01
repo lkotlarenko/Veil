@@ -16,7 +16,7 @@ export const GROUPS = [{ id: 'personal', name: t('Personal') }, { id: 'tools', n
 export const SECTIONS = [
   { id: 'general', group: 'personal', name: t('General'), icon: 'settings', text: t('Language, startup, app installation and updates'), member: t('Language, time format and app installation'), cards: [
     { title: t('Language and region'), options: [t('Language of Veil'), t('Time format'), t('First day of the week')], words: t('idioma lengua língua language english español português clock hour 12 24 am pm date calendar monday sunday') },
-    { title: t('This computer'), owner: true, options: [t('Run Veil automatically in the background'), t('Show the icon next to the clock'), t('Put Veil on the desktop'), t('Quit Veil')], words: t('start startup autostart boot login tray stop close exit shortcut icon') },
+    { title: t('This computer'), owner: true, options: [t('Run Veil automatically in the background'), t('Show the icon next to the clock'), t('Put Veil on the desktop'), t('Restart Veil'), t('Quit Veil')], words: t('start startup autostart boot login tray stop close exit shortcut icon') },
     { title: t('Veil as an app'), words: t('install pwa web app home screen shortcut') },
     { title: t('Updates'), owner: true, options: [t('Check for updates'), t('Check for updates daily')], words: t('version upgrade new') }] },
   { id: 'appearance', group: 'personal', name: t('Appearance'), icon: 'palette', text: t('Theme, layout, animations and accessibility'), cards: [
@@ -69,7 +69,7 @@ export const SECTIONS = [
     { title: t('Password and certificate'), options: [t('Change password'), t('Own certificate'), t('Log out')], hidden: [t('Own certificate')], words: t('login tls https key') },
     { title: t('Security activity'), options: [t('Clear this list')], words: t('activity log failed wrong password attempts history who security') }] },
   { id: 'advanced', group: 'system', name: t('Advanced'), icon: 'sliders-horizontal', owner: true, text: t('Performance, network port, helper programs, diagnostics and uninstalling'), cards: [
-    { title: t('Performance'), options: [t('Hibernate unused tools'), t('Give way to other programs'), t('Priority programs')], words: t('ram cpu hibernate performance game recording fast slow') },
+    { title: t('Performance'), options: [t('Hibernate unused tools'), t('Give way to other programs'), t('Priority programs'), t('Restart Veil')], words: t('ram cpu hibernate performance game recording fast slow restart reboot') },
     { title: t('Network port'), options: [t('Port')], words: t('number network address') },
     { title: t('Helper programs'), words: t('ffmpeg yt-dlp deno whisper tesseract languages text recognition ocr set up download tools') },
     { title: t('Diagnostics and bug reports'), options: [t('Create a bug report'), t('Start in safe mode')], words: t('crash error log problem broken help repair support') },

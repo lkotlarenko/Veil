@@ -6,10 +6,12 @@ import { LOCALE, many, sentences, t } from '../../kit/i18n.js';
 import { createChanges } from './changes.js';
 import { describeItem } from './details.js';
 import { createFilters } from './filters.js';
-import { EMPTY, TOP, filesText, finished, foldersText, newAlbum } from './parts.js';
+import { EMPTY, TOP, filesText, finished, foldersText, newAlbum, takeOldList } from './parts.js';
 import { createPlaces, pathOf, readPath } from './places.js';
 import { createMotion } from './motion.js';
+import { createFilms } from './films.js';
 import { MAX_SENT, createSelection } from './selection.js';
+import { createShape, tileOf } from './tiles.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
 
@@ -78,10 +80,10 @@ export default function start(host) {
   const slim = (label, sign, run) => h('button', { type: 'button', class: 'button gallery-slim', title: label, 'aria-label': label, on: { click: run } }, host.icon(sign), h('span', {}, label));
   const blurButton = slim(t('Blur'), 'eye-off', () => host.blur.toggle());
   const showBlur = () => {
+    grid.still();
     blurButton.setAttribute('aria-pressed', String(host.blur.isOn()));
     blurButton.hidden = host.addon.values.blur_button === false;
   };
-  host.blur.follow(showBlur);
   const form = h('form', { class: 'addon-tools', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); clearTimeout(typing); void find(); } } },
     h('label', { class: 'search' }, host.icon('search'), search),
     selection.button,
@@ -111,6 +113,7 @@ export default function start(host) {
   const filters = createFilters(host, { library: () => library, changed: () => { void find(); }, byFolder: () => !view && (byFolder || place !== TOP), tools: () => [
     ...(host.isOwner ? [{ label: t('Change folders'), icon: 'folder', run: () => { void changeFolders(); } }] : []),
     { label: t('Prepare all previews'), icon: 'images', run: () => { void prepare(); } },
+    { label: t('Moving previews'), icon: 'film', run: () => { void openPreviews(); } },
     { label: t('Recently deleted'), icon: 'trash', run: () => { void changes.openDeleted(); } },
   ], resized: () => { grid.element.dataset.size = filters.size(); grid.setCount(files.count(), false, true); } });
 
@@ -120,14 +123,19 @@ export default function start(host) {
     tile: index => {
       const item = files.item(index);
       if (item) motion.need(index);
-      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, mark: item.motion || '', markLabel: t('moving picture'), moving: motion.source(item), length: item.seconds ? host.clockText(item.seconds) : '', saved: item.saved, selected: selection.has(item.id), note: !selection.isOn() && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? many(item.stars, '{n} star', '{n} stars') : '' } : { name: item === null ? t('This file no longer exists') : t('Loading'), kind: 'image' };
+      return item ? tileOf(host, item, { moving: motion.source(item), chosen: selection.has(item.id), choosing: selection.isOn() }) : { name: item === null ? t('This file no longer exists') : t('Loading'), kind: 'image' };
     },
     open: index => { if (selection.isOn()) void selection.toggle(index); else void open(index); },
     extra: index => { void toggleSaved(index).then(saved => toast(saved ? t('Saved.') : t('Removed from saved.')), error => toast(explain(error), { problem: true })); },
-    need: (last, first) => files.need(first, last),
+    need: (last, first) => { files.need(first, last); films?.look(); },
+    film: { sound: () => !!host.addon.values.overview_sound, muted: () => host.addon.values.overview_mute !== false, mute: on => { void host.saveSettings({ overview_mute: on }).catch(() => {}); } },
   });
 
   grid.element.dataset.size = filters.size();
+  const shape = createShape(host, grid);
+  blurButton.before(shape.button);
+  host.blur.follow(showBlur);
+  const films = createFilms(host, { visible: () => grid.visible().map(index => files.item(index)).filter(item => !!item), free: () => !viewing });
 
   const albums = host.createGrid({
     label: t('Albums'), titled: true,
@@ -267,6 +275,8 @@ export default function start(host) {
   };
   const addFolder = async () => { if (await host.addFolder('folders')) { void loadLibrary(); places.outdated(); void find(); } };
   const changeFolders = async () => { if (await host.openSettings()) { void loadLibrary(); places.outdated(); void find(); } };
+  /** What plays when somebody points at a video, in the settings. */
+  const openPreviews = async () => { if (await host.openSettings('overviews')) { shape.draw(); films.look(); } };
   const makeAlbum = async () => {
     const made = await newAlbum(host);
     if (made) { await loadLibrary(); host.go(`album/${made.id}`); }
@@ -290,7 +300,7 @@ export default function start(host) {
   };
   search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(find, 300); });
 
-  host.onKey({ b: () => host.blur.toggle(), '+': () => filters.zoom(1), '-': () => filters.zoom(-1) });
+  host.onKey({ b: () => host.blur.toggle(), m: () => { grid.turnSound(); }, '+': () => filters.zoom(1), '-': () => filters.zoom(-1) });
   host.onAction(host.root, ({ action }) => {
     if (action !== 'back') return false;
     if (selection.isOn()) { selection.set(false); return true; }
@@ -376,12 +386,12 @@ export default function start(host) {
           if (item && item.kind === 'video') void host.spoken().then(spoken => spoken.opened({ id: item.id, ref: `${host.addon.id}:${item.id}`, signal, player })).catch(() => {}); // The video itself is what counts.
         },
       },
-      details: (position, close, redraw) => {
+      details: (position, close, redraw, player) => {
         const item = files.item(position);
         shown.abort();
         shown = new AbortController();
         return item ? describeItem(host, item, {
-          changes, library: () => library, redraw, signal: shown.signal,
+          changes, library: () => library, redraw, player, signal: shown.signal,
           changed: () => grid.refresh(position),
           close: () => { gone = true; close(); },
           showFolder: () => { left = true; search.value = ''; filters.enter(''); filters.forget(); host.go(pathOf(item.folder || TOP, true)); },
@@ -412,16 +422,6 @@ export default function start(host) {
     } catch (error) { toast(explain(error), { problem: true }); }
   };
 
-  /** Versions before 0.12.0 kept saved files in the browser. Hand them over once. */
-  const moveOldList = async () => {
-    const key = 'veil.saved.local.v1';
-    /** @type {string[]} */
-    let paths = [];
-    try { paths = JSON.parse(host.memory.getItem(key) || '[]').map((/** @type {any} */ item) => item?.relative).filter(Boolean); } catch { return; }
-    if (paths.length) await host.api('saved/import', { paths: paths.reverse().slice(0, 1000) });
-    host.memory.removeItem(key);
-  };
-
   let started = false;
   /** The page stays in memory while others are shown. Other pages may have added files since. */
   const refresh = async () => {
@@ -434,11 +434,15 @@ export default function start(host) {
 
   host.onChange(() => { if (started && isFree()) void refresh(); });
 
-  const first = moveOldList().catch(() => {});
+  const first = takeOldList(host).catch(() => {});
   const page = {
     /** @param {string} path @returns {Promise<void>} */
     show: async path => {
       const [name, id, file] = path.split('/');
+      if (name === 'previews') { // The address only opens the settings once.
+        history.replaceState(history.state, '', `#/${host.addon.id}`);
+        return page.show('').then(() => { void openPreviews(); });
+      }
       if (name === 'tag') { // The address of a tag only sets the filter once.
         history.replaceState(history.state, '', `#/${host.addon.id}`);
         await page.show('');

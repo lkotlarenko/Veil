@@ -91,6 +91,7 @@ class TunesAddon(TakesSongs, TunesTools):
             Route("GET", "show/{id}", lambda call: self.podcasts.page(self._number(call), call.number("from", 0), call.text("only", 10))),
             Route("GET", "show/picture/{id}", lambda call: FileReply(self.podcasts.picture(call.params["id"], large=call.text("size") == "large"), "image/webp", immutable=True)),
             Route("POST", "show/follow", self.follow),
+            Route("POST", "episode/find", self.find_episode),
             Route("POST", "show/refresh", lambda call: {"job": self.look_for_episodes()}),
             Route("POST", "show/leave", self.leave_show),
             Route("POST", "show/speed", self.set_speed),
@@ -394,6 +395,9 @@ class TunesAddon(TakesSongs, TunesTools):
             job = self.context.submit("episodes", {}, title="Looking for new episodes", background=background)
             self._looking = job.id
             return job.snapshot()
+
+    def find_episode(self, call: Call) -> Reply:
+        return self.podcasts.episode_at(call.text("feed", 2000), call.text("sound", 2000))
 
     def follow(self, call: Call) -> Reply:
         return {"id": self.podcasts.follow(call.text("address", 2000))}

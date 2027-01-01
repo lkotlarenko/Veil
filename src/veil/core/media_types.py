@@ -44,6 +44,7 @@ KINDS = ("image", "video", "audio")
 TEXT = {
     ".txt": "text/plain",
     ".md": "text/markdown",
+    ".opml": "text/x-opml",
     ".csv": "text/csv",
     ".tsv": "text/tab-separated-values",
     ".json": "application/json",

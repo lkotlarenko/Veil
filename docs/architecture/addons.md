@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.6.0.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.7.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -19,6 +19,7 @@ The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 - [Guide](#guide)
 - [Text](#text)
 - [Cards](#cards)
+- [Feeds](#feeds)
 - [Kana](#kana)
 - [Math](#math)
 - [Tunes](#tunes)
@@ -172,6 +173,8 @@ export default function start(host) {
 | `places.py`, `explorer.py` | The folders inside of the chosen ones, and going through them |
 | `disk.py` | Compares the folders on the disk with the index, and reads only what changed |
 | `motion.py` | Which pictures move, and small previews that move |
+| `overviews.py` | Moving previews of videos, made when somebody points at one, with a limit for all of them |
+| `drawing.py` | Small pictures, made while the computer has nothing else to do |
 
 The page opens from the table `gallery_media`, before anything is read from the disk. Then a short job compares the folders with it
 (`disk.py`) and only writes differences. `gallery_places.stamp` holds the time of change and the number of a folder on the disk from when it was last
@@ -282,6 +285,8 @@ opens the right one. Only the open page is part of the document. All put their p
 the left, undo, redo, before and export on the right, the preview, and up to six sections of controls. `ui/sections.js` hides what is rarely needed.
 
 ### Pictures
+
+`notes.py` draws arrows, boxes and texts after everything else and before the watermark. Their places belong to the original, so they stay where they are when it is turned or cropped.
 
 | Part | Task |
 |---|---|
@@ -565,7 +570,7 @@ tools name addons. If one is missing or off, the page says so. The pictures of k
 
 ## Text
 
-The server only opens and saves files, and `memory.py` keeps the pinned tools and the recipes. Everything else is JavaScript in `ui`, in modules without any
+The server only opens and saves files, and `memory.py` keeps the pinned tools, the recipes and the patterns. Everything else is JavaScript in `ui`, in modules without any
 page, such as `hidden.js`, `lines.js`, `patterns.js`, `yaml.js`, `hash.js` or `words.js`. `catalog.js` lists all tools. The page of a tool, `…-tool.js`, is
 only loaded when somebody opens it.
 
@@ -578,6 +583,15 @@ the method, the salt and the nonce, and all of that is protected against changes
 ciphers, which are also steps of recipes. `token.js` only reads.
 
 `markup.js` needs the browser's own reader for HTML, so it runs in the page and has smaller limits: 400,000 characters and 200 elements inside each other.
+
+**The compressor.** `squeeze.js` guesses every bit with nine models: the last one to six bytes, the word, the word before it, and the last place where the same words stood. A small network
+weighs the guesses, and an arithmetic coder writes down what was not expected. It first reads `words/primer.js`, a text with common words of several languages, so it is good with a single
+sentence, too. It uses whole numbers only, so every browser computes the same. `pack.js` also tries `deflate-raw` of the browser and the plain bytes, and takes the smallest. Brotli is not used,
+because not every browser can open it, and it was larger with every text of the comparison. `dense.js` writes the bytes with 65,536, 32,768, 2,048, 1,024 or 91 different characters. None of them joins with its
+neighbour, runs from right to left or changes in Unicode's normal forms. The first character names the way and the list, and eight bits tell whether something was changed. These modules are the
+format: a test opens results that were made when it was new, and a better way gets a new first character.
+
+**Patterns.** `regex.js` takes a pattern apart into blocks, puts blocks together and explains them. It never runs one. `patterns.js` does that, in the worker that is stopped after two seconds. Saved patterns are in the table `text_patterns`.
 
 `run.js` starts `worker.js` when there is something to do, and ends it after 30 seconds of rest or when the page is left.
 A task that takes too long is ended together with its worker. JavaScript cannot stop a regular expression in any other way.
@@ -621,10 +635,26 @@ how to export the package in a way that it can read. No new package was needed.
 came with. If the owner rewrote the note, its text stays. If they moved it, its deck stays. A deleted card is made again
 only when somebody sends it again.
 
+## Feeds
+
+| Module | Task |
+|---|---|
+| `reading.py` | RSS, Atom and JSON Feed, and web pages that name a feed. It refuses entities and everything that is too large or too deep |
+| `page.py`, `cleaning.py` | The text of an article without what is around it, and links without the parts that only follow people |
+| `asking.py`, `refreshing.py` | Every request, through `security/outbound.py` and with `ETag` and `Last-Modified`, and when the next one is due |
+| `store.py`, `schema.py`, `opml.py` | Feeds, folders, articles and the search, and lists of other readers |
+| `tools.py` | What an agent in Chat may do: look at new articles, find some, and read one |
+
+Veil sleeps until the next feed is due. Feeds whose turn comes within five minutes go together. A server that asks for a rest gets it, and one that fails is asked less and less often. HTML of an article never reaches the page as it came:
+it becomes a short list of allowed parts, and the page builds its own elements from them.
+
 ## Kana
 
 | Module | Task |
 |---|---|
+| `path.py`, `walked.py` | The units and lessons of the path, how far somebody is, and what comes back |
+| `vocabulary.py`, `grammar.py`, `conjugation.py` | Words, kanji, grammar, short texts, and the forms of verbs by rule. All of it was written for Veil |
+| `ui/path.js`, `ui/lesson.js`, `ui/questions.js` | The path, and a lesson with its kinds of questions |
 | `content.py` | All characters, sounds, memory aids, words and pairs that look alike. It checks itself at the first use |
 | `material.py` | Loanwords, sentences, and pairs of words that differ in one beat |
 | `progress.py` | How well each one is known, when it comes back, what was mixed up, and how somebody wants to learn |

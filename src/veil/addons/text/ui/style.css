@@ -28,11 +28,25 @@
   .tx-tools > li { display: flex; align-items: center; gap: var(--space-1); }
   .tx-tools .folder { min-width: 0; padding-block: var(--space-2); }
   .tx-tools [aria-pressed="true"] { color: var(--accent); }
+  .tx-size { flex: none; color: var(--text-soft); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
   .tx-fold { border-top: var(--hairline) solid var(--line); }
   .tx-fold[open] { padding-bottom: var(--space-4); }
   .tx-chip { border-radius: var(--radius-round); }
   .tx-seen { margin: 0; max-height: 20rem; padding: var(--space-3); overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-1); background: var(--surface-sunken); font-family: var(--font-mono); font-size: var(--text-small); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .tx-seen > mark { border-radius: var(--space-1); background: var(--accent-soft); color: var(--accent); outline: var(--hairline) solid var(--accent); outline-offset: calc(var(--hairline) * -1); }
+  .tx-seen > mark.tx-second { outline-style: dashed; }
+  .tx-group { padding-inline: var(--space-1); border-radius: var(--space-1); color: var(--text); }
+  .tx-group-1 { --group: var(--tag-orange); }
+  .tx-group-2 { --group: var(--tag-blue); }
+  .tx-group-3 { --group: var(--tag-purple); }
+  .tx-group-4 { --group: var(--tag-green); }
+  .tx-group-5 { --group: var(--tag-pink); }
+  .tx-group-6 { --group: var(--tag-yellow); }
+  .tx-group-7 { --group: var(--tag-red); }
+  :is(.tx-seen > mark, .tx-group)[class*="tx-group-"] { background: var(--surface-raised); color: var(--text); outline: calc(var(--hairline) * 2) solid var(--group); outline-offset: calc(var(--hairline) * -2); }
+  .tx-steps { display: grid; gap: var(--space-1); padding-inline-start: var(--space-5); list-style: decimal; overflow-wrap: anywhere; }
+  .tx-steps .tx-steps { margin-block-start: var(--space-1); list-style: lower-alpha; }
+  .tx-block { min-width: 6rem; overflow-wrap: anywhere; }
   .tx-matches { display: grid; gap: var(--space-1); }
   .tx-groups, .tx-facts { display: grid; gap: var(--space-1); font-size: var(--text-small); }
   .tx-groups { padding-inline-start: var(--space-3); }

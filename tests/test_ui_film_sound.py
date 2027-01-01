@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
-from tests.test_ui_editor import unfold
+from tests.test_ui_editor import section, unfold
 from tests.test_ui_editor_looks import ONE_LINE
-from tests.test_ui_film import DESKTOP, clips, expect, from_gallery, parts, ready, section  # noqa: F401
+from tests.test_ui_film import DESKTOP, clips, expect, from_gallery, parts, ready  # noqa: F401
 from tests.tools import needs_tools
 
 pytestmark = needs_tools

@@ -32,10 +32,10 @@ function describeFacts(facts) {
 /**
  * @param {import('./parts.js').Host} host
  * @param {GalleryItem} item
- * @param {{ changes: import('./changes.js').Changes, library: () => import('./parts.js').Library, changed: () => void, redraw: () => void, close: () => void, showFolder: () => void, signal: AbortSignal }} options
+ * @param {{ changes: import('./changes.js').Changes, library: () => import('./parts.js').Library, changed: () => void, redraw: () => void, close: () => void, showFolder: () => void, signal: AbortSignal, player: () => HTMLMediaElement | null }} options
  *   ``changed`` draws the tile again, ``close`` leaves the picture because it is no longer in its place, and ``signal`` ends when something else is shown
  */
-export function describeItem(host, item, { changes, library, changed, redraw, close, showFolder, signal }) {
+export function describeItem(host, item, { changes, library, changed, redraw, close, showFolder, signal, player }) {
   const { h, button, fill } = host;
   const part = (/** @type {string} */ title, /** @type {any[]} */ ...content) => h('div', { class: 'stack stack-tight fill' }, h('h3', {}, title), ...content);
 
@@ -55,6 +55,21 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
     } }));
   }
   drawStars();
+
+  // --- Another moment as the small picture ---
+
+  /** @param {number | null} at */
+  const choose = async at => {
+    const reply = await host.api('cover', { id: item.id, at });
+    Object.assign(item, reply.item);
+    normal.hidden = !item.cover;
+    changed();
+    host.toast(at === null ? t('The usual picture is back.') : t('This moment is the small picture now.'));
+  };
+  const normal = button({ label: t('Back to the usual picture'), icon: 'rotate-ccw', onClick: () => { void host.attempt(() => choose(null)).then(() => { if (normal.hidden) moment.focus(); }); } });
+  const moment = button({ label: t('Use this moment'), icon: 'image-play', onClick: () => { void host.attempt(() => choose(player()?.currentTime || 0)); } });
+  normal.hidden = !item.cover;
+  const covers = h('div', { class: 'stack stack-tight fill' }, h('p', { class: 'soft small' }, t('Stop the video where you like it. The video itself does not change.')), h('div', { class: 'row' }, moment, normal));
 
   // --- Tags and albums ---
 
@@ -110,6 +125,7 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
     part(t('Stars'), stars),
     part(t('Tags'), tags.element),
     part(t('Albums'), albums, addAlbum),
+    !item.web && item.kind === 'video' && !!item.thumb && part(t('Small picture'), covers),
     !item.web && ['image', 'video'].includes(item.kind) && part(t('Description'), words),
     part(t('File'), facts, note),
     part(t('Folder'), h('p', { class: 'any-name' }, item.place), !item.web && button({ label: t('Show this folder'), icon: 'folder', onClick: () => { close(); showFolder(); } })),

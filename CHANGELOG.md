@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.7.0 — Read and learn
+
+### Added
+- **Feeds**, a new tool. Follow websites by RSS, Atom or JSON Feed and read them in one calm place, with folders, stars, search and whole articles. Trackers and invisible pictures are left out. Bring your feeds from another reader as an OPML file, or take them with you.
+- **Kana: a path through Japanese.** 140 short lessons lead from the first sign to whole texts, with words, kanji, grammar and eight kinds of questions. Everything is part of Veil and works without the internet.
+- **Gallery: videos that move.** Point at a video, and it shows some of its moments. Before you switch that on, Veil says how much space it needs, and you choose the limit. Any moment of a video can be its small picture.
+- **Editor: notes.** Put arrows, boxes and texts on a picture, for example on a screenshot.
+- **Text: Compress.** A text becomes as few characters as possible, and one press brings back exactly the same text. Choose between rare characters, ordinary letters, emoji and the signs of a plain keyboard.
+- **Text: patterns from blocks.** Build a regular expression without knowing one, read in plain words what it does, see every match in colour, and keep your patterns with names and tags.
+
+### Better
+- **Editor on a phone.** The tools are at the bottom, in reach of your thumb, and the picture stays in view while you move a slider. New shapes: 1:1, 4:5, 16:9 and 9:16.
+- **Gallery** shows wide cards at first. You can go back to squares in the settings.
+- **Restart Veil** with one press: in the settings under **Performance**, or next to **Quit Veil**.
+
+### Fixed
+- **yt-dlp** no longer offers an update all the time. Veil looked for a file that has another name since 2.6.0.
+- If a website refuses the **Media Downloader**, the message now has a button that updates yt-dlp, if there is a newer version, and tries again.
+- In the list of tasks, a long title no longer pushes the buttons out of the window.
+- After the update to 2.6.0, a phone could show **Veil cannot be reached** although Veil was running. The update gave Veil a new certificate, and Veil's own page then hid the question of the browser whether to trust it. Updates now keep a certificate that still works, and that page has a button, **Confirm the connection**. If your phone is still stuck, delete the saved data of Veil's address in its browser once, and open the address again.
+
+### Good to know
+- Compressing is not encrypting: whoever has Veil can open such a text. Use **Encrypt & Decrypt** for secrets.
+- The levels N5 to N1 in Kana are an estimate. Strokes are shown for hiragana and katakana, not for kanji.
+
 ## 2.6.0 — Easy to reach
 
 ### Added

@@ -8,7 +8,8 @@ import { CONVERSIONS, MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 import { MAX_PATTERN, replaceAll } from './find.js';
 import { clean, OPTIONAL } from './hidden.js';
 import { filtered, join, numbered, repeated, shuffled, split, surround, unnumbered, unwrapped, wrapped } from './lines.js';
-import { extractQuick, QUICK } from './patterns.js';
+import { extractQuick } from './patterns.js';
+import { QUICK } from './quick.js';
 import { ACTIONS } from './tidy.js';
 
 /**

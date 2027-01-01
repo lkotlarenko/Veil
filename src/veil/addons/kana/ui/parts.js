@@ -10,10 +10,22 @@ import { createVoice } from './voice.js';
  * @typedef {{ id: string, sign: string, romaji: string, answers: string[], script: 'h' | 'k', group: string, row: string, column: number, sound: string, aid: string, twin: string }} Kana
  * @typedef {{ kana: string, romaji: string, meaning: string, parts: string[] }} Word
  * @typedef {{ kana: string, sound: string, romaji: string, meaning: string, parts: string[] }} Phrase
- * @typedef {{ groups: { id: string, name: string, text: string }[], kana: Kana[], words: Word[], pairs: { ids: string[], text: string }[], phrases: Phrase[], loanwords: Phrase[], contrasts: Phrase[][] }} Content
+ * @typedef {{ id: string, ruby: string, text: string, reading: string, sound: string, romaji: string, meaning: string, level: string }} Entry
+ * @typedef {{ id: string, sign: string, on: string[], kun: string[], radical: string, radical_name: string, meaning: string, level: string }} Kanji
+ * @typedef {{ id: string, pieces: string[], gap: number, wrong: string[], text: string, sound: string, romaji: string, meaning: string, level: string }} Sentence
+ * @typedef {{ id: string, name: string, text: string, level: string, sentences: string[] }} Point
+ * @typedef {{ id: string, name: string, level: string, sentences: string[] }} Passage
+ * @typedef {{ id: string, kind: 'kana' | 'pairs' | 'words' | 'loan' | 'kanji' | 'grammar' | 'phrases' | 'text' | 'check', name: string, items: string[], sign: string }} Lesson
+ * @typedef {{ id: string, name: string, text: string, lessons: Lesson[] }} Unit
+ * @typedef {{ id: string, ruby: string, group: string, meaning: string, forms: Record<string, { ruby: string, reading: string, romaji: string }> }} Bent
+ * @typedef {{ entries: Entry[], kanji: Kanji[], levels: string[], sentences: Sentence[], points: Point[], texts: Passage[], units: Unit[], conjugation: { words: Bent[], groups: Record<string, string>, forms: { id: string, name: string, text: string }[] } }} Course
+ * @typedef {'mastered' | 'done' | 'skipped' | 'open' | 'locked'} Stage
+ * @typedef {{ lessons: Record<string, Stage>, due: string[], points: number, today: number, streak: number, practised: boolean }} Walk
+ * @typedef {{ points: number, passed: boolean, share: number }} Outcome
+ * @typedef {{ groups: { id: string, name: string, text: string }[], kana: Kana[], words: Word[], pairs: { ids: string[], text: string }[], phrases: Phrase[], loanwords: Phrase[], contrasts: Phrase[][] } & Course} Content
  * @typedef {{ seen: number, correct: number, last: number, score: number, skills: Record<string, number> }} Known
- * @typedef {{ path: 'guided' | 'free', script: 'h' | 'k' | 'hk', rows: string[], length: number, outline: boolean, typing: boolean, latin: boolean, meaning: boolean, keep: boolean }} Prefs
- * @typedef {{ progress: Record<string, Known>, weakest: string[], mixups: { id: string, other: string, times: number }[], reviews: { due: string[], next: number | null }, speed: { best: number, today: number }, prefs: Prefs, keepers: { id: string, name: string }[] }} State
+ * @typedef {{ path: 'guided' | 'free', script: 'h' | 'k' | 'hk', rows: string[], length: number, outline: boolean, typing: boolean, latin: boolean, meaning: boolean, keep: boolean, goal: number, furigana: boolean }} Prefs
+ * @typedef {{ progress: Record<string, Known>, weakest: string[], mixups: { id: string, other: string, times: number }[], reviews: { due: string[], next: number | null }, speed: { best: number, today: number }, prefs: Prefs, keepers: { id: string, name: string }[], walk: Walk }} State
  * @typedef {{ id: string, script: 'h' | 'k', group: string, kana: Kana[] }} Row
  * @typedef {ReturnType<typeof createDesk>} Desk
  * @typedef {{ element: HTMLElement, show: (rest: string) => void | Promise<unknown>, hide?: () => void, changed?: () => void }} View
@@ -109,6 +121,14 @@ export function createDesk(host, content, state) {
     answer: answers => use(host.api('answer', { answers })),
     /** Count questions that are not about single characters. @param {number} answers @param {number | boolean} right @param {number} [speed] */
     practised: (answers, right, speed = 0) => use(host.api('practised', { answers, right: Number(right), speed })),
+    /** The end of a lesson on the learning path. @param {string} lesson @param {{ id: string, right: boolean }[]} answers @param {{ id: string, skill: string, right: boolean, other?: string }[]} kana @returns {Promise<Outcome>} */
+    finish: async (lesson, answers, kana) => {
+      const answer = host.api('lesson', { lesson, answers, kana });
+      await use(answer);
+      return (await answer).result;
+    },
+    /** Open a unit for somebody who knows what comes before it. @param {string} unit */
+    openUnit: unit => use(host.api('open', { unit })),
     reset: () => use(host.api('reset', {})),
   };
   return desk;

@@ -23,6 +23,7 @@ from PIL import ExifTags, Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 from tests.sources import SingleFiles
 from veil.addons.editor import draw, shape
 from veil.addons.editor.engine import EDGES, Engine
+from veil.addons.editor.notes import INKS
 from veil.addons.editor.recipe import HIDES, MAX_TEXT, PLAIN, SLIDERS, clean, look_of
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles, OfferedFile
@@ -39,6 +40,7 @@ TEXT = {
     "size": 40,
     "opacity": 80,
 }
+ARROW = {"kind": "arrow", "colour": "blue", "thick": 4, "line": [0.25, 0.25, 0.75, 0.25]}
 RED, GREEN, BLUE, YELLOW = (200, 30, 30), (30, 160, 30), (30, 30, 200), (210, 200, 40)
 
 
@@ -121,6 +123,86 @@ def names(picture: Image.Image) -> str:
     return found
 
 
+# --- Notes on a picture ---
+
+
+def near(found: Any, colour: tuple[int, int, int]) -> bool:
+    return all(abs(a - b) < 12 for a, b in zip(found, colour, strict=False))
+
+
+def paper(size: tuple[int, int] = (800, 400)) -> Image.Image:
+    return Image.new("RGB", size, (120, 120, 120))
+
+
+@pytest.mark.parametrize("size", [(800, 400), (400, 800), (4000, 2000)])
+def test_an_arrow_goes_from_one_point_to_the_other(size: tuple[int, int]) -> None:
+    result = render(paper(size), notes=[ARROW])
+    blue = INKS["blue"]
+    assert near(pixel(result, 0.26, 0.25), blue) and near(pixel(result, 0.5, 0.25), blue)
+    assert near(pixel(result, 0.735, 0.25), blue), "the tip"
+    assert not near(pixel(result, 0.77, 0.25), blue) and not near(pixel(result, 0.5, 0.35), blue)
+
+
+@pytest.mark.parametrize(
+    ("recipe", "place"),
+    [({}, (0.2, 0.1)), ({"mirror": True}, (0.8, 0.1)), ({"turn": 90}, (0.9, 0.2)), ({"turn": 180}, (0.8, 0.9)),
+     ({"turn": 270, "mirror": True}, (0.1, 0.2)), ({"crop": [0, 0, 0.5, 0.5]}, (0.4, 0.2))],
+)  # fmt: skip
+def test_notes_stay_with_what_they_point_at(recipe: dict[str, Any], place: tuple[float, float]) -> None:
+    note = {"kind": "box", "colour": "red", "thick": 10, "box": [0.195, 0.09, 0.01, 0.02]}
+    result = render(paper(), notes=[note], **recipe)
+    assert near(pixel(result, *place), INKS["red"])
+
+
+@pytest.mark.parametrize("angle", [-20.0, 7.5, 30.0])
+def test_notes_follow_a_straightened_picture(angle: float) -> None:
+    """A black dot is in the picture, and the note points exactly at it."""
+    picture = paper()
+    ImageDraw.Draw(picture).ellipse((330, 150, 350, 170), (0, 0, 0))
+    dark = render(picture, angle=angle).convert("L").point(lambda value: 255 * (value < 60))
+    left, top, right, bottom = dark.getbbox() or (0, 0, 0, 0)
+    middle = (left + right) / 2, (top + bottom) / 2
+    note = {"kind": "box", "colour": "white", "thick": 3, "box": [0.415, 0.38, 0.02, 0.04]}
+    marked = render(picture, angle=angle, notes=[note])
+    white = marked.convert("L").point(lambda value: 255 * (value > 200)).getbbox() or (0, 0, 0, 0)
+    assert abs((white[0] + white[2]) / 2 - middle[0]) < 2 and abs((white[1] + white[3]) / 2 - middle[1]) < 2
+
+
+@pytest.mark.parametrize("turn", [0, 90, 180, 270])
+@pytest.mark.parametrize("plate", [True, False])
+def test_a_text_is_upright_and_inside_its_box(turn: int, plate: bool) -> None:
+    note = {"kind": "text", "colour": "red", "text": "Look here", "plate": plate, "box": [0.25, 0.25, 0.5, 0.5]}  # fmt: skip
+    result = render(paper((600, 600)), turn=turn, notes=[note])
+    assert ImageChops.difference(result, paper((600, 600))).getbbox() is not None
+    left, top, right, bottom = ImageChops.difference(result, paper((600, 600))).getbbox() or (0, 0, 0, 0)
+    assert right - left > 2 * (bottom - top), "never sideways"
+    assert left >= 140 and right <= 460 and top >= 148 and bottom <= 452
+
+
+def test_notes_look_the_same_in_a_small_preview() -> None:
+    notes = [ARROW, {"kind": "box", "colour": "green", "thick": 6, "box": [0.1, 0.5, 0.3, 0.3]},
+             {"kind": "text", "colour": "yellow", "text": "Here", "plate": True, "box": [0.5, 0.5, 0.4, 0.3]}]  # fmt: skip
+    recipe = {**PLAIN, **clean({"notes": notes})}
+    large = draw.render(paper((2400, 1200)), (2400, 1200), recipe)
+    small = draw.render(paper((2400, 1200)), (2400, 1200), recipe, edge=600)
+    difference = ImageStat.Stat(ImageChops.difference(large.resize(small.size, Image.Resampling.BOX), small))
+    assert max(difference.mean) < 2
+
+
+def test_notes_leave_the_original_and_see_through_parts_alone() -> None:
+    picture = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
+    before = picture.copy()
+    result = render(picture, notes=[ARROW])
+    assert ImageChops.difference(picture, before).getbbox() is None
+    assert pixel(result, 0.5, 0.25)[3] == 255 and pixel(result, 0.5, 0.8)[3] == 0
+
+
+def test_a_text_without_words_is_left_out_and_notes_are_no_preset() -> None:
+    empty = {"kind": "text", "colour": "red", "text": "  ", "plate": True, "box": [0, 0, 1, 1]}
+    assert clean({"notes": [empty, ARROW]})["notes"] == [ARROW]
+    assert look_of(clean({"notes": [ARROW], "fade": 5})) == {"fade": 5}
+
+
 # --- Recipes ---
 
 
@@ -140,6 +222,9 @@ def names(picture: Image.Image) -> str:
         {"hide": [{"kind": "cover"}]}, {"hide": [{"kind": "glass", "box": [0, 0, 1, 1]}]}, {"hide": [{"kind": ["blur"], "box": [0, 0, 1, 1]}]},
         {"hide": [{"kind": "blur", "box": [0, 0, 1]}]}, {"hide": [{"kind": "blur", "box": [0, 0, 1, float("inf")]}]},
         {"hide": [{"kind": "blur", "box": [0, 0, 1, 1], "path": "/etc/passwd"}]}, {"hide": [{"kind": "blur", "box": [0, 0, 1, 1]}] * 21},
+        {"notes": {}}, {"notes": [1]}, {"notes": [{"kind": "pen", "colour": "red", "thick": 2}]}, {"notes": [{**ARROW, "colour": "url(x)"}]},
+        {"notes": [{**ARROW, "line": [0, 0, 1]}]}, {"notes": [{**ARROW, "line": [0, 0, 1, float("nan")]}]}, {"notes": [{**ARROW, "thick": "9"}]},
+        {"notes": [{"kind": "text", "colour": "red", "text": "a", "box": [0, 0, 1, 1]}]}, {"notes": [ARROW] * 31},
     ],
 )  # fmt: skip
 def test_wrong_recipes_are_refused(wrong: Any) -> None:

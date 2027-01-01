@@ -63,6 +63,10 @@ _AWAY = {
         "Open Veil on the computer where it is installed. A phone has to be in the same Wi-Fi."
     ),
     b"__VEIL_AGAIN__": N("Try again"),
+    b"__VEIL_PASS_WHY__": N(
+        "Does Veil work on its computer, and only this device cannot reach it? Then your browser may have to confirm the connection once more."
+    ),
+    b"__VEIL_PASS__": N("Confirm the connection"),
     b"__VEIL_ABOUT__": _ABOUT,
 }
 

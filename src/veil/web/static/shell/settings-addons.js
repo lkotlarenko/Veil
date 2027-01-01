@@ -9,6 +9,7 @@ import { isFinished, jobs } from '../kit/events.js';
 import { settingsForm, switchField } from '../kit/form.js';
 import { t } from '../kit/i18n.js';
 import { communitySection } from './settings-community.js';
+import { extraOf } from './settings-extra.js';
 import { section } from './settings-parts.js';
 import { attempt } from './settings-parts.js';
 
@@ -47,7 +48,7 @@ export function addonsPart(list, shell) {
     control.input.dataset.addon = item.id;
     return h('li', { class: 'card stack fill', data: { option: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control.element)), h('p', { class: 'small' }, h('span', { class: 'badge' }, item.by_others ? t('Third-party') : t('Built-in'))),
       addon && addon.settings.length > 0 && h('details', { data: { addon: item.id } }, h('summary', {}, t`Settings of ${item.name}`),
-        settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
+        settingsForm({ settings: addon.settings, values: addon.values, extra: extraOf(addon), save: async values => {
           addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
           shell.changed(addon);
           toast(t('Saved.'));

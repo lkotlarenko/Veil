@@ -419,7 +419,7 @@ class AddonRegistry:
                 "shortcuts": [asdict(shortcut) for shortcut in addon.shortcuts],
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in self._offered(addon)],
-                "values": settings.public(),
+                "values": settings.public(), "settings_part": addon.settings_part,
             }
             for addon, settings in ((stand.about, stand.context.settings) for stand in (self.stands.values() if stands is None else stands))
         ]  # fmt: skip
@@ -481,7 +481,7 @@ def _links_of(addon: type[Described], settings: Settings) -> dict[str, str] | No
     links = addon.accepts_links
     if links is None or (links.needs and not settings.get(links.needs)):
         return None
-    return {"action": links.action}
+    return {"action": links.action, "what": links.what}
 
 
 def _services_of(stand: Stand, name: str) -> set[str]:

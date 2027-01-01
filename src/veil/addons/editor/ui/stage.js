@@ -44,10 +44,10 @@ export function createStage(host, { cropped, path }) {
   let shown = null;
   let before = false;
   let splitting = false;
-  /** Shown whole: to crop it, or to choose places in it. @type {'' | 'crop' | 'cover'} */
+  /** Shown whole: to crop it, or to choose places in it. @type {'' | 'crop' | 'cover' | 'notes'} */
   let mode = '';
-  /** @type {Cover | null} */
-  let cover = null;
+  /** What lies on top of it, by the mode in which it is used. @type {Map<string, Cover>} */
+  const covers = new Map();
 
   const result = createShown(host, {
     canvas, most: KEPT, path, painted: () => { host.fill(status); showFrame(); split.draw(); },
@@ -62,7 +62,7 @@ export function createStage(host, { cropped, path }) {
     const { ref, recipe, format } = shown;
     const { turn, mirror, angle, crop, ratio } = recipe;
     // The size changes nothing that can be seen here.
-    const seen = before ? PLAIN : { ...recipe, size: PLAIN.size, ...(mode ? { crop: null, ratio: null } : {}), ...(mode === 'cover' ? { angle: 0 } : {}) };
+    const seen = before ? PLAIN : { ...recipe, size: PLAIN.size, ...(mode ? { crop: null, ratio: null } : {}), ...(mode === 'cover' || mode === 'notes' ? { angle: 0 } : {}) };
     const need = Math.max(element.clientWidth, element.clientHeight) * devicePixelRatio * Math.min(zoom.scale(), 3);
     const edge = EDGES.find(size => size >= need) || EDGES[EDGES.length - 1];
     result.ask({ file: ref, recipe: seen, edge, format, ...(shown.frame !== undefined && { first: shown.frame }) });
@@ -77,14 +77,16 @@ export function createStage(host, { cropped, path }) {
     if (!shown || !mode || !picture.clientWidth) return;
     const scale = Math.min(picture.clientWidth / canvas.width, picture.clientHeight / canvas.height);
     const [width, height] = [canvas.width * scale, canvas.height * scale];
-    if (mode === 'cover') { cover?.place(width, height, zoom.scale()); return; }
+    const cover = covers.get(mode);
+    if (cover) { cover.place(width, height, zoom.scale()); return; }
     frame.place(width, height);
     frame.show(shown.recipe);
   };
+  const release = () => { frame.release(); for (const cover of covers.values()) cover.release(); };
   const arrange = () => {
     badge.hidden = !before;
     frame.element.hidden = before || mode !== 'crop';
-    if (cover) cover.layer.hidden = before || mode !== 'cover';
+    for (const [name, { layer }] of covers) layer.hidden = before || mode !== name;
     split.show(showsSplit());
     refresh();
     showFrame();
@@ -96,11 +98,11 @@ export function createStage(host, { cropped, path }) {
     element, zoom,
     /** Show another canvas in the same place, for example while a picture moves. @param {HTMLCanvasElement | null} next */
     instead: next => { canvas.classList.toggle('unseen', !!next); if (next) picture.append(next); else picture.querySelector(':scope > .ed-moving')?.remove(); },
-    /** Put something on top of the whole picture. @param {Cover} next */
-    cover: next => { cover = next; picture.append(next.layer); },
+    /** Put something on top of the whole picture. @param {'cover' | 'notes'} name @param {Cover} next */
+    cover: (name, next) => { covers.set(name, next); picture.append(next.layer); },
     /** @param {Shown} next */
     show: next => {
-      if (next.ref !== shown?.ref) { zoom.reset(); result.clear(); start.clear(); frame.release(); cover?.release(); }
+      if (next.ref !== shown?.ref) { zoom.reset(); result.clear(); start.clear(); release(); }
       shown = next;
       canvas.setAttribute('aria-label', next.name);
       refresh();
@@ -115,13 +117,12 @@ export function createStage(host, { cropped, path }) {
       if (next === mode) return;
       mode = next;
       zoom.enable(next !== 'crop');
-      frame.release();
-      cover?.release();
+      release();
       arrange();
     },
     /** What can be seen of the whole picture now. @returns {Frame} */
     visible: () => {
-      const [inner, outer] = [(cover?.layer || picture).getBoundingClientRect(), element.getBoundingClientRect()];
+      const [inner, outer] = [(covers.get(mode)?.layer || picture).getBoundingClientRect(), element.getBoundingClientRect()];
       if (!inner.width || !inner.height) return [0, 0, 1, 1];
       const [left, top] = [Math.max(0, (outer.left - inner.left) / inner.width), Math.max(0, (outer.top - inner.top) / inner.height)];
       return [left, top, Math.min(1, (outer.right - inner.left) / inner.width) - left, Math.min(1, (outer.bottom - inner.top) / inner.height) - top];

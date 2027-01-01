@@ -163,7 +163,12 @@ class Binaries:
 
     def _is_whole(self, package: Package) -> bool:
         """An older Veil may have unpacked fewer programs of the same version."""
-        # A file that runs on every system, such as yt-dlp, has no ending on Windows either.
+        sources = self._sources(package)
+        if sources and not any(source.members for source in sources):
+            # Downloads that stay as they are, such as those of yt-dlp, keep their own names. Another version
+            # may have other names, so only the one that is set up says which files belong to it.
+            return not self._own_version(package) or all(path.is_file() for path in self.places(package.id))
+        # A file that runs on every system has no ending on Windows either.
         return all(
             self._own(package, program) or (self._folder / package.id / program).is_file()
             for program in package.programs

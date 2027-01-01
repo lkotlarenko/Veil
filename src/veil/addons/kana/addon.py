@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Kana: learn to read and write hiragana and katakana."""
+"""Kana: learn Japanese, from the first character to reading whole texts."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, replace
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from veil.addons.kana.about import STREAK, AboutKana
 from veil.addons.kana.progress import STRONG, Progress
@@ -24,6 +24,9 @@ from veil.core.learning import MAX_PICTURE, StudyCard
 from veil.core.notifications.notes import Note, Reminder
 from veil.core.routes import Call, Reply, Route
 from veil.core.times import DAYS, EVERY_DAY, check_time, next_time, read_time
+
+if TYPE_CHECKING:
+    from veil.addons.kana.walked import Walk
 
 MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it can show how far it is.
 MAX_BODY = MAX_SENT * (MAX_PICTURE * 4 // 3 + 100) + 10_000
@@ -75,6 +78,7 @@ class KanaAddon(AboutKana, Addon):
         """A character by its sign or its sound, and words by their sound or meaning."""
         from veil.addons.kana.content import KANA, SCRIPTS
         from veil.addons.kana.content import words as all_words
+        from veil.addons.kana.vocabulary import all_kanji, entries
 
         signs = [
             Found(f"{kana.sign} · {kana.romaji}", f"chart/{kana.id}", SCRIPTS[kana.script])
@@ -86,9 +90,21 @@ class KanaAddon(AboutKana, Addon):
             for word in all_words()
             if query.fits(word.kana, word.romaji, word.meaning)
         ]
+        words += [
+            Found(f"{entry.text} · {entry.reading}", f"library/{entry.text}", entry.meaning)
+            for entry in entries().values()
+            if query.fits(entry.text, entry.reading, entry.romaji, entry.meaning)
+        ]
+        words += [
+            Found(kanji.sign, f"library/{kanji.sign}", kanji.meaning)
+            for kanji in all_kanji().values()
+            if query.text.strip() == kanji.sign or query.fits(kanji.meaning)
+        ]
         return [*signs, *sorted(words, key=lambda word: query.words[0] not in word.text.casefold().split())]
 
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        if measure == "points":
+            return self._walk().points(first, last)
         return self.progress.daily(measure, first, last)
 
     def insight(self, first: date, last: date) -> Details:
@@ -131,21 +147,30 @@ class KanaAddon(AboutKana, Addon):
             Route("GET", "state", lambda call: self._state()),
             Route("POST", "answer", self._answer),
             Route("POST", "practised", self._practised),
+            Route("POST", "lesson", self._lesson),
+            Route("POST", "open", self._open),
             Route("POST", "prefs", self._prefs),
             Route("POST", "reset", self._reset),
             Route("POST", "cards", self._cards, max_body=MAX_BODY),
         )
 
+    def _walk(self) -> Walk:
+        from veil.addons.kana.walked import Walk
+
+        return Walk(self.progress)
+
     def _content(self, call: Call) -> Reply:
         """Everything there is to learn. It only changes with a new version of Veil."""
-        from veil.addons.kana import content, material
+        from veil.addons.kana import conjugation, content, grammar, material, path, vocabulary
 
-        return content.public() | material.public()
+        parts = (content, material, vocabulary, grammar, conjugation, path)
+        return {name: value for part in parts for name, value in part.public().items()}
 
     def _state(self) -> dict[str, Any]:
         return {
             "progress": self.progress.all(), "weakest": self.progress.weakest(), "mixups": self.progress.mixups(),
             "reviews": self.progress.reviews(), "speed": self.progress.speed(), "prefs": self.progress.prefs(), "keepers": self.context.card_keepers(),
+            "walk": self._walk().state(),
         }  # fmt: skip
 
     def _changed(self) -> dict[str, Any]:
@@ -160,6 +185,16 @@ class KanaAddon(AboutKana, Addon):
     def _practised(self, call: Call) -> Reply:
         self.progress.practised(call.data.get("answers"), call.data.get("right"), call.data.get("speed", 0))
         self.context.withdraw_note(STREAK)
+        return self._changed()
+
+    def _lesson(self, call: Call) -> Reply:
+        """The end of a lesson on the learning path."""
+        result = self._walk().finish(call.data.get("lesson"), call.data.get("answers"), call.data.get("kana"))
+        self.context.withdraw_note(STREAK)
+        return self._changed() | {"result": result}
+
+    def _open(self, call: Call) -> Reply:
+        self._walk().open_unit(call.data.get("unit"))
         return self._changed()
 
     def _prefs(self, call: Call) -> Reply:

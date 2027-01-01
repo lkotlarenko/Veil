@@ -21,7 +21,7 @@ import { createZoom } from './zoom.js';
  * With ``ref``, Veil looks for subtitles of a video, and helps to play a picture that moves. Without ``save``, there is no star.
  * @typedef {{ name: string, sources: { url: string, kind: string }[], saved?: boolean, ref?: string, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, key?: string, wide?: boolean, run: (index: number) => unknown }[], caption?: (index: number, signal: AbortSignal) => Promise<string>, details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[],
+ *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, key?: string, wide?: boolean, run: (index: number) => unknown }[], caption?: (index: number, signal: AbortSignal) => Promise<string>, details?: (index: number, close: () => void, redraw: () => void, player: () => HTMLMediaElement | null) => import('./dom.js').Child[],
  *   speech?: { panel: (index: number, player: import('../components/spoken.js').Player, signal: AbortSignal) => HTMLElement, opened: (index: number, player: import('../components/spoken.js').Player, signal: AbortSignal) => void } }} ViewerList
  * ``speech`` makes subtitles: its panel belongs to the other settings for subtitles, and it hears of each video that opens
  */
@@ -378,7 +378,7 @@ export async function openViewer(list, start) {
     panel.setAttribute('aria-label', name);
     panel.classList.toggle('see-video', !details);
     fill(panel, h('div', { class: 'dialog-head' }, h('h2', {}, name), button({ label: details ? t('Close details') : shownPanel === 'subtitles' ? t('Close subtitles') : t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => togglePanel() })),
-      h('div', { class: 'dialog-body' }, details ? [h('p', { class: 'grow' }, list.item(index).name), ...list.details?.(index, () => dialog.close(), redraw) || [], slideChoice()] : shownPanel === 'size' ? view.fitControls() : shownPanel === 'speed' ? view.speedControls() : subtitleControls()));
+      h('div', { class: 'dialog-body' }, details ? [h('p', { class: 'grow' }, list.item(index).name), ...list.details?.(index, () => dialog.close(), redraw, () => (media instanceof HTMLMediaElement ? media : null)) || [], slideChoice()] : shownPanel === 'size' ? view.fitControls() : shownPanel === 'speed' ? view.speedControls() : subtitleControls()));
     if (place >= 0) { const items = focusables(panel); (details ? items[0] : items[Math.min(place, items.length - 1)])?.focus(); }
   };
   /** The name or something else in the details has changed. */

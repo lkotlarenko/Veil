@@ -18,7 +18,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.test_films import VP9, bands
-from tests.test_ui_editor import unfold
+from tests.test_ui_editor import section, unfold
 from tests.tools import film, needs_tools, use_tools
 from veil.app import Application
 
@@ -46,10 +46,6 @@ def from_gallery(page: Any, *names: str) -> None:
     page.get_by_role("button", name="Use in another tool").click()
     page.get_by_role("dialog").get_by_role("button", name="Edit").click()
     expect(page.get_by_role("group", name="Preview")).to_be_visible(timeout=20_000)
-
-
-def section(page: Any, name: str) -> None:
-    page.get_by_role("group", name="Tools").get_by_role("button", name=name, exact=True).click()
 
 
 def parts(page: Any) -> list[dict[str, Any]]:

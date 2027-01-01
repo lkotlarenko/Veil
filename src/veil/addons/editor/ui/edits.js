@@ -12,9 +12,11 @@ import { t } from '../../kit/i18n.js';
  * @typedef {'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | 'magenta'} Hue
  * @typedef {Partial<Record<Hue, [number, number, number]>>} Hues hue, saturation and brightness of a range of colours
  * @typedef {{ kind: 'cover' | 'pixels' | 'blur', box: Frame }} Hidden ``box`` belongs to the original, before it is turned or cropped
+ * @typedef {'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'black' | 'white'} Ink
+ * @typedef {{ kind: 'arrow' | 'box' | 'text', colour: Ink, thick?: number, line?: [number, number, number, number], box?: Frame, text?: string, plate?: boolean }} Note places belong to the original, like those of ``Hidden``
  * @typedef {[number, number, number, number]} Frame left, top, width and height as parts of the picture
  * @typedef {{ kind: 'text' | 'picture', text?: string, colour?: 'light' | 'dark', ref?: string, name?: string, place: string, size: number, opacity: number }} Mark
- * @typedef {{ turn: number, mirror: boolean, angle: number, crop: Frame | null, ratio: [number, number] | null, size: [number, number], mark: Mark | null, hues: Hues | null, hide: Hidden[] } & Record<Slider, number>} Recipe
+ * @typedef {{ turn: number, mirror: boolean, angle: number, crop: Frame | null, ratio: [number, number] | null, size: [number, number], mark: Mark | null, hues: Hues | null, hide: Hidden[], notes: Note[] } & Record<Slider, number>} Recipe
  * @typedef {{ shared: Partial<Recipe>, own: Record<string, Partial<Recipe>> }} Edits
  */
 
@@ -23,10 +25,10 @@ export const SLIDERS = ['exposure', 'contrast', 'highlights', 'shadows', 'fade',
 /** @type {[Hue, string, number][]} */
 export const HUES = [['red', t('Red'), 0], ['orange', t('Orange'), 30], ['yellow', t('Yellow'), 55], ['green', t('Green'), 120], ['aqua', t('Aqua'), 180], ['blue', t('Blue'), 225], ['purple', t('Purple'), 275], ['magenta', t('Magenta'), 320]];
 /** What only fits one picture, so it is neither copied nor part of a preset. @type {(keyof Recipe)[]} */
-const SHAPE = ['turn', 'mirror', 'angle', 'crop', 'hide'];
+const SHAPE = ['turn', 'mirror', 'angle', 'crop', 'hide', 'notes'];
 const NO_COLOURS = /** @type {Record<Slider, number>} */ (Object.fromEntries(SLIDERS.map(name => [name, 0])));
 /** @type {Recipe} */
-export const PLAIN = { turn: 0, mirror: false, angle: 0, crop: null, ratio: null, size: [0, 0], mark: null, hues: null, hide: [], ...NO_COLOURS };
+export const PLAIN = { turn: 0, mirror: false, angle: 0, crop: null, ratio: null, size: [0, 0], mark: null, hues: null, hide: [], notes: [], ...NO_COLOURS };
 /** @type {Edits} */
 export const NOTHING = { shared: {}, own: {} };
 const SMALLEST = 0.05;
@@ -105,6 +107,11 @@ export function originOf({ turn: angle, mirror }, place) {
   for (let left = angle; left > 0; left -= 90) crop = /** @type {Frame} */ (turned({ turn: 0, crop, ratio: null }, -1).crop);
   return mirror ? [round(1 - crop[0] - crop[2]), crop[1], crop[2], crop[3]] : crop;
 }
+
+/** The same for an arrow, which is two points. @typedef {[number, number, number, number]} Line @param {(recipe: Pick<Recipe, 'turn' | 'mirror'>, box: Frame) => Frame} way @returns {(recipe: Pick<Recipe, 'turn' | 'mirror'>, line: Line) => Line} */
+const points = way => (recipe, [x, y, toX, toY]) => /** @type {Line} */ ([...way(recipe, [x, y, 0, 0]).slice(0, 2), ...way(recipe, [toX, toY, 0, 0]).slice(0, 2)]);
+export const lineOf = points(placeOf);
+export const lineOrigin = points(originOf);
 
 /** @param {Edits} edits @param {string} ref @param {boolean} forAll @param {1 | -1} way */
 export const turn = (edits, ref, forAll, way) => reshape(edits, ref, forAll, recipe => turned(recipe, way));

@@ -406,6 +406,10 @@ class AddonContext:
             self._addon.id, kind, params, title=title, total=total, background=background
         )
 
+    def is_busy(self) -> bool:
+        """Whether somebody needs the whole computer now, such as for a game. Then whatever nobody waits for is left for later."""
+        return self._jobs.governor.look().busy
+
     def hurry(self, job: Job) -> Job:
         """Somebody asks for work that may be waiting in the background."""
         self._jobs.hurry(job.id)

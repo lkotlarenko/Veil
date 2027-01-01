@@ -8,6 +8,7 @@ import { button, fill, h } from '../kit/dom.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
 import { many, t } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
+import { restartButton } from './upkeep.js';
 
 /** @type {Record<string, string>} */
 const NAMES = { Early: t('Early'), Soon: t('Soon'), Balanced: t('Balanced'), Late: t('Late'), Never: t('Never') };
@@ -43,5 +44,5 @@ export function computerSection() {
       switchField({ label: t('Use the graphics card for chats'), checked: settings.model_cards, onChange: value => { void save({ model_cards: value }); } }).element);
   };
   void attempt(async () => draw(await api('/api/computer')));
-  return section(t('Performance'), 'gauge', area);
+  return section(t('Performance'), 'gauge', area, h('div', { class: 'stack stack-tight' }, restartButton(), h('p', { class: 'soft small' }, t('If something hangs or feels slow, Veil can begin afresh. Your settings and saved items stay.'))));
 }

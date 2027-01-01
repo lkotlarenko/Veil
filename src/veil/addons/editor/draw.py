@@ -4,7 +4,7 @@
 
 All places and sizes are parts of the picture, so that a small copy gives the same
 result as the full picture. The order is: hide, turn, straighten, crop, resize, colours,
-clarity, vignette, sharpen, grain, watermark.
+clarity, vignette, sharpen, grain, notes, watermark.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from veil.addons.editor.effects import add_grain, add_light
 from veil.addons.editor.hiding import hide
 from veil.addons.editor.hues import Hues, change_hues
+from veil.addons.editor.notes import add_notes
 from veil.addons.editor.recipe import COLOURS
 from veil.addons.editor.shape import frame, result_size, upright_size
 from veil.core.media.fonts import font_for
@@ -209,4 +210,8 @@ def render(picture: Image.Image, full: tuple[int, int], recipe: dict[str, Any], 
     add_light(result, recipe)
     result = sharpen(result, recipe["sharpen"])
     add_grain(result, recipe["grain"])
+    if recipe["notes"]:
+        if result is picture:  # Nothing else was changed, and the original may be used again.
+            result = result.copy()
+        add_notes(result, full, recipe)
     return add_mark(result, recipe["mark"], stamp) if recipe["mark"] else result

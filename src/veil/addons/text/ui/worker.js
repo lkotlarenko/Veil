@@ -13,6 +13,7 @@ import { look, replaceAll } from './find.js';
 import { checksums } from './hash.js';
 import { clean, scan, sum } from './hidden.js';
 import { apply } from './ops.js';
+import { pack, packedAs, unpack } from './pack.js';
 import { extract, test } from './patterns.js';
 import { ACTIONS } from './tidy.js';
 import { inspect } from './token.js';
@@ -34,7 +35,9 @@ const TASKS = {
   convert: (text, name) => fitting(CONVERSIONS[name](text)),
   characters: (/** @type {string} */ text, /** @type {number} */ most) => ({ list: characters(text, most) }),
   find: look, replace: replaceAll, compare, apply, test, extract, statistics, checksums, data: convertData, table: previewData,
-  token: inspect, decrypt,
+  token: inspect, decrypt, pack, unpack,
+  /** How small a text would be, or that it is a compressed one already. @param {string} text */
+  measure: async text => { const packed = packedAs(text); return { packed, sizes: packed || !text ? null : await pack(text) }; },
   /** @param {Parameters<typeof encrypt>} args */
   encrypt: async (...args) => fitting(await encrypt(...args)).text,
 };

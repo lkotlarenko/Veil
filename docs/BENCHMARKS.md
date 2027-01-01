@@ -1,6 +1,6 @@
 # Measurements
 
-*This describes Veil 2.6.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
+*This describes Veil 2.7.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
 document claims any without pointing here.
 
 ## Measure it yourself
@@ -14,37 +14,37 @@ python -m tests.benchmark --page --gallery 50000
 It works in a temporary folder and prints the conditions together with the numbers. `--program /usr/lib/veil/veil` measures an installed Veil instead, `--starts` and `--idle` choose how often and how long.
 Close other programs first.
 
-## 2.6.0
+## 2.7.0
 
 | Condition | |
 |---|---|
-| Veil | 2.6.0, source code |
+| Veil | 2.7.0, source code |
 | System | Linux 6.18, x86_64 |
 | Processor | AMD Ryzen 5 4600G with Radeon Graphics, 12 threads |
 | Memory of the computer | 16 GB |
 | Python | 3.14.10 |
-| Addons switched on | 27 of 27 |
+| Addons switched on | 28 of 28 |
 | Profiles | 1, without files |
 | Icon next to the clock, start with the computer | neither, only the server |
 
 | Measured | |
 |---|---|
-| Start until the first answer, median of 21 | 268 ms |
+| Start until the first answer, median of 21 | 285 ms |
 | Memory (RSS) 20 seconds after the start | 50.3 MB, of that 34.1 MB only for Veil |
 | Idle for 60 seconds, no page open | 0 ms of processor time, 0 wake-ups |
 | JavaScript of the homepage | 35 files, 238 KB |
-| Styles of the homepage | 6 files, 88 KB |
-| Homepage ready in the browser | 95 ms |
-| Memory after 10 tools were open | 71.9 MB, of that 53.6 MB only for Veil |
+| Styles of the homepage | 6 files, 89 KB |
+| Homepage ready in the browser | 81 ms |
+| Memory after 10 tools were open | 71.7 MB, of that 53.3 MB only for Veil |
 | Idle for 60 seconds after use | 0 ms of processor time, 0 wake-ups |
-| Gallery: first look at 50,000 files | 1677 ms, see below |
-| Gallery: complete look again | 727 ms |
-| Gallery: look when it opens, nothing changed | 175 ms |
-| Gallery: list of all files | 49 ms |
-| Gallery: search for a name | 23 ms |
+| Gallery: first look at 50,000 files | 7428 ms, see below |
+| Gallery: complete look again | 882 ms |
+| Gallery: look when it opens, nothing changed | 172 ms |
+| Gallery: list of all files | 42 ms |
+| Gallery: search for a name | 16 ms |
 
-The first look at 50,000 files and the homepage depend mostly on what else the computer has to do, so they say little about the version. 2.5.0 needed 5.0 and 8.0 seconds for the files in two runs, and 69 and 185 ms for the homepage.
-Everything else differs from 2.5.0 by less than two runs of the same version do, apart from the homepage, which has 13 KB more to load.
+The first look at 50,000 files and the homepage depend mostly on what else the computer has to do, so they say little about the version. 2.6.0 needed 1.7 seconds for the files, and 2.5.0 needed 5.0 and 8.0 seconds in two runs.
+The start took 17 ms longer than that of 2.6.0. One run cannot tell whether that is the new addon or the computer.
 
 These numbers are from a computer in use, with other programs open. The comparison below was made with 2.0.0 on a quieter day.
 

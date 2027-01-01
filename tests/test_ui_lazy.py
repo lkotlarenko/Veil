@@ -85,7 +85,8 @@ def test_a_closed_page_hears_nothing_any_more(open_page: OpenPage) -> None:
       const key = (target, kind, handler) => `${target === window ? 'window' : 'document'} ${kind} ${handler.number ||= Math.random()}`;
       EventTarget.prototype.addEventListener = function (kind, handler, options) {
         const self = this ?? window;
-        if (handler && (self === window || self === document)) {
+        // A browser does not listen for a page that was closed while it was still loading.
+        if (handler && !options?.signal?.aborted && (self === window || self === document)) {
           window.heard.add(key(self, kind, handler));
           options?.signal?.addEventListener('abort', () => window.heard.delete(key(self, kind, handler)));
         }

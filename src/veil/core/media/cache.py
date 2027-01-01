@@ -17,16 +17,17 @@ CLEAN_EVERY = 64 * 1024**2
 
 
 class PictureCache:
-    def __init__(self, folder: Path, limit: int = MAX_CACHE) -> None:
+    def __init__(self, folder: Path, limit: int = MAX_CACHE, ending: str = ".webp") -> None:
         self._folder = folder
-        self._limit = limit
+        self._limit = limit  # 0 means no limit.
+        self._ending = ending
         self._lock = threading.Lock()
         self._written = 0
 
     def place(self, key: str) -> Path:
         """Return where the picture for this key belongs. ``key`` changes when the picture changes."""
         name = hashlib.sha256(key.encode("utf-8", "surrogatepass")).hexdigest()
-        return self._folder / name[:2] / f"{name}.webp"
+        return self._folder / name[:2] / f"{name}{self._ending}"
 
     def write(self, target: Path, data: bytes) -> None:
         private_folder(self._folder)

@@ -95,6 +95,24 @@ export function createShow(kit) {
   return { element: h('div', { class: 'stack fill tn-page' }, head, parts, episodes.element), changed: () => { void host.attempt(begin); }, load: async ([first = '']) => { const next = Number(first) || 0; if (next !== id) { only = ''; episodes.clear(); fill(head); } id = next; await begin(); } };
 }
 
+/**
+ * Play the episode that another addon found in a feed. Somebody who does not follow this podcast yet is asked first.
+ * @param {import('./parts.js').Kit} kit @param {string} link the address of the feed, and behind ``#`` the one of the sound
+ */
+export async function playLink({ host, player }, link) {
+  const [feed, sound = ''] = link.split('#');
+  const given = { feed, sound: decodeURIComponent(sound) };
+  let found = await host.api('episode/find', given);
+  if (!found.show) {
+    if (!await host.ask({ title: t('Follow this podcast?'), text: t`Tunes plays episodes of podcasts that you follow. Veil then asks ${new URL(feed).hostname} for the list of episodes.`, confirm: t('Follow') })) return;
+    await host.api('show/follow', { address: feed });
+    found = await host.api('episode/find', given);
+  }
+  if (!found.episode) { host.toast(t('This episode is not in the podcast any more.'), { problem: true }); host.go(found.show ? `podcasts/${found.show}` : 'podcasts'); return; }
+  void player.playEpisode(found.episode);
+  host.go('now');
+}
+
 /** What an episode is about. @param {import('./parts.js').Kit} kit @returns {import('./parts.js').View} */
 export function createEpisode(kit) {
   const { host, player } = kit;

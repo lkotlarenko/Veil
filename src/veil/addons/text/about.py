@@ -21,7 +21,7 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutText(Described):
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
 
     @classmethod
     def load(cls) -> type[Addon]:

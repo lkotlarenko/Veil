@@ -14,8 +14,7 @@ import pytest
 
 from tests.files import picture
 from tests.helpers import Browser, finish, wait_for
-from veil.addons.gallery import addon as gallery_addon
-from veil.addons.gallery import disk
+from veil.addons.gallery import disk, drawing
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.index import A_DAY
 from veil.app import Application
@@ -173,11 +172,11 @@ def test_missing_previews_are_made_in_the_background_and_then_never_again(
     finish(veil.jobs, reply["scan"]["id"])
     wait_for(lambda: left(gallery) == 0)
     assert len(list((gallery.context.cache / "previews").glob("*/*.webp"))) == 4
-    wait_for(lambda: gallery._unfinished(gallery._later) is None)
-    before = gallery._later
+    wait_for(lambda: gallery._unfinished(gallery.drawing._later) is None)
+    before = gallery.drawing._later
     gallery._forget_scan()
     finish(veil.jobs, browser.post(BASE + "browse", {}).json["scan"]["id"])
-    assert gallery._later == before, "nothing is left to do, so nothing starts"
+    assert gallery.drawing._later == before, "nothing is left to do, so nothing starts"
 
 
 def test_previews_wait_while_somebody_needs_the_computer(
@@ -187,7 +186,7 @@ def test_previews_wait_while_somebody_needs_the_computer(
     monkeypatch.setattr(veil.jobs.governor, "look", lambda: Load("screen" if busy else ""))
     monkeypatch.setattr(veil.jobs.governor, "is_calm", lambda: True)  # It becomes busy after the start.
     asked: list[Any] = []
-    monkeypatch.setattr(gallery, "_draw_later", lambda: asked.append(1))
+    monkeypatch.setattr(gallery.drawing, "start_later", lambda: asked.append(1))
     job = gallery.context.submit("later", {}, title="Preparing previews", background=True)
     assert finish(veil.jobs, job.id).state == SUCCEEDED
     assert (left(gallery), asked) == (4, [1]), "it made room and asked for another turn"
@@ -211,7 +210,7 @@ def test_a_helper_that_does_not_start_never_marks_a_file_as_broken(
     def fail(*args: Any, **more: Any) -> bytes:
         raise Problem("A part of Veil could not be started.")
 
-    monkeypatch.setattr(gallery_addon, "MOST_FAILURES", 2)
+    monkeypatch.setattr(drawing, "MOST_FAILURES", 2)
     monkeypatch.setattr(gallery.previews._pool, "ask", fail)
     (filled / "film.mp4").write_bytes(b"x")
     look(gallery)
@@ -222,7 +221,7 @@ def test_a_helper_that_does_not_start_never_marks_a_file_as_broken(
     assert finish(veil.jobs, job.id).state == SUCCEEDED
     film = gallery.context.database.read("SELECT id FROM gallery_media WHERE mime LIKE 'video/%'")[0]["id"]
     with pytest.raises(Problem):
-        gallery._preview(film, tile=True)
+        gallery.drawing.get(film, tile=True)
     assert gallery.context.database.read("SELECT 1 FROM gallery_media WHERE broken = 1") == []
 
 
@@ -230,7 +229,7 @@ def test_previews_in_advance_never_push_out_others(
     gallery: GalleryAddon, filled: Path, veil: Application, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     first = gallery.index.without_preview(("image",))[0]
-    assert gallery._preview(first, tile=True) is not None
+    assert gallery.drawing.get(first, tile=True) is not None
     monkeypatch.setattr(gallery.previews.cache, "_limit", 1)
     finish(veil.jobs, gallery.context.submit("later", {}, title="Preparing previews", background=True).id)
     assert left(gallery) == 0
@@ -242,4 +241,4 @@ def test_previews_in_advance_can_be_switched_off(
 ) -> None:
     gallery.context.settings.set("previews", False)
     finish(veil.jobs, browser.post(BASE + "browse", {}).json["scan"]["id"])
-    assert gallery._later == "" and left(gallery) == 4
+    assert gallery.drawing._later == "" and left(gallery) == 4

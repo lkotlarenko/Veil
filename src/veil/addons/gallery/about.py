@@ -31,7 +31,7 @@ def _tools() -> Sequence[AgentTool]:
 
 
 class AboutGallery(Described):
-    migrations = Later(9, _tables)
+    migrations = Later(10, _tables)
     shows_new_files = True
     # The recycle bin of this computer, as far as the numbers of the folders still mean the same.
     stays_here: ClassVar[Mapping[str, str]] = {

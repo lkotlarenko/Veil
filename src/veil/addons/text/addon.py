@@ -34,6 +34,9 @@ class TextAddon(AboutText, Addon):
             Route("POST", "save", self.save, max_body=MAX_REQUEST),
             Route("GET", "state", lambda call: self.memory.state()),
             Route("POST", "prefs", self.prefs),
+            Route("GET", "patterns", lambda call: self.memory.patterns()),
+            Route("POST", "pattern", self.keep_pattern),
+            Route("POST", "pattern-delete", self.delete_pattern),
         )
 
     def file(self, call: Call) -> Reply:
@@ -48,6 +51,14 @@ class TextAddon(AboutText, Addon):
         self.memory.set_prefs(call.data.get("prefs"))
         self.context.tell_pages()
         return self.memory.state()
+
+    def keep_pattern(self, call: Call) -> Reply:
+        self.memory.keep_pattern(call.data)
+        return self.memory.patterns()
+
+    def delete_pattern(self, call: Call) -> Reply:
+        self.memory.delete_pattern(call.data.get("id"))
+        return self.memory.patterns()
 
     def save(self, call: Call) -> Reply:
         """Give a new text file to another addon."""

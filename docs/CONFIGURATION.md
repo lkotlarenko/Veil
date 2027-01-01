@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.6.0.*
+*This describes Veil 2.7.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
@@ -132,7 +132,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Compressor and Converter | 100 files and 12 hours for each task. A certain size can be 1 to 4,000 MB. Downloads are kept for 6 hours |
 | Compressor with a whole folder | 5,000 files and 48 hours. The results of the last 3 folders wait for a week |
 | Editor | 100 pictures, 100 parts of videos or 500 parts of sounds at once. 12 hours for each export. Videos have up to 60 pictures per second. A sound can be a day long |
-| Pictures in the Editor | 20 hidden places for each. Details with 200 characters, and 2,000 for the description. Up to 200 MB for changing details without a loss |
+| Pictures in the Editor | 20 hidden places and 30 arrows, boxes or texts for each. Details with 200 characters, and 2,000 for the description. Up to 200 MB for changing details without a loss |
 | Moving pictures | 200 MB, 5,000 frames, 16.8 megapixels, 16,383 pixels for a side, an hour, and 1.5 billion pixels in all frames together. Working on one ends after an hour, with up to 1.5 GB of memory and 4 GB on the disk |
 | Moving pictures from videos | 60 seconds, 30 pictures per second, 1,920 pixels |
 | Frames for playing on a page | 24 frames and 4 megapixels in one answer, 256 MB in the cache |
@@ -158,12 +158,14 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Docs | 5,000 documents with 1,500,000 characters each, and 50 older versions with a name and 12 without one for each. 5,000 pictures, 4 GB together. 500 PDFs with 1,000 pages each, 20 GB together. 20 signatures |
 | Scan | 2,000 documents with 200 pages each |
 | PDF | 3,000 pages and 300 files as the result of one task |
-| Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. With tens of thousands of lines, browsers such as Chrome need some seconds to show the field. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each. An encrypted text may ask for 100,000 to 5,000,000 rounds |
+| Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. With tens of thousands of lines, browsers such as Chrome need some seconds to show the field. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each. An encrypted text may ask for 100,000 to 5,000,000 rounds. 500 patterns of your own with 1,000 characters each. The best way to compress works up to 500,000 bytes, longer texts use the one of the browser, and it all ends after 3 minutes |
 | Media Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |
 | Cards from other addons | 1,000 at once, with 5,000 characters and a picture of 64 KB each |
 | Kana | 50 answers and 40 characters for Cards in one request. The page sends more in parts |
+| Feeds | 500 feeds, 50 folders, 60,000 articles and 5,000 with a star. A feed can have 16 MB and 1,000 articles, a web page 8 MB, a picture 16 MB. 300 MB for pictures. 4 at the same time, and the same one at most once a minute |
+| Moving previews of videos in the Gallery | 2 GB, or what you choose. 2 at the same time. They stop before the last free gigabyte of the drive |
 | Math | 1,000 characters, 100 brackets in each other and about 12,000 digits. A calculation is stopped after 0.4 seconds. The last 100 calculations and 50 names are kept. Lists have up to 10,000 numbers |
 | Folio | 50,000 works, 200,000 chapters, 10,000 in one work, 5,000 pages in one chapter. 100 shelves and 10,000 bookmarks. 10 GB for downloads and added files, or what you choose. 1 GB for pages from the internet and 512 MB for small pictures |
 | Catalogues in Folio | 50. One page of a catalogue up to 8 MB, a book up to 2 GB |

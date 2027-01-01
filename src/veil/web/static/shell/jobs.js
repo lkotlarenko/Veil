@@ -14,7 +14,7 @@ import { t } from '../kit/i18n.js';
 function row(job) {
   return h('li', {}, h('div', { class: 'job' },
     h('div', { class: 'row row-apart' },
-      h('div', { class: 'grow' }, h('p', { class: 'cut' }, job.title), h('p', { class: 'soft small' }, jobStatus(job))),
+      h('div', { class: 'grow roomy' }, h('p', { class: 'any-name' }, job.title), h('p', { class: 'soft small' }, jobStatus(job))),
       job.state === 'succeeded' && job.file && button({ label: t('Download'), icon: 'download', onClick: () => downloadJob(job) }),
       job.patient && button({ label: t('Start now'), about: job.title, icon: 'play', onClick: () => { void hurryJob(job); } }),
       button({ label: isFinished(job) ? t`Remove ${job.title}` : t`Stop ${job.title}`, icon: isFinished(job) ? 'trash' : 'x', iconOnly: true, kind: 'quiet', onClick: () => { void stopJob(job); } })),

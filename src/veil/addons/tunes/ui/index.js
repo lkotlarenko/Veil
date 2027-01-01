@@ -12,7 +12,7 @@ import { createNow } from './now.js';
 import { markPlaying, songRow } from './parts.js';
 import { createPlayer } from './player.js';
 import { createPlaylist, createPlaylists } from './playlists.js';
-import { createEpisode, createPodcasts, createShow } from './podcasts.js';
+import { createEpisode, createPodcasts, createShow, playLink } from './podcasts.js';
 import { createStatistics } from './statistics.js';
 
 /** @type {[string, string][]} */
@@ -152,7 +152,7 @@ export default function start(host) {
     });
   });
   return {
-    show: next => show(next), receive: files => { void take(files); }, hide: () => views.get(current)?.hide?.(), canClose: () => !player.playing(),
+    show: next => show(next), receiveLink: link => { void host.attempt(() => playLink(kit, link)); }, receive: files => { void take(files); }, hide: () => views.get(current)?.hide?.(), canClose: () => !player.playing(),
     settingsChanged: () => { if (host.root.isConnected) void host.attempt(() => show(path)); },
   };
 }

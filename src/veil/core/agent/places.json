@@ -22,6 +22,7 @@
      "Run Veil automatically in the background",
      "Show the icon next to the clock",
      "Put Veil on the desktop",
+     "Restart Veil",
      "Quit Veil"
     ],
     "words": "start startup autostart boot login tray stop close exit shortcut icon",
@@ -503,9 +504,10 @@
     "options": [
      "Hibernate unused tools",
      "Give way to other programs",
-     "Priority programs"
+     "Priority programs",
+     "Restart Veil"
     ],
-    "words": "ram cpu hibernate performance game recording fast slow",
+    "words": "ram cpu hibernate performance game recording fast slow restart reboot",
     "owner": false,
     "hidden": []
    },

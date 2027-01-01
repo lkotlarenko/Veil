@@ -26,6 +26,7 @@ from veil.addons.docs.about import AboutDocs
 from veil.addons.downloader.about import AboutDownloader
 from veil.addons.drop.about import AboutDrop
 from veil.addons.editor.about import AboutEditor
+from veil.addons.feeds.about import AboutFeeds
 from veil.addons.fetch.about import AboutFetch
 from veil.addons.finances.about import AboutFinances
 from veil.addons.folio.about import AboutFolio
@@ -100,6 +101,7 @@ ADDONS: tuple[type[Described], ...] = (
     AboutNotes,
     AboutTunes,
     AboutBooks,
+    AboutFeeds,
     AboutDocs,
     AboutScan,
     AboutMeds,

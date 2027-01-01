@@ -30,7 +30,8 @@
       "video",
       "audio",
       "subtitle"
-    ]
+    ],
+    "settings_part": true
   },
   "settings_schema": [
     {
@@ -42,11 +43,69 @@
       "shared": true
     },
     {
+      "name": "cards",
+      "kind": "choice",
+      "label": "How files are shown",
+      "choices": [
+        "Wide cards",
+        "Squares"
+      ],
+      "default": "Wide cards",
+      "help": "Wide cards show a larger picture with the name below. Squares show more files at once. There is also a button for this above the files."
+    },
+    {
       "name": "previews",
       "kind": "switch",
       "label": "Prepare small pictures in advance",
       "default": true,
       "help": "Only while the computer has nothing else to do. Otherwise they are made when you first see a file."
+    },
+    {
+      "name": "overviews",
+      "kind": "switch",
+      "label": "Moving previews of videos",
+      "default": false,
+      "help": "Point at a video, walk to it, or hold it with a finger, and a few seconds from the whole video play. Each preview is made when it is first needed."
+    },
+    {
+      "name": "overview_sound",
+      "kind": "switch",
+      "label": "Previews with sound",
+      "default": false,
+      "help": "They need a little more space. Previews without sound stay, and the others are made when they are first needed.",
+      "needs": "overviews"
+    },
+    {
+      "name": "overview_mute",
+      "kind": "switch",
+      "label": "Mute the previews",
+      "default": true,
+      "help": "Also with the button on a preview that plays, or the key M.",
+      "needs": "overview_sound"
+    },
+    {
+      "name": "overview_space",
+      "kind": "choice",
+      "label": "Most space for moving previews",
+      "choices": [
+        "500 MB",
+        "1 GB",
+        "2 GB",
+        "5 GB",
+        "10 GB",
+        "No limit"
+      ],
+      "default": "2 GB",
+      "help": "When it is full, the previews that nobody looked at for the longest time go first. Veil always leaves 1 GB of the drive free.",
+      "needs": "overviews"
+    },
+    {
+      "name": "overviews_ahead",
+      "kind": "switch",
+      "label": "Make all moving previews in the background",
+      "default": false,
+      "help": "Only while the computer has nothing else to do. Switch it off to pause. What is there already stays.",
+      "needs": "overviews"
     },
     {
       "name": "describe",
@@ -90,12 +149,20 @@
       "text": "Your own collections.",
       "words": "collections",
       "icon": "images"
+    },
+    {
+      "title": "Moving previews of videos",
+      "path": "previews",
+      "text": "What plays when you point at a video, and how much space it needs.",
+      "words": "hover animated preview thumbnails space storage cache sound mute",
+      "icon": "film"
     }
   ],
   "tips": [
     "Choose Select to give many files a tag, stars or an album at once. The files themselves do not change.",
     "What you delete waits under Sort and filter, Recently deleted, for 30 days.",
     "Press B, or the right stick of a gamepad, to blur all pictures and videos at once when somebody looks at your screen.",
-    "Point at a moving picture, or walk to it, and it moves before you open it."
+    "Point at a moving picture, or walk to it, and it moves before you open it.",
+    "Under Sort and filter, Moving previews, videos learn to show a few seconds of themselves when you point at them."
   ]
 }

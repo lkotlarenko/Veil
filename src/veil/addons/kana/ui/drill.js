@@ -3,6 +3,7 @@
 // A round of questions.
 
 import { many, t, woven } from '../../kit/i18n.js';
+import { createChoices, createField, plain } from './answers.js';
 import { openDetail, sayButton } from './detail.js';
 import { createDrawing } from './draw.js';
 import { mixed, pick, SCRIPTS } from './parts.js';
@@ -12,7 +13,7 @@ import { createSounds, SOUND_MODES } from './sounds.js';
 /**
  * @typedef {'read' | 'recall' | 'draw' | 'listen' | 'match' | 'pairs' | 'words' | 'review' | 'marks' | 'joined' | 'length' | 'loan'} Mode
  * @typedef {{ mode: Mode, items: import('./parts.js').Kana[], pairs?: { ids: string[], text: string }[] }} Round
- * @typedef {{ label: string, right: boolean, ja: boolean, id?: string }} Choice
+ * @typedef {import('./answers.js').Choice} Choice
  * @typedef {{ right: boolean, ids: string[], text: import('../../../web/static/kit/dom.js').Child[], say?: string, sound?: string, compare?: { label: string, say: string, sound: string }[], open?: string, other?: string, answers?: { id: string, skill: string, right: boolean, other?: string }[] }} Result
  */
 
@@ -32,8 +33,6 @@ export const MODES = {
   words: { name: t('Words'), note: t('Read real words made of what you know.'), icon: 'book-open' },
 };
 const CHOICES = 4;
-/** @param {string} text */
-const plain = text => text.trim().toLowerCase().replaceAll(/[\s'’-]/g, '');
 
 /** @param {import('./parts.js').Desk} desk @param {{ leave: () => void, title: (text: string) => void }} page */
 export function createDrill(desk, page) {
@@ -119,27 +118,12 @@ export function createDrill(desk, page) {
 
   /** @param {Choice[]} options @param {(chosen: Choice) => void} chosen */
   const choicesOf = (options, chosen) => {
-    const buttons = options.map((option, index) => h('button', { type: 'button', class: `kn-choice ${option.ja ? 'ja' : ''}`, lang: option.ja ? 'ja' : undefined, on: { click: () => choose?.(index) } }, option.label));
-    choose = index => {
-      if (!options[index]) return;
-      buttons.forEach((item, at) => { item.disabled = true; if (options[at].right) item.classList.add('right'); else if (at === index) item.classList.add('wrong'); });
-      buttons.forEach((item, at) => { if (options[at].right || at === index) item.append(icon(options[at].right ? 'check' : 'x')); });
-      chosen(options[index]);
-    };
-    const wide = options.some(option => option.label.length > (option.ja ? 2 : 5));
-    const group = h('div', { class: `kn-choices ${wide ? 'wide' : ''}`, role: 'group', 'aria-label': t('Answers') }, buttons);
-    host.showPrompts(group, [[['south'], t('Choose')], [['east'], t('Back')]]);
-    return group;
+    const made = createChoices(host, options, chosen);
+    choose = made.choose;
+    return made.element;
   };
-
   /** @param {string} label @param {(text: string) => void} done */
-  const typed = (label, done) => {
-    const { input, element: field } = host.textField({ label, maxLength: 60, enterKeyHint: 'done' });
-    const form = h('form', { class: 'kn-type', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); if (!input.value.trim() || input.disabled) return; input.disabled = true; check.disabled = true; done(input.value); } } }, field);
-    const check = button({ label: t('Check'), type: 'submit', kind: 'primary' });
-    form.append(check);
-    return form;
-  };
+  const typed = (label, done) => createField(host, label, done);
 
   /** @param {HTMLElement} question @param {HTMLElement} answers */
   const put = (question, answers) => {

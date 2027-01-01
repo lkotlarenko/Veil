@@ -7,6 +7,7 @@ import { createBench } from './bench.js';
 import { change, createHistory, flip, lookOf, NOTHING, PLAIN, recipeOf, same, turn } from './edits.js';
 import { exportSection } from './export.js';
 import { createHiding } from './hide.js';
+import { createNotes } from './notes.js';
 import { createRow } from './row.js';
 import { adjustSection, choices, cropSection, effectsSection } from './sections.js';
 import { createStage } from './stage.js';
@@ -20,7 +21,7 @@ import { createStage } from './stage.js';
 /** Reloading the page keeps the work. It is gone when the tab is closed. */
 const KEPT = 'veil.editor.work';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['crop', t('Crop'), 'crop'], ['adjust', t('Adjust'), 'sliders-horizontal'], ['effects', t('Effects'), 'sparkles'], ['hide', t('Hide'), 'eye-off'], ['export', t('Export'), 'download']];
+const SECTIONS = [['crop', t('Crop'), 'crop'], ['adjust', t('Adjust'), 'sliders-horizontal'], ['effects', t('Effects'), 'sparkles'], ['hide', t('Hide'), 'eye-off'], ['notes', t('Notes'), 'pencil'], ['export', t('Export'), 'download']];
 
 /**
  * ``named`` learns what is being edited.
@@ -52,9 +53,12 @@ export function createPictures(host, { started, named }) {
 
   const editor = { host, recipe, file: () => ref, format: () => output.format(), set };
   const stage = createStage(host, { cropped: frame => history.set(change(history.now(), ref, { crop: same(frame, [0, 0, 1, 1]) ? null : frame }, false), `crop ${ref}`) });
-  // Hidden places belong to one picture: another one shows something else there.
-  const hiding = createHiding({ ...editor, set: (values, name = '') => { bench.showBefore(false); history.set(change(history.now(), ref, values, false), name && `${name} ${ref}`); } }, { visible: stage.visible });
-  stage.cover(hiding);
+  // Hidden places and notes belong to one picture: another one shows something else there.
+  const alone = { ...editor, set: (/** @type {Partial<Recipe>} */ values, name = '') => { bench.showBefore(false); history.set(change(history.now(), ref, values, false), name && `${name} ${ref}`); } };
+  const hiding = createHiding(alone, { visible: stage.visible });
+  const notes = createNotes(alone, { visible: stage.visible });
+  stage.cover('cover', hiding);
+  stage.cover('notes', notes);
   const strip = createRow(host, { label: t('Pictures'), className: 'ed-strip', ask: key => ({ file: key, recipe: recipeOf(history.now(), key), format: output.format() }), choose: key => go(key) });
   const effects = effectsSection(editor);
   const output = exportSection({ ...editor, set: (values, name) => history.set(change(history.now(), ref, values, true), name) }, { files: () => files, edits: () => history.now(), started, changed: () => update() });
@@ -65,7 +69,7 @@ export function createPictures(host, { started, named }) {
       flip: upsideDown => reshape((edits, key, all) => flip(edits, key, all, upsideDown)),
       reset: () => set({ turn: PLAIN.turn, mirror: PLAIN.mirror, angle: PLAIN.angle, crop: PLAIN.crop, ratio: PLAIN.ratio }),
     }),
-    adjust: adjustSection(editor), effects, hide: hiding, export: output,
+    adjust: adjustSection(editor), effects, hide: hiding, notes, export: output,
   };
 
   const copy = button({ label: t('Copy edits'), icon: 'copy', kind: 'quiet', onClick: () => { copied = lookOf(recipe()); update(); toast(t('Edits copied. Go to another picture and paste them.')); } });
@@ -90,8 +94,9 @@ export function createPictures(host, { started, named }) {
   const bench = createBench(host, {
     sections: SECTIONS, first: 'effects', parts, steps: history, above: [batch], below: [others], compared: on => stage.compare(on),
     opened: section => {
-      sides.hidden = section === 'hide';
-      batch.classList.toggle('ed-quiet', section === 'export' || section === 'hide'); // These are always about all of them, or about this one.
+      const single = section === 'hide' || section === 'notes';
+      sides.hidden = single;
+      batch.classList.toggle('ed-quiet', section === 'export' || single); // These are always about all of them, or about this one.
       others.classList.toggle('ed-quiet', section === 'export');
       workspace.classList.toggle('cropping', section === 'crop');
       update();
@@ -139,7 +144,7 @@ export function createPictures(host, { started, named }) {
     const index = files.findIndex(file => file.ref === ref);
     named(many() ? t`${index + 1} of ${files.length}: ${files[index].name}` : files[index].name);
     const section = bench.section();
-    stage.whole(section === 'crop' ? 'crop' : section === 'hide' ? 'cover' : '');
+    stage.whole(section === 'crop' ? 'crop' : section === 'hide' ? 'cover' : section === 'notes' ? 'notes' : '');
     stage.show({ ref, name: files[index].name, recipe: now, format: output.format() });
     strip.later();
     bench.update(workspace);

@@ -164,6 +164,7 @@ class Described:
     keeps_files: ClassVar[bool] = False
     kept_kinds: ClassVar[tuple[str, ...]] = ()  # Without any, all kinds are welcome.
     keeps_cards: ClassVar[bool] = False
+    settings_part: ClassVar[bool] = False
     lends: ClassVar[str] = ""
     aside: ClassVar[bool] = False  # Only in the settings, until somebody puts it into the bar.
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
@@ -240,7 +241,7 @@ class Described:
             manifest.keeps_cards,
         )
         cls.widgets, cls.shortcuts, cls.tips = manifest.widgets, manifest.shortcuts, manifest.tips
-        cls.words, cls.aside = manifest.words, manifest.aside
+        cls.words, cls.aside, cls.settings_part = manifest.words, manifest.aside, manifest.settings_part
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:

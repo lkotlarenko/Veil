@@ -33,7 +33,7 @@
   .ed-surface, .ed-corner { position: absolute; padding: 0; border: 0; background: transparent; touch-action: none; }
   .ed-surface { inset: 0; width: 100%; height: 100%; cursor: move; }
   .ed-corner { width: var(--tap); height: var(--tap); color: var(--stage-text); }
-  .ed-corner::before { content: ""; position: absolute; width: var(--space-5); height: var(--space-5); border: 0 solid currentColor; }
+  .ed-corner::before { content: ""; position: absolute; width: var(--mark, var(--space-5)); height: var(--mark, var(--space-5)); border: 0 solid currentColor; }
   .ed-corner[aria-pressed="true"]::before { border-color: var(--focus); }
   .ed-corner.top-left { inset: 0 auto auto 0; cursor: nwse-resize; }
   .ed-corner.top-right { inset: 0 0 auto auto; cursor: nesw-resize; }
@@ -189,6 +189,49 @@
     .ed-finish > span { display: inline; }
   }
 
+  .ed-sheet { display: contents; }
+  .ed-inks { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); }
+  .ed-inks > button { display: grid; place-items: center; min-height: var(--tap); padding: 0; border: calc(var(--hairline) * 2) solid transparent; border-radius: var(--radius-1); background: transparent; }
+  .ed-inks > button:hover { background: var(--surface-hover); }
+  .ed-inks > [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .ed-inks > button > .ed-hue { width: var(--space-6); height: var(--space-6); }
+
+  /* An arrow: a line between two points, and a third one to move all of it. */
+  .ed-line-area { position: absolute; inset: 0; pointer-events: none; }
+  .ed-line-area.chosen { z-index: 1; }
+  .ed-line-area > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ed-line-area line { stroke: var(--stage-text); stroke-width: calc(var(--hairline) * 2 * var(--shrink, 1)); stroke-dasharray: calc(var(--space-2) * var(--shrink, 1)); }
+  .ed-line-area:not(.chosen) line { stroke: transparent; }
+  .ed-point { position: absolute; display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-round); background: transparent; translate: -50% -50%; scale: var(--shrink, 1); pointer-events: auto; cursor: move; touch-action: none; }
+  .ed-point::before { content: ""; width: var(--space-4); height: var(--space-4); border: calc(var(--hairline) * 2) solid var(--stage); border-radius: var(--radius-round); background: var(--stage-text); }
+  .ed-point.all::before { border-radius: var(--radius-1); background: var(--accent); }
+  .ed-point[aria-pressed="true"]::before { border-color: var(--stage); background: var(--focus); }
+  .ed-line-area:not(.chosen) > .ed-point:not(.all), .ed-line-area:not(.chosen) > .ed-point::before { visibility: hidden; }
+  .ed-notes > .ed-frame:not(.chosen) { outline-color: transparent; box-shadow: none; }
+
+  /* No room next to the picture: what is edited fills the screen, and the tools lie at the bottom like a dock. */
+  @media not ((min-width: 60rem) or ((min-width: 36rem) and (max-height: 32rem))) {
+    .addon-editor:has(.ed-work:not([hidden])) { gap: var(--space-2); }
+    .ed-work:not([hidden]) { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); height: calc(100dvh - var(--safe-top) - var(--space-4) - var(--tap) - var(--space-2) - var(--bar) - var(--safe-bottom) - var(--space-2)); min-height: 24rem; margin-bottom: calc(var(--space-2) - var(--space-6)); }
+    .ed-view { display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--space-2); }
+    .ed-frame-area, :is(.ed-film, .ed-sound) .ed-frame-area { position: relative; display: flex; flex: 1 0 auto; flex-direction: column; gap: var(--space-2); padding-block: 0; }
+    .ed-frame-area > *, .ed-view > :not(.ed-frame-area) { flex: none; }
+    .ed-stage, .ed-film .ed-stage, .ed-screen-area { flex: 1 1 0; height: auto; min-height: 5rem; }
+    .ed-screen-area { display: flex; flex-direction: column; }
+    .ed-zoom { inset-block-start: var(--space-2); }
+    .ed-sound .ed-frame-area { justify-content: center; }
+    .ed-wave .ed-track { height: clamp(5rem, 22dvh, 14rem); }
+    .ed-panel { display: flex; flex: 0 1 auto; flex-direction: column-reverse; gap: var(--space-2); min-height: 0; }
+    .ed-tabs { flex: none; }
+    .ed-sheet { display: grid; flex: 0 1 auto; align-content: start; gap: var(--space-4); min-height: 6rem; max-height: 36dvh; padding: var(--space-3) var(--space-2); border: var(--hairline) solid var(--line); border-radius: var(--radius-2) var(--radius-2) var(--radius-1) var(--radius-1); background: var(--surface-raised); overflow-y: auto; overscroll-behavior: contain; animation: ed-rise var(--quick) ease-out; }
+    .ed-sheet > * { min-width: 0; }
+    .ed-panel :is(button, input, summary), :is(.ed-film, .ed-sound) .ed-panel :is(button, input, summary) { scroll-margin-block: var(--space-5); }
+    .ed-corner { --mark: var(--space-6); }
+    /* News must not lie on the tools. */
+    body:has(.addon-editor:not([hidden]) .ed-work:not([hidden])) .toasts { inset-block: calc(var(--safe-top) + var(--tap) + var(--space-5)) auto; }
+  }
+  @keyframes ed-rise { from { translate: 0 var(--space-4); opacity: 0; } }
+
   @media (min-width: 60rem), (min-width: 36rem) and (max-height: 32rem) {
     .ed-work { grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem); gap: var(--space-5); }
     .ed-view { position: sticky; top: 0; display: grid; gap: var(--space-2); }
@@ -203,4 +246,5 @@
 
 @layer state {
   .ed-quiet { display: none; }
+  @media not ((min-width: 60rem) or ((min-width: 36rem) and (max-height: 32rem))) { .ed-shut > .ed-sheet { display: none; } }
 }

@@ -301,6 +301,7 @@
   "You can close the page. Downloads go on, also after a restart of Veil.": "Puedes cerrar la página. Las descargas siguen, también después de reiniciar Veil.",
   "Paste the checksum of a website behind the link, and Veil tells you whether the file is exactly the right one.": "Pega la suma de comprobación de un sitio web detrás del enlace, y Veil te dice si el archivo es exactamente el correcto.",
   "Download the links in it": "Descargar los enlaces que contiene",
+  "Download with Fetch": "Descargar con Fetch",
   "Folders for downloads": "Carpetas para descargas",
   "Without a folder, files stay in Fetch until you save them on your device. Other addons can save files here, too.": "Sin una carpeta, los archivos se quedan en Fetch hasta que los guardes en tu dispositivo. Otros complementos también pueden guardar archivos aquí.",
   "Simultaneous downloads": "Descargas simultáneas",

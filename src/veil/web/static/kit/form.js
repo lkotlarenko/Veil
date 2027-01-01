@@ -127,7 +127,7 @@ function field(setting, value, changed) {
   if (setting.kind === 'choice') {
     let chosen = String(value);
     const { id, note } = helpText(help);
-    const element = choiceField({ label, options: setting.choices.map((choice, index) => [choice, setting.labels?.[index] || choice]), value: chosen, onChange: next => { chosen = next; } });
+    const element = choiceField({ label, options: setting.choices.map((choice, index) => [choice, setting.labels?.[index] || choice]), value: chosen, onChange: next => { chosen = next; changed(); } });
     if (note) { element.append(note); element.querySelector('[role=group]')?.setAttribute('aria-describedby', `${id}-help`); }
     return { element, read: () => chosen };
   }
@@ -144,16 +144,34 @@ function field(setting, value, changed) {
 }
 
 /**
- * @param {{ settings: Setting[], values: Record<string, any>, save: (changes: Record<string, unknown>) => Promise<unknown> }} options
+ * @typedef {{ element: HTMLElement, show: (values: Record<string, any>) => void, after?: string }} Extra something that an addon adds to its settings. ``show`` gets what is chosen now, also before it is saved.
+ *   It stands behind the setting ``after``.
+ * @param {{ settings: Setting[], values: Record<string, any>, save: (changes: Record<string, unknown>) => Promise<unknown>, extra?: () => Promise<Extra> }} options
  */
-export function settingsForm({ settings, values, save }) {
+export function settingsForm({ settings, values, save, extra }) {
+  /** @type {Extra | undefined} */
+  let more;
   const fields = settings.map(setting => ({ name: setting.name, needs: setting.needs, ...field(setting, values[setting.name], () => arrange()) }));
+  for (const item of fields) item.element.dataset.setting = item.name;
+  const tell = () => more?.show({ ...values, ...Object.fromEntries(fields.map(item => [item.name, item.read()])) });
   /** Some settings only matter together with another one. */
-  const arrange = () => { for (const item of fields) if (item.needs) item.element.hidden = !fields.find(other => other.name === item.needs)?.read(); };
+  const arrange = () => {
+    for (const item of fields) { // What is needed stands above, so a setting that is hidden hides those that need it.
+      const other = item.needs && fields.find(one => one.name === item.needs);
+      if (other) item.element.hidden = other.element.hidden || !other.read();
+    }
+    tell();
+  };
   arrange();
   let before = fields.map(item => item.read());
   const problem = h('p', { class: 'problem', role: 'alert' });
   const submit = button({ label: t('Save'), type: 'submit', kind: 'primary' });
+  void extra?.().then(found => {
+    more = found;
+    const behind = fields.find(item => item.name === found.after)?.element;
+    if (behind) behind.after(found.element); else problem.before(found.element);
+    tell();
+  }, () => {}); // The settings work without it.
   return h('form', {
     class: 'stack fill', noValidate: true,
     on: {
@@ -163,7 +181,7 @@ export function settingsForm({ settings, values, save }) {
         const changes = Object.fromEntries(fields.map((item, index) => [item.name, now[index]]).filter((_, index) => now[index] !== before[index]));
         fill(problem);
         submit.disabled = true;
-        try { await save(changes); before = now; } catch (error) { fill(problem, explain(error)); } finally { submit.disabled = false; }
+        try { await save(changes); before = now; tell(); } catch (error) { fill(problem, explain(error)); } finally { submit.disabled = false; }
       },
     },
   }, fields.map(item => item.element), problem, h('div', {}, submit));

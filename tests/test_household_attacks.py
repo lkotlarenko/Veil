@@ -125,6 +125,16 @@ def use(person: Person, tmp_path: Path) -> None:
     post("addons/books/shelf/save", {"name": f"{SECRET} shelf"})
     post("themes", {"theme": {"name": f"{SECRET} sea", "accent": "#0088aa", "surface": "#ffffff", "raised": "#eeeeee", "text": "#111111",
                     "roundness": 100, "density": "comfortable", "contrast": "normal"}})  # fmt: skip
+    post("addons/text/pattern", {"name": f"{SECRET} pattern", "pattern": SECRET, "instead": "", "tags": [SECRET], "exact": False, "dot": False})  # fmt: skip
+    for name in ("feeds/sources", "kana/state"):
+        assert browser.get(f"/api/addons/{name}").status == 200
+    space.database.write("INSERT INTO kana_things VALUES (?, 1, 5)", SECRET)
+    space.database.write("INSERT INTO feeds_folders VALUES (1, ?)", SECRET)
+    space.database.write("INSERT INTO feeds_feeds (id, address, title, folder, added) VALUES (1, ?, ?, 1, 1)", f"https://news.example/{SECRET}", SECRET)  # fmt: skip
+    space.database.write(
+        "INSERT INTO feeds_items (id, feed, key, title, author, link, excerpt, files, published, added, seen, mark, starred)"
+        " VALUES (1, 1, 'a', ?, '', '', ?, '[]', 1, 1, 1, '', 1)", SECRET, SECRET)  # fmt: skip
+    space.database.write("INSERT INTO feeds_texts VALUES (1, ?, ?, '[]')", SECRET, SECRET)
     post("home", {"greeting": "own", "title": f"{SECRET} home"})
     upload(picture(1), f"{SECRET}.png")
     space.notifications.settings.set("on", True)

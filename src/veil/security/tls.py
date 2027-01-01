@@ -25,9 +25,9 @@ if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.types import CertificateIssuerPrivateKeyTypes
 
 AUTHORITY_DAYS = 3650
-# Browsers accept shorter and shorter times from public authorities: 200 days since March 2026, and 100 days from March 2027.
-# Private ones like this are still free to choose, but a change of a browser must not lock anybody out. Veil renews it anyway.
-CERTIFICATE_DAYS = 90
+# Browsers only limit public authorities to less than that. Each new certificate asks those again who accepted the last one by hand
+# instead of trusting Veil, so there should be as few as possible. Veil 2.6.0 had 90 days, and replaced good ones at the update.
+CERTIFICATE_DAYS = 397
 RENEW_BEFORE = datetime.timedelta(days=30)
 MAX_ADDRESSES = 16
 MAX_PEM = 64 * 1024
@@ -179,9 +179,7 @@ class CertificateManager:
         if stored is not None:
             known = x509.load_pem_x509_certificate(stored["certificate"].encode())
             until = known.not_valid_after_utc
-            # Older versions of Veil made certificates for a year.
-            too_long = until - known.not_valid_before_utc > datetime.timedelta(days=CERTIFICATE_DAYS)
-            if too_long or self._now() >= until - RENEW_BEFORE or not set(names) <= set(stored["names"]):
+            if self._now() >= until - RENEW_BEFORE or not set(names) <= set(stored["names"]):
                 stored = None
         if stored is None:
             stored = self._issue(authority, names)

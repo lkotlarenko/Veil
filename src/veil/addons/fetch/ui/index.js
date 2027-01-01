@@ -81,6 +81,7 @@ export default function start(host) {
   show('all');
   return {
     show: () => live.reload(),
+    receiveLink: url => { void adding.look(url); },
     receive: files => { void adding.receive(files[0].ref); },
     settingsChanged: () => { void live.reload(); },
   };

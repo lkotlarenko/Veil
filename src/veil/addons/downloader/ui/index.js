@@ -40,12 +40,28 @@ export default function start(host) {
       h('div', {}, allow), h('p', { class: 'soft small' }, t('You can switch it off again in the settings.'))));
   }
 
-  /** @param {Job} job @param {(job: Job) => import('../../../web/static/kit/dom.js').Child[]} finished */
-  function follow(job, finished) {
+  /** What to do if a download did not work. @param {Job} job @param {() => void} again */
+  function problem(job, again) {
+    const back = jobProblem(job, { label: t('Back'), run: () => { drawForm(); } });
+    if (job.state !== 'failed' || !job.result.newer_helps) return back;
+    if (!host.isOwner) return [...back, h('p', { class: 'soft small' }, t('A newer version of yt-dlp can help. Ask the owner of this Veil to update it in the settings.'))];
+    const renew = button({ label: t('Update yt-dlp and try again'), icon: 'cloud-download', onClick: async () => {
+      renew.disabled = true;
+      try { await host.renewProgram(area, 'yt-dlp', again); } catch (error) { renew.disabled = false; toast(explain(error), { problem: true }); }
+    } });
+    return [...back, h('p', { class: 'soft small' }, t('Websites change often, and a newer version of yt-dlp can help.')), h('div', {}, renew)];
+  }
+
+  /** @param {Job} job @param {(job: Job) => import('../../../web/static/kit/dom.js').Child[]} finished @param {() => void} again starts the same task once more */
+  function follow(job, finished, again) {
     following = job.id;
-    const { element } = jobCard(job, now => { following = ''; return now.state === 'succeeded' ? finished(now) : jobProblem(now, { label: t('Back'), run: () => { drawForm(); } }); });
+    const { element } = jobCard(job, now => { following = ''; return now.state === 'succeeded' ? finished(now) : problem(now, again); });
     fill(area, element);
     host.focusElement(/** @type {HTMLElement} */ (element.querySelector('button, input')));
+  }
+
+  async function look() {
+    try { follow((await host.api('look', { url: address })).job, drawFound, () => { void look(); }); } catch (error) { toast(explain(error), { problem: true }); if (!area.querySelector('form')) drawForm(); }
   }
 
   function drawForm() {
@@ -55,7 +71,8 @@ export default function start(host) {
       event.preventDefault();
       address = field.input.value.trim();
       go.disabled = true;
-      try { follow((await host.api('look', { url: address })).job, drawFound); } catch (error) { toast(explain(error), { problem: true }); } finally { go.disabled = false; }
+      await look();
+      go.disabled = false;
     } } }, field.element, h('p', { class: 'soft small' }, t('Open the video in your browser, copy its address and paste it here. A playlist or a channel works, too.')), h('div', {}, go));
     fill(area, form);
     host.focusElement(field.input);
@@ -63,6 +80,15 @@ export default function start(host) {
 
   /** The addons that take such a file. @param {string} kind */
   const keepersOf = kind => state.keepers.filter(({ kinds }) => !kinds || kinds.includes(kind));
+
+  /** Save what somebody chose. @param {Record<string, unknown>} order */
+  async function start(order) {
+    try {
+      const { job } = await host.api('start', order);
+      state = await host.api('state').catch(() => state);
+      follow(job, drawSaved, () => { void start(order); });
+    } catch (error) { toast(explain(error), { problem: true }); }
+  }
 
   /** The choices for one video or a whole list. @param {Job} job */
   function drawFound(job) {
@@ -89,11 +115,8 @@ export default function start(host) {
     };
     const save = button({ label: t('Save'), icon: 'download', kind: 'primary', onClick: async () => {
       save.disabled = true;
-      try {
-        const { job: next } = await host.api('start', { url: found.url, title: found.title, ...choices.value(), ...list?.value(), subtitles: sound ? null : speech.value(), folder: keeper ? '' : folder.value()?.id || '', keeper, by: found.by, ...(library ? { library: { library: keeper, ...library.value() } } : {}) });
-        state = await host.api('state').catch(() => state);
-        follow(next, drawSaved);
-      } catch (error) { toast(explain(error), { problem: true }); } finally { save.disabled = false; }
+      await start({ url: found.url, title: found.title, ...choices.value(), ...list?.value(), subtitles: sound ? null : speech.value(), folder: keeper ? '' : folder.value()?.id || '', keeper, by: found.by, ...(library ? { library: { library: keeper, ...library.value() } } : {}) });
+      save.disabled = false;
     } });
     const speech = createSpeechWish(host);
     const choices = createChoices(host, { offer: found.items ? null : found, presets: state.presets, changed: only => { sound = only; speech.element.hidden = only; folder.prefer(only ? 'audio' : 'video'); drawPlace(); } });
@@ -141,7 +164,7 @@ export default function start(host) {
     if (setup) { fill(area, setup); return; }
     state = await host.api('state');
     const running = host.runningJob();
-    if (running) follow(running, running.kind === 'look' ? drawFound : drawSaved);
+    if (running) follow(running, running.kind === 'look' ? drawFound : drawSaved, drawForm);
     else drawForm();
   }
 

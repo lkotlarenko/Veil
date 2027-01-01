@@ -544,11 +544,11 @@ def test_progress_is_told_while_the_helper_works(engine: AnimatedPictures, tmp_p
 
 def test_nothing_runs_after_the_work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("veil.core.workers.IDLE_SECONDS", 0.2)
-    before = threading.active_count()
+    before = set(threading.enumerate())  # A thread of another test may end meanwhile.
     engine = AnimatedPictures()
-    assert engine._pool._free == [] and threading.active_count() == before
+    assert engine._pool._free == [] and before.issuperset(threading.enumerate())
     engine.look(put(tmp_path, moving("GIF")))
-    wait_for(lambda: engine._pool._free == [] and threading.active_count() == before, 5)
+    wait_for(lambda: engine._pool._free == [] and before.issuperset(threading.enumerate()))
     engine.close()
 
 

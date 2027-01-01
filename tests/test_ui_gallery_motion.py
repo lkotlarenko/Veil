@@ -121,7 +121,7 @@ def test_the_picture_with_the_focus_of_a_gamepad_moves(open_page: OpenPage, part
 
 # --- Videos ---
 
-SIGN = """e => { const box = x => x.getBoundingClientRect(); const [tile, disc, sign, time] = [e, ...['.play', '.play .icon', '.length'].map(q => e.querySelector(q))].map(box);
+SIGN = """e => { const box = x => x.getBoundingClientRect(); const [tile, disc, sign, time] = [e.querySelector('img'), ...['.play', '.play .icon', '.length'].map(q => e.querySelector(q))].map(box);
   const middle = b => [b.x + b.width / 2, b.y + b.height / 2]; const apart = (a, b) => Math.hypot(middle(a)[0] - middle(b)[0], middle(a)[1] - middle(b)[1]);
   return { disc: apart(tile, disc), sign: apart(disc, sign), size: sign.width, round: Math.abs(disc.width - disc.height), inside: time.right <= tile.right && time.bottom <= tile.bottom && time.left >= tile.left, free: time.top >= disc.bottom || time.left >= disc.right }; }"""
 

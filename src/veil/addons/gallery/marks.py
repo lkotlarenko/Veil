@@ -20,7 +20,14 @@ MAX_SHOWN_TAGS = 500
 MAX_ALBUMS = 500
 MAX_ALBUM_FILES = 20_000
 MAX_NAME = 80
-_PLACES = ("gallery_saved", "gallery_stars", "gallery_tags", "gallery_refused_tags", "gallery_album_files")
+_PLACES = (
+    "gallery_saved",
+    "gallery_stars",
+    "gallery_tags",
+    "gallery_refused_tags",
+    "gallery_album_files",
+    "gallery_covers",
+)
 # ruff: noqa: S608 - only the fixed names of tables and question marks are put together here.
 _OF = "SELECT folder, relative FROM gallery_media WHERE id = ?"
 
@@ -177,6 +184,24 @@ class Marks:
             self._database.write(f"DELETE FROM {table} WHERE folder = ? AND relative = ?", folder, relative)
 
     # --- Albums ---
+
+    def cover(self, media_id: int) -> float | None:
+        """The moment of a video that somebody chose for its small picture."""
+        rows = self._database.read(
+            f"SELECT at FROM gallery_covers WHERE (folder, relative) IN ({_OF})", media_id
+        )
+        return float(rows[0]["at"]) if rows else None
+
+    def choose_cover(self, media_id: int, at: float | None) -> None:
+        with self._database.transaction():
+            self._database.write(f"DELETE FROM gallery_covers WHERE (folder, relative) IN ({_OF})", media_id)
+            if at is not None:
+                self._database.write(
+                    "INSERT INTO gallery_covers SELECT folder, relative, ? FROM gallery_media WHERE id = ?",
+                    at, media_id,
+                )  # fmt: skip
+            # Another moment of a film is another chance to get a picture.
+            self._database.write("UPDATE gallery_media SET broken = 0 WHERE id = ?", media_id)
 
     def albums(self) -> list[dict[str, Any]]:
         """Return all albums with the number of their files and the newest one as a cover."""

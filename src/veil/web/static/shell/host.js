@@ -13,7 +13,7 @@ import { downloadJob, stopJob } from '../components/job-card.js';
 import { keepJob } from '../components/keep-job.js';
 import { manyField } from '../components/many-field.js';
 import { soundPlaceField } from '../components/sound-place.js';
-import { setupCard } from '../components/programs.js';
+import { renewProgram, setupCard } from '../components/programs.js';
 import { resultCard } from '../components/result-card.js';
 import { actionFor, chooseReceiver, keepersFor, peopleFor, placesFor, receivers } from '../components/send-to.js';
 import { shareFile } from '../components/share-file.js';
@@ -37,12 +37,13 @@ import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
 import { memory } from '../kit/memory.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
+import { extraOf } from './settings-extra.js';
 
 /**
  * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string, aside?: boolean, lends?: string, shares?: boolean,
  *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, needs: string[], pad_actions: { name: string, label: string, button: string }[] } | null,
- *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string } | null, shortcuts: { title: string, path: string, text: string, words: string, icon: string }[], programs: string[],
- *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
+ *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string, what: string } | null, shortcuts: { title: string, path: string, text: string, words: string, icon: string }[], programs: string[],
+ *   settings: import('../kit/form.js').Setting[], values: Record<string, any>, settings_part?: boolean }} AddonInfo
  */
 
 /**
@@ -126,16 +127,16 @@ export function createHost(addon, root, shell) {
     url: (path, query = {}) => placeOf(`${base}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`),
     /** Change the part of the address behind the name of the addon. @param {string} path */
     go: path => { location.hash = `#/${addon.id}${path ? `/${path}` : ''}`; },
-    /** Change the settings of this addon. @returns {Promise<boolean>} whether they were saved */
-    openSettings: async () => {
+    /** Change the settings of this addon. @param {string} [name] the setting to begin with @returns {Promise<boolean>} whether they were saved */
+    openSettings: async name => {
       let saved = false;
-      const dialog = openDialog({ title: t`${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
+      const dialog = openDialog({ title: t`${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, extra: extraOf(addon), save: async values => {
         addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
         saved = true;
         dialog.close();
       } })] });
       dialog.body.classList.add('fill');
-      /** @type {HTMLElement | null} */ (dialog.body.querySelector('input, button'))?.focus();
+      /** @type {HTMLElement | null} */ ((name && dialog.body.querySelector(`[data-setting="${name}"] :is(input, button, select)`)) || dialog.body.querySelector('input, button'))?.focus();
       await dialog.closed;
       return saved;
     },
@@ -214,8 +215,8 @@ export function createHost(addon, root, shell) {
       const page = other?.shortcuts?.find(one => one.path === path);
       return other && page ? { title: page.title, name: other.name, icon: page.icon || other.icon, href: `#/${id}/${path}` } : null;
     },
-    /** The addons that can do something with the address of a web page now. */
-    linkTools: () => shell.addons().flatMap(({ id, icon, links }) => (links && id !== addon.id ? [{ id, icon, action: links.action }] : [])),
+    /** The addons that can do something with the address of a web page now, or of a podcast or a file. @param {string} [what] */
+    linkTools: (what = 'page') => shell.addons().flatMap(({ id, icon, links }) => (links && links.what === what && id !== addon.id ? [{ id, icon, action: links.action }] : [])),
     /** Hand an address to another addon. @param {string} id @param {string} url */
     openLink: (id, url) => { shell.openLink(id, url); },
     /** Go on with the finished file of an own job in another addon. @param {import('../kit/events.js').Job} job */
@@ -231,6 +232,8 @@ export function createHost(addon, root, shell) {
      * @param {string} reason @param {() => void} ready @param {string[]} [programs]
      */
     setupCard: (reason, ready, programs = addon.programs) => setupCard({ programs, reason, ready }),
+    /** Fetch a newer version of a program if there is one, and go on with ``done``. Only for the owner. */
+    renewProgram,
     /** Descriptions of pictures, for an addon with a ``CaptionDesk``: see components/captions.js. It is only loaded when a page needs it. */
     captions: async () => {
       const { captionOf, captionPanel, describeMany, findTags } = await import('../components/captions.js');

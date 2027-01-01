@@ -32,7 +32,7 @@ INSERT = (
 )
 
 RENEW = (
-    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, drawn = 0, seconds = NULL,"
+    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, drawn = 0, seconds = NULL, overview = 0,"
     " taken = NULL, width = 0, height = 0 WHERE id = ?"
 )
 

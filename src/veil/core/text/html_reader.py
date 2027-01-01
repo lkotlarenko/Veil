@@ -22,6 +22,7 @@ MAX_CELLS = 100
 MAX_ID = 200
 
 _WIDE = re.compile(r"(?:^|[;\s])width:\s*(\d{1,3})(?:\.\d+)?%")
+_TINY = re.compile(r"[0-3](?:\.\d+)?(?:px)?")
 _SPACE = re.compile(r"[ \t\n\r\f]+")
 _SHORT = re.compile(r"""<([a-zA-Z][\w:.-]*)((?:[^<>"']|"[^"]*"|'[^']*')*)/>""")
 # Nothing in these is a text of the document.
@@ -65,12 +66,13 @@ class HtmlReader:
     """Reads one text. ``picture`` returns a key for the address of a picture, or "". ``link`` does the same for links.
 
     ``colour`` returns the name of a colour that Veil knows, and ``paint`` of one behind a text. Without
-    them, all colours are left out. ``names`` keeps the names that links in the text lead to.
+    them, all colours are left out. ``names`` keeps the names that links in the text lead to. Without ``tiny``, pictures that
+    are too small to be seen are left out. They only tell somebody that the text was opened.
     """
 
     def __init__(
         self, picture: Callable[[str], str], link: Callable[[str], str], sheet: Sheet | None = None,
-        colour: Callable[[str], str] | None = None, paint: Callable[[str], str] | None = None, *, names: bool = True,
+        colour: Callable[[str], str] | None = None, paint: Callable[[str], str] | None = None, *, names: bool = True, tiny: bool = True,
     ) -> None:  # fmt: skip
         self._picture = picture
         self._link = link
@@ -78,6 +80,7 @@ class HtmlReader:
         self._colour = colour
         self._paint = paint
         self._names = names
+        self._tiny = tiny
         self._told = Told()
         self._open: list[_Open] = []
         self._into = self._told.blocks
@@ -270,6 +273,10 @@ class HtmlReader:
                 self._lists[-1]["items"][-1]["on"] = 1
 
     def _add_picture(self, attributes: dict[str, str]) -> None:
+        if not self._tiny and any(
+            _TINY.fullmatch(attributes.get(side, "").strip()) for side in ("width", "height")
+        ):
+            return
         address = attributes.get("src") or attributes.get("xlink:href") or attributes.get("href") or ""
         if not address and attributes.get("recindex"):
             address = f"recindex:{attributes['recindex']}"

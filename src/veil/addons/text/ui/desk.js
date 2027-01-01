@@ -51,3 +51,6 @@ export const group = ({ h }, title, buttons) => h('section', { class: 'stack sta
 
 /** A table that can be moved sideways. @param {Host} host @param {string} label @param {string[] | null} head @param {(string | number)[][]} rows */
 export const table = ({ h }, label, head, rows) => h('div', { class: 'tx-chars', tabIndex: 0, role: 'region', 'aria-label': label }, h('table', {}, head && h('thead', {}, h('tr', {}, head.map(name => h('th', { scope: 'col' }, name)))), h('tbody', {}, rows.map(row => h('tr', {}, row.map(cell => h('td', {}, String(cell))))))));
+
+/** What a tool is good for, before anybody relies on it. @param {Host} host @param {boolean} safe @param {string} name @param {string} text */
+export const verdict = ({ h, icon }, safe, name, text) => h('p', { class: `tx-verdict ${safe ? 'safe' : 'open'}` }, icon(safe ? 'shield-check' : 'shield-exclamation-point'), h('span', {}, h('strong', {}, name), ' ', text));

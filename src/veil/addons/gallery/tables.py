@@ -97,4 +97,23 @@ SUGGESTED: Migration = (
     " PRIMARY KEY (folder, relative, tag)) WITHOUT ROWID",
 )
 
-MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK, LENGTHS, TAKEN, SUGGESTED)
+# ``gallery_covers`` is the moment of a video that somebody chose for its small picture. ``overview`` says whether there can be a short
+# moving preview of it: 0 as long as nobody tried, and 1 if it did not work.
+COVERS: Migration = (
+    "CREATE TABLE gallery_covers (folder INTEGER NOT NULL, relative TEXT NOT NULL, at REAL NOT NULL,"
+    " PRIMARY KEY (folder, relative)) WITHOUT ROWID",
+    "ALTER TABLE gallery_media ADD COLUMN overview INTEGER NOT NULL DEFAULT 0",
+)
+
+MIGRATIONS: tuple[Migration, ...] = (
+    SAVED,
+    INDEX,
+    LIBRARY,
+    PLACES,
+    MOTION,
+    QUICK,
+    LENGTHS,
+    TAKEN,
+    SUGGESTED,
+    COVERS,
+)

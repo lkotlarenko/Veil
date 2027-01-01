@@ -872,12 +872,16 @@ def test_everything_works_with_the_keyboard(open_page: OpenPage) -> None:
     expect(page.locator(".tile").first).to_be_focused()
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowDown")
-    expect(page.locator('.tile[data-index="7"]')).to_be_focused()
+    # One row below the second picture. How many are in a row depends on how wide they are.
+    below = 1 + page.evaluate(
+        "[...document.querySelectorAll('.tile')].filter((tile, _, all) => tile.offsetTop === all[0].offsetTop && tile.getBoundingClientRect().top === all[0].getBoundingClientRect().top).length"
+    )
+    expect(page.locator(f'.tile[data-index="{below}"]')).to_be_focused()
     page.keyboard.press("Enter")
-    expect(page.get_by_text("8 of 62")).to_be_visible()
+    expect(page.get_by_text(f"{below + 1} of 62")).to_be_visible()
     page.keyboard.press("ArrowRight")
     page.keyboard.press("Escape")
-    expect(page.locator('.tile[data-index="8"]')).to_be_focused()
+    expect(page.locator(f'.tile[data-index="{below + 1}"]')).to_be_focused()
     page.keyboard.press("]")
     expect(page.get_by_role("heading", name="Boards")).to_be_visible()
     page.keyboard.press("Escape")

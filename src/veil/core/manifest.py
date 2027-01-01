@@ -424,9 +424,11 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         _wrong("folders", "name every setting of the kind folders here, and nothing else.")
     links = None
     if (wanted := item.get("accepts_links")) is not None:
-        wanted = _only(wanted, {"action", "needs"}, "accepts_links")
+        wanted = _only(wanted, {"action", "needs", *({"what"} if own else ())}, "accepts_links")
         links = AcceptsLinks(
-            _text(wanted, "action", 30), _text(wanted, "needs", 40) if "needs" in wanted else ""
+            _text(wanted, "action", 30),
+            _text(wanted, "needs", 40) if "needs" in wanted else "",
+            _text(wanted, "what", 20) if "what" in wanted else "page",
         )
         if links.needs and links.needs not in {entry.name for entry in settings if entry.kind == "switch"}:
             _wrong("accepts_links", "“needs” is the name of a switch in the settings.")
@@ -443,7 +445,9 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         check_measures(measures)
     except (NoteError, FeedError, MeasureError):
         _wrong("id", "in notifications, dates and measures, each id is there once, and consists of small letters, digits and -.")  # fmt: skip
-    provides = _only(item.get("provides", {}), {"files", "keeps_files", "keeps_cards"}, "provides")
+    provides = _only(
+        item.get("provides", {}), {"files", "keeps_files", "keeps_cards", "settings_part"}, "provides"
+    )
     frontend = _file(item, "entry_frontend", "ui/index.js")
     backend = _file(item, "entry_backend", "")
     if "/" not in frontend or backend.startswith(f"{frontend.rpartition('/')[0]}/"):
@@ -465,7 +469,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
         keeps_files=isinstance(provides.get("keeps_files"), list) or _switch(provides, "keeps_files"),
         kept_kinds=_names(provides["keeps_files"], "keeps_files", FILE_KINDS) if isinstance(provides.get("keeps_files"), list) else (),
-        keeps_cards=_switch(provides, "keeps_cards"), aside=_switch(item, "aside"), data=item,
+        keeps_cards=_switch(provides, "keeps_cards"), settings_part=_switch(provides, "settings_part"), aside=_switch(item, "aside"), data=item,
     )  # fmt: skip
 
 

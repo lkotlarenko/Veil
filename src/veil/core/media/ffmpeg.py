@@ -247,17 +247,7 @@ class FFmpeg:
 
     def about(self, path: Path, job: Job | None = None) -> dict[str, Any]:
         """Return everything a file says about itself, see ``metadata.describe``."""
-        options = [
-            "-hide_banner",
-            "-v",
-            "error",
-            *ONLY_FILES,
-            "-of",
-            "json",
-            "-show_entries",
-            _ABOUT,
-            "-show_chapters",
-        ]
+        options = ["-hide_banner", "-v", "error", *ONLY_FILES, "-of", "json", "-show_entries", _ABOUT, "-show_chapters"]  # fmt: skip
         try:
             result = self._context.run(
                 job, self._program("ffprobe"), [*options, "-i", _file(path)], timeout=PROBE_TIMEOUT
@@ -386,6 +376,19 @@ class FFmpeg:
         if colours is not None:
             inputs += [*OWN_REEL, "-f", "png_pipe", "-i", _file(colours)]
         self._write(job, inputs, target, options, duration=duration, tell=tell, limit=limit)
+
+    def write_small(self, sources: Sequence[Cut], target: Path, options: Sequence[str], *, timeout: float, limit: int, job: Job | None = None) -> None:  # fmt: skip
+        """Make a small file from moments of a video, so quickly that it needs no job and tells no progress."""
+        inputs = [option for item in sources for option in ["-threads", "2", *_open(item)]]
+        command = ["-hide_banner", "-nostdin", "-v", "error", *inputs, "-sn", "-dn", *options, "-fs", str(limit), "-n", _file(target)]  # fmt: skip
+        try:
+            result = self._context.run(job, self._program("ffmpeg"), command, timeout=timeout)
+        except ProcessError as exc:
+            if job is not None:
+                job.check()
+            raise Problem(UNREADABLE) from exc
+        if result.code != 0 or not target.is_file():
+            raise Problem(UNREADABLE)
 
     def frame(self, path: Path, at: float, edge: int) -> bytes:
         """Return one picture of a video as JPG, not larger than ``edge``."""

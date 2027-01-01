@@ -9,16 +9,16 @@ export const MAX_PATTERN = 1000;
 const MAX_SHOWN = 200;
 const AROUND = 40;
 
-/** With ``dot``, a dot in a pattern also means a new line. @typedef {{ find: string, replace: string, pattern: boolean, exact: boolean, words: boolean, dot?: boolean }} Search */
+/** With ``dot``, a dot in a pattern also means a new line, and ``places`` tells where the groups are. @typedef {{ find: string, replace: string, pattern: boolean, exact: boolean, words: boolean, dot?: boolean, places?: boolean }} Search */
 
 /** @param {string} text */
 const escape = text => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 
 /** @param {Search} search */
-export function expression({ find, pattern, exact, words, dot = false }) {
+export function expression({ find, pattern, exact, words, dot = false, places = false }) {
   if (find.length > MAX_PATTERN) throw new TextProblem(t`What you look for can have up to ${MAX_PATTERN.toLocaleString(LOCALE)} characters.`);
   const source = pattern ? find : escape(find);
-  const flags = `gmu${exact ? '' : 'i'}${dot ? 's' : ''}`;
+  const flags = `gmu${exact ? '' : 'i'}${dot ? 's' : ''}${places ? 'd' : ''}`;
   try { return new RegExp(words ? `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])` : source, flags); } catch {
     throw new TextProblem(t('Veil does not understand this pattern. Check that every bracket is closed. A sign such as “?” or “(” needs a “\\” before it if you mean the sign itself.'));
   }

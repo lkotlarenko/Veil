@@ -5,7 +5,7 @@
 import { jobCard, jobProblem, sizeText } from '../components/job-card.js';
 import { api } from '../kit/api.js';
 import { attempt } from '../kit/attempt.js';
-import { openDialog } from '../kit/dialog.js';
+import { ask, openDialog } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { jobs } from '../kit/events.js';
 import { switchField } from '../kit/form.js';
@@ -46,6 +46,12 @@ export async function restart(path = '/api/restart', data = {}) {
   }
   farewell('power', t('Veil does not answer'), t('Open Veil again on the computer where it is installed.'), button({ label: t('Try again'), kind: 'primary', first: true, onClick: () => location.reload() }));
 }
+
+/** A button for the owner. Nothing is lost except for work that is not finished, so it only asks in words that fit. */
+export const restartButton = () => button({ label: t('Restart Veil'), icon: 'rotate-cw', onClick: () => { void attempt(async () => {
+  const { busy } = await api('/api/update');
+  if (await ask({ title: t('Restart Veil?'), text: busy ? t('Veil is still working on something, and a restart would stop it. You may want to wait.') : t('All devices lose the connection for a few seconds and then continue by themselves.'), confirm: t('Restart') })) await restart();
+}); } });
 
 /** What happened at the last start, in one sentence. @param {Update['notice']} notice */
 function noticeText({ kind, version }) {

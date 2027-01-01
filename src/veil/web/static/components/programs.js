@@ -47,6 +47,18 @@ async function setUp(area, ids, done, running) {
   } catch (error) { toast(explain(error), { problem: true }); }
 }
 
+/**
+ * Look for a newer version of a program, fetch it if there is one, and go on with ``done``. Only the owner may do that.
+ * @param {HTMLElement} area for the progress @param {string} id @param {() => void} done
+ */
+export async function renewProgram(area, id, done) {
+  const { programs } = await api('/api/programs/look', { program: id });
+  const program = /** @type {Program[]} */ (programs).find(one => one.id === id);
+  if (program?.outdated && program.offered) { await setUp(area, [id], done); return; }
+  toast(t`${program?.name || id} is up to date. Veil tries once more.`);
+  done();
+}
+
 /** Names in a sentence. @param {string[]} names */
 const listed = names => names.join(', ').replace(/, ([^,]+)$/, ' and $1');
 

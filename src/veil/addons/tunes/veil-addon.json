@@ -25,6 +25,10 @@
       "audio"
     ]
   },
+  "accepts_links": {
+    "action": "Listen in Tunes",
+    "what": "podcast"
+  },
   "provides": {
     "files": [
       "audio"

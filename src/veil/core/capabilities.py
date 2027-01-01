@@ -105,10 +105,14 @@ class Accepts:
 
 @dataclass(frozen=True)
 class AcceptsLinks:
-    """An address of a web page that other addons can hand over. ``needs`` names a switch that has to be on."""
+    """An address that other addons can hand over. ``needs`` names a switch that has to be on.
+
+    ``what`` says what is behind the address: a page, a podcast or a file. Addons by other people take pages.
+    """
 
     action: str
     needs: str = ""
+    what: str = "page"
 
 
 @dataclass(frozen=True)
@@ -169,4 +173,7 @@ class Manifest:
     keeps_files: bool = False
     kept_kinds: tuple[str, ...] = ()  # Without any, all kinds are welcome.
     keeps_cards: bool = False
+    settings_part: bool = (
+        False  # Whether its page has something to add to its settings, in ``settings-part.js``.
+    )
     data: Mapping[str, Any] = field(default_factory=dict)  # What the file says, word for word.

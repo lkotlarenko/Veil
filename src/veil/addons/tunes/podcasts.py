@@ -262,6 +262,13 @@ class Podcasts:
     def show_episode(self, episode: int) -> dict[str, Any]:
         return public(self.episode(episode))
 
+    def episode_at(self, feed: str, sound: str) -> dict[str, Any]:
+        """The episode with this sound, if somebody follows its podcast."""
+        rows = self._database.read("SELECT id FROM tunes_shows WHERE address = ?", web_address(feed, ""))
+        show = int(rows[0]["id"]) if rows else 0
+        episodes = self._list("e.show = ? AND e.address = ? LIMIT 1", show, sound) if show else []
+        return {"show": show, "episode": episodes[0] if episodes else None}
+
     def going_on(self) -> list[dict[str, Any]]:
         """Episodes that somebody began."""
         return self._list("e.done = 0 AND e.position > 0 ORDER BY e.heard DESC LIMIT 12")

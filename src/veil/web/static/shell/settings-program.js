@@ -14,7 +14,7 @@ import { moveTo } from './moving.js';
 import { computerSection } from './settings-computer.js';
 import { attempt, section } from './settings-parts.js';
 import { openUninstall, whyNotRemoved } from './uninstall.js';
-import { updatesSection } from './upkeep.js';
+import { restartButton, updatesSection } from './upkeep.js';
 
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 
@@ -55,11 +55,11 @@ function background() {
   void attempt(async () => showIcon(await api('/api/desktop-icon')));
   return section(t('This computer'), 'power', area, desktop,
     h('div', { class: 'stack stack-tight' }, h('p', { class: 'soft small' }, t('Closing this page does not quit Veil.')),
-      button({ label: t('Quit Veil'), icon: 'power', kind: 'danger', onClick: () => { void attempt(async () => {
+      h('div', { class: 'row' }, restartButton(), button({ label: t('Quit Veil'), icon: 'power', kind: 'danger', onClick: () => { void attempt(async () => {
         if (!await ask({ title: t('Quit Veil?'), text: t('All devices lose the connection until Veil is opened again on the computer.'), confirm: t('Quit') })) return;
         await api('/api/quit', {});
         fill(document.body, h('div', { class: 'empty' }, icon('power'), h('h1', {}, t('Veil has quit')), h('p', { class: 'soft' }, t('You can close this page.'))));
-      }); } })));
+      }); } }))));
 }
 
 /** Another port, for people whose usual one is taken or blocked. */

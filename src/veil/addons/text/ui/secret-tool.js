@@ -4,15 +4,12 @@
 
 import { LOCALE, t } from '../../kit/i18n.js';
 import { newKey } from './cipher.js';
-import { copyLine, fold, optionFields } from './desk.js';
+import { copyLine, fold, optionFields, verdict } from './desk.js';
 import { OPS } from './ops.js';
 import { passphrase } from './password.js';
 
 /** @typedef {import('./desk.js').Desk} Desk */
 /** @typedef {import('./catalog.js').Tool} Tool */
-
-/** What a tool is good for, before anybody relies on it. @param {import('./desk.js').Host} host @param {boolean} safe @param {string} name @param {string} text */
-const verdict = ({ h, icon }, safe, name, text) => h('p', { class: `tx-verdict ${safe ? 'safe' : 'open'}` }, icon(safe ? 'shield-check' : 'shield-exclamation-point'), h('span', {}, h('strong', {}, name), ' ', text));
 
 /** @param {Desk} desk @returns {Tool} */
 export function encryptTool(desk) {

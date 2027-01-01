@@ -78,5 +78,5 @@ export function createAdding(host, added) {
     if (text) void lookNow({ text }); else void lookInto([...data.files]);
   }, { signal });
 
-  return { open, receive: (/** @type {string} */ ref) => lookNow({ file: ref }) };
+  return { open, look: (/** @type {string} */ text) => lookNow({ text }), receive: (/** @type {string} */ ref) => lookNow({ file: ref }) };
 }

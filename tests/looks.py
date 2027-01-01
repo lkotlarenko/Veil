@@ -50,7 +50,7 @@ SCREENS = [
     "settings/permissions", "settings/studio", "settings/studio/build", "settings/studio/look",
     "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "drop/everybody", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
-    "settings/statistics", "settings/statistics/tool/cards", "settings/statistics/tool/meds", "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "kana/practise/marks", "kana/practise/joined", "kana/practise/length", "kana/practise/loan", "kana/reading", "kana/speed", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
+    "settings/statistics", "settings/statistics/tool/cards", "settings/statistics/tool/meds", "kana", "kana/training", "kana/library", "kana/grammar", "kana/texts", "kana/texts/morning", "kana/lesson/h-a", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "kana/practise/marks", "kana/practise/joined", "kana/practise/length", "kana/practise/loan", "kana/reading", "kana/speed", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
     "meds", "meds/medicines", "meds/medicine/1", "meds/edit/new", "meds/edit/1", "meds/history", "calendar", "calendar/week", "calendar/day", "calendar/agenda", "calendar/calendars",
     "calendar/new", "calendar/event/1", "guide", "guide/start", "guide/phone", "guide/together", "guide/gamepad", "guide/keyboard", "guide/privacy",
     "tunes", "tunes/songs", "tunes/albums", "tunes/artists", "tunes/genres", "tunes/places", "tunes/album/1", "tunes/artist/1", "tunes/song/1", "tunes/mix/new", "tunes/playlists", "tunes/playlists/1",
@@ -58,7 +58,7 @@ SCREENS = [
     "health", "health/body", "health/habits", "health/habit/1", "health/habit/2", "health/trends/weight", "health/trends/water", "health/trends/mood", "health/import",
     "finances", "finances/entries", "finances/entry/1", "finances/plans", "finances/insights", "finances/account/1", "finances/categories", "finances/import", "finances/new/out",
     "books", "books/library", "books/book/1", "books/marks", "books/statistics", "books/read/1", "docs", "docs/document/1", "docs/paper/1", "settings/credits",
-    "notes", "scan", "scan/document/1", "scan/page/1", "chat", "chat/chat/1", "chat/models", "creator", *(f"creator/p/PROJECT/{part}" for part in ("pages", "data", "about", "words", "code", "share", "preview")), "pdf", "caption", "caption/picture/1", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
+    "notes", "scan", "scan/document/1", "scan/page/1", "chat", "chat/chat/1", "chat/models", "creator", *(f"creator/p/PROJECT/{part}" for part in ("pages", "data", "about", "words", "code", "share", "preview")), "pdf", "caption", "caption/picture/1", "fetch", "feeds", "feeds/all", "feeds/feed/1", "feeds/article/25", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
 PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip

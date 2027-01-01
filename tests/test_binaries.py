@@ -356,6 +356,20 @@ def test_one_file_for_every_system_is_complete_without_an_ending(
     assert (shown["state"], shown["outdated"]) == ("own", False)
 
 
+def test_files_that_stay_as_they_are_keep_their_own_names(
+    veil: Application, web: FakeWeb, tmp_path: Path
+) -> None:
+    """Since 2.6.0, yt-dlp is two files with other names, and Veil offered the same version again and again."""
+    web.pages["demo.example"] = Answer(body=b"zip")
+    one = Source("https://demo.example/demo-3.1.whl", 3, hashlib.sha256(b"zip").hexdigest())
+    single = package(b"", version_options=(), from_system=False, signed_updates=True, sources={"any": (one, replace(one, url="https://demo.example/more-1.whl"))})  # fmt: skip
+    binaries = Binaries(tmp_path / "programs", web.client(), veil.jobs, [single], "linux-x64", system=(99,))
+    assert finish(veil.jobs, binaries.install(["demo"]).id).state == SUCCEEDED
+    assert not binaries.public({})[0]["outdated"]
+    (tmp_path / "programs" / "demo" / "more-1.whl").unlink()
+    assert binaries.public({})[0]["outdated"], "a part is missing"
+
+
 def test_a_changed_part_is_never_used(shelf: Shelf) -> None:
     binaries = shelf.open()
     shelf.install(binaries, "demo-one")

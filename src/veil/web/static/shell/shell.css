@@ -275,7 +275,7 @@
   .steps > li::before { content: counter(step); display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-strong); }
   .inset { padding-inline-start: var(--space-4); border-inline-start: calc(var(--hairline) * 2) solid var(--line); }
   .hours > .field { flex: 1 1 8rem; width: auto; }
-  .job { display: grid; gap: var(--space-2); width: 100%; }
+  .job { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); width: 100%; min-width: 0; }
   .credits-list, .credits-roles { margin: 0; padding: 0; list-style: none; }
   .credits-list { display: grid; width: 100%; }
   .credits-list > li { padding-block: var(--space-3); overflow-wrap: anywhere; }
