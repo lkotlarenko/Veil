@@ -12,6 +12,7 @@ from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -21,12 +22,19 @@ def _tables() -> Sequence[Migration]:
     return MIGRATIONS
 
 
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.scan.tools import TOOLS
+
+    return TOOLS
+
+
 class AboutScan(Described):
     migrations = Later(2, _tables)
     own_files = (
         OwnFiles("pages", N("Scanned pages"), "pages", tables=("scan_documents", "scan_pages", "scan_texts")),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
 
     @classmethod
     def load(cls) -> type[Addon]:

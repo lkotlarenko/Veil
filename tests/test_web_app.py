@@ -29,7 +29,9 @@ def test_the_description_has_everything_that_browsers_ask_for(browser: Browser) 
     assert (manifest["id"], manifest["scope"], manifest["start_url"], manifest["display"]) == ("/", "/", "/", "standalone")  # fmt: skip
     icons = manifest["icons"]
     assert isinstance(icons, list)
-    assert {(icon["sizes"], icon["purpose"]) for icon in icons} >= {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")}  # fmt: skip
+    assert {(icon["sizes"], icon["purpose"]) for icon in icons} >= {("192x192", "any"), ("512x512", "any"), ("192x192", "maskable"), ("512x512", "maskable")}  # fmt: skip
+    # Chrome would take a picture without a size before the others, also where it cannot be used.
+    assert all(icon["type"] == "image/png" for icon in icons)
     for icon in icons:
         answer = browser.get(icon["src"])
         assert answer.status == 200 and answer.headers["Content-Type"] == icon["type"]

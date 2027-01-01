@@ -46,6 +46,12 @@
       "default": "Every day"
     }
   ],
+  "widgets": [
+    {
+      "id": "streak",
+      "name": "Kana days in a row"
+    }
+  ],
   "shortcuts": [
     {
       "title": "Kana chart",

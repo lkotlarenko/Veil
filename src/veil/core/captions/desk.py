@@ -10,11 +10,12 @@ from __future__ import annotations
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from veil.core.captions.engine import EDGE
-from veil.core.captions.words import RICH, Wish, tidy
+from veil.core.captions.words import RICH, TAGS, Wish, split_tags, texts_of
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.inputs import InputFile
@@ -95,6 +96,8 @@ class CaptionDesk:
         self._print(
             item, file
         )  # Now that there are words for the content, Veil remembers that this file has it.
+        if data.get("style") == TAGS and isinstance(language := data.get("language"), str):
+            self._tell_tags(item, found, language)
         return self.about(item)
 
     # --- Describing ---
@@ -108,7 +111,7 @@ class CaptionDesk:
                                    quiet=call.data.get("quiet") is True).snapshot()}  # fmt: skip
 
     def submit(self, ids: Sequence[str], wish: Wish, *, again: bool = False, quiet: bool = False) -> Job:
-        params = {"ids": list(ids), "style": wish.style, "language": wish.language, "model": wish.model, "detail": wish.detail, "own": wish.own, "again": again, "quiet": quiet}  # fmt: skip
+        params = {"ids": list(ids), "style": wish.style, "language": wish.language, "model": wish.model, "detail": wish.detail, "own": wish.own, "also": wish.also, "again": again, "quiet": quiet}  # fmt: skip
         return self._context.submit(
             "describe", params, title="Describing pictures", total=len(ids), background=quiet or len(ids) > 1
         )
@@ -122,6 +125,7 @@ class CaptionDesk:
                 params["model"],
                 params.get("detail", RICH),
                 params.get("own", ""),
+                params.get("also") is True,
             ),
         )
         job.told = bool(params.get("quiet"))
@@ -140,21 +144,24 @@ class CaptionDesk:
                     file = self._find(item)
                     job.progress(done=number, current=file.name)
                     found = self._print(item, file)
-                    known = self._captions.store.get(found, wish.style, wish.language)
-                    if known is not None and (known["locked"] or not params["again"]):
+                    missing = self._missing(found, wish, again=bool(params["again"]))
+                    if missing is None:
                         self._print(item, file)
                         skipped += 1
                     else:
                         with self._captions.turns.take(job, "Waiting for another picture"):
                             job.progress(done=number, current=file.name)
                             look = look or self._captions.engine.open(wish.model)
-                            text = tidy(wish.style, self._look(job, workers, file, look, wish))
+                            texts = texts_of(missing, self._look(job, workers, file, look, missing))
                         job.check()
-                        if not text:
+                        if not texts:
                             raise Problem("The model found no words for this picture. Try another model.")
-                        self._captions.store.write(found, wish.style, wish.language, text, self._name(wish))
+                        for style, text in texts.items():
+                            self._captions.store.write(found, style, wish.language, text, self._name(wish))
                         self._print(item, file)
-                        written += 1
+                        written += len(texts)
+                    if TAGS in wish.styles:
+                        self._tell_tags(item, found, wish.language)
                     row = 0
                 except Problem:
                     failed, row = failed + 1, row + 1
@@ -162,6 +169,21 @@ class CaptionDesk:
                         raise
                 job.progress(done=number + 1)
         return {"written": written, "skipped": skipped, "failed": failed}
+
+    def _missing(self, found: str, wish: Wish, *, again: bool) -> Wish | None:
+        """Return what has to be asked, or nothing. What a person wrote or locked is never asked for."""
+        known = {style: self._captions.store.get(found, style, wish.language) for style in wish.styles}
+        open_ = [style for style, text in known.items() if text is None or (again and not text["locked"])]
+        if not open_:
+            return None
+        return wish if len(open_) == len(known) else replace(wish, style=open_[0], also=False)
+
+    def _tell_tags(self, item: str, found: str, language: str) -> None:
+        if words := self._captions.store.get(found, TAGS, language):
+            self.tagged(item, split_tags(words["text"]))
+
+    def tagged(self, item: str, tags: Sequence[str]) -> None:
+        """A file has these search words now. An addon with tags of its own can use them."""
 
     def _can_open(self, wish: Wish) -> bool:
         return any(one["id"] == wish.model for one in self._captions.engine.models())

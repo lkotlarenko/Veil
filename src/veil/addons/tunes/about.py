@@ -15,6 +15,7 @@ from veil.core.measures import Measure
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -24,9 +25,16 @@ def _tables() -> Sequence[Migration]:
     return MIGRATIONS
 
 
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.tunes.tools import TOOLS
+
+    return TOOLS
+
+
 class AboutTunes(Described):
     migrations = Later(1, _tables)
     shows_new_files = True
+    keeps_sounds = True
     tells_figures = True
     measures = (
         Measure("listened", N("Listening time"), "min", path="statistics"),
@@ -34,6 +42,7 @@ class AboutTunes(Described):
         Measure("shows", N("Podcasts"), "min", path="statistics"),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("song"), Shareable("album"), Shareable("playlist", whole=True))
 
     @classmethod

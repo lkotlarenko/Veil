@@ -1,25 +1,111 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 @layer addon {
-  .fetch-choice { min-height: var(--tap); cursor: pointer; flex-wrap: nowrap; }
-  .fetch-choice > input { flex: none; }
-  .fetch-place { width: 100%; }
-  .fetch-left { max-height: 20rem; overflow-y: auto; }
-  .fetch-more > .stack { padding-top: var(--space-3); }
-  .fetch-place .block { display: block; }
-  .fetch-login { width: 100%; padding: var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); }
-  .fetch-login > .grow { flex: 1 1 12rem; }
+  .fetch { max-width: var(--page); gap: var(--space-4); }
+  .fetch-head { align-items: flex-start; }
+  .fetch [hidden] { display: none; }
+
+  /* Everything together: the speed, its curve, and what holds it. */
+  .fetch-strip { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--space-3) var(--space-5); padding-block: var(--space-4); border-inline-start: var(--space-1) solid var(--accent); }
+  .fetch-pace { display: block; font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1.25; overflow-wrap: anywhere; }
+  .fetch-chart { display: grid; justify-items: end; gap: var(--space-1); min-width: 0; }
+  .fetch-curve { display: block; width: 100%; height: var(--space-7); overflow: visible; }
+  .fetch-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .fetch-area { fill: var(--accent-soft); stroke: none; }
+  @media (min-width: 64rem) {
+    .fetch-strip { grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.4fr) auto; }
+    .fetch-strip:has(.fetch-chart[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
+  }
+  .fetch-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); max-width: 100%; cursor: pointer; }
+  .fetch-pill > strong { min-width: 0; }
+  .fetch-sign { display: grid; }
+
+  /* The filters: a row that can be pushed sideways, and a list beside the downloads where there is room. */
+  .fetch-desk { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+  .fetch-main { min-width: 0; }
+  .fetch-rail { display: flex; gap: var(--space-2); padding: var(--space-1); margin: calc(-1 * var(--space-1)); overflow-x: auto; scrollbar-width: none; }
+  .fetch-rail::-webkit-scrollbar { display: none; }
+  .fetch-rail > .chip { flex: none; max-width: none; }
+  .fetch-count { min-width: var(--space-5); padding: 0 var(--space-2); border-radius: var(--radius-round); background: var(--surface-sunken); color: var(--text); font-size: var(--text-small); font-variant-numeric: tabular-nums; text-align: center; }
+  .chosen > .fetch-count { background: var(--surface-raised); }
+  .waits > .fetch-count { background: var(--accent); color: var(--on-accent); }
+  .wrong > .fetch-count { background: var(--danger-soft); color: var(--danger); }
+  @media (min-width: 64rem) {
+    .fetch-desk { grid-template-columns: 16rem minmax(0, 1fr); }
+    .fetch-rail { position: sticky; top: var(--space-3); display: grid; margin: 0; padding: 0; overflow: visible; }
+    .fetch-rail > .chip { width: 100%; max-width: 100%; border-color: transparent; border-radius: var(--radius-1); background: transparent; }
+    .fetch-rail > .chip:hover { background: var(--surface-hover); }
+    .fetch-rail > .chip.chosen { border-color: var(--accent); background: var(--accent-soft); }
+    .fetch-rail > .chip > :nth-child(2) { flex: 1; min-width: 0; }
+    .fetch-rail > .chip[data-tab="links"] { margin-top: var(--space-3); }
+  }
+
+  /* Packages, and the files in them. */
+  .fetch-group { display: flex; align-items: flex-start; gap: var(--space-2); width: 100%; padding-block: var(--space-3); }
+  .fetch-group > * { flex: none; }
+  .fetch-group > details { flex: 1 1 0; }
+  .fetch-group summary { min-height: var(--tap); cursor: pointer; }
+  .fetch-group summary .fetch-bar { margin-top: var(--space-2); }
+  .fetch-group.single > :is(.button, input), .fetch-group.single summary { display: none; }
+  .fetch-group.single .fetch-inside { margin-inline: 0; padding-top: 0; }
+  /* What is inside uses the whole width of the card, not only that of the name. */
+  .fetch-inside { margin-inline-end: calc(-1 * (var(--tap) + var(--space-2))); padding-top: var(--space-2); }
+  .fetch-group:has(> input:not([hidden])) .fetch-inside { margin-inline-start: calc(-1 * (var(--tap) + var(--space-2))); }
+  .fetch-type { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--tone, var(--text-soft)); }
+  .fetch-type[data-kind="video"] { --tone: var(--tag-purple); }
+  .fetch-type[data-kind="audio"] { --tone: var(--tag-pink); }
+  .fetch-type[data-kind="image"] { --tone: var(--tag-blue); }
+  .fetch-type[data-kind="archive"] { --tone: var(--tag-orange); }
+  .fetch-type[data-kind="text"] { --tone: var(--tag-green); }
+  .fetch-type[data-kind="package"] { --tone: var(--accent); }
+  .fetch-facts { gap: var(--space-1) var(--space-2); }
+  .fetch-stage { flex: none; padding: 0 var(--space-2); border: var(--hairline) solid var(--tone, var(--line-strong)); border-radius: var(--radius-round); color: var(--tone, var(--text-soft)); font-size: var(--text-small); font-weight: var(--weight-medium); }
+  .fetch-stage[data-kind="good"] { --tone: var(--good); }
+  .fetch-stage[data-kind="busy"] { --tone: var(--accent); }
+  .fetch-stage[data-kind="bad"] { --tone: var(--danger); }
+  .fetch-stage[data-kind="login"] { --tone: var(--warn); }
+  .fetch-stage[data-kind="count"] { border-color: transparent; background: var(--accent-soft); color: var(--text); font-variant-numeric: tabular-nums; }
+  .fetch-items > li { flex-wrap: wrap; }
+  .fetch-items > li > .grow { flex: 1 1 12rem; }
+  .fetch-problem { flex: 1 0 100%; padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--danger); border-radius: var(--radius-1); background: var(--danger-soft); color: var(--text); }
+  .fetch-problem > .icon { flex: none; color: var(--danger); }
+  .fetch-problem > .grow { flex: 1 1 10rem; }
+  .fetch-items .actions { flex: none; flex-wrap: nowrap; gap: 0; }
+  .fetch-tools:empty { display: none; }
+  .fetch-items .fetch-tools { flex-wrap: nowrap; gap: 0; }
+
+  /* One piece for every connection. Each fills from its own beginning. */
+  .fetch-bar { display: flex; gap: calc(2 * var(--hairline)); width: 100%; height: var(--space-2); }
+  .fetch-bar.thin { height: var(--space-1); }
+  .fetch-bar > span { position: relative; flex: 1 1 0; min-width: calc(2 * var(--hairline)); overflow: hidden; border-radius: var(--radius-round); background: var(--surface-sunken); outline: var(--hairline) solid var(--line); outline-offset: calc(-1 * var(--hairline)); }
+  .fetch-bar > span > span { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 50%; transition: scale var(--calm) linear; }
+  .fetch-bar.moving > span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--surface-raised), transparent); opacity: 0.35; animation: fetch-sheen calc(2 * var(--spin)) linear infinite; }
+  .fetch-bar.unknown > span > span { opacity: 0.45; }
+  @keyframes fetch-sheen { from { translate: -100% 0; } to { translate: 100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .fetch-bar.moving > span::after { display: none; } .fetch-bar > span > span { transition: none; } }
+  :root[data-motion="less"] .fetch-bar.moving > span::after { display: none; }
+  @media (forced-colors: active) { .fetch-bar > span { outline-color: CanvasText; } .fetch-bar > span > span { background: Highlight; forced-color-adjust: none; } }
+
+  /* The link collector. */
+  .fetch-terms { display: grid; gap: var(--space-3); padding-block: var(--space-3); }
+  .fetch-why { flex-basis: 100%; }
+  .fetch-choice { cursor: pointer; }
+  .fetch-busy, .fetch-login { width: 100%; padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); }
+  :is(.fetch-busy, .fetch-login) > .icon { flex: none; }
+  :is(.fetch-busy, .fetch-login) > .grow { flex: 1 1 10rem; }
+  .fetch-links > li { gap: var(--space-1) var(--space-2); }
+  .fetch-links > li > .fetch-type { margin-inline-end: var(--space-1); }
+  .fetch-rename { flex-wrap: nowrap; }
+  .fetch-rename > .input { flex: 1 1 0; min-width: 0; }
+  .fetch-links > .writing > :is(.button, .fetch-tools) { display: none; }
+  .fetch-plain { align-items: flex-start; }
   .fetch-steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); list-style: decimal; }
-  .fetch-group { position: relative; width: 100%; padding-block: var(--space-3); }
-  .fetch-group > .button { position: absolute; inset-block-start: var(--space-3); inset-inline-end: min(var(--space-5), 5vw); }
-  .fetch-group summary { margin-inline-end: calc(var(--tap) + var(--space-2)); }
-  .fetch-sign { flex: none; display: grid; color: var(--text-soft); }
-  .fetch-items .actions { flex: none; flex-wrap: nowrap; }
+  .fetch-begin { flex-wrap: nowrap; align-items: stretch; }
   @media (max-width: 47.99rem) {
-    .fetch-links > .with-tools, .fetch-items > li { flex-wrap: wrap; }
-    .fetch-links > .with-tools { justify-content: flex-end; }
-    .fetch-links > .with-tools > .fetch-choice { flex-basis: 100%; }
-    .fetch-items > li > .grow { flex: 1 1 9rem; }
-    .fetch-items .actions { margin-inline-start: auto; }
+    .fetch-head .soft, .fetch-pills :is(.icon, .fetch-sign) { display: none; }
+    .fetch-links > li { flex-wrap: wrap; }
+    .fetch-items > li > .grow, .fetch-links > li > .grow { flex: 1 1 8rem; }
+    .fetch-items .actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; }
+    .fetch-group summary > .fetch-type { display: none; }
   }
 }

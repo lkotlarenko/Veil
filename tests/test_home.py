@@ -13,7 +13,10 @@ from typing import Any
 import pytest
 
 from tests.comics import UPRIGHT, cbz, chapters, choose, folio_of
-from tests.helpers import Browser
+from tests.files import picture
+from tests.helpers import Browser, finish
+from tests.household import invite
+from veil.addons.gallery.addon import GalleryAddon
 from veil.app import ADDONS, Application
 from veil.core.errors import Problem
 from veil.core.glances import Glance, shorten, size_text
@@ -115,7 +118,7 @@ def test_nobody_is_asked_before_somebody_wants_it(
         monkeypatch.setattr(addon, "glance", lambda name, me=addon.id: asked.append(me))
     assert shown(browser) == {} and asked == []
     offered = {item["id"] for item in browser.get("/api/home/glances").json["all"]}
-    assert offered == {"veil/network", "veil/tasks", "tunes/listened", "books/reading", "books/goal", "finances/budget", "finances/bills", "health/water", "health/habit", "health/days", "docs/last", "drop/meter", "notes/pinned", "cards/due", "folio/reading", "meds/today", "calendar/next", "calendar/countdown"}  # fmt: skip
+    assert offered == {"veil/network", "veil/tasks", "veil/computer", "gallery/random", "kana/streak", "tunes/continue", "health/today", "tunes/listened", "books/reading", "books/goal", "finances/budget", "finances/bills", "health/water", "health/habit", "health/days", "docs/last", "drop/meter", "notes/pinned", "cards/due", "folio/reading", "meds/today", "calendar/next", "calendar/countdown"}  # fmt: skip
     veil.home.change({"widgets": ["cards/due"]})
     assert shown(browser) == {} and asked == ["cards"], "and nothing to say is no fault"
 
@@ -210,3 +213,38 @@ def test_strange_choices_in_the_database_do_no_harm(kept: str, veil: Application
     assert home["order"] == [addon.id for addon in ADDONS] and home["greeting"] in CHOICES["greeting"]
     assert shown(browser) == {}
     assert browser.post("/api/home", {"layout": "list"}).json["home"]["layout"] == "list"
+
+
+def test_the_state_of_the_computer_is_for_the_owner(veil: Application, browser: Browser) -> None:
+    veil.home.change({"widgets": ["veil/computer"]})
+    assert shown(browser)["veil/computer"]["path"] == "settings/health"
+    memory = browser.get("/api/computer/now").json["memory"]
+    assert memory["total"] is None or memory["total"] > memory["veil"]
+    anna = invite(veil, browser, "Anna").browser
+    offered = {item["id"] for item in anna.get("/api/home/glances").json["all"]}
+    assert "veil/computer" not in offered and "gallery/random" in offered
+    assert anna.post("/api/home", {"widgets": ["veil/computer"]}).status == 409
+
+
+def test_a_random_picture_comes_from_the_own_folders_only(
+    veil: Application, browser: Browser, gallery: GalleryAddon
+) -> None:
+    veil.home.change({"widgets": ["gallery/random", "drop/meter"]})
+    assert "gallery/random" not in shown(browser), "there is nothing to show yet"
+    folder = gallery.context.folders("folders")[0]
+    names = {"red.png", "green.png", "blue.png"}
+    for number, name in enumerate(sorted(names)):
+        (folder / name).write_bytes(picture(number))
+    (folder / "film.mp4").write_bytes(b"x")
+    job = gallery.start_scan()
+    finish(veil.jobs, job["id"])
+    found = set()
+    for _ in range(60):
+        (one,) = browser.get("/api/home/glances?only=gallery/random").json["glances"]
+        found.add(one["value"])
+        assert one["again"] and one["path"].startswith("file/")
+    assert found == names
+    assert browser.get(f"/api/addons/gallery/{one['picture']}").status == 200
+    anna = invite(veil, browser, "Anna").browser
+    assert anna.post("/api/home", {"widgets": ["gallery/random"]}).status == 200
+    assert anna.get("/api/home/glances").json["glances"] == [], "nobody gave Anna this folder"

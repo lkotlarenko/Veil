@@ -38,9 +38,14 @@ def _tools() -> Sequence[AgentTool]:
 
 
 class AboutFetch(Described):
-    migrations = Later(3, _tables)
+    migrations = Later(4, _tables)
     # They are about files on this computer, and links may hold something private.
-    stays_here: ClassVar[Mapping[str, str]] = {"fetch_packages": "1", "fetch_items": "1"}
+    stays_here: ClassVar[Mapping[str, str]] = {
+        "fetch_packages": "1",
+        "fetch_items": "1",
+        "fetch_batches": "1",
+        "fetch_links": "1",
+    }
     notifies = (TOPIC,)
     measures = (
         Measure("files", N("Finished downloads"), private=True, counted=True),

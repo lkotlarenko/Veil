@@ -12,6 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from veil import __version__
 from veil.addons.books.about import AboutBooks
 from veil.addons.booru.about import AboutBooru
 from veil.addons.calendar.about import AboutCalendar
@@ -45,6 +46,8 @@ from veil.core.binaries import Binaries
 from veil.core.community import library as community
 from veil.core.described import Described
 from veil.core.diagnostics.crash import CrashBook
+from veil.core.diagnostics.faults import FaultBook, Listener
+from veil.core.diagnostics.watch import watch_faults
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.governor import LIMITS, MAX_NAMES, Governor
@@ -132,6 +135,16 @@ SETTINGS = (
     Setting("room_for", "text", N("Priority programs"), default=""),
     Setting("model_rest", "choice", N("Keep a chat model ready"), default="5", choices=models.RESTS),
     Setting("model_cards", "switch", N("Use the graphics card for chats"), default=True),
+    # How much the card does: what fits, everything, or a share in percent. Empty: the card with the most free memory.
+    Setting(
+        "model_power",
+        "choice",
+        N("Help from the graphics card"),
+        default="auto",
+        choices=("auto", "full", "part"),
+    ),
+    Setting("model_share", "number", N("Share of the graphics card"), default=50, minimum=5, maximum=95),
+    Setting("model_card", "text", N("Graphics card"), default=""),
 )
 SETUP_LINK_PAUSE = 5.0
 RESTORE_PATIENCE = 90.0  # Seconds in which Veil has to answer with the data of a backup.
@@ -205,6 +218,9 @@ class Application:
             self.pairing = PairingStore()
             self.limiter = LoginLimiter()
             self.activity = Activity(self.host_database)
+            self.faults = FaultBook(self.host_database, __version__)
+            self._listener: Listener | None = None
+            self.governor.on_hold = lambda why: self.faults.soon("waiting", detail=why)
             self.outbound = outbound or OutboundClient()
             self.binaries = Binaries(folders.data / "programs", self.outbound, self.jobs, keys=keys)
             self.services = services.Services(
@@ -243,6 +259,8 @@ class Application:
         self.tls = CertificateManager(self.host_secrets, folders.data, known_as)
         self.background = background or BackgroundService(None, [])
         self.desktop_icon = desktop_icon or DesktopIcon(None, [])
+        self.binaries.card_for = lambda memory: self.local_models().graphics.help_for(memory)
+        self.binaries.goes_with = lambda wanted: self.local_models().graphics.goes_with(wanted)
         self.network = Network(self)
         self._open_browser = open_browser
         self._guard: Guard | None = None
@@ -475,6 +493,7 @@ class Application:
         self.lifecycle.look()
 
     def start(self) -> None:
+        self._listener = watch_faults(self.faults, self.crashes.all(), self.updates, self.jobs)
         self.binaries.clean_up()
         self.updates.clean_up()
         self.community.clean_up()
@@ -489,6 +508,8 @@ class Application:
         self.lifecycle.start()
 
     def close(self) -> None:
+        if self._listener:
+            log.removeHandler(self._listener)
         self._end_streams()
         self.governor.close()
         if self._models is not None:
@@ -497,4 +518,5 @@ class Application:
         self.updates.close()
         self.household.close()
         self.own.close()
+        self.faults.settle()
         self.host_database.close()

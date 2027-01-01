@@ -14,6 +14,7 @@ from tests.browser import CHECK_DESIGN, OpenPage, playwright  # type: ignore[att
 from tests.helpers import Browser
 from tests.household import invite
 from veil.app import Application
+from veil.core.diagnostics.faults import Fault
 from veil.core.governor import Load
 from veil.core.job import JobHandler
 from veil.core.lifecycle import RESTING, WARM
@@ -102,13 +103,25 @@ def test_the_owner_sees_how_the_server_is_doing(
     open_page: OpenPage, filled: Application, browser: Browser, size: dict[str, Any]
 ) -> None:
     browser.get("/api/addons/kana/overview")
-    page = open_page("#/settings/advanced", **size)
-    page.get_by_role("link", name="Server health").click()
+    filled.faults.soon("timeout", about="compressor")
+    filled.faults.soon("waiting", detail="graphics")
+    filled.faults.keep(Fault("stopped", time.time() - 100, "cards", "safe"))
+    page = open_page("#/settings", **size)
+    page.get_by_role("link", name="Server health", exact=True).first.click()
     expect(page.locator(".chart-now").first).to_contain_text("%", timeout=15_000)
     expect(page.get_by_text("Normal", exact=True)).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
     stand = filled.own.addons.stands["kana"]
     assert stand.state == WARM
+    expect(page.get_by_text("2 problems in the last six months")).to_be_visible()
+    expect(page.locator(".fault")).to_have_count(3)
+    expect(page.locator(".fault", has_text="Veil stopped by itself")).to_contain_text(
+        "This was in safe mode."
+    )
+    page.get_by_role("button", name="Build redacted bug report: A task got stuck").click()
+    page.get_by_role("button", name="Create", exact=True).click()
+    expect(page.locator("pre.report")).to_contain_text("timeout, in compressor")
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Keep awake: Kana").click()
     expect(page.get_by_text("Awake, pinned")).to_be_visible()
     assert stand.pinned

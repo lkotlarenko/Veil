@@ -41,6 +41,36 @@ export async function wayToInstall() {
   return await keepReady() ? 'guide' : 'secure';
 }
 
+/** @typedef {{ name: 'secure' | 'about' | 'pictures' | 'offer', fine: boolean }} Check */
+
+/** A public file as the browser itself gets it for an app: without saying who asks. @param {string} path */
+async function asStranger(path) {
+  const answer = await fetch(path, { credentials: 'omit', cache: 'no-store' });
+  if (!answer.ok) throw new Error(path);
+  return answer;
+}
+
+/** Look at everything that a browser wants before it makes an app, one after the other. @returns {Promise<Check[]>} */
+export async function checkApp() {
+  const secure = await keepReady();
+  let about = false;
+  let pictures = false;
+  try {
+    const link = /** @type {HTMLLinkElement} */ (document.querySelector('link[rel="manifest"]'));
+    const answer = await asStranger(link.href);
+    const said = await answer.json();
+    about = (answer.headers.get('content-type') || '').startsWith('application/manifest+json') && !!said.name && !!said.id && said.start_url === '/' && said.scope === '/' && said.display === 'standalone';
+    const wanted = new Set(['192x192 any', '512x512 any', '192x192 maskable', '512x512 maskable']);
+    for (const icon of said.icons) {
+      const picture = await createImageBitmap(await (await asStranger(icon.src)).blob());
+      if (icon.sizes === `${picture.width}x${picture.height}` && icon.type === 'image/png') wanted.delete(`${icon.sizes} ${icon.purpose}`);
+      picture.close();
+    }
+    pictures = !wanted.size;
+  } catch { /* What did not arrive is not fine. */ }
+  return [{ name: 'secure', fine: secure }, { name: 'about', fine: about }, { name: 'pictures', fine: pictures }, { name: 'offer', fine: !!offer || isApp() }];
+}
+
 /** Let the browser ask. @returns {Promise<boolean>} whether it became an app */
 export async function install() {
   const now = offer;

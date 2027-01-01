@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
-from veil.addons.fetch.links import HEADERS, content_range, refusal, whole_size
+from veil.addons.fetch.links import HEADERS, LOGIN, content_range, refusal, whole_size
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse
@@ -27,6 +27,7 @@ MAX_SIZE = 4 * 1024**4
 PIECE = 64 * 1024
 SMALLEST = 2 * 1024**2  # Smaller parts are not worth another connection.
 SPACE_CHECK = 16 * 1024**2
+MAX_PIECES = 32  # As many as a page shows of one file.
 SAVE_EVERY = 5.0
 PATIENCE = 45.0  # Seconds without any data.
 AGAIN = (2.0, 5.0, 15.0, 30.0, 60.0, 120.0)  # Waiting before another attempt, if nothing arrives in between.
@@ -63,7 +64,11 @@ class _Again(Exception):
 
 
 class NotGiven(Problem):
-    """The server does not give out the file, or not to one more connection."""
+    """The server does not give out the file, or not to one more connection. ``login`` says that it wants to know who asks."""
+
+    def __init__(self, text: str, login: bool = False) -> None:
+        super().__init__(text)
+        self.login = login
 
 
 class _Changed(Exception):
@@ -117,6 +122,18 @@ class Download:
     def loaded(self) -> int:
         with self._lock:
             return self.state.loaded
+
+    def pieces(self) -> tuple[int, list[list[int]]]:
+        """How many connections there are, and the pieces of the file in order: start, position and end of each."""
+        with self._lock:
+            found: list[list[int]] = []
+            for start, at, end in sorted(self.state.parts):
+                # What is complete and belongs together is one piece.
+                if found and found[-1][1] == found[-1][2] == start and at == end:
+                    found[-1][1:] = [at, end]
+                else:
+                    found.append([start, at, end])
+            return self._workers, found if len(found) <= MAX_PIECES else []
 
     @property
     def folder(self) -> Path:
@@ -326,7 +343,7 @@ class Download:
             if answer.status in LATER:
                 wait = answer.headers.get("Retry-After") or ""
                 raise _Again(text, float(wait) if wait.isdigit() and len(wait) < 6 else 0.0)
-            raise _Changed if answer.status == 416 else NotGiven(text)
+            raise _Changed if answer.status == 416 else NotGiven(text, answer.status in LOGIN)
         elif answer.status == 206:
             place = content_range(answer.headers)
             if place is None or place[0] != at:

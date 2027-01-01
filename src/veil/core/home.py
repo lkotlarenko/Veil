@@ -35,6 +35,8 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "corners": ("theme", "sharp", "rounded", "pill"),
     "pattern": ("none", "tint", "dots", "lines", "squares"),
     "sidebar": ("device", "names", "wide", "icons", "auto"),
+    "bar_side": ("left", "right", "bottom"),
+    "bar_hide": ("never", "auto"),
     "surfaces": ("theme", "raised", "bordered", "flat"),
     "motion": ("system", "full", "subtle", "less"),
     "clock": ("language", "h12", "h23"),
@@ -42,13 +44,13 @@ CHOICES: dict[str, tuple[str, ...]] = {
 }
 TEXTS = {"title": 60, "subtitle": 140}
 LISTS = ("order", "pinned")
-SWITCHES = ("grouped", "descriptions")
+SWITCHES = ("grouped", "descriptions", "bar_names", "bar_lines", "bar_signs")
 USUAL: dict[str, Any] = {
     **{name: options[0] for name, options in CHOICES.items()}, **dict.fromkeys(TEXTS, ""), **dict.fromkeys(SWITCHES, True),
     "order": [], "pinned": [], "start": "", "widgets": [],
 }  # fmt: skip
 OWN = "veil"  # What Veil itself knows comes before a slash with this word.
-NETWORK, TASKS = f"{OWN}/network", f"{OWN}/tasks"
+NETWORK, TASKS, COMPUTER = f"{OWN}/network", f"{OWN}/tasks", f"{OWN}/computer"
 GIGABYTE = 1000**3
 
 
@@ -103,7 +105,9 @@ class Home:
             {"id": NETWORK, "name": t("Network and storage"), "icon": "wifi", "from": "Veil"},
             {"id": TASKS, "name": t("Running tasks"), "icon": "list-checks", "from": "Veil"},
         ]
-        if not self._computer:
+        if self._computer:
+            found.insert(1, {"id": COMPUTER, "name": t("Server info"), "icon": "gauge", "from": "Veil"})
+        else:
             del found[0]
         for addon in (stand.about for stand in self._tools.stands.values()):
             found += [
@@ -142,11 +146,13 @@ class Home:
 
     # --- Glances ---
 
-    def glances(self, online: bool) -> list[dict[str, Any]]:
-        """Return what the chosen widgets show now. One that fails or has nothing to say is left out."""
+    def glances(self, online: bool, only: str = "") -> list[dict[str, Any]]:
+        """Return what the chosen widgets show now, or one of them. One that fails or has nothing to say is left out."""
         described = {widget["id"]: widget for widget in self.widgets()}
         found = []
         for name in self.public()["widgets"]:
+            if only and name != only:
+                continue
             owner, _, own_name = name.partition("/")
             try:
                 glance = (
@@ -168,6 +174,8 @@ class Home:
                 t("{free} GB free of {total} GB", free=disk.free // GIGABYTE, total=disk.total // GIGABYTE),
                 part=1 - disk.free / disk.total if disk.total else None, path="settings/security",
             )  # fmt: skip
+        if name == COMPUTER:  # The page measures, and only while somebody looks at it.
+            return Glance("–", path="settings/health")
         count = self._tasks()
         return Glance(number_text(count) if count else t("Nothing"), many(count, "task is running", "tasks are running") if count else t("is running"))  # fmt: skip
 

@@ -3,6 +3,7 @@
 // Choosing several files and doing something with all of them.
 
 import { LOCALE, t } from '../../kit/i18n.js';
+import { openCompare } from './compare.js';
 import { MAX_CHANGED, filesText } from './parts.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
@@ -29,9 +30,12 @@ export function createSelection(host, { files, grid, list, album, library, chang
   const quickButtons = [
     button({ label: t('Tags'), icon: 'tag', onClick: () => { void change(items => changes().tag(items)); } }),
     button({ label: t('Add to an album'), icon: 'images', onClick: () => { void change(items => changes().putIntoAlbum(items)); } })];
+  const compareButton = button({ label: t('Compare'), icon: 'columns-2', onClick: () => { void openCompare(host, pair() || []); } });
   const moreButton = button({ label: t('More'), icon: 'ellipsis', onClick: () => { void openMore(); } });
-  const element = h('div', { class: 'addon-selection', role: 'group', 'aria-label': t('Selected files'), hidden: true }, button({ label: t('Stop selecting'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => set(false) }), text, useButton, h('div', { class: 'row gallery-wide' }, quickButtons), moreButton);
+  const element = h('div', { class: 'addon-selection', role: 'group', 'aria-label': t('Selected files'), hidden: true }, button({ label: t('Stop selecting'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => set(false) }), text, useButton, h('div', { class: 'row gallery-wide' }, quickButtons), compareButton, moreButton);
 
+  /** Two pictures can be seen side by side. */
+  const pair = () => { const items = [...selected?.values() || []]; return items.length === 2 && items.every(item => item.kind === 'image') ? items : null; };
   const describe = () => {
     element.hidden = !selected;
     start.setAttribute('aria-pressed', String(!!selected));
@@ -42,6 +46,7 @@ export function createSelection(host, { files, grid, list, album, library, chang
     useButton.hidden = !['image', 'video', 'audio'].some(kind => host.canSend([kind]));
     useButton.disabled = !items.length || items.length > MAX_SENT || items.some(item => item.web) || !host.canSend(kinds);
     quickButtons.forEach(item => { item.disabled = !items.length; });
+    compareButton.hidden = !pair();
   };
   /** @param {boolean} on */
   const set = on => {

@@ -35,7 +35,8 @@ const link = (id, name, iconName, { extra = '', short = name } = {}) => h('a', {
 
 /** @param {{ list: () => AddonList, current: () => string }} shell */
 export function createBar({ list, current }) {
-  const bottom = matchMedia('(max-width: 47.99rem)');
+  const { dataset } = document.documentElement;
+  const atBottom = () => dataset.bar === 'bottom';
   const home = link('', t('Home'), 'house');
   const tools = h('div', { class: 'rail-tools' });
   const jobs = jobsButton();
@@ -54,7 +55,7 @@ export function createBar({ list, current }) {
     let found = false;
     for (const item of /** @type {NodeListOf<HTMLElement>} */ (element.querySelectorAll('[data-place]'))) {
       const here = item.dataset.place === current();
-      if (here) { item.setAttribute('aria-current', 'page'); found ||= item.checkVisibility(); if (!bottom.matches) item.scrollIntoView({ block: 'nearest' }); } else item.removeAttribute('aria-current');
+      if (here) { item.setAttribute('aria-current', 'page'); found ||= item.checkVisibility(); if (!atBottom()) item.scrollIntoView({ block: 'nearest' }); } else item.removeAttribute('aria-current');
     }
     if (found) more.removeAttribute('aria-current'); else more.setAttribute('aria-current', 'true');
   };
@@ -63,13 +64,13 @@ export function createBar({ list, current }) {
   const fit = () => {
     const links = /** @type {HTMLElement[]} */ ([...tools.children]);
     links.forEach(item => { item.hidden = false; });
-    if (bottom.matches && element.isConnected) {
+    if (atBottom() && element.isConnected) {
       const { paddingLeft, paddingRight } = getComputedStyle(element);
       const room = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
       const letter = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const always = [home, alerts, jobs, more].filter(item => !item.hidden);
       // All of them are visible now, so a name has the width that it needs, whether it is cut or not.
-      const needs = [...always, ...links].map(item => /** @type {HTMLElement} */ (item.querySelector('span')).scrollWidth + letter / 4);
+      const needs = [...always, ...links].map(item => dataset.barNames === 'off' ? 0 : /** @type {HTMLElement} */ (item.querySelector('span')).scrollWidth + letter / 4);
       /** How many tools fit if so many places are taken. */
       const fitting = (/** @type {number} */ taken, /** @type {number} */ least) => {
         let places = Math.max(LEAST, Math.min(taken + links.length, Math.floor(room / (least * letter))));
@@ -82,7 +83,7 @@ export function createBar({ list, current }) {
       links.forEach((item, at) => { item.hidden = at >= count; });
     }
     // The pointer shows names that are not there, or not whole.
-    const quiet = document.documentElement.dataset.rail === 'icons';
+    const quiet = atBottom() ? dataset.barNames === 'off' : dataset.rail === 'icons';
     for (const item of /** @type {NodeListOf<HTMLElement>} */ (element.querySelectorAll('.nav-item'))) {
       const label = item.querySelector('span');
       const whole = item.dataset.name || label?.textContent || '';

@@ -125,6 +125,13 @@ class Library:
         name = next((names[name] for name in BESIDE if name in names), "")
         return resolve_inside(root, f"{directory}/{name}" if directory else name) if name else None
 
+    def seconds_of(self, path: Path) -> float:
+        """How long a song lasts that is not in the library yet."""
+        try:
+            return float(self._tags.read(path, None).get("seconds") or 0)
+        except Problem:
+            return 0.0
+
     def known(self) -> dict[str, list[tuple[int, float]]]:
         """All songs that can be played, by their artist and title, with how long they last."""
         where, folders = self.here()

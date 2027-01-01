@@ -246,6 +246,18 @@ def program_words(language: str) -> Mapping[str, Words]:
         return _program_words(language)
 
 
+@cache
+def _shell_words(language: str) -> Mapping[str, Words]:
+    return read_catalog(LOCALES / f"{language}.json").get("shell", {})
+
+
+def shell_text(text: str) -> str:
+    """What the page calls something, in the language of whoever asks."""
+    now = language()
+    said_there = _shell_words(now).get(text) if now != ENGLISH and now in languages() else None
+    return said_there if isinstance(said_there, str) else text
+
+
 # --- Numbers and days ---
 
 

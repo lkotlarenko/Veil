@@ -13,6 +13,7 @@ import { prefs, setPrefs } from '../kit/prefs.js';
  * @typedef {'grid' | 'compact' | 'list' | 'minimal'} Layout
  * @typedef {{ layout: Layout, greeting: 'question' | 'name' | 'time' | 'own' | 'none', title: string, subtitle: string, grouped: boolean, order: string[], pinned: string[], start: string, widgets: string[],
  *   density: 'theme' | 'cozy' | 'balanced' | 'compact', corners: 'theme' | 'sharp' | 'rounded' | 'pill', pattern: 'none' | 'tint' | 'dots' | 'lines' | 'squares', sidebar: 'device' | 'names' | 'wide' | 'icons' | 'auto', descriptions: boolean,
+ *   bar_side: 'left' | 'right' | 'bottom', bar_hide: 'never' | 'auto', bar_names: boolean, bar_lines: boolean, bar_signs: boolean,
  *   surfaces: 'theme' | 'raised' | 'bordered' | 'flat', motion: 'system' | 'full' | 'subtle' | 'less', clock: 'language' | 'h12' | 'h23', week: 'language' | 'monday' | 'sunday' }} HomeChoices
  * @typedef {{ list: () => AddonList, use: (list: AddonList) => void }} Shell
  */
@@ -21,10 +22,11 @@ import { prefs, setPrefs } from '../kit/prefs.js';
 export const LAYOUTS = [['grid', t('Cards')], ['compact', t('Small cards')], ['list', t('List')], ['minimal', t('Icons only')]];
 
 /** Shape and navigation hold for every page, also before anybody logs in. @param {HomeChoices} home */
-export function useShape({ density, corners, surfaces, motion, clock, week, sidebar }) {
+export function useShape({ density, corners, surfaces, motion, clock, week, sidebar, bar_side, bar_hide, bar_names, bar_lines, bar_signs }) {
   const shape = { density, corners, surfaces, motion, clock, week };
-  if (JSON.stringify(shape) === JSON.stringify(prefs.shape) && prefs.sidebar === sidebar) return;
-  setPrefs({ shape, sidebar });
+  const bar = { side: bar_side, hide: bar_hide === 'auto', names: bar_names, lines: bar_lines, signs: bar_signs };
+  if (JSON.stringify([shape, bar]) === JSON.stringify([prefs.shape, prefs.bar]) && prefs.sidebar === sidebar) return;
+  setPrefs({ shape, sidebar, bar });
 }
 
 /** @param {Shell} shell @param {() => void} drawn called when everything is saved */

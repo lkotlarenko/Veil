@@ -4,8 +4,11 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import socket
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,6 +23,7 @@ from tests.browser import (  # type: ignore[attr-defined]
 from tests.helpers import Browser, wait_for
 from tests.test_moving import free_port
 from veil.app import Application
+from veil.core.agent import guide
 
 expect = playwright.expect
 PHONE = {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobile": True}
@@ -179,6 +183,19 @@ def test_the_map_of_the_settings_is_true(open_page: OpenPage, filled: Applicatio
             wait_for(shown)
         except AssertionError:
             raise AssertionError(f"{part['id']}: {wanted} is not {page.evaluate(READ_PAGE)}") from None
+
+
+READ_ALL = """() => import('/shell/settings-map.js').then(map => map.SECTIONS.map(({ id, name, text, owner = false, cards }) => ({ id, name, text, owner,
+  cards: cards.map(({ title, options = [], words = '', owner: only = false, hidden = [] }) => ({ title, options, words, owner: only, hidden })) })))"""
+PLACES = Path(guide.__file__).parent / "places.json"
+
+
+def test_models_know_the_same_places(open_page: OpenPage) -> None:
+    """The file is the map of the page. After a change there, run this test once with WRITE_PLACES=1 to write it again."""
+    known = open_page("#/settings", locale="en").evaluate(READ_ALL)
+    if os.environ.get("WRITE_PLACES"):
+        PLACES.write_text(json.dumps(known, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    assert json.loads(PLACES.read_text("utf-8")) == known
 
 
 @pytest.mark.parametrize("size", [{}, PHONE], ids=["desktop", "phone"])

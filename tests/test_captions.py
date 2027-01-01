@@ -25,7 +25,18 @@ from veil.app import Application
 from veil.core.captions import desk as caption_desk
 from veil.core.captions.engine import PROGRAM, Engine
 from veil.core.captions.store import WHOLE, CaptionStore, fingerprint
-from veil.core.captions.words import DETAILS, LANGUAGES, NOTE, SHORT, STYLES, TAGS, Wish, split_tags, tidy
+from veil.core.captions.words import (
+    DETAILS,
+    LANGUAGES,
+    NOTE,
+    SHORT,
+    STYLES,
+    TAGS,
+    Wish,
+    split_tags,
+    texts_of,
+    tidy,
+)
 from veil.core.errors import Problem
 from veil.core.job import CANCELLED, FAILED, SUCCEEDED
 from veil.core.media.pictures import ask_for_picture, picture_workers
@@ -111,6 +122,71 @@ def test_a_picture_is_described_once_and_remembered(room: Room, eyes: Eyes) -> N
     eyes.say = lambda wish: "Something else."
     assert room.describe("sea.png", again=True).result["written"] == 1
     assert room.about("sea.png")[0]["text"] == "Something else."
+
+
+def test_one_look_is_enough_for_a_text_and_tags(room: Room, eyes: Eyes) -> None:
+    job = room.describe("sea.png", also=True)
+    assert job.result == {"written": 2, "skipped": 0, "failed": 0} and len(eyes.asked) == 1
+    assert {one["style"]: one["text"] for one in room.about("sea.png")} == {
+        SHORT: 'A "red" square.',
+        TAGS: "square, red, paper",
+    }
+    about = room.browser.get(f"{BASE}about/{room.id('sea.png')}").json
+    assert about["tags"] == about["made"] == ["paper", "red", "square"]
+    assert room.describe("sea.png", also=True).result["skipped"] == 1 and len(eyes.asked) == 1
+    assert room.found("paper") == {"sea.png"}
+
+
+@pytest.mark.parametrize("locked", [SHORT, TAGS])
+def test_only_what_is_missing_is_asked_for(room: Room, eyes: Eyes, locked: str) -> None:
+    """What a person wrote stays, and the model is not even asked about it."""
+    room.post("captions/save", id=room.id("sea.png"), style=locked, language="en", text="mine", locked=True)
+    assert room.describe("sea.png", also=True, again=True).result["written"] == 1
+    ((wish, _),) = eyes.asked
+    assert wish.styles == ((TAGS,) if locked == SHORT else (SHORT,))
+    assert {one["style"]: one["text"] for one in room.about("sea.png")} == {
+        SHORT: SAID[SHORT],
+        TAGS: SAID[TAGS],
+    } | {locked: "mine"}
+
+
+def test_tags_of_a_person_win(room: Room, eyes: Eyes) -> None:
+    item = int(room.id("sea.png"))
+
+    def tags() -> tuple[list[str], list[str]]:
+        about = room.browser.get(f"{BASE}about/{item}").json
+        return about["tags"], about["made"]
+
+    room.post("mark", ids=[item], add=["holiday", "red"])
+    room.describe("sea.png", style=TAGS)
+    assert tags() == (["holiday", "paper", "red", "square"], ["paper", "square"])
+    room.post("mark", ids=[item], remove=["paper"])
+    eyes.say = lambda wish: "paper, boat, Blue"
+    room.describe("sea.png", style=TAGS, again=True)
+    assert tags() == (["blue", "boat", "holiday", "red"], ["blue", "boat"])
+    room.post("mark", ids=[item], add=["paper", "boat"])
+    assert tags() == (["blue", "boat", "holiday", "paper", "red"], ["blue"])
+    room.post("captions/save", id=str(item), style=TAGS, language="en", text="green", locked=True)
+    assert tags() == (["boat", "green", "holiday", "paper", "red"], ["green"])
+    counted = room.post("tags/of", ids=[item, int(room.id("cat.png"))]).json["tags"]
+    assert {"tag": "boat", "count": 1} in counted and len(counted) == 5
+    reply = room.post("rename", id=item, name="lake")
+    assert reply.status == 200 and tags()[1] == ["green"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "texts"),
+    [
+        ('```json\n{"caption": "A dog.", "tags": ["dog", "grass"]}\n```', {SHORT: "A dog.", TAGS: "dog, grass"}),
+        ('<think>hm</think>{"tags": "dog, grass", "caption": "A dog\\nruns."}', {SHORT: "A dog runs.", TAGS: "dog, grass"}),
+        ('{"caption": "A dog", "tags": ["dog", "gra', {SHORT: "A dog", TAGS: "dog, gra"}),
+        ('{"caption": "A dog that', {SHORT: "A dog that"}),
+        ("A dog on grass.", {SHORT: "A dog on grass."}),
+        ('{"words": 1}', {}), ("", {}),
+    ],
+)  # fmt: skip
+def test_both_are_taken_apart(answer: str, texts: dict[str, str]) -> None:
+    assert texts_of(Wish(SHORT, "en", "m", also=True), answer) == texts
 
 
 def test_every_style_and_language_has_its_own_text(room: Room, eyes: Eyes) -> None:
@@ -584,7 +660,8 @@ def test_too_little_memory_is_said_before_anything_starts(room: Room, monkeypatc
 
 @needs_eyes
 @pytest.mark.alone
-def test_a_real_model_sees_a_red_circle(room: Room) -> None:
+@pytest.mark.parametrize("also", [False, True], ids=["text", "both"])
+def test_a_real_model_sees_a_red_circle(room: Room, also: bool) -> None:
     use_tools(room.veil)
     image = Image.new("RGB", (400, 400), "white")
     from PIL import ImageDraw
@@ -592,11 +669,13 @@ def test_a_real_model_sees_a_red_circle(room: Room) -> None:
     ImageDraw.Draw(image).ellipse((80, 80, 320, 320), fill="red")
     image.save(room.media / "sea.png")
     room.scan()
-    reply = room.post("captions/write", ids=[room.id("sea.png")], style=SHORT)
+    reply = room.post("captions/write", ids=[room.id("sea.png")], style=SHORT, also=also)
     wait_for(lambda: (job := room.veil.jobs.get(reply.json["job"]["id"])) and job.finished, 230)
     job = finish(room.veil.jobs, reply.json["job"]["id"])
     assert job.state == SUCCEEDED, job.error
-    text = room.about("sea.png")[0]["text"].casefold()
+    texts = {one["style"]: one["text"].casefold() for one in room.about("sea.png")}
+    assert not also or "red" in texts[TAGS], texts
+    text = texts[SHORT]
     assert "red" in text and ("circle" in text or "dot" in text), text
 
 
@@ -607,7 +686,14 @@ def test_members_of_the_household_have_no_services(veil: Application) -> None:
 def test_options_are_remembered(room: Room, eyes: Eyes) -> None:
     room.post("captions/options", style=TAGS, language="es")
     chosen = room.browser.get(f"{BASE}captions/options").json["chosen"]
-    assert chosen == {"style": TAGS, "language": "es", "model": "llama-small", "detail": "rich", "own": ""}
+    assert chosen == {
+        "style": TAGS,
+        "language": "es",
+        "model": "llama-small",
+        "detail": "rich",
+        "own": "",
+        "also": False,
+    }
     assert room.post("captions/options", model="other").status == 400
     assert room.post("captions/options", style="poem").status == 400
     room.describe("sea.png")

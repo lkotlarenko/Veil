@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,9 +17,9 @@ from veil.core.governor import Governor
 from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.jobs import JobEngine
-from veil.core.language.graphics import NOWHERE, Card, Space, cards
+from veil.core.language.graphics import NOWHERE, Card, Graphics, Space, kind_of
 from veil.core.language.runner import MAX_LAYERS, PROGRAM, Runner, Setup
-from veil.core.language.shelf import LIBRARY, Shelf
+from veil.core.language.shelf import LIBRARY, Model, Shelf
 from veil.core.language.speaking import Answer, Hear, Speaker, Turn, Wish
 from veil.core.memory import free_memory
 from veil.core.services.registry import Services
@@ -30,9 +29,7 @@ from veil.security.service_client import ServiceClient
 
 SERVICE = "service:"
 HERE, HOME, CLOUD = "here", "home", "cloud"  # How far a question travels.
-GRAPHICS = "ggml-vulkan"
 _USEFUL = ("", CHAT, GRAPHICS_TASK)  # What describes pictures can also talk.
-FRESH = 600.0  # For so long, Veil remembers which graphics cards there are. How much of them is free is asked each time.
 MIN_LENGTH, MAX_LENGTH = 1024, 1_048_576
 _NOT_OWNER = N("Only the owner of this Veil can add and remove models.")
 _LITTLE = N("This computer has too little free memory for the model “{name}”. Close other programs or choose a smaller model.")  # fmt: skip
@@ -50,12 +47,14 @@ class Way:
 class LocalModels:
     """The language models of this computer. There is one for everybody who uses this Veil."""
 
-    def __init__(self, binaries: Binaries, shelf: Shelf, runner: Runner, use_cards: Callable[[], bool], free: Callable[[], int | None] = free_memory) -> None:  # fmt: skip
+    def __init__(self, binaries: Binaries, shelf: Shelf, runner: Runner, graphics: Graphics, free: Callable[[], int | None] = free_memory) -> None:  # fmt: skip
         self.shelf, self.runner = shelf, runner
         self._binaries = binaries
-        self._use_cards = use_cards
+        self.graphics = graphics
+        self._last: tuple[tuple[object, ...], Setup] | None = (
+            None  # What somebody wanted, and what became of it.
+        )
         self._free = free
-        self._seen: tuple[float, bool] = (-FRESH, False)
 
     def offered(self) -> list[dict[str, Any]]:
         """The models of the catalogue, with the memory that each needs, and whether that is there."""
@@ -66,42 +65,21 @@ class LocalModels:
                 continue
             memory = self._binaries.memory_of(part["id"])
             found.append({
-                **{name: part[name] for name in ("id", "name", "purpose", "licence", "homepage", "size", "state", "offered", "unavailable", "job", "from", "task")},
+                **{name: part[name] for name in ("id", "name", "purpose", "licence", "homepage", "size", "state", "offered", "unavailable", "job", "from", "task", "unrestricted")},
                 "memory": memory, "fits": space.place(part["size"]) if memory else "",
             })  # fmt: skip
         return found
 
     def set_up(self, parts: Sequence[str]) -> Job:
-        self.forget_cards()
+        self.graphics.forget()
         return self._binaries.install(list(parts))
 
     @property
     def program(self) -> Path | None:
         return self._binaries.find(PROGRAM)
 
-    @property
-    def extra(self) -> Path | None:
-        """The part for graphics cards. A Mac has it in llama.cpp itself."""
-        return self._binaries.find(GRAPHICS)
-
-    def cards(self) -> list[Card]:
-        """The graphics cards that may help now, the one with the most free memory first."""
-        program = self.program
-        if program is None or not self._use_cards():
-            return []
-        at, any_there = self._seen
-        if not any_there and time.monotonic() - at < FRESH:
-            return []
-        extra = self.extra
-        found = cards(program, {"GGML_BACKEND_PATH": str(extra)} if extra else {})
-        self._seen = time.monotonic(), bool(found)
-        return sorted(found, key=lambda card: -card.free)
-
-    def forget_cards(self) -> None:
-        self._seen = (-FRESH, False)
-
     def space(self) -> tuple[Space, list[Card]]:
-        found = self.cards()
+        found = self.graphics.usable()
         return Space(self._free(), found[0].free if found else 0), found
 
     def speak(self, job: Job, model_id: str, turns: Sequence[Turn], wish: Wish, hear: Hear, *, length: int = 0,
@@ -112,13 +90,43 @@ class LocalModels:
             raise Problem("Chatting on this computer is not set up yet.", code="no_program")
         if layers is not None and not 0 <= layers <= MAX_LAYERS:
             raise Problem("Choose a number of layers between 0 and 10,000.")
-        awake = self.runner.loaded == model_id
-        space, found = self.space()
-        if not awake and space.place(model.size) == NOWHERE:
-            raise Problem(t(_LITTLE, name=model.name), code="no_memory")
-        chosen = self.runner.length_of(model_id) if awake and not length else length or space.length(model.size, model.facts.each, model.facts.remembers)  # fmt: skip
-        setup = Setup(chosen, tuple(found[:1]) if layers != 0 else (), self.extra, layers)
+        setup = self._setup(model, length, layers)
         return self.runner.speak(job, program, self.shelf.ready(model), setup, turns, wish, hear)
+
+    def _setup(self, model: Model, length: int, layers: int | None) -> Setup:
+        """How to load a model, or how it is loaded already if nobody wants anything else."""
+        wanted = model.id, length, layers, *self.graphics.power().values()
+        if self.runner.loaded == model.id and self._last and self._last[0] == wanted:
+            return self._last[1]
+        space, found = self.space()
+        space = self._without_loaded(space)
+        facts = model.facts
+        if space.place(model.size) == NOWHERE:
+            raise Problem(t(_LITTLE, name=model.name), code="no_memory")
+        length = length or space.length(model.size, facts.each, facts.remembers)
+        if not space.holds(model.size, facts.each, length):
+            raise Problem("This computer has too little free memory for such a long chat with this model. Choose a shorter memory for the chat, or a smaller model.", code="no_memory")  # fmt: skip
+        whole = facts.layers + 1 if facts.layers else 0  # The last layer makes words of everything, and counts like the others.  # fmt: skip
+        if layers is None and found:
+            layers = self.graphics.layers_for(whole)
+        given = space.layers(model.size, facts.each, length, layers, whole)
+        setup = Setup(length, tuple(found[:1]) if layers != 0 else (), self.graphics.extra, given)
+        self._last = wanted, setup
+        return setup
+
+    def _without_loaded(self, space: Space) -> Space:
+        """The model that is ready now makes room before another one comes."""
+        model_id, helped = self.runner.loaded, self.runner.helped
+        if not model_id or helped is None:
+            return space
+        try:
+            model = self.shelf.find(model_id)
+        except Problem:
+            return space
+        size = model.size + self.runner.length_of(model_id) * model.facts.each
+        on_card = size * helped.layers // helped.of if helped.of else 0
+        computer = None if space.computer is None else space.computer + size - on_card
+        return Space(computer, space.card + on_card)
 
 
 class Language:
@@ -166,14 +174,28 @@ class Language:
             for model in self._local.shelf.all()
         ]  # fmt: skip
         return {
-            "program": self._local.program is not None, "graphics": self._local.extra is not None, "loaded": self._local.runner.loaded,
-            "cards": [{"name": card.name, "size": card.size, "free": card.free} for card in found],
+            "program": self._local.program is not None, "graphics": self._local.graphics.extra is not None, "loaded": self._local.runner.loaded,
+            "helped": helped.public() if (helped := self._local.runner.helped) else None, "power": self._local.graphics.power(),
+            "maybe": self._local.graphics.maybe,
+            "cards": [{"id": card.id, "kind": kind_of(card.id), "name": card.name, "size": card.size, "free": card.free} for card in found],
             "memory": space.computer, "models": models, "owner": self.owner,
         }  # fmt: skip
 
-    def end(self) -> None:
-        """Give the memory of the model back at once."""
-        self._local.runner.end_if_free()
+    @property
+    def ready(self) -> dict[str, Any] | None:
+        """The model of this computer that is in the memory now, what helps it, and when it goes."""
+        runner = self._local.runner
+        model_id, helped = runner.loaded, runner.helped
+        return {"id": model_id, "helped": helped.public(), "rests": round(runner.rests)} if model_id and helped else None  # fmt: skip
+
+    def end(self) -> bool:
+        """Give the memory of the model back at once. Return whether it is free now."""
+        return self._local.runner.end_if_free()
+
+    def choose_power(self, mode: object, share: object, card: object) -> None:
+        """How much the graphics card helps. This counts from the next answer on."""
+        self._only_owner()
+        self._local.graphics.choose(mode, share, card)
 
     # --- Asking ---
 
@@ -240,4 +262,4 @@ def open_models(folders: Folders, binaries: Binaries, jobs: JobEngine, outbound:
     runner = Runner(
         client, governor, folders.cache / "language", lambda: float(settings.get("model_rest")) * 60
     )
-    return LocalModels(binaries, shelf, runner, lambda: bool(settings.get("model_cards")))
+    return LocalModels(binaries, shelf, runner, Graphics(binaries, settings, governor))

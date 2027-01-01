@@ -40,10 +40,11 @@ export function createLibrary(kit) {
   } });
   const lovedButton = button({ label: t('Favorites'), icon: 'heart', pressed: false, onClick: () => host.go(loved ? 'songs' : 'songs/loved') });
   const mixButton = button({ label: t('Shuffle'), icon: 'shuffle', onClick: () => { void play(-1); } });
+  const importButton = button({ label: t('Import songs'), icon: 'cloud-download', onClick: () => host.go('import') });
   const facts = h('p', { class: 'soft small', role: 'status' });
   const place = h('div');
   const way = h('div', { class: 'row' });
-  const element = h('div', { class: 'stack fill tn-page' }, kinds, h('div', { class: 'addon-tools' }, h('label', { class: 'search' }, icon('search'), field), lovedButton, sortButton, mixButton), way, facts, place);
+  const element = h('div', { class: 'stack fill tn-page' }, kinds, h('div', { class: 'addon-tools' }, h('label', { class: 'search' }, icon('search'), field), lovedButton, sortButton, mixButton, importButton), way, facts, place);
 
   /** What the list of songs shows, for the server. */
   const choice = () => ({ view: loved ? 'loved' : kind === 'places' ? 'place' : 'all', of: kind === 'places' ? inside : '', search: field.value, sort: kind === 'places' ? 'file' : sorts.songs });

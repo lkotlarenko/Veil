@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.5.0.*
+*This describes Veil 2.6.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
@@ -17,9 +17,10 @@ want the details. The settings have these parts:
 | **Backup & Restore** | Make, plan and restore backups |
 | **Gamepad & Input** | Buttons, sticks, pointer and a test for your gamepad, for this device. All keys of the keyboard |
 | **Privacy & Security** | Devices in your network, logged-in devices, password, certificate, security activity |
+| **Server health** | How busy the computer is, tools at rest, tasks, helper programs, and a history of problems |
 | **Advanced** | Performance, the network port, helper programs, bug reports and safe mode, help to build an addon, removing Veil |
 
-Only the owner of Veil sees **Services & Cloud**, the other people under **Users** and what belongs to the computer, such as the network, updates and helper programs.
+Only the owner of Veil sees **Services & Cloud**, **Server health**, the other people under **Users** and what belongs to the computer, such as the network, updates and helper programs.
 
 The search above the list finds every choice by its name or another word for it. The search on the homepage finds them, too.
 
@@ -140,6 +141,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Descriptions of pictures | One picture at a time in the whole Veil, up to 15 minutes each and 20,000 in one task. The model sees a copy with up to 768 pixels. Half of the processors, at most 8. Needs about 1.5 or 3 GB of free memory, depending on the model. 500,000 texts with 2,000 characters each, 12 words to search for. 5 failures in a row end a task |
 | Services that describe pictures | 5 minutes for a picture, an answer up to 1 MB |
 | Chat | 20,000 chats with 5,000 messages each, 200 folders and 200 instructions. 400,000 characters in a question, 1,000,000 in an answer. 10 files with each question, with 400,000 characters each. An answer has an hour, and 5 minutes without a word |
+| Characters in Chat | 2,000, and 50 descriptions of yourself. 100,000 characters in one text, 50 first messages and 50 tags. A card can have 30 MB |
 | Language models | 50 files of your own, up to 400 GB each. One works at a time. It stays in the memory for 0 to 60 minutes after an answer, 5 at first |
 | Agent | 1 to 50 steps for an answer, up to 16 tools in one step and 40 from each addon. A tool gives back up to 20,000 characters. A web page can have 3 MB. The same step is refused after two times |
 | Servers with tools (MCP) | 100 tools for each. The list is asked for again after 10 minutes |
@@ -188,6 +190,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Programs that need the whole computer | 10 names |
 | Subtitles next to a video | 8 MB for each file |
 | Notifications | 200 in the list, 50 from each tool, for 30 days. 12 notifications and 30 reminders from each tool in an hour. More of them become a single one that counts. 2,000 planned reminders for each tool |
+| Small pictures in Boards | 32 MB in memory for 10 minutes, 8 at the same time |
 | Search in Boards | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
 | Saved items | 1000 files, and 1000 posts of each source |
 | Pinned searches | 50 for each source |

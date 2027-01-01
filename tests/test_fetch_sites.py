@@ -72,7 +72,7 @@ def test_shared_files(desk: Desk, url: str, target: str) -> None:
 def test_a_site_that_only_looks_alike_stays_a_page(desk: Desk) -> None:
     desk.web.pages["films.example"] = page("<title>All the same</title>")
     (found,) = desk.look(f"https://films.example/video/x_{NUMBER}")
-    assert found["page"] and not found["error"] and "from" not in found
+    assert found["page"] and not found["error"] and not found["from"]
 
 
 def test_servers_that_answer_with_data(desk: Desk) -> None:

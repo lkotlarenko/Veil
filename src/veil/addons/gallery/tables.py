@@ -90,4 +90,11 @@ LENGTHS: Migration = ("ALTER TABLE gallery_media ADD COLUMN seconds REAL",)
 # When a picture was taken or a film was made, as the camera wrote it. NULL as long as nobody looked, and 0 if it does not say.
 TAKEN: Migration = ("ALTER TABLE gallery_media ADD COLUMN taken REAL",)
 
-MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK, LENGTHS, TAKEN)
+# ``made`` marks the tags that a model wrote. What somebody took away from them never comes back by itself.
+SUGGESTED: Migration = (
+    "ALTER TABLE gallery_tags ADD COLUMN made INTEGER NOT NULL DEFAULT 0",
+    "CREATE TABLE gallery_refused_tags (folder INTEGER NOT NULL, relative TEXT NOT NULL, tag TEXT NOT NULL,"
+    " PRIMARY KEY (folder, relative, tag)) WITHOUT ROWID",
+)
+
+MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK, LENGTHS, TAKEN, SUGGESTED)

@@ -5,10 +5,10 @@
 import { t } from '../../kit/i18n.js';
 import { createAgentSettings } from './agent-settings.js';
 import { modelOf } from './choice.js';
-import { presets } from './presets.js';
+import { openLibrary, writeInstructions } from './library.js';
 
 /** @typedef {import('./types.js').Host} Host @typedef {import('./types.js').Options} Options @typedef {import('./types.js').Overview} Overview */
-/** @typedef {{ model: string, prompt: string, options: Options, agent: import('./types.js').AgentChoice }} Choice */
+/** @typedef {{ model: string, prompt: string, preset: string, options: Options, agent: import('./types.js').AgentChoice }} Choice */
 
 /**
  * Every change is kept at once, for this chat only.
@@ -18,7 +18,7 @@ import { presets } from './presets.js';
 export function createSettings(host, { about, save, pickModel, refresh, sources, forgetSites }) {
   const { h, button, fill, icon } = host;
   /** @type {Choice} */
-  let now = { model: '', prompt: '', options: {}, agent: {} };
+  let now = { model: '', prompt: '', preset: '', options: {}, agent: {} };
   const problem = h('p', { class: 'problem', role: 'alert' });
   /** @param {Partial<Choice>} values */
   const keep = async values => {
@@ -29,21 +29,16 @@ export function createSettings(host, { about, save, pickModel, refresh, sources,
   const agent = createAgentSettings(host, { sources, forgetSites, save: choice => keep({ agent: choice }) });
   const model = button({ label: '', onClick: pickModel });
   const text = host.textField({ label: t('What the model is told before everything else'), help: t('For example how it should answer, or what it should know about you. It counts for the whole chat.'), multiline: true, rows: 5, maxLength: 50000, spellcheck: true, autocapitalize: 'sentences' });
-  text.input.addEventListener('change', () => { void keep({ prompt: text.input.value.trim() }); });
-  const choose = button({ label: t('Use ready instructions'), icon: 'list', onClick: async () => {
-    const all = [...about().prompts.map(one => ({ value: one.text, label: one.name, note: t('Yours') })), ...presets().map(one => ({ value: one.text, label: one.name, note: one.text }))];
-    const chosen = await host.choose(t('Instructions'), [{ value: '', label: t('None'), note: '' }, ...all], now.prompt);
-    if (chosen === undefined) return;
-    text.input.value = chosen;
-    await keep({ prompt: chosen });
+  text.input.addEventListener('change', () => { void keep({ prompt: text.input.value.trim(), preset: '' }); });
+  const choose = button({ label: t('Library of instructions'), icon: 'library', onClick: async () => {
+    const chosen = await openLibrary(host, { about, refresh, current: now.prompt });
+    if (!chosen) return;
+    text.input.value = chosen.text;
+    await keep({ prompt: chosen.text, preset: chosen.name });
   } });
   const remember = button({ label: t('Save these instructions'), icon: 'save', onClick: async () => {
     if (!text.input.value.trim()) { host.toast(t('Write some instructions first.'), { problem: true }); text.input.focus(); return; }
-    if (await host.askText({ title: t('Save instructions'), label: t('Name'), confirm: t('Save'), maxLength: 60 }, async name => { await host.api('prompt', { name, text: text.input.value }); await refresh(); })) host.toast(t('Saved. You find them under “Use ready instructions”.'));
-  } });
-  const forget = button({ label: t('Delete saved instructions'), icon: 'trash', onClick: async () => {
-    const chosen = await host.choose(t('Delete which ones?'), about().prompts.map(one => ({ value: one.id, label: one.name, note: one.text.slice(0, 120), danger: true })));
-    if (chosen !== undefined) await host.attempt(async () => { await host.api('prompt', { id: chosen, remove: true }); await refresh(); });
+    if (await writeInstructions(host, refresh, { name: '', text: text.input.value })) host.toast(t('Saved. You find them in the library under “Yours”.'));
   } });
 
   /** @param {string} label @param {string} help @param {Record<string, unknown>} limits */
@@ -74,13 +69,13 @@ export function createSettings(host, { about, save, pickModel, refresh, sources,
   const more = h('details', { class: 'chat-more' }, h('summary', {}, t('Advanced settings')), h('div', { class: 'stack fill chat-advanced' }, thinking, Object.values(fields).map(field => field.element)));
   const element = h('section', { class: 'chat-settings', 'aria-label': t('Settings of this chat') },
     h('div', { class: 'stack stack-tight fill' }, h('h2', {}, t('Model')), model, h('a', { class: 'button quiet', href: '#/chat/models' }, icon('brain'), t('Download or manage models'))),
-    h('div', { class: 'stack stack-tight fill' }, h('h2', {}, t('Instructions')), text.element, h('div', { class: 'stack stack-tight fill' }, choose, remember, forget)), agent.element, more, problem);
+    h('div', { class: 'stack stack-tight fill' }, h('h2', {}, t('Instructions')), text.element, h('div', { class: 'stack stack-tight fill' }, choose, remember)), agent.element, more, problem);
 
   return {
     element, switchAgent: () => agent.toggle(),
     /** Show what counts for a chat. What somebody is writing at the moment stays. @param {Choice} next @param {boolean} kept whether the chat exists already */
     show: (next, kept) => {
-      now = { model: next.model, prompt: next.prompt, options: next.options, agent: next.agent };
+      now = { model: next.model, prompt: next.prompt, preset: next.preset, options: next.options, agent: next.agent };
       const found = modelOf(now.model, about().models);
       agent.show(now.agent, found, kept);
       fill(model, icon(found?.icon || 'brain'), h('span', { class: 'cut' }, found ? found.name : t('Choose a model')));
@@ -88,7 +83,6 @@ export function createSettings(host, { about, save, pickModel, refresh, sources,
       for (const name of names) if (document.activeElement !== fields[name].input) fields[name].input.value = String(now.options[name] ?? '');
       for (const name of /** @type {const} */ (['length', 'layers'])) fields[name].element.hidden = found?.where !== 'here';
       if (!thinking.contains(document.activeElement)) drawThinking();
-      forget.hidden = !about().prompts.length;
     },
   };
 }

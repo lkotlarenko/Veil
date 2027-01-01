@@ -43,6 +43,13 @@
       "icon": "plus"
     },
     {
+      "title": "Characters",
+      "path": "characters",
+      "text": "Make somebody to talk to, or add a character card.",
+      "words": "roleplay role play persona story card",
+      "icon": "drama"
+    },
+    {
       "title": "Models for chatting",
       "path": "models",
       "text": "Download models, and see what fits on this computer.",
@@ -53,6 +60,7 @@
   "tips": [
     "Models can be wrong, and say it with confidence. Check what matters.",
     "Change a question with the pencil. The old answer stays, and you switch between both with the arrows.",
+    "Instructions belong to one chat. Under “Instructions”, you can also use them for all new chats.",
     "Ask for a table with questions and answers, and turn it into cards for learning.",
     "With a model on this computer, nothing that you write leaves it."
   ],

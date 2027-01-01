@@ -76,6 +76,11 @@ if sys.platform == "win32":
         state = _Memory(Length=ctypes.sizeof(_Memory))
         return int(state.FreePhysical) if _kernel32.GlobalMemoryStatusEx(ctypes.byref(state)) else None
 
+    def total_memory() -> int | None:
+        """Return all memory of this computer."""
+        state = _Memory(Length=ctypes.sizeof(_Memory))
+        return int(state.Physical) if _kernel32.GlobalMemoryStatusEx(ctypes.byref(state)) else None
+
     class ProcessGroup:
         """A job object. Closing it ends every program inside, even if Veil crashes."""
 

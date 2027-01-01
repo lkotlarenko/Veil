@@ -54,6 +54,9 @@ class SharedMedia(AboutGallery, Addon):
         self._list_changed()
         return name
 
+    def page_of_file(self, folder: Path, file: Path) -> str:
+        return self.index.page_of(folder, file)
+
     def shared_item(self, kind: str, item: str) -> SharedItem | None:
         if kind == ALBUM:
             return self._album(_number(item))

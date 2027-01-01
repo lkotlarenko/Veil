@@ -50,6 +50,19 @@
   .gallery-tree-turn > .icon { transition: transform var(--quick); }
   [aria-expanded="true"] > .gallery-tree-turn > .icon { transform: rotate(90deg); }
 
+  .gallery-tags { max-height: 45dvh; overflow-y: auto; }
+
+  /* Two pictures beside each other, or below each other where the screen is narrow. */
+  .gallery-compare-dialog { width: calc(100vw - var(--space-5)); height: calc(100dvh - var(--space-5)); max-height: none; }
+  .gallery-compare-dialog > .dialog-body { padding: var(--space-3); overflow: hidden; }
+  .gallery-compare-dialog > .dialog-foot { align-items: center; }
+  .gallery-compare { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--space-3); width: 100%; height: 100%; }
+  .gallery-compare-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-1); min-width: 0; min-height: 0; margin: 0; }
+  .gallery-compare-side > figcaption { display: grid; min-width: 0; }
+  .gallery-compare-area { position: relative; min-height: 0; overflow: hidden; border-radius: var(--radius-1); background: var(--surface-sunken); touch-action: none; user-select: none; }
+  .gallery-compare-area > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  @media (orientation: portrait) { .gallery-compare { grid-auto-flow: row; grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); } }
+
   @media (max-width: 64rem) { .gallery-side, .gallery-side-button { display: none; } }
   @media (max-width: 48rem) {
     .gallery-place > nav.grow { flex: 1 0 100%; }

@@ -110,6 +110,21 @@ def test_certificates_survive_a_restart_and_are_renewed_in_time(setup: Setup) ->
     assert setup.manager.authority_pem() != trusted
 
 
+def test_a_certificate_of_an_older_version_gets_a_short_life(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Certificates for 397 days could be refused by a browser one day. They are replaced, and no device has to do anything."""
+    monkeypatch.setattr(tls, "CERTIFICATE_DAYS", 397)
+    setup.manager.context("192.168.1.5")
+    trusted, old = setup.manager.authority_pem(), setup.manager._load("tls/certificate")
+    monkeypatch.undo()
+    handshake(setup.restart().context("192.168.1.5"), trusted, "192.168.1.5")
+    new = setup.manager._load("tls/certificate")
+    assert new != old and setup.manager.authority_pem() == trusted
+    setup.restart().context("192.168.1.5")
+    assert setup.manager._load("tls/certificate") == new, "once is enough"
+
+
 def test_private_keys_are_never_stored_readable(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[tuple[bytes, int]] = []
     real_load = ssl.SSLContext.load_cert_chain
@@ -214,7 +229,7 @@ def test_the_certificates_are_what_phones_demand(setup: Setup) -> None:
     assert stored is not None
     leaf = x509.load_pem_x509_certificate(stored["certificate"].encode())
     authority = x509.load_pem_x509_certificate(setup.manager.authority_pem())
-    assert leaf.not_valid_after_utc - leaf.not_valid_before_utc <= datetime.timedelta(days=397)
+    assert leaf.not_valid_after_utc - leaf.not_valid_before_utc <= datetime.timedelta(days=90)
     leaf.verify_directly_issued_by(authority)
 
     def of(certificate: x509.Certificate, kind: type[x509.ExtensionType]) -> Any:

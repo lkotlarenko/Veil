@@ -40,6 +40,10 @@ the [changelog](../CHANGELOG.md).
 | 2.3 Quick and kind to your files | 2.3.0 | Releases that are built once, every kind of source in Boards, subtitles in time, right-to-left writing, a page for folders, more order in the Gallery, whole folders in the Compressor with a safe way to replace originals, more services and logins in Fetch, goals in Health, calculators and Google Calendar in Calendar, encryption in Text | Done |
 | 2.4 Talk about it | 2.4.0 | Chat with models on the own computer, or with a service that somebody connects. An agent that uses the tools of Veil and asks before it changes something, servers with more tools, an SDK with which every built-in addon could be written, and one page for the permissions of addons by others | Done |
 | 2.5 Make your own | 2.5.0 | An addon in which people build addons by arranging parts, or by writing code, with a preview, tests, installation and export | Done |
+| 2.6 Easy to reach | 2.6.0 | A page that never gets stuck, Veil as an app on Android, server health with a history of faults, more choices for the navigation bar and the homepage, a library of instructions, characters, the graphics card and a guide to Veil in Chat, tags made together with descriptions in the Gallery, favourites of Boards in a folder, downloads that go straight to Tunes | Done |
+| 2.7 Read and learn | 2.7.0 | Feeds, a path through Japanese from the first sign on, an Editor made for phones, a compressor for texts and a workshop for regular expressions | Planned |
+| 2.8 Say it, make it | 2.8.0 | Speaking instead of typing everywhere, and an Addon Creator with more templates, several pages and the built-in addons as a beginning | Planned |
+| 2.9 Search the web | 2.9.0 | Seek, a private search of the web that asks several search engines at once, and works with Chat and the other addons | Planned |
 
 ## What the principles mean for each milestone
 
@@ -363,6 +367,48 @@ Before tagging **`v2.0.0`**, perform an exhaustive, top-to-bottom quality pass s
   - [x] Compare cold start, idle RAM, warm RAM, hibernated RAM, **0 ms CPU / 0 wake-ups while idle**, and Homepage JS/CSS size against `1.7.0`.
   - [x] Run full Ruff, strict `mypy` (Linux/macOS/Windows), `pytest`, `tsc --checkJs`, Playwright, `tests/test_workflow_security.py`, `scripts/i18n_check.py`, and full secret + private-key content scan.
   - [x] Push, verify CI + all four installers (Linux, Windows, Intel Mac, Apple Silicon), tag **`v2.0.0`** on that exact verified commit, verify built files against the manifest, and list every release that waits for approval.
+
+## From 2.6.0 to 2.9.0
+
+Three releases in a row. Each one is tagged as soon as its checks are green, and the next one begins without waiting for its
+approval. All rules of [CLAUDE.md](../CLAUDE.md) hold: addons never import each other, Veil does nothing while nobody uses it, every
+text exists in English, Spanish and Brazilian Portuguese, and everything works by touch, mouse, keyboard and gamepad.
+
+### 2.6.0 — Repairs, Android, Chat, Gallery, Boards and server health
+
+- [x] **Repairs.** Chat never stays on "This page could not be opened". Chrome on Android installs Veil as a real app, and a check in the settings shows what is missing. The test of notifications no longer depends on time.
+- [x] **Server health** as a part of the settings for the owner, with charts, every addon, jobs, helper programs, and a history of faults with a report that contains nothing private.
+- [x] **Navigation bar** that can hide itself, and more about its look. **Homepage** with the server, a random picture, music to go on with, Kana, medicines and health.
+- [x] **Chat** with a library of instructions, instructions for each chat, characters with cards and portraits, models on the graphics card, more models including unrestricted ones, a guide that links to real places in Veil, and more tools.
+- [x] **Gallery** with tags from the same look at a picture as its description, editing tags of many files, details of a file, and two pictures side by side.
+- [x] **Fetch** as a real download manager: the queue first, links collected in packages before they start, a live line of the speed, and every connection visible in its own piece of the bar. It remembers a folder for each site.
+- [x] **Boards** that asks each site less often, and can keep favourites in a folder of the Gallery. **Media Downloader** that hands music to Tunes, and **Tunes** that brings in music through it, with square covers, clean tags and tidy folders.
+- [x] **Viewer** whose controls stay hidden while keys or a gamepad step through Gallery and Boards, a favourite sign that looks right, and **Scan** that shows its text recognition.
+
+### 2.7.0 — Gallery as a wall of videos, Feeds, Kana, Editor and Text
+
+- [ ] **Gallery** with wide cards as the usual view, moving previews of videos that are made when somebody looks at them, an honest estimate of the space they need, and a thumbnail from any moment of a video.
+- [ ] **Feeds**: RSS, Atom and JSON Feed, folders, OPML, search, a calm way to read, and ways to other addons. Every request is checked and asks only for what is new.
+- [ ] **Kana** with a path from the first sign to advanced reading, short lessons of many kinds, grammar, words, kanji and texts, all offline.
+- [ ] **Editor** for phones, with tools in reach of a thumb, own presets and annotations.
+- [ ] **Text** with a reversible compressor for very short results, and a builder, a test place and a library for regular expressions.
+
+### 2.8.0 — Speaking, and a stronger Addon Creator
+
+- [ ] **Speech input** in every search, in Chat and on the on-screen keyboard, by the browser or by Whisper on the own computer. Addons by others and the Creator can use it, too.
+- [ ] **Addon Creator** with more templates, built-in addons as a beginning, several pages, conditions, computed values, charts, and a look at data and events.
+- [ ] **Everything together**: measurements, documents, upgrades from older versions, and the demo on the website.
+
+### 2.9.0 — Seek, a private search of the web
+
+Open before work begins: Veil ships no default online sources and no brand names, and search engines are both. The owner decides
+whether there is an exception for Seek, or whether everybody adds their engines themselves.
+
+- [ ] **Search core** `core/web_search.py`: several engines at once, each with a short time limit, one list without duplicates, and a rest for engines that refuse. It never gets around a challenge of a website. Every request goes through `security/outbound.py`. Keys of search services are kept like all other secrets.
+- [ ] **Seek**: web, pictures, videos, news, technology and science, filters, previews as plain text, and answers that are worked out on this computer. Pictures come through Veil, so no website sees the browser.
+- [ ] **Own rules** for each person: sites to prefer or hide, sets of engines, shortcuts with an exclamation mark, saved searches, collections, and a history that is optional.
+- [ ] **Chat** that can search the web with every model, shows its sources, and treats what websites say as data, never as an instruction.
+- [ ] **Other addons** through the core only: Gallery, Editor, Notes, Drop, Docs, Cards, Feeds, Media Downloader, Fetch and Tunes, and the search, Guide, statistics, homepage and speech input of Veil.
 
 ## Shared parts of the milestones before 1.0.0
 

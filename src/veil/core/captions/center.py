@@ -33,6 +33,7 @@ _USUAL = (
     Setting("model", "text", "", default=""),
     Setting("detail", "choice", "", default=RICH, choices=tuple(DETAILS)),
     Setting("own", "text", "", default=""),
+    Setting("also", "switch", "", default=False),
     Setting("speech_model", "text", "", default=""),
     Setting("speech_language", "text", "", default=AUTOMATIC),
     Setting("translate_to", "text", "", default=""),
@@ -80,12 +81,13 @@ class Captions:
                 "model": model if any(one["id"] == model for one in models) else (models[0]["id"] if models else ""),
                 "detail": self._usual.get("detail"),
                 "own": self._usual.get("own"),
+                "also": self._usual.get("also"),
             },
         }  # fmt: skip
 
     def choose(self, given: dict[str, Any]) -> dict[str, Any]:
         """Remember what somebody usually wants."""
-        for name in ("style", "language", "detail"):
+        for name in ("style", "language", "detail", "also"):
             if name in given:
                 self._usual.set(name, given[name])
         if "own" in given:
@@ -99,7 +101,8 @@ class Captions:
     def wish(self, given: dict[str, Any]) -> Wish:
         """Return what a page asks for. What it does not say is as usual."""
         chosen = {**self.options()["chosen"], **{name: given[name] for name in ("style", "language", "model", "detail") if name in given}}  # fmt: skip
-        if any(not isinstance(value, str) for value in chosen.values()):
+        also = given.get("also") is True
+        if any(not isinstance(value, str) for name, value in chosen.items() if name != "also"):
             raise Problem("Choose what kind of text it is.")
         if (
             chosen["style"] not in STYLES
@@ -111,7 +114,9 @@ class Captions:
             raise Problem("Describing pictures is not set up yet.", code="no_model")
         if not any(one["id"] == chosen["model"] for one in self.engine.models()):
             raise Problem("Choose a model that is set up.")
-        return Wish(chosen["style"], chosen["language"], chosen["model"], chosen["detail"], chosen["own"])
+        return Wish(
+            chosen["style"], chosen["language"], chosen["model"], chosen["detail"], chosen["own"], also
+        )
 
     # --- Subtitles ---
 

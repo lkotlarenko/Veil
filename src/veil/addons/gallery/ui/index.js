@@ -348,16 +348,21 @@ export default function start(host) {
       },
       need: position => files.need(position - 1, position),
       save: async position => { await toggleSaved(position); },
-      actions: host.canSend(['image']) || host.canSend(['video']) ? [{ label: t('Use in another tool'), icon: 'wrench', run: async position => {
+      actions: [{ label: t('Tags'), icon: 'tag', key: 't', wide: true, run: async position => {
+        await files.ready(position);
+        const item = files.item(position);
+        if (item) await changes.editTags(item);
+      } }, ...(host.canSend(['image']) || host.canSend(['video']) ? [{ label: t('Use in another tool'), icon: 'wrench', run: async (/** @type {number} */ position) => {
         await files.ready(position);
         const item = files.item(position);
         if (item?.web) toast(t('Save this file to a folder first. You find that in its details.'));
         else if (item && host.canSend([item])) void host.sendTo([item]);
-      } }] : [],
+      } }] : [])],
       caption: async (position, signal) => {
         const item = files.item(position);
-        if (!host.addon.values.describe || !item || item.web || !['image', 'video'].includes(item.kind)) return '';
-        return (await host.captions()).textOf({ id: item.id, signal });
+        const { describe: words, autotag: tags } = host.addon.values;
+        if (!(words || tags) || !item || item.web || !['image', 'video'].includes(item.kind)) return '';
+        return (await host.captions()).textOf({ id: item.id, signal, words: !!words, tags: !!tags });
       },
       speech: {
         panel: (position, player, signal) => {

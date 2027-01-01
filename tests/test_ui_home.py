@@ -325,3 +325,46 @@ def test_cards_without_descriptions_and_in_another_style(open_page: OpenPage, fi
         page.reload()
         expect(html).to_have_attribute("data-surfaces", surfaces)
         assert page.evaluate(CHECK_DESIGN) == []
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_the_computer_on_the_homepage_is_only_measured_while_it_is_open(
+    open_page: OpenPage, filled: Application, width: int
+) -> None:
+    filled.home.change({"widgets": ["veil/computer"]})
+    page = open_page(viewport={"width": width, "height": 700})
+    card = page.locator(".glance-computer")
+    expect(card.locator(".glance-meter").first).to_contain_text("%", timeout=15_000)
+    expect(card).to_contain_text("Free on the disk")
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.evaluate("location.hash = '#/math'")
+    expect(page.get_by_role("heading", name="Math", exact=True)).to_be_visible()
+    page.wait_for_timeout(500)
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url))
+    page.wait_for_timeout(4500)
+    assert [url for url in asked if "/api/" in url] == []
+
+
+def test_a_random_picture_is_changed_opened_and_blurred(open_page: OpenPage, filled: Application) -> None:
+    filled.home.change({"widgets": ["gallery/random"]})
+    page = open_page("#/gallery")
+    expect(page.locator(".tile").first).to_be_visible()
+    page.evaluate("location.hash = '#/'")
+    card = page.locator('[data-glance="gallery/random"]')
+    expect(card.locator("img")).to_be_visible()
+    page.evaluate("localStorage.setItem('veil.prefs', JSON.stringify({ blur: true }))")
+    page.reload()
+    expect(card.locator("img")).to_be_visible()
+    wait_for(
+        lambda: "blur" in page.evaluate("getComputedStyle(document.querySelector('.glance img')).filter")
+    )
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url))
+    again = card.get_by_role("button", name="Show another one")
+    again.click()
+    wait_for(lambda: [url for url in asked if "only=gallery" in url])
+    expect(again).to_be_focused()
+    assert page.evaluate(CHECK_DESIGN) == []
+    card.get_by_role("link").click()
+    expect(page.get_by_role("dialog")).to_be_visible()

@@ -31,6 +31,8 @@ const DEFAULTS = {
   wideRail: false,
   /** What the homepage says about the navigation, like ``shape``. */
   sidebar: 'device',
+  /** Where the navigation is in a large window, and what it shows. */
+  bar: { side: 'left', hide: false, names: true, lines: true, signs: true },
   blur: false,
   blurLevel: 24,
   volume: 0.8,
@@ -90,6 +92,7 @@ function chosenTheme() {
 }
 
 const roomy = matchMedia('(min-width: 75rem)');
+const small = matchMedia('(max-width: 47.99rem)');
 /** How the navigation at the side looks. ``sidebar`` holds for all devices, unless it leaves the choice to each. */
 function railOf() {
   if (prefs.sidebar === 'auto') return roomy.matches ? 'wide' : 'icons';
@@ -113,6 +116,12 @@ export function applyPrefs() {
   root.style.fontSize = TEXT_SIZES.includes(prefs.textSize) && prefs.textSize !== 100 ? `${prefs.textSize}%` : '';
   root.dataset.blur = prefs.blur ? 'on' : 'off';
   root.dataset.rail = railOf();
+  const { side, hide, names, lines, signs } = { ...DEFAULTS.bar, ...prefs.bar };
+  root.dataset.bar = small.matches || side === 'bottom' ? 'bottom' : side === 'right' ? 'right' : 'left';
+  root.toggleAttribute('data-bar-hide', hide);
+  root.dataset.barNames = names ? 'on' : 'off';
+  root.dataset.barLines = lines ? 'on' : 'off';
+  root.dataset.barSigns = signs ? 'on' : 'off';
   shown.forEach(name => root.style.removeProperty(name));
   // Somebody who works on a theme sees that theme.
   const values = { ...made?.values, ...(draft ? {} : shapeOf(prefs.shape)) };
@@ -128,4 +137,4 @@ export function applyPrefs() {
   document.dispatchEvent(new CustomEvent('veil:prefs'));
 }
 
-for (const wish of [dark, moreContrast, lessMotion, roomy]) wish.addEventListener('change', applyPrefs);
+for (const wish of [dark, moreContrast, lessMotion, roomy, small]) wish.addEventListener('change', applyPrefs);

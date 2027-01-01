@@ -216,9 +216,10 @@ def spoken(info: dict[str, Any]) -> dict[str, tuple[dict[str, Any], bool]]:
 def details(info: dict[str, Any]) -> dict[str, Any]:
     """What a file can say about itself later. The website decides about all of this, so Veil checks it again."""
     day = str(info.get("release_date") or info.get("upload_date") or "")
+    artist, by = info.get("artist") or info.get("creator"), str(info.get("uploader") or "")
     return {
         "title": info.get("track") or info.get("title"),
-        "artist": info.get("artist") or info.get("creator") or str(info.get("uploader") or "").removesuffix(" - Topic"),
+        "artist": artist or by.removesuffix(" - Topic"), "guessed": "" if artist or by.endswith(" - Topic") else "yes",
         "album": info.get("album"), "album_artist": info.get("album_artist"), "genre": info.get("genre"),
         "track": info.get("track_number"), "disc": info.get("disc_number"), "date": info.get("release_year") or day[:4],
     }  # fmt: skip

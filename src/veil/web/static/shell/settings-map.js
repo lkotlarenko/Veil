@@ -27,7 +27,7 @@ export const SECTIONS = [
   { id: 'navigation', group: 'personal', name: t('Home & Navigation'), icon: 'house', text: t('Your homepage, its summaries and the navigation bar'), cards: [
     { title: t('Homepage'), options: [t('Greeting'), t('Tools'), t('Group by category'), t('Show descriptions'), t('Background'), t('Start page'), t('Preload my most used tools'), t('Order of the tools')], words: t('home layout cards list favourite start page preload fast') },
     { title: t('At a glance'), words: t('summary summaries widgets') },
-    { title: t('Navigation bar'), options: [t('Order'), t('Sidebar')], words: t('menu sidebar rail tabs pin hide alphabetical sort') },
+    { title: t('Navigation bar'), options: [t('Order'), t('Sidebar'), t('Place'), t('Hide the bar automatically'), t('Show names at the bottom'), t('Show dividing lines'), t('Show signs for news')], words: t('menu sidebar rail tabs pin hide alphabetical sort position full screen badge') },
     { title: t('Start over'), options: [t('Reset the homepage')], words: t('default defaults') }] },
   { id: 'notifications', group: 'personal', name: t('Notifications'), icon: 'bell', text: t('What Veil notifies you about, where and when'), cards: [
     { title: t('Notifications'), words: t('alerts messages bell') },
@@ -69,13 +69,19 @@ export const SECTIONS = [
     { title: t('Password and certificate'), options: [t('Change password'), t('Own certificate'), t('Log out')], hidden: [t('Own certificate')], words: t('login tls https key') },
     { title: t('Security activity'), options: [t('Clear this list')], words: t('activity log failed wrong password attempts history who security') }] },
   { id: 'advanced', group: 'system', name: t('Advanced'), icon: 'sliders-horizontal', owner: true, text: t('Performance, network port, helper programs, diagnostics and uninstalling'), cards: [
-    { title: t('Performance'), options: [t('Hibernate unused tools'), t('Give way to other programs'), t('Priority programs'), t('Server health')], words: t('ram cpu hibernate performance game recording fast slow monitor uptime') },
+    { title: t('Performance'), options: [t('Hibernate unused tools'), t('Give way to other programs'), t('Priority programs')], words: t('ram cpu hibernate performance game recording fast slow') },
     { title: t('Network port'), options: [t('Port')], words: t('number network address') },
     { title: t('Helper programs'), words: t('ffmpeg yt-dlp deno whisper tesseract languages text recognition ocr set up download tools') },
     { title: t('Diagnostics and bug reports'), options: [t('Create a bug report'), t('Start in safe mode')], words: t('crash error log problem broken help repair support') },
     { title: t('Addon Creator'), options: [t('Show in the navigation bar')], words: t('build create new visual designer developer sdk code') },
     { title: t('How addons are made'), options: [t('Open the studio')], words: t('studio developer sdk javascript make') },
     { title: t('Uninstall Veil'), words: t('uninstall delete remove') }] },
+  { id: 'health', group: 'system', name: t('Server health'), icon: 'heart-pulse', owner: true, text: t('How this computer and Veil are doing, and what went wrong before'), cards: [
+    { title: t('Right now'), options: [t('Show the measurements as tables')], words: t('cpu ram memory disk processor monitor uptime load chart') },
+    { title: t('Problems and faults'), words: t('crash hang error log history bug report failed stopped') },
+    { title: t('Tools'), options: [t('Hibernate unused now')], words: t('memory hibernate sleep awake pin') },
+    { title: t('People and devices'), words: t('sessions logged in') },
+    { title: t('Helper programs'), words: t('ffmpeg yt-dlp version missing') }] },
   { id: 'credits', group: 'system', name: t('Credits & About'), icon: 'heart', text: t('Who made Veil and what it is built with'), cards: [
     { title: t('About Veil'), options: [t('Source code'), t('Report a problem'), t('Show the introduction again')], words: t('version licence license source code bug') },
     { title: t('People'), words: t('creator author contributors translators designers thanks') },

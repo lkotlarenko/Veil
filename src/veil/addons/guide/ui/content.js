@@ -76,6 +76,10 @@ export const FLOWS = [
     { tool: 'gallery', text: t('Open a picture and press “Details”. Under “Description”, set up the model with one click.') },
     { tool: 'gallery', text: t('Press “Select”, then “More”, and describe everything that is shown as search words. This waits while you play.') },
     { tool: 'caption', text: t('For a post or a website, choose “Alternative text”, correct it, and copy it.') }] },
+  { id: 'ocr', icon: 'scan-text', title: t('Get the text out of a photo'), text: t('For a letter, a receipt or a page of a book, in many languages.'), parts: [
+    { tool: 'scan', text: t('Choose “Extract text from a photo”. The text recognition (OCR) works on this computer.') },
+    { tool: 'scan', text: t('Copy the text, or choose “Searchable PDF” to find the words in the file later.') },
+    { tool: 'notes', text: t('Choose “Use the text” in Scan to keep it as a note.') }] },
   { id: 'form', icon: 'signature', title: t('Fill in and sign a form'), text: t('For a contract, a school or the authorities.'), parts: [
     { tool: 'scan', text: t('Photograph the form with your phone. If you have it as a PDF already, begin with the next step.') },
     { tool: 'docs', text: t('Choose “Edit a PDF”. Write into the fields or anywhere on the page, and draw your signature.') },

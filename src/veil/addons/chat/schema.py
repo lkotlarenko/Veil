@@ -42,4 +42,19 @@ MIGRATIONS: tuple[Migration, ...] = (
         # To which services this person agreed to send what they write.
         "CREATE TABLE chat_allowed (service TEXT PRIMARY KEY, at REAL NOT NULL) WITHOUT ROWID",
     ),
+    (
+        # Somebody one can talk to. greetings, tags: lists. extra: what Veil does not know in a card, for the next export. picture: the name of a file.
+        "CREATE TABLE chat_characters (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, tagline TEXT NOT NULL, personality TEXT NOT NULL,"
+        " scenario TEXT NOT NULL, greetings TEXT NOT NULL, examples TEXT NOT NULL, notes TEXT NOT NULL, tags TEXT NOT NULL, prompt TEXT NOT NULL,"
+        " reminder TEXT NOT NULL, extra TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', temperature REAL, pinned INTEGER NOT NULL DEFAULT 0,"
+        " picture TEXT NOT NULL DEFAULT '', created REAL NOT NULL, changed REAL NOT NULL)",
+        # Who this person is in their stories.
+        "CREATE TABLE chat_personas (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, about TEXT NOT NULL, chosen INTEGER NOT NULL DEFAULT 0)",
+        "ALTER TABLE chats ADD COLUMN character INTEGER REFERENCES chat_characters (id) ON DELETE SET NULL",
+        "CREATE INDEX chats_by_character ON chats (character)",
+        # Where the instructions of a chat come from, as long as nobody changes them.
+        "ALTER TABLE chats ADD COLUMN preset TEXT NOT NULL DEFAULT ''",
+        # What every new chat begins with.
+        "CREATE TABLE chat_beginning (one INTEGER PRIMARY KEY CHECK (one = 1), prompt TEXT NOT NULL, preset TEXT NOT NULL) WITHOUT ROWID",
+    ),
 )  # fmt: skip

@@ -71,7 +71,6 @@
   "This number is too long to be kept under a name.": "Este número es demasiado largo para guardarlo con un nombre.",
   "Names": "Nombres",
   "Clear history": "Borrar historial",
-  "Clear the history?": "¿Borrar el historial?",
   "All calculations in this list are deleted on every device. Names stay.": "Todos los cálculos de esta lista se eliminan en todos los dispositivos. Los nombres se quedan.",
   "Delete this name": "Eliminar este nombre",
   "A very long number": "Un número muy largo",
@@ -560,7 +559,6 @@
  },
  "program": {
   "Veil could not keep this calculation.": "Veil no pudo guardar este cálculo.",
-  "Veil could not read this choice.": "Veil no pudo leer esta elección.",
   "Math keeps up to {most} names. Delete one first.": "Matemáticas guarda hasta {most} nombres. Elimina uno primero.",
   "Math": "Matemáticas",
   "Rule of three, percentages, units, equations, money, dates and a calculator.": "Regla de tres, porcentajes, unidades, ecuaciones, dinero, fechas y una calculadora.",

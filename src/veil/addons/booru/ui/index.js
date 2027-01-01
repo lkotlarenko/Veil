@@ -3,6 +3,7 @@
 // The page of Boards.
 
 import { LOCALE, t } from '../../kit/i18n.js';
+import { openFavorites } from './favorites.js';
 import { sourceDialogs } from './sources.js';
 import { moveOldLists } from './old.js';
 
@@ -10,6 +11,7 @@ import { moveOldLists } from './old.js';
  * @typedef {{ id: string, alias: string, source_url: string, needs_key: boolean, has_key: boolean }} Source
  * @typedef {{ id: string, url: string, source: string, tags?: string[], mime?: string, thumb_url?: string, post_url?: string, url_candidates?: string[], search_tags?: string[] }} Post
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
+ * @typedef {import('../../../web/static/kit/events.js').Job} Job
  */
 
 const LAST_SOURCES = 'veil.booru.last-sources';
@@ -36,6 +38,7 @@ export default function start(host) {
   /** @type {string[][]} */
   let pinned = [];
   let view = 'posts';
+  let searched = false; // Whether the website was asked for posts of this source.
   let random = false;
 
   /** @param {() => Promise<unknown>} action */
@@ -85,7 +88,9 @@ export default function start(host) {
   const zipButton = button({ label: t('Download all'), icon: 'download', onClick: () => { void attempt(downloadSaved); } });
   const clearButton = button({ label: t('Remove all'), icon: 'trash', kind: 'danger', onClick: () => { void attempt(removeAllSaved); } });
   const keepButton = button({ label: t('Save all to a Gallery folder'), icon: 'folder-down', onClick: () => { dropUnsaved(); void keepPosts(saved); } });
+  const filesButton = button({ label: t('Favorites as files'), icon: 'hard-drive', onClick: () => { void attempt(() => openFavorites(host, source, follow)); } });
   const savedTools = h('div', { class: 'row' }, zipButton, keepButton, clearButton);
+  const savedHead = h('div', { class: 'row' }, savedTools, filesButton);
   const note = h('p', { class: 'soft small', role: 'status' });
   const message = h('div', {});
   const sourceTools = h('div', { class: 'row' }, sourceButton, tabs, manageButton);
@@ -111,7 +116,7 @@ export default function start(host) {
     extra: index => { void attempt(async () => { await toggleSaved(index); toast(savedUrls.has(items()[index].url) ? t('Saved.') : t('Removed from saved.')); }); },
     need: last => { if (view === 'posts' && source && feed.items().length) feed.need(last); },
   });
-  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, title, sourceTools), form, pins, savedTools, note), message, grid.element);
+  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, title, sourceTools), form, pins, savedHead, note), message, grid.element);
 
   const describe = () => {
     const count = items().length;
@@ -153,7 +158,7 @@ export default function start(host) {
   /** @param {Source} next */
   const useSource = async next => {
     source = next;
-    opened = false;
+    opened = searched = false;
     feed.stop();
     // Nothing of the source before may be shown or saved here.
     [saved, savedUrls, pinned] = [[], new Set(), []];
@@ -177,13 +182,14 @@ export default function start(host) {
     pinned = library.pinned;
     avoid.set(library.avoid, true);
     showPinned();
-    find();
+    if (view === 'posts') find(); // Saved posts need nothing of the website.
   };
 
   // --- Searching ---
 
   const find = () => {
     if (!source) return;
+    searched = true;
     if (view !== 'posts') host.go(source.id);
     void feed.start(host.api('search', { source: source.id, tags: tags.tags().join(','), random_mode: random }));
   };
@@ -208,11 +214,23 @@ export default function start(host) {
       savedUrls.delete(post.url);
     } else {
       const item = { ...post, search_tags: post.search_tags || tags.tags() };
-      await host.api('library/save', { source: source?.id, items: [item] });
+      const { job, problem } = await host.api('library/save', { source: source?.id, items: [item] });
+      if (job) follow(job); else if (problem) toast(problem, { problem: true });
       savedUrls.add(post.url);
       if (!saved.some(entry => entry.url === post.url)) saved.unshift(item);
     }
     grid.refresh(index);
+  };
+  /** Say what became of files. One that arrives without trouble needs no words. @param {Job} job @param {boolean} [loud] */
+  const follow = (job, loud = false) => {
+    const stop = host.watchJob(job, now => {
+      if (now.state === 'queued' || now.state === 'running') return;
+      queueMicrotask(() => stop());
+      if (now.state === 'failed') toast(now.error || t('That did not work'), { problem: true });
+      if (now.state !== 'succeeded' || !loud) return;
+      const { saved: added, present, failed } = now.result;
+      toast([t`${added} saved to “${now.result.folder}”.`, present && t`${present} were already there.`, failed && t`${failed} did not work. See Tasks.`].filter(Boolean).join(' '), { problem: !!failed });
+    });
   };
   const dropUnsaved = () => { saved = saved.filter(post => savedUrls.has(post.url)); };
 
@@ -297,7 +315,8 @@ export default function start(host) {
     sourceButton.hidden = tabs.hidden = !chosen;
     manageButton.hidden = !sources.length;
     form.hidden = !chosen || !opened || view !== 'posts';
-    savedTools.hidden = !chosen || view !== 'saved' || !saved.length;
+    savedHead.hidden = !chosen || view !== 'saved';
+    savedTools.hidden = !saved.length;
     [...tabs.children].forEach((tab, index) => { if ((view === 'saved') === (index === 1)) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
     showPinned();
     if (!chosen) { note.textContent = ''; showChoice(); return; }
@@ -308,7 +327,7 @@ export default function start(host) {
   };
 
   showFilter();
-  for (const element of [sourceButton, tabs, manageButton, form, pins, savedTools]) element.hidden = true;
+  for (const element of [sourceButton, tabs, manageButton, form, pins, savedHead]) element.hidden = true;
   host.showLoading(message);
   const ready = loadSources().then(() => moveOldLists(host, sources)).catch(error => { toast(explain(error), { problem: true }); });
   let latest = '';
@@ -327,7 +346,10 @@ export default function start(host) {
           refreshView();
           await attempt(() => loading);
           refreshView();
-        } else if (before !== view) refreshView();
+        } else if (before !== view) {
+          if (view === 'posts' && opened && !searched) find();
+          refreshView();
+        }
       });
     },
   };

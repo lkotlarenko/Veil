@@ -1,6 +1,6 @@
 # How the protection is built
 
-*This describes Veil 2.5.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
+*This describes Veil 2.6.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Encryption](#encryption)
@@ -79,7 +79,7 @@ panel, the text for a viewer and the question for many pictures from `host.capti
 
 The whole Veil looks at one picture at a time (`core/turns.py`), so two people never load two models. More than one picture is a background job, which steps back for games like all others: it puts the rest into the queue again and frees the memory.
 The model is loaded for each picture. That takes about a second of the six to eleven, and nothing stays in memory between two of them. A text that somebody wrote or locked is never replaced: `CaptionStore.write` checks this in the same transaction.
-The model runs on the processor only, so that games keep the graphics card.
+With the Vulkan part of llama.cpp, the model uses the graphics card as far as it fits (`core/captions/asking.py`, `core/language/graphics.py`). The governor ends it before a game needs the card.
 
 ## Services
 

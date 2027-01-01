@@ -28,6 +28,7 @@ from veil.core import packaged
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.governor import Governor, SystemSenses
+from veil.core.language import graphics
 from veil.security import auth
 
 # One browser for all files with tests of the page.
@@ -340,3 +341,9 @@ def no_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     from veil.security import window
 
     monkeypatch.setattr(window, "installed_browser", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def no_graphics_card(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests behave the same on every computer. Those about graphics cards bring their own."""
+    monkeypatch.setattr(graphics, "may_have_card", lambda: False)

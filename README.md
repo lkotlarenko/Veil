@@ -52,9 +52,9 @@ on a phone, a tablet, a TV or the computer itself.
 
 | Addon | What it does |
 |---|---|
-| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters, and moving pictures that move. Adds pictures from the web. Reads HEIC photos |
-| **Boards** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
-| **Tunes** | Plays the music in your folders, with playlists, lyrics, an equalizer and mixes, and follows podcasts that you add yourself |
+| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags that Veil can find by itself, stars and filters, and moving pictures that move. Adds pictures from the web. Reads HEIC photos |
+| **Boards** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery, also every favorite by itself. Asks the sites slowly and never twice for the same. Veil ships with no sites |
+| **Tunes** | Plays the music in your folders, with playlists, lyrics, an equalizer and mixes, and follows podcasts that you add yourself. Brings songs from links into tidy folders |
 | **Books** | Reads e-books: EPUB, FB2, MOBI, PDF and more. Marks, notes, shelves, reading aloud, and your place on every device |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage. A second Drop can be there for everybody who uses this Veil |
@@ -68,12 +68,12 @@ on a phone, a tablet, a TV or the computer itself.
 | **Math** | Rule of three, percentages, units, equations, statistics, money and dates, each step explained. And a calculator with a history |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get, and shows how much of the picture is lost before you start. H.264, HEVC, AV1 and VP9, also with the graphics card |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG, or a video into a GIF |
-| **Fetch** | Downloads many files from links: in the background, over several connections, with pauses, checksums and unpacking |
+| **Fetch** | A download manager for many links: packages, a link collector, several connections, a speed limit, checksums, unpacking, and a folder for each site |
 | **Notes** | Share a text, link, screenshot or photo with every device at once, and keep notes with pictures, lists to tick off and voice memos, which Veil can write down for you |
 | **Docs** | Writes documents with tables, pictures and older versions, opens and makes Word and OpenDocument files. Puts texts, pictures and signatures on PDFs, and fills in forms |
-| **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device |
+| **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device. Reads the text on them, too |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
-| **Chat** | Ask a language model on your own computer, also about pictures, PDFs and documents. As an agent, it works with your other tools and asks before it changes something |
+| **Chat** | Ask a language model on your own computer, also with its graphics card, and also about pictures, PDFs and documents. Instructions for each chat, and characters of your own. As an agent, it works with your other tools and asks before it changes something |
 | **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them. Writes and translates subtitles for videos, too |
 | **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |

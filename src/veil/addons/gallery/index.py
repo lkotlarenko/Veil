@@ -230,6 +230,15 @@ class MediaIndex:
             random.shuffle(found)
         return found
 
+    def anyone(self) -> dict[str, Any] | None:
+        """Any picture out of the folders of this person."""
+        folders = [*self.folders()]
+        rows = self._database.read(
+            f"SELECT id FROM gallery_media WHERE folder IN ({','.join('?' * len(folders))}) AND mime LIKE 'image/%' AND broken = 0 ORDER BY random() LIMIT 1",  # noqa: S608 - only question marks
+            *folders,
+        )  # fmt: skip
+        return self.describe([rows[0]["id"]])[0] if rows else None
+
     def pictured(self, ids: Sequence[int], *, films: bool) -> list[int]:
         """Return those of these files that have something to see, in the same order. Links are not among them."""
         rows = self._database.read(
@@ -338,6 +347,15 @@ class MediaIndex:
         rows = [self._database.read("SELECT id FROM gallery_media WHERE folder = ? AND relative = ?", folder, place)
                 for place in places]  # fmt: skip
         return [row[0]["id"] for row in rows if row]
+
+    def page_of(self, root: Path, file: Path) -> str:
+        """The page that shows a file in its folder, if it is known."""
+        folder = next((number for number, path in self.folders().items() if path == root), None)
+        rows = self._database.read(
+            "SELECT m.id, p.id AS place FROM gallery_media m JOIN gallery_places p ON p.folder = m.folder AND p.directory = m.directory"
+            " WHERE m.folder = ? AND m.relative = ?", folder, file.relative_to(root).as_posix(),
+        ) if folder is not None else []  # fmt: skip
+        return f"file/{rows[0]['place']}/{rows[0]['id']}" if rows else ""
 
     def root_of(self, media_id: str) -> Path | None:
         return self.folders().get(self.place_of(int(media_id))[0])

@@ -143,6 +143,41 @@ def test_the_browser_installs_veil_with_one_click(open_page: OpenPage) -> None:
     wait_for(lambda: page.evaluate("window.asked === true"))
 
 
+ANDROID = "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36"
+
+
+@pytest.mark.parametrize("trusted", [True, False], ids=["trusted", "only clicked away"])
+def test_somebody_sees_why_a_phone_makes_no_app(open_page: OpenPage, trusted: bool) -> None:
+    """Chrome says nothing if something is missing. Most often it is the certificate, which makes an app a mere bookmark."""
+    page = open_page(
+        "", attacks=True, user_agent=ANDROID, viewport={"width": 360, "height": 780}, has_touch=True
+    )
+    if not trusted:  # What a browser does after "Proceed anyway": the page opens, but it gets no helper.
+        page.context.add_init_script("navigator.serviceWorker.register = () => Promise.reject(new DOMException('certificate', 'SecurityError'))")  # fmt: skip
+    asked: list[dict[str, str]] = []
+    page.goto(page.url.split("#")[0] + "#/settings/general/veil-as-an-app")
+    page.reload()
+    page.on("request", lambda request: asked.append(request.all_headers()) if "/icons/" in request.url or "webmanifest" in request.url else None)  # fmt: skip
+    card = page.locator("section", has=page.get_by_role("heading", name="Veil as an app"))
+    card.get_by_role("button", name="Check this device").click()
+    rows = card.locator("[data-check]")
+    expect(rows).to_have_count(4)
+    fine = {row.get_attribute("data-check"): row.get_attribute("data-fine") for row in rows.all()}
+    assert fine == {"secure": str(trusted).lower(), "about": "true", "pictures": "true", "offer": "false"}
+    assert len(asked) >= 5 and not any("cookie" in headers for headers in asked), (
+        "browsers ask without a login"
+    )
+    expect(card.get_by_text("On Android, the certificate belongs to the settings of the device")).to_have_count(0 if trusted else 1)  # fmt: skip
+    assert page.evaluate(CHECK_DESIGN) == []
+    if trusted:
+        assert page.evaluate(OFFER)
+        card.get_by_role("button", name="Check this device").click()
+        expect(card.locator("[data-check=offer][data-fine=true]")).to_be_visible()
+    else:
+        card.get_by_role("button", name="Show all steps").click()
+        expect(page.get_by_role("link", name="Download certificate")).to_be_visible()
+
+
 @pytest.mark.parametrize("told", [True, False], ids=["the browser says so", "no one says so"])
 def test_without_veil_the_app_shows_a_calm_page_and_nothing_private(
     open_page: OpenPage, filled: Application, told: bool

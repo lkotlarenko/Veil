@@ -80,6 +80,13 @@ const WIDGETS = [
     const done = Object.keys((await ask(health, 'day')).marks).length > 0;
     return { value: done ? t('Written down') : t('How are you?'), text: done ? t('Thank you for looking after yourself') : t('Takes ten seconds'), path: 'today' };
   }],
+  ['health/today', t('Your day at a glance'), 'heart-pulse', async () => {
+    const { goal, values, marks, habits } = await ask(health, 'day');
+    const drunk = values.filter((/** @type {any} */ value) => value.what === 'water').reduce((/** @type {number} */ sum, /** @type {any} */ value) => sum + value.value, 0);
+    const steps = [Object.keys(marks).length > 0, drunk >= goal, ...habits.filter((/** @type {any} */ habit) => habit.kind === 'build').map((/** @type {any} */ habit) => habit.today)];
+    const ready = steps.filter(Boolean).length;
+    return { value: t('{done} of {all} done', { done: number(ready), all: number(steps.length) }), text: t('Check-in, water and habits'), path: 'today', part: ready / steps.length };
+  }],
   ['meds/today', t('Medicines of today'), 'pill', async () => {
     const { any, doses } = await ask(meds, 'day');
     const planned = doses.filter((/** @type {any} */ dose) => dose.slot);

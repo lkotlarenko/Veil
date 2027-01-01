@@ -55,6 +55,12 @@ class Library:
             Route("POST", "mark", self.mark, MAX_LIST_BODY),
             Route(
                 "POST",
+                "tags/of",
+                lambda call: {"tags": self._marks.counted(check_ids(call.data.get("ids")))},
+                MAX_LIST_BODY,
+            ),
+            Route(
+                "POST",
                 "albums/new",
                 lambda call: {"id": self._marks.new_album(call.text("name")), **self.library()},
             ),
@@ -125,12 +131,16 @@ class Library:
             except Problem:
                 info = None
             if info is not None:
-                facts = {"seconds": info.duration, "sound": info.sound}
+                facts = {
+                    "seconds": info.duration,
+                    "sound": info.sound,
+                    "bitrate": round(item["size"] * 8 / info.duration) if info.duration else 0,
+                }
                 if info.picture is not None:
                     facts |= {"width": info.picture.width, "height": info.picture.height,
                               "format": info.picture.codec, "rate": info.picture.rate}  # fmt: skip
         return {
-            "item": item, "tags": self._marks.tags_of(item["id"]), "albums": self._marks.albums_of(item["id"]),
+            "item": item, "tags": self._marks.tags_of(item["id"]), "made": self._marks.made_of(item["id"]), "albums": self._marks.albums_of(item["id"]),
             "facts": facts, "address": self._links.address(item["id"]) if item["web"] else "",
         }  # fmt: skip
 

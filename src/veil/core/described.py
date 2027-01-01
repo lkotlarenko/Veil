@@ -191,6 +191,9 @@ class Described:
     agent_tools: ClassVar[Callable[[], Sequence[AgentTool]] | None] = None
     # The websites behind whose links it finds files for others, see core/link_finders.py. Then it has ``find_links``.
     finds_links: ClassVar[tuple[str, ...]] = ()
+    # Whether it loads songs from web pages, or keeps a library for them, see core/sounds.py.
+    loads_sounds: ClassVar[bool] = False
+    keeps_sounds: ClassVar[bool] = False
     private: ClassVar[bool] = (
         False  # Whether it is about health or money. Models see nothing of it until somebody wants that.
     )

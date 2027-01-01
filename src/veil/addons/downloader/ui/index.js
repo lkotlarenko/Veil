@@ -13,6 +13,8 @@ import { createSpeechWish } from './speech.js';
  * @typedef {{ name: string, state: 'done' | 'failed', after: number, note: string, id: number | null }} File
  */
 
+const LAST_PLACE = 'veil.downloader.sound-place'; // The addon that got the last sound.
+
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
   const { h, fill, button, icon, textField, toast, explain, sizeText, manyField, attempt, jobCard, jobProblem, downloadJob } = host;
@@ -20,8 +22,8 @@ export default function start(host) {
   const folder = host.folderField({ inside: t('Downloads') });
   let following = '';
   let address = '';
-  /** What the page learned at last. @type {{ presets: import('./choices.js').Preset[], keepers: { id: string, name: string, kinds?: string[] }[] }} */
-  let state = { presets: [], keepers: [] };
+  /** What the page learned at last. @type {{ presets: import('./choices.js').Preset[], keepers: { id: string, name: string, kinds?: string[] }[], libraries: import('../../../web/static/components/sound-place.js').Library[] }} */
+  let state = { presets: [], keepers: [], libraries: [] };
 
   /** Before anything else, the owner has to want this. */
   function drawOff() {
@@ -67,17 +69,28 @@ export default function start(host) {
     const found = /** @type {Found} */ (job.result);
     let keeper = '';
     let sound = false;
+    /** Where the songs go in a library, if somebody chose one. @type {ReturnType<typeof host.soundPlaceField> | null} */
+    let library = null;
+    const inside = h('div', { class: 'stack fill' });
+    /** @param {string} next */
+    const use = next => {
+      keeper = next;
+      const found = sound ? state.libraries.find(({ id }) => id === keeper) : undefined;
+      library = found ? host.soundPlaceField(found) : null;
+      fill(inside, library?.element);
+      folder.element.hidden = !!keeper;
+    };
     const place = h('div', { class: 'stack fill' });
     const drawPlace = () => {
       const keepers = keepersOf(sound ? 'audio' : 'video');
-      if (!keepers.some(({ id }) => id === keeper)) keeper = '';
-      folder.element.hidden = !!keeper;
-      fill(place, keepers.length > 0 && manyField({ label: t('Save to'), one: true, options: [{ value: '', label: t('A folder or this device') }, ...keepers.map(({ id, name }) => ({ value: id, label: name }))], chosen: [keeper], onChange: ([next]) => { keeper = next || ''; folder.element.hidden = !!keeper; } }), folder.element);
+      const last = sound ? host.memory.getItem(LAST_PLACE) || '' : keeper;
+      use(keepers.some(({ id }) => id === last) ? last : '');
+      fill(place, keepers.length > 0 && manyField({ label: t('Save to'), one: true, options: [{ value: '', label: t('A folder or this device') }, ...keepers.map(({ id, name }) => ({ value: id, label: sound && state.libraries.some(one => one.id === id) ? t`Library of ${name}` : name }))], chosen: [keeper], onChange: ([next]) => { use(next || ''); if (sound) host.memory.setItem(LAST_PLACE, keeper); } }), inside, folder.element);
     };
     const save = button({ label: t('Save'), icon: 'download', kind: 'primary', onClick: async () => {
       save.disabled = true;
       try {
-        const { job: next } = await host.api('start', { url: found.url, title: found.title, ...choices.value(), ...list?.value(), subtitles: sound ? null : speech.value(), folder: keeper ? '' : folder.value()?.id || '', keeper });
+        const { job: next } = await host.api('start', { url: found.url, title: found.title, ...choices.value(), ...list?.value(), subtitles: sound ? null : speech.value(), folder: keeper ? '' : folder.value()?.id || '', keeper, by: found.by, ...(library ? { library: { library: keeper, ...library.value() } } : {}) });
         state = await host.api('state').catch(() => state);
         follow(next, drawSaved);
       } catch (error) { toast(explain(error), { problem: true }); } finally { save.disabled = false; }

@@ -4,6 +4,9 @@
 
 import { LOCALE, many, t } from '../../kit/i18n.js';
 import { createSteps } from './agent.js';
+import { portrait } from './character.js';
+import { placesFor, placesIn, withoutPlaces } from './places.js';
+import { helpText, speedText } from './power.js';
 
 /** @typedef {import('./types.js').Host} Host @typedef {import('./types.js').Message} Message @typedef {import('./types.js').Attached} Attached */
 
@@ -34,12 +37,13 @@ export function fileChip(host, file, remove) {
 
 /**
  * @param {Host} host @param {Message} message
- * @param {{ again: () => void, edit: () => void, send: () => void, cards: (() => void) | null, turn: (to: number) => void, settle: (() => void) | null, decide: (steps: import('./agent.js').Decision[]) => Promise<unknown> }} does ``settle`` opens what can be done about a problem
+ * @param {{ again: () => void, edit: () => void, send: () => void, cards: (() => void) | null, turn: (to: number) => void, settle: (() => void) | null, decide: (steps: import('./agent.js').Decision[]) => Promise<unknown> }} does @param {import('./types.js').Person | null} [who] the character that answers. ``settle`` opens what can be done about a problem
  */
-export function createMessage(host, message, does) {
+export function createMessage(host, message, does, who = null) {
   const { h, fill, icon, button } = host;
   const mine = message.role === 'user';
   let { text, thought } = message;
+  const places = mine ? new Map() : placesIn(message.steps || []);
   let drawn = 0;
   let timer = 0;
   const words = h('div', { class: 'chat-words' });
@@ -52,7 +56,7 @@ export function createMessage(host, message, does) {
     timer = 0;
     drawn = Date.now();
     // What somebody wrote is shown as it is. Only models write Markdown on purpose.
-    fill(words, mine ? h('p', { class: 'chat-plain' }, host.linked(text)) : text && host.markdown(text, { copy }));
+    fill(words, mine ? h('p', { class: 'chat-plain' }, host.linked(text)) : text && host.markdown(withoutPlaces(text, places), { copy }));
     fill(thinking, thought && h('p', { class: 'chat-plain' }, thought));
     thoughts.hidden = !thought;
   };
@@ -65,17 +69,20 @@ export function createMessage(host, message, does) {
     button({ label: t('The one before'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', disabled: message.place === 1, onClick: () => does.turn(message.others[message.place - 2]) }),
     h('span', { class: 'small' }, t`${message.place} of ${message.others.length}`),
     button({ label: t('The next one'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', disabled: message.place === message.others.length, onClick: () => does.turn(message.others[message.place]) }));
-  const facts = () => [message.model, message.facts.speed ? t`${Math.max(1, Math.round(message.facts.speed * 0.75))} words per second` : ''].filter(Boolean).join(' · ');
+  const facts = () => [who?.name === message.model ? '' : message.model, message.facts.helped ? helpText(message.facts.helped) : '', message.facts.speed && message.facts.helped ? speedText(message.facts.speed) : message.facts.speed ? t`${Math.max(1, Math.round(message.facts.speed * 0.75))} words per second` : ''].filter(Boolean).join(' · ');
   const notes = () => [
     message.facts.left_out ? many(message.facts.left_out, 'The chat has become long. The oldest message was left out.', 'The chat has become long. The {n} oldest messages were left out.') : '',
     message.facts.end === 'length' ? t('The answer stopped at the longest length that is allowed. Write “go on”, or allow longer answers.') : '',
+    message.facts.helped?.fell ? t('The graphics card could not do all of it. Veil went on without losing your question.') : '',
     message.state === 'stopped' ? t('Stopped.') : '',
   ].filter(Boolean);
   const steps = mine ? null : createSteps(host, message, does.decide);
+  const goals = () => (message.state === 'done' && places.size > 0 ? placesFor(text, places) : []);
   const finish = () => {
     draw();
     fill(foot,
       message.state === 'failed' && h('div', { class: 'chat-problem', role: 'alert' }, icon('info'), h('p', { class: 'grow' }, message.error), does.settle && button({ label: t('Show models'), onClick: does.settle })),
+      goals().length > 0 && h('ul', { class: 'chat-places', 'aria-label': t('Places in Veil') }, goals().map(({ path, title }) => h('li', {}, h('a', { class: 'button', href: `#/${path}` }, icon('compass'), h('span', {}, title))))),
       notes().map(note => h('p', { class: 'soft small' }, note)),
       message.state !== 'writing' && message.state !== 'waiting' && h('div', { class: 'row chat-does' }, arrows(),
         text && button({ label: t('Copy'), icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => copy(text) }),
@@ -86,7 +93,7 @@ export function createMessage(host, message, does) {
         !mine && h('span', { class: 'soft small' }, facts())));
   };
   const element = h('li', { class: `chat-message ${mine ? 'mine' : ''}`, data: { message: String(message.id) } },
-    h('h2', { class: 'hidden-label' }, mine ? t('You') : message.model || t('Answer')),
+    !mine && who ? h('h2', { class: 'chat-who' }, portrait(host, who), h('span', { class: 'cut' }, who.name)) : h('h2', { class: 'hidden-label' }, mine ? t('You') : message.model || t('Answer')),
     message.files.length > 0 && h('ul', { class: 'chat-files' }, message.files.map(file => fileChip(host, file))), steps?.element, !mine && thoughts, words, foot);
   finish();
   return {

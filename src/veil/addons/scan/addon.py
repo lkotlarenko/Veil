@@ -15,11 +15,11 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from veil.addons.scan.about import AboutScan
 from veil.addons.scan.recipe import read_recipe
 from veil.addons.scan.store import MAX_PAGES, Pictures, ScanStore
 from veil.addons.scan.texts import PageTexts
-from veil.core.contract import Addon, AddonContext
+from veil.addons.scan.tools import ScanTools
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query
@@ -38,7 +38,7 @@ MAX_REMOVED = 2000
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
-class ScanAddon(AboutScan, Addon):
+class ScanAddon(ScanTools):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         for row in database.read("SELECT id FROM scan_pages"):

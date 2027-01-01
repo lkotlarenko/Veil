@@ -10,19 +10,20 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from veil.addons.chat.about import AboutChat
 from veil.addons.chat.agent import Agent
 from veil.addons.chat.answers import Answers, parameters
 from veil.addons.chat.cards import cards_in
+from veil.addons.chat.characters import Characters
 from veil.addons.chat.files import KINDS, MAX_IN_MESSAGE, ChatFiles
+from veil.addons.chat.people import WithCharacters
 from veil.addons.chat.store import WAITING, ChatStore
-from veil.core.contract import Addon, AddonContext
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import t
 from veil.core.job import Job, JobHandler
-from veil.core.language.center import CLOUD, SERVICE, Language
+from veil.core.language.center import CLOUD, SERVICE
 from veil.core.language.speaking import PATIENCE
 from veil.core.measures import by_day
 from veil.core.routes import Call, FileReply, Reply, Route
@@ -32,12 +33,15 @@ MAX_WORDS = 8
 MAX_BODY = 2 * 1024**2
 
 
-class ChatAddon(AboutChat, Addon):
+class ChatAddon(WithCharacters):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         for row in database.read("SELECT id FROM chat_files WHERE kind = 'image'"):
             if not (storage / "pictures" / f"{row['id']}.jpg").is_file():
                 database.write("DELETE FROM chat_files WHERE id = ?", row["id"])
+        for row in database.read("SELECT id, picture FROM chat_characters WHERE picture <> ''"):
+            if not (storage / "portraits" / f"{row['picture']}.jpg").is_file():
+                database.write("UPDATE chat_characters SET picture = '' WHERE id = ?", row["id"])
         for table in (
             "chat_allowed",
             "chat_sites",
@@ -53,18 +57,20 @@ class ChatAddon(AboutChat, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.files = ChatFiles(context.database, context.storage / "pictures")
-        self.chats = ChatStore(context.database, self.files)
+        self.characters = Characters(
+            context.database, context.storage / "portraits", lambda: context.seat.name_of(context.seat.id())
+        )
+        self.chats = ChatStore(context.database, self.files, self.characters)
         self.chats.nobody_writes()
         self.agent = Agent(self.chats, lambda: context.tools, lambda: self.language)
-        self.answers = Answers(self.chats, self.files, lambda: self.language, self.agent, context.tell_pages)
-
-    @property
-    def language(self) -> Language:
-        return self.context.language
+        self.answers = Answers(
+            self.chats, self.files, self.characters, lambda: self.language, self.agent, context.tell_pages
+        )
 
     @property
     def routes(self) -> Sequence[Route]:
         return (
+            *self.character_routes,
             Route("GET", "overview", self.overview),
             Route("GET", "chats", self.list),
             Route("GET", "one", lambda call: {"chat": self._shown(call.number("id", 0))}),
@@ -87,6 +93,7 @@ class ChatAddon(AboutChat, Addon):
             Route("POST", "cards", self.cards),
             Route("POST", "folder", self.folder),
             Route("POST", "prompt", self.prompt, MAX_BODY),
+            Route("POST", "beginning", self.set_beginning, MAX_BODY),
             Route("POST", "view", self.set_view),
             Route("GET", "models", lambda call: self._models()),
             Route("GET", "service", self.service),
@@ -96,6 +103,7 @@ class ChatAddon(AboutChat, Addon):
             Route("POST", "setup", self.set_up),
             Route("POST", "forget", self.forget),
             Route("POST", "rest", self.rest),
+            Route("POST", "power", self.power),
         )
 
     @property
@@ -104,6 +112,7 @@ class ChatAddon(AboutChat, Addon):
             # A cloud and this computer can write at the same time. Two chats with this computer take turns.
             "answer": JobHandler(self.answers.run, parallel=3, timeout=PATIENCE, keep=60.0, aside=True),
             "attach": JobHandler(self._run_attach, timeout=600.0, keep=600.0, aside=True),
+            **self.character_jobs,
         }
 
     def may_rest(self) -> bool:
@@ -113,11 +122,16 @@ class ChatAddon(AboutChat, Addon):
 
     def overview(self, call: Call) -> Reply:
         return {"folders": self.chats.folders(), "prompts": self.chats.prompts(), "models": self.language.models(),
-                "usual": self.chats.usual_model(), "most_files": MAX_IN_MESSAGE, "keepers": self.context.card_keepers(), "view": self.chats.view()}  # fmt: skip
+                "usual": self.chats.usual_model(), "most_files": MAX_IN_MESSAGE, "keepers": self.context.card_keepers(), "view": self.chats.view(), "ready": self.language.ready, "beginning": self.chats.beginning()}  # fmt: skip
 
     def list(self, call: Call) -> Reply:
         words = call.text("search").casefold().split()[:MAX_WORDS]
-        return self.chats.page(words, call.number("folder", 0) or None, max(0, call.number("from", 0)))
+        return self.chats.page(
+            words,
+            call.number("folder", 0) or None,
+            max(0, call.number("from", 0)),
+            call.number("character", 0),
+        )
 
     def _shown(self, chat: object) -> dict[str, Any]:
         """A chat, with what is already there of an answer that is being written."""
@@ -274,6 +288,11 @@ class ChatAddon(AboutChat, Addon):
             self.chats.save_prompt(call.data.get("id"), call.data.get("name"), call.data.get("text"))
         return {**self._told(), "prompts": self.chats.prompts()}
 
+    def set_beginning(self, call: Call) -> Reply:
+        """What every new chat begins with. The chats that exist already stay as they are."""
+        self.chats.set_beginning(call.data.get("prompt"), call.data.get("preset", ""))
+        return {"beginning": self.chats.beginning()}
+
     def set_view(self, call: Call) -> Reply:
         self.chats.set_view(call.data.get("view"))
         return {}
@@ -313,14 +332,22 @@ class ChatAddon(AboutChat, Addon):
         return self._told()
 
     def rest(self, call: Call) -> Reply:
-        self.language.end()
+        """Free the memory of the computer and of the card, such as before a game."""
+        if not self.language.end():
+            raise Problem("A model is writing an answer at the moment. Stop it first.", status=409)
+        self.context.tell_pages({"model": ""})
         return {}
+
+    def power(self, call: Call) -> Reply:
+        self.language.choose_power(call.data.get("mode"), call.data.get("share"), call.data.get("card"))
+        return self._models()
 
     # --- For the rest of Veil ---
 
     def find_items(self, query: Query) -> Sequence[Found]:
         found = self.chats.page(query.words, None, 0)["chats"][: query.limit]
-        return best_first([Found(row["title"], f"chat/{row['id']}", "", "message-circle") for row in found], query)  # fmt: skip
+        people = [Found(one["name"], f"characters/{one['id']}", t("Character"), "drama") for one in self.characters.all() if query.fits(one["name"])]  # fmt: skip
+        return best_first([*people, *(Found(row["title"], f"chat/{row['id']}", "", "message-circle") for row in found)], query)  # fmt: skip
 
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
         begins = datetime.combine(first, datetime.min.time()).timestamp()

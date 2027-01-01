@@ -19,6 +19,10 @@
   .tn-head { display: grid; grid-template-columns: minmax(var(--space-7), 11rem) minmax(0, 1fr); align-items: end; gap: var(--space-4); }
   .tn-head h2 { overflow-wrap: anywhere; }
 
+  .tn-found { max-height: 50vh; overflow: auto; overscroll-behavior: contain; }
+  .tn-choice { min-height: var(--tap); cursor: pointer; flex-wrap: nowrap; }
+  .tn-choice > input { flex: none; }
+
   .tn-list { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin: 0; padding: 0; list-style: none; }
   .tn-row { display: flex; align-items: center; min-width: 0; border-radius: var(--radius-1); }
   .tn-row[data-disc] { flex-wrap: wrap; }

@@ -57,6 +57,7 @@ export function createDocument(host) {
   const progress = h('div', { class: 'stack stack-tight fill', role: 'status' });
   const finish = button({ label: t('Finish the photos'), icon: 'wand-sparkles', onClick: () => finishAll(open) });
   const pdf = button({ label: t('Make a PDF'), icon: 'file-stack', kind: 'primary', onClick: () => makeFile(false) });
+  const read = button({ label: t('Extract text'), icon: 'scan-text', onClick: () => text.open() });
   const pictures = button({ label: t('Use the pictures'), icon: 'send', onClick: async () => {
     const state = live.value();
     if (state) await host.sendTo(state.pages.map((page, at) => ({ id: page.id, name: bare(t`${state.document.name}, page ${at + 1}.jpg`), kind: 'image', size: page.size, thumb: page.addresses.small })));
@@ -89,7 +90,7 @@ export function createDocument(host) {
     h('div', {}, button({ label: t('All documents'), icon: 'arrow-left', kind: 'quiet', onClick: () => host.go('') })),
     h('div', { class: 'row' }, title, rename, remove),
     h('section', { class: 'card stack fill' }, h('h2', {}, t('Add pages')), buttons(photos => add(open, photos)), progress),
-    h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Pages')), status), order.element, h('div', { class: 'row' }, pdf, pictures, finish)),
+    h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Pages')), status), order.element, h('div', { class: 'row' }, pdf, read, pictures, finish)),
     text.element);
 
   const live = host.live(async () => (open ? /** @type {State} */ (await host.api(`document?id=${open}`)) : null), state => {
@@ -97,7 +98,7 @@ export function createDocument(host) {
     fill(title, state.document.name);
     fill(status, state.pages.length ? many(state.pages.length, '{n} page', '{n} pages') : t('No pages yet.'));
     order.set(state.pages);
-    pdf.hidden = pictures.hidden = !state.pages.length;
+    pdf.hidden = pictures.hidden = read.hidden = !state.pages.length;
     pictures.disabled = !host.canSend(['image']);
     finish.hidden = working || state.pages.every(page => page.version);
     void host.attempt(() => text.show(state));
@@ -130,17 +131,22 @@ export function createDocument(host) {
     const looks = live.value()?.pages.flatMap(({ recipe }) => (recipe && recipe.look !== 'photo' ? [recipe.look] : [])) || [];
     if (!await finishPage(host, page, looks.at(-1) || 'colour')) host.toast(t('No paper was found in a photo, so the whole photo is shown. Open the page to set the corners.'));
   };
-  /** @param {number} id @param {File[]} photos */
-  const add = async (id, photos) => {
-    if (photos.length) await each(t('Making page'), photos, async photo => {
+  /** Recognise the text of new pages, if somebody wants that. @param {number} id @param {boolean} [wanted] */
+  const readNew = async (id, wanted) => { if (id === open && (wanted || host.addon.values.read_text)) await host.attempt(() => text.readNew(!!wanted)); };
+  /** @param {number} id @param {File[]} photos @param {boolean} [wanted] */
+  const add = async (id, photos, wanted) => {
+    if (!photos.length) return;
+    await each(t('Making page'), photos, async photo => {
       const { page } = await host.upload('photo', { document: String(id) }, photo, () => {}, new AbortController().signal);
       await one(page);
     });
+    await readNew(id, wanted);
   };
   /** @param {number} id */
   const finishAll = async id => {
     const { pages } = /** @type {State} */ (await host.api(`document?id=${id}`));
     await each(t('Making page'), pages.filter(page => !page.version), one);
+    await readNew(id);
   };
 
   /** With ``searchable``, the words lie invisibly on the pages. @param {boolean} searchable */

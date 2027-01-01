@@ -76,6 +76,10 @@ class SharedTunes(AboutTunes, Addon):
         path, _, _ = self.library.locate(file_id)
         return OfferedFile(path, path.name)
 
+    def page_of_file(self, folder: Path, file: Path) -> str:
+        number = self.library.number_of(folder, file)
+        return f"song/{number}" if number else ""
+
     # --- Copies ---
 
     def pack_shared(self, job: Job, kind: str, item: str) -> Parcel:

@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.5.0.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.6.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -488,9 +488,13 @@ without capitals and accents is there for the search. The PDF with invisible wor
 | `agent.py`, `steps.py` | Which tools a chat may use, what was decided, and the steps that the page shows |
 | `files.py` | Words and small pictures of attached files. The files themselves are not kept |
 | `cards.py` | Finds questions and answers in a text, for the addon that keeps cards |
+| `characters.py`, `charcards.py`, `people.py` | Characters, the cards that come from strangers, and what the page asks about both |
 | `ui/workspace.js` | The chat in the middle and a panel on each side, which become drawers without enough room |
 
 The models are the work of [`core/language`](subsystems.md#language-models), and the steps of an agent that of [`core/agent`](subsystems.md#agents). Chat does not know which addons offer tools.
+
+Instructions belong to one chat. A copy of the chosen ones is stored with it, so a change in the library never changes an old chat. A character card is a PNG picture or a JSON file by a stranger: `charcards.py` reads both within fixed limits and takes only the
+texts that it knows. The portrait is written anew by the process for pictures.
 
 ## Caption
 
@@ -660,6 +664,7 @@ The page calculates, and the server only remembers. So no text is ever evaluated
 | `library.py`, `playlists.py`, `listening.py` | Songs, lists, and what somebody heard |
 | `tags.py`, `tag_worker.py`, `lyrics.py` | Reads names, covers and lyrics in a process of its own, with mutagen |
 | `podcasts.py`, `rss.py` | Follows podcasts: reads their feeds, plays and downloads episodes |
+| `arriving.py` | Gives songs from web pages their folder, name and playlist, see [Songs from web pages](subsystems.md#songs-from-web-pages) |
 
 The browser plays the files, and Veil only sends the parts that it asks for. The music goes on while other tools are open, because the player belongs to the page
 of Tunes, which is not closed while something plays. The graph of the equalizer is only made when somebody uses it.
@@ -880,3 +885,8 @@ a temporary name in the same folder, a check of size and first bytes, taking the
 which fails if somebody else has it, and one rename. Files that exist count as "already
 there" and are not loaded again. Unfinished files are removed, after a crash with the next
 job once they are a day old. The Gallery then adds only the new files to its index.
+
+**Favorites as files** (`favorites.py`) is the job `favorites`, which writes in the same way into `Board Favorites/<id of the source>`. A file begins with the number of its post, so a post is found again under another name.
+
+**Small pictures** (`thumbs.py`) stay in memory for 10 minutes, up to 32 MB. Nobody asks for the same one twice at once, and no more than 8 load at the same time. One timer forgets them, and there is none while nothing is kept.
+`polite.py` waits between two questions to a site. If a site answers 429, or 503 with a time, it gets that rest, up to an hour, and is not asked meanwhile.

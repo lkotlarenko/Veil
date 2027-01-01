@@ -6,14 +6,14 @@ import { copyText } from '../kit/clipboard.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { isFinished } from '../kit/events.js';
-import { choiceField } from '../kit/form.js';
+import { choiceField, switchField } from '../kit/form.js';
 import { many, t } from '../kit/i18n.js';
 import { stopJob } from './job-card.js';
 import { manyField } from './many-field.js';
 import { setupCard } from './programs.js';
 
 /** @typedef {{ id: string, name: string, help: string, here?: boolean }} Choice */
-/** @typedef {{ models: Choice[], styles: Choice[], details: { id: string, name: string }[], languages: { id: string, name: string }[], chosen: { style: string, language: string, model: string, detail: string, own: string } }} CaptionOptions what ``Captions.options`` in core/captions/center.py returns */
+/** @typedef {{ models: Choice[], styles: Choice[], details: { id: string, name: string }[], languages: { id: string, name: string }[], chosen: { style: string, language: string, model: string, detail: string, own: string, also: boolean } }} CaptionOptions what ``Captions.options`` in core/captions/center.py returns */
 /** @typedef {{ style: string, language: string, text: string, model: string, locked: boolean, changed: number }} Caption */
 /** @typedef {Pick<import('../shell/host.js').Host, 'api' | 'watchJob'>} Host */
 
@@ -29,12 +29,15 @@ async function setup(ready, left) {
 /** @param {CaptionOptions} options @param {(detail: string) => void} onChange */
 const detailField = ({ details, chosen }, onChange) => choiceField({ label: t('How much detail'), value: chosen.detail, options: details.map(({ id, name }) => /** @type {[string, string]} */ ([id, name])), onChange });
 
+/** Ask for search words in the same look at a picture. @param {CaptionOptions} options @param {(also: boolean) => void} onChange */
+const alsoField = ({ chosen }, onChange) => switchField({ label: t('Find search words at the same time'), help: t('One look at the picture is enough for both.'), checked: chosen.also, onChange });
+
 /** Choose the language, the model and how much it writes. @param {Host} host @param {CaptionOptions} options @returns {Promise<CaptionOptions>} what is chosen afterwards */
 async function openOptions(host, options) {
   let now = options;
   const problem = h('p', { class: 'problem', role: 'alert' });
   const help = h('p', { class: 'soft small', role: 'status' });
-  /** @param {Record<string, string>} change */
+  /** @param {Record<string, string | boolean>} change */
   const save = async change => { fill(problem); try { now = await host.api('captions/options', change); say(); } catch (error) { fill(problem, explain(error)); } };
   const own = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'input', rows: 3, maxLength: 1000, 'aria-label': t('Custom prompt'), placeholder: t('For example: Describe the clothes and the hair of every person.') }));
   own.value = now.chosen.own;
@@ -45,6 +48,7 @@ async function openOptions(host, options) {
     now.models.length > 0 && manyField({ label: t('Model'), one: true, chosen: [now.chosen.model], onChange: ([model]) => { void save({ model }); }, options: now.models.map(({ id, name }) => ({ value: id, label: name })) }),
     help,
     detailField(now, detail => { void save({ detail }); }),
+    alsoField(now, also => { void save({ also }); }).element,
     h('details', { class: 'captions-own' }, h('summary', {}, t('Custom prompt')), h('div', { class: 'stack stack-tight fill' }, own,
       h('p', { class: 'soft small' }, t('The model gets this prompt instead of the one from Veil. Search words keep their own prompt. Leave it empty to use the default.')),
       h('div', {}, button({ label: t('Use this prompt'), onClick: async () => { await save({ own: own.value }); own.value = now.chosen.own; if (!problem.childElementCount && !problem.textContent) toast(now.chosen.own ? t('Your prompt is used from now on.') : t('Veil uses its default prompt again.')); } })))),
@@ -77,7 +81,7 @@ const summary = ({ written, skipped, failed }) => [
 /**
  * Ask how to describe many pictures, and begin. ``send`` starts the job of the addon. A ``count`` of 0 means everything that is shown.
  * @param {Host} host
- * @param {{ count: number, send: (choice: { style: string, language: string, model: string, detail: string, again: boolean }) => Promise<{ job: import('../kit/events.js').Job }> }} work
+ * @param {{ count: number, send: (choice: { style: string, language: string, model: string, detail: string, also: boolean, again: boolean }) => Promise<{ job: import('../kit/events.js').Job }> }} work
  * @returns {Promise<boolean>} whether it began
  */
 export async function describeMany(host, { count, send }) {
@@ -98,8 +102,8 @@ export async function describeMany(host, { count, send }) {
     go.disabled = true;
     fill(problem);
     try {
-      const { language, model, detail } = /** @type {CaptionOptions} */ (options).chosen;
-      const { job } = await send({ style, language, model, detail, again });
+      const { language, model, detail, also } = /** @type {CaptionOptions} */ (options).chosen;
+      const { job } = await send({ style, language, model, detail, also: also && style !== 'tags', again });
       begun = true;
       const stop = host.watchJob(job, now => { if (isFinished(now)) { stop(); if (now.state === 'succeeded') toast(summary(/** @type {any} */ (now.result))); } });
       dialog.close();
@@ -107,9 +111,13 @@ export async function describeMany(host, { count, send }) {
     } catch (error) { fill(problem, explain(error)); go.disabled = false; go.focus(); }
   } });
   const change = button({ label: t('Language, model and detail'), icon: 'languages', onClick: async () => { options = await openOptions(host, /** @type {CaptionOptions} */ (options)); say(); change.focus(); } });
+  /** @param {Record<string, string | boolean>} now */
+  const choose = now => { void host.api('captions/options', now).then(next => { options = next; say(); }, error => fill(problem, explain(error))); };
+  const both = alsoField(options, also => choose({ also })).element;
+  both.hidden = style === 'tags';
   const dialog = openDialog({ title: count ? many(count, 'Describe {n} picture', 'Describe {n} pictures') : t('Describe all pictures that are shown'), content: [
-    manyField({ label: t('Kind of text'), one: true, first: true, chosen: [style], onChange: ([next]) => { style = next; }, options: options.styles.map(({ id, name, help }) => ({ value: id, label: name, note: help })) }),
-    detailField(options, detail => { void host.api('captions/options', { detail }).then(now => { options = now; say(); }, error => fill(problem, explain(error))); }),
+    manyField({ label: t('Kind of text'), one: true, first: true, chosen: [style], onChange: ([next]) => { style = next; both.hidden = next === 'tags'; }, options: options.styles.map(({ id, name, help }) => ({ value: id, label: name, note: help })) }),
+    both, detailField(options, detail => choose({ detail })),
     choiceField({ label: t('Pictures that have such a text already'), value: '', options: [['', t('Skip them')], ['again', t('Write it again')]], onChange: value => { again = !!value; } }),
     h('p', { class: 'soft small' }, t('What you wrote or locked yourself always stays.')), facts, h('div', {}, change), problem, h('div', { class: 'dialog-actions' }, go)] });
   dialog.body.classList.add('fill');
@@ -120,24 +128,38 @@ export async function describeMany(host, { count, send }) {
 /** Tells open panels that there are new words for a picture. */
 const written = new EventTarget();
 
+/** Let a model find tags for one picture, because somebody asked for it. @param {Host} host @param {{ id: string | number }} picture @returns {Promise<boolean>} whether it did */
+export async function findTags(host, { id }) {
+  const options = await getReady(host);
+  if (!options) return false;
+  const { language, model } = options.chosen;
+  const { job } = await host.api('captions/write', { ids: [String(id)], style: 'tags', language, model, again: true });
+  /** @type {import('../kit/events.js').Job} */
+  const done = await new Promise(resolve => { const stop = host.watchJob(job, now => { if (isFinished(now)) { stop(); resolve(now); } }); });
+  if (done.state === 'failed') throw new Error(done.error);
+  written.dispatchEvent(new Event(String(id)));
+  return done.state === 'succeeded';
+}
+
 /**
  * The text of a picture that somebody looks at. If there is none yet, a model writes it while the computer has time, but only
- * if everything is set up. When ``signal`` ends before the work began, nobody needs it any more.
- * @param {Host} host @param {{ id: string | number, signal: AbortSignal }} picture @returns {Promise<string>}
+ * if everything is set up. With ``tags``, it also finds search words in the same look, and without ``words`` only these. When ``signal`` ends before the work began, nobody needs it any more.
+ * @param {Host} host @param {{ id: string | number, signal: AbortSignal, words?: boolean, tags?: boolean }} picture @returns {Promise<string>}
  */
-export async function captionOf(host, { id, signal }) {
+export async function captionOf(host, { id, signal, words = true, tags = false }) {
   const item = String(id);
   const [{ chosen: { style, language, model } }, known] = await Promise.all([host.api('captions/options'), host.api('captions/about', { id: item })]);
   /** @param {{ captions: Caption[] }} about */
-  const find = about => about.captions.find(one => one.style === style && one.language === language)?.text || '';
-  if (find(known) || !model || signal.aborted) return find(known);
-  const { job } = await host.api('captions/write', { ids: [item], style, language, model, quiet: true });
+  const find = about => (words ? about.captions.find(one => one.style === style && one.language === language)?.text || '' : '');
+  const tagged = !tags || known.captions.some((/** @type {Caption} */ one) => one.style === 'tags' && one.language === language);
+  if (((find(known) || !words) && tagged) || !model || signal.aborted) return find(known);
+  const { job } = await host.api('captions/write', { ids: [item], style: words ? style : 'tags', also: words && !tagged, language, model, quiet: true });
   const good = await new Promise(resolve => {
     let now = job;
     const stop = host.watchJob(job, news => { now = news; if (isFinished(news)) { stop(); resolve(news.state === 'succeeded'); } });
     signal.addEventListener('abort', () => { stop(); if (now.state === 'queued') void stopJob(now); resolve(false); });
   });
-  if (!good) return '';
+  if (!good) return find(known);
   written.dispatchEvent(new Event(item));
   return find(await host.api('captions/about', { id: item }));
 }
@@ -189,7 +211,7 @@ export function captionPanel(host, { id, signal }) {
       if (parts) { fill(body, parts); body.querySelector('button')?.focus(); return; }
       options = /** @type {CaptionOptions} */ (await host.api('captions/options'));
     }
-    const reply = await host.api('captions/write', { ids: [item], style, language: language(), model: options.chosen.model, again: !!present() });
+    const reply = await host.api('captions/write', { ids: [item], style, language: language(), model: options.chosen.model, also: options.chosen.also && style !== 'tags', again: !!present() });
     job = reply.job;
     drawAgain();
     unfollow = host.watchJob(reply.job, now => {

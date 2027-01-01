@@ -18,7 +18,13 @@ ICO = (16, 24, 32, 48, 64, 128, 256)
 PNG = (16, 24, 32, 48, 64, 128, 256, 512)
 # The names that macOS gives to PNG pictures of these sizes. The second one is for sharp screens.
 ICNS = ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256), (b"ic13", 256), (b"ic09", 512), (b"ic14", 512), (b"ic10", 1024))  # fmt: skip
-WEB = {"icon-192": (192, 0.0), "icon-512": (512, 0.0), "maskable-512": (512, 0.12), "touch-180": (180, 0.12)}
+WEB = {
+    "icon-192": (192, 0.0),
+    "icon-512": (512, 0.0),
+    "maskable-192": (192, 0.12),
+    "maskable-512": (512, 0.12),
+    "touch-180": (180, 0.12),
+}
 MAC_MARGIN = 0.1  # Icons in the Dock have some air around them.
 
 

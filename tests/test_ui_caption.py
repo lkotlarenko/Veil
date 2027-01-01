@@ -163,3 +163,20 @@ def test_detail_and_an_own_question(open_page: OpenPage, filled: GalleryAddon, e
     expect(page.get_by_text(SAID[SHORT])).to_be_visible()
     ((wish, _),) = eyes.asked
     assert (wish.detail, wish.own) == ("whole", "Which hats are there?")
+
+
+def test_one_look_finds_words_and_tags(open_page: OpenPage, eyes: Eyes, filled: GalleryAddon) -> None:
+    filled.context.settings.set("describe", True)
+    filled.context.settings.set("autotag", True)
+    page = open_page("#/gallery")
+    page.locator(".tile").first.click()
+    expect(page.locator(".stage-caption")).to_have_text('A "red" square.')
+    assert [wish.both for wish, _ in eyes.asked] == [True]
+    page.keyboard.press("t")
+    expect(page.get_by_role("button", name="Remove square")).to_be_visible()
+    expect(page.get_by_text("From Veil: paper, red, square.")).to_be_visible()
+    page.get_by_role("button", name="Remove red").click()
+    eyes.say = lambda wish: "red, boat, lake"
+    page.get_by_role("button", name="Let Veil find tags").click()
+    expect(page.get_by_role("button", name="Remove boat")).to_be_visible()
+    expect(page.get_by_role("button", name="Remove red")).to_have_count(0)

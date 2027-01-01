@@ -20,7 +20,7 @@ import { signOf } from './sign.js';
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {import('./home-choices.js').HomeChoices} HomeChoices */
 /** @typedef {{ id: string, name: string, icon: string, from: string }} WidgetInfo */
-/** @typedef {WidgetInfo & { value: string, text: string, path: string, part: number | null, addon: string }} Glance */
+/** @typedef {WidgetInfo & { value: string, text: string, path: string, part: number | null, addon: string, picture: string, moving: string, again: boolean }} Glance */
 
 const QUESTION = t('What would you like to do?');
 
@@ -70,12 +70,31 @@ function groupsOf(list) {
   return elements;
 }
 
-/** @param {Glance} glance */
-function drawGlance({ id, addon, path, icon: sign, name, value, text, part }) {
-  const inside = [icon(sign), h('span', { class: 'glance-text' }, h('span', { class: 'soft small' }, name), h('strong', { class: 'cut' }, value), text && h('span', { class: 'soft small cut' }, text)),
+/** One summary, and how to stop it if it does something by itself. @param {Glance} glance @param {(id: string) => void} again @returns {{ parts: (Element | false)[], stop?: () => void }} */
+function drawGlance({ id, addon, path, icon: sign, name, value, text, part, picture, moving, again: more }, again) {
+  const href = `#/${[addon, path].filter(Boolean).join('/')}`;
+  if (id === 'veil/computer') {
+    const place = h('a', { class: 'glance glance-computer', href }, icon(sign), h('span', { class: 'glance-text' }, h('span', { class: 'soft small' }, name), h('strong', {}, t('One moment…'))));
+    let stop = () => {};
+    let over = false;
+    void import('./home-computer.js').then(({ watchComputer }) => { if (!over) stop = watchComputer(place, name); }, () => {});
+    return { parts: [place], stop: () => { over = true; stop(); } };
+  }
+  const sign_ = picture ? pictureOf(addon, picture, moving) : icon(sign);
+  const inside = [sign_, h('span', { class: 'glance-text' }, h('span', { class: 'soft small' }, name), h('strong', { class: 'cut' }, value), text && h('span', { class: 'soft small cut' }, text)),
     part !== null && h('span', { class: 'glance-bar', 'aria-hidden': 'true' }, bar(part))];
-  if (id === 'veil/tasks') return h('button', { type: 'button', class: 'glance', on: { click: openJobs } }, inside);
-  return h('a', { class: 'glance', href: `#/${[addon, path].filter(Boolean).join('/')}` }, inside);
+  if (id === 'veil/tasks') return { parts: [h('button', { type: 'button', class: 'glance', on: { click: openJobs } }, inside)] };
+  const next = more && button({ label: t('Show another one'), about: name, icon: 'shuffle', iconOnly: true, kind: 'quiet', onClick: () => again(id) });
+  if (next) next.classList.add('glance-again');
+  return { parts: [h('a', { class: `glance ${picture ? 'pictured' : ''} ${more ? 'large' : ''}`, href }, inside), next] };
+}
+
+/** A small picture of an addon. It is blurred like all others, and only moves for people who like that. @param {string} addon @param {string} picture @param {string} moving */
+function pictureOf(addon, picture, moving) {
+  const address = (/** @type {string} */ path) => `/api/addons/${addon}/${path}`;
+  const calm = document.documentElement.dataset.motion !== 'full';
+  const image = h('img', { class: 'private', src: address(moving && !calm ? moving : picture), alt: '', draggable: false, decoding: 'async', on: { error: () => { if (image.src.endsWith(address(picture))) image.remove(); else image.src = address(picture); } } });
+  return h('span', { class: 'glance-picture' }, image);
 }
 
 /** @param {number} part */
@@ -88,11 +107,25 @@ function bar(part) {
 /** The summaries. They are asked again when something changes, and never by themselves. @param {() => AddonList} list */
 function glanceStrip(list) {
   const element = h('ul', { class: 'glances', 'aria-label': t('At a glance'), hidden: true });
+  /** @type {(() => void)[]} */
+  let ends = [];
+  const end = () => { ends.forEach(stop => stop()); ends = []; };
+  /** @param {Glance} glance */
+  const fillOne = glance => { const { parts, stop } = drawGlance(glance, another); if (stop) ends.push(stop); return parts; };
+  /** Ask one of them for something else. @param {string} id */
+  const another = id => { void attempt(async () => {
+    const { glances: [glance] } = /** @type {{ glances: Glance[] }} */ (await api(`/api/home/glances?only=${encodeURIComponent(id)}`));
+    const place = element.querySelector(`[data-glance="${CSS.escape(id)}"]`);
+    if (!place || !glance) { void reload(); return; }
+    fill(/** @type {HTMLElement} */ (place), fillOne(glance));
+    /** @type {HTMLElement | null} */ (place.querySelector('.glance-again'))?.focus({ preventScroll: true });
+  }); };
   const { reload } = createLive({
     load: () => (list().home.widgets.length ? api('/api/home/glances') : Promise.resolve({ glances: [] })),
     draw: (/** @type {{ glances: Glance[] }} */ { glances }) => {
       const at = [...element.children].findIndex(item => item.contains(document.activeElement));
-      fill(element, glances.map(glance => h('li', {}, drawGlance(glance))));
+      end();
+      fill(element, glances.map(glance => h('li', { data: { glance: glance.id } }, fillOne(glance))));
       element.hidden = !glances.length;
       if (at >= 0) /** @type {HTMLElement | null} */ (element.children[Math.min(at, glances.length - 1)]?.firstElementChild)?.focus({ preventScroll: true });
     },
@@ -105,7 +138,7 @@ function glanceStrip(list) {
     onNews('jobs', () => { if (running() === known) return; known = running(); if (list().home.widgets.includes('veil/tasks')) void reload(); }),
     ...list().addons.map(addon => onNews(`addon:${addon.id}`, () => { if (list().home.widgets.some(name => name.startsWith(`${addon.id}/`))) void reload(); })),
   ];
-  return { element, reload, stop: () => stops.forEach(stop => stop()) };
+  return { element, reload, stop: () => { end(); stops.forEach(stop => stop()); } };
 }
 
 /**

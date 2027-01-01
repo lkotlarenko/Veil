@@ -4,7 +4,7 @@
 
 import { api } from '../kit/api.js';
 import { toast } from '../kit/dialog.js';
-import { button, fill, h, icon } from '../kit/dom.js';
+import { button, fill, h } from '../kit/dom.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
 import { many, t } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
@@ -40,8 +40,7 @@ export function computerSection() {
       h('form', { class: 'stack fill', noValidate: true, on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void save({ room_for: names.input.value }).then(() => toast(t('Saved.'))); } } }, names.element, h('div', {}, button({ label: t('Save names'), type: 'submit' }))),
       choiceField({ label: t('Keep a chat model ready'), options: choices.model_rest.map(minutes => [minutes, minutes === '0' ? t('Not at all') : many(Number(minutes), '{n} minute', '{n} minutes')]), value: settings.model_rest, onChange: value => { void save({ model_rest: value }); } }),
       h('p', { class: 'soft small' }, t('After an answer, a model stays in the memory for this long, so that the next answer begins at once. If a game or other heavy work needs the computer, Veil frees it immediately.')),
-      switchField({ label: t('Use the graphics card for chats'), checked: settings.model_cards, onChange: value => { void save({ model_cards: value }); } }).element,
-      h('div', {}, h('a', { class: 'button', href: '#/settings/health' }, icon('heart-pulse'), t('Server health'))));
+      switchField({ label: t('Use the graphics card for chats'), checked: settings.model_cards, onChange: value => { void save({ model_cards: value }); } }).element);
   };
   void attempt(async () => draw(await api('/api/computer')));
   return section(t('Performance'), 'gauge', area);

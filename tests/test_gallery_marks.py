@@ -16,8 +16,10 @@ from PIL import ExifTags, Image
 from tests.files import picture
 from tests.helpers import Browser, finish
 from veil.addons.gallery import marks
+from veil.addons.gallery.about import AboutGallery
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.choice import Choice
+from veil.core.job import Job
 
 BASE = "/api/addons/gallery/"
 
@@ -199,7 +201,10 @@ def test_fifty_thousand_files_stay_quick(
             )  # fmt: skip
             if number % 5 == 0:
                 database.write(
-                    "INSERT INTO gallery_tags VALUES (?, ?, ?)", folder, relative, f"tag {number % 20}"
+                    "INSERT INTO gallery_tags (folder, relative, tag) VALUES (?, ?, ?)",
+                    folder,
+                    relative,
+                    f"tag {number % 20}",
                 )
                 database.write("INSERT INTO gallery_stars VALUES (?, ?, ?)", folder, relative, number % 5 + 1)
     started = time.perf_counter()
@@ -208,3 +213,27 @@ def test_fifty_thousand_files_stay_quick(
     counts = [len(gallery.index.find(Choice(**choice))) for choice in choices]
     assert counts[0] == 50_004 and all(counts)
     assert time.perf_counter() - started < 6, "six lists, also on a slow computer"
+
+
+def test_a_model_finds_and_orders_pictures(gallery: GalleryAddon, ids: dict[str, int]) -> None:
+    job = Job.__new__(Job)
+    assert {tool.name for tool in AboutGallery.agent_tools()} == {
+        "find",
+        "albums",
+        "add_tags",
+        "create_album",
+    }
+    told = gallery.tool_add_tags(job, [ids["wide.png"], ids["tall.png"], 99_999], ["Sea"]).text
+    assert told == "2 files have these tags now. 1 of the ids do not exist or were named twice."
+    found = gallery.tool_find(job, "sea")
+    assert (
+        f"id {ids['wide.png']}: wide.png, image" in found and "tags: sea" in found and "square" not in found
+    )
+    assert "None of these" in gallery.tool_add_tags(job, [99_999], ["x"]).text
+    assert "No album was made" in gallery.tool_create_album(job, "Nothing", [99_999]).text
+    made = gallery.tool_create_album(job, "Trip", [ids["tall.png"]])
+    assert (
+        made.path and "Trip, 1 files" in gallery.tool_albums(job) and "Tags: sea" in gallery.tool_albums(job)
+    )
+    assert "tall.png" in gallery.tool_find(job, album=1) and "wide" not in gallery.tool_find(job, album=1)
+    assert gallery.tool_find(job, "nowhere") == "No pictures or videos were found."

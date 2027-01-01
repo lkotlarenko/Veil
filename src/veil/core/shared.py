@@ -36,6 +36,9 @@ class _Offer:
     added: Callable[[Path, Sequence[Path]], None]
     shows: bool = True  # Whether new files can be seen in the addon, as in the Gallery.
     kinds: Sequence[str] = ()  # What the addon shows.
+    place: Callable[[Path, Path], str] = lambda folder, file: (
+        ""
+    )  # The page of the addon that shows this file.
 
 
 class SharedFolders:
@@ -52,9 +55,10 @@ class SharedFolders:
         added: Callable[[Path, Sequence[Path]], None],
         shows: bool = True,
         kinds: Sequence[str] = (),
+        place: Callable[[Path, Path], str] = lambda folder, file: "",
     ) -> None:
         """Share folders. ``added`` is told about every new file. ``shows`` says whether they can be seen there."""
-        self._offers.append(_Offer(owner, folders, added, shows, kinds))
+        self._offers.append(_Offer(owner, folders, added, shows, kinds, place))
 
     def arrange(self, addon_ids: Sequence[str]) -> None:
         """Keep only the folders of these addons, in this order."""
@@ -77,6 +81,20 @@ class SharedFolders:
         return next(
             (offer.owner for offer in self._offers if offer.shows and folder.path in offer.folders()), None
         )
+
+    def _shows(self, folder: Path, kind: str) -> _Offer | None:
+        """The addon in which a file of this kind can be seen. One that only shows a few kinds knows more about them."""
+        found = [offer for offer in self._offers if offer.shows and kind in offer.kinds and folder in offer.folders()]  # fmt: skip
+        return min(found, key=lambda offer: len(offer.kinds), default=None)
+
+    def shows(self, folder: Path, kind: str) -> dict[str, str] | None:
+        offer = self._shows(folder, kind)
+        return offer.owner if offer else None
+
+    def place_of(self, folder: Path, file: Path, kind: str) -> tuple[str, str] | None:
+        """The addon that shows a file of a shared folder, and the page for it there, which can be its first one."""
+        offer = self._shows(folder, kind)
+        return (offer.owner["id"], offer.place(folder, file)) if offer else None
 
     def made_for(self, folder: SharedFolder) -> list[str]:
         """The only kinds of files that the addon of this folder shows, such as songs. Empty if it shows many."""

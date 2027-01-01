@@ -21,10 +21,13 @@ from tests import models
 from tests.helpers import Answer, FakeWeb, Seen, finish, wait_for
 from tests.models import Task
 from veil.app import Application
+from veil.core.binary_catalog import PACKAGES
+from veil.core.captions import asking
 from veil.core.errors import Problem
+from veil.core.governor import Load
 from veil.core.job import FAILED, SUCCEEDED, Job, Stopped
-from veil.core.language import gguf, hub, runner
-from veil.core.language.graphics import BOTH, CARD, MEMORY, NOWHERE, Card, Space, cards_in
+from veil.core.language import gguf, graphics, hub, runner
+from veil.core.language.graphics import BOTH, CARD, MEMORY, NOWHERE, Card, Graphics, Help, Space, cards_in
 from veil.core.language.runner import Runner, Setup
 from veil.core.language.shelf import Model
 from veil.core.language.speaking import Answer as Said
@@ -315,6 +318,155 @@ def test_a_program_that_ends_while_it_writes(talk: Talk) -> None:
         talk.ask("end now")
     assert not talk.runner.loaded
     assert talk.ask()["pid"]
+
+
+RADEON = Card("Vulkan0", "Card", 8 * GIGA, 8 * GIGA)
+
+
+def answer(talk: Talk, number: int, setup: Setup) -> Said:
+    return talk.runner.speak(cast(Job, Task()), Path(sys.executable), talk.model(number), setup, [Turn("user", "Hello")], Wish(), lambda kind, value: None)  # fmt: skip
+
+
+def test_an_answer_tells_what_helped(talk: Talk) -> None:
+    helped = answer(talk, 1, Setup(4096, (RADEON,))).helped
+    assert helped and helped.public() == {
+        "kind": "Vulkan",
+        "card": "Card",
+        "layers": 2,
+        "of": 3,
+        "fell": False,
+    }
+    alone = answer(talk, 1, Setup(4096)).helped
+    assert alone and not alone.kind and not alone.layers
+    options = json.loads(answer(talk, 1, Setup(4096, (RADEON,), None, graphics.ALL)).text)["options"]
+    assert options[options.index("-ngl") + 1] == "all" and options[options.index("-fit") + 1] == "off"
+
+
+@pytest.mark.parametrize(
+    ("name", "tries", "kind"), [("card fails", 3, ""), ("fills the card", 2, "Vulkan"), ("card ends", 2, "")]
+)
+def test_a_card_that_fails_is_replaced(talk: Talk, monkeypatch: pytest.MonkeyPatch, name: str, tries: int, kind: str) -> None:  # fmt: skip
+    """First everything, as somebody asked, then as much as fits, and then the processor alone. The answer comes anyway."""
+    models.put(talk.veil.folders.models, 4, models.model(general__name=name))
+    started: list[Setup] = []
+    start = Runner._start
+
+    def count(self: Runner, job: Any, program: Any, model: Any, setup: Setup, *more: Any, **rest: Any) -> Any:
+        started.append(setup)
+        return start(self, job, program, model, setup, *more, **rest)
+
+    monkeypatch.setattr(Runner, "_start", count)
+    setup = Setup(4096, (RADEON,), None, None if name == "card ends" else graphics.ALL)
+    said = answer(talk, 4, setup)
+    assert said.helped and said.helped.kind == kind and said.helped.fell
+    assert len(started) == tries
+    talk.runner.end()
+    assert answer(talk, 4, setup).text and len(started) == tries + 1, "Veil remembers what works"
+
+
+def test_a_game_gets_the_memory_back(talk: Talk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The card is busy right after an answer, with exactly this answer. Later, somebody else needs it."""
+    monkeypatch.setattr(runner, "LOOK", 60.0)
+    busy = [True]
+    monkeypatch.setattr(talk.veil.governor, "look", lambda: Load("graphics" if busy[0] else ""))
+    looks: list[str] = []
+    rest = Runner._rest
+
+    def note(self: Runner) -> None:
+        looks.append("look")
+        rest(self)
+
+    monkeypatch.setattr(Runner, "_rest", note)
+    answer(talk, 1, Setup(4096, (RADEON,)))
+    assert talk.runner.loaded, "the answer itself is no game"
+    busy[0] = False
+    monkeypatch.setattr(runner, "LOOK", 0.2)
+    answer(talk, 1, Setup(4096, (RADEON,)))
+    wait_for(lambda: len(looks) >= 3)
+    assert talk.runner.loaded
+    busy[0] = True
+    wait_for(lambda: not talk.runner.loaded)
+    wait_for(lambda: not any(thread.name == "language" for thread in threading.enumerate()))
+    seen = len(looks)
+    time.sleep(0.5)
+    assert len(looks) == seen, "nothing looks any more once the model is gone"
+
+
+def test_the_owner_chooses_how_much_the_card_does(veil: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+    found = veil.local_models().graphics
+    small = Card("Vulkan1", "Small", 2 * GIGA, 2 * GIGA)
+    monkeypatch.setattr(Graphics, "all", lambda self: [RADEON, small])
+    assert found.usable()[0] is RADEON and found.layers_for(33) is None
+    assert found.power() == {"mode": "auto", "share": 50, "card": ""}
+    found.choose("part", 25, "Vulkan1")
+    assert found.usable()[0] is small and found.layers_for(33) == 8 and found.layers_for(0) is None
+    found.choose("full", 25, "gone")
+    assert found.usable()[0] is RADEON and found.layers_for(33) == graphics.ALL
+    found.choose("off", 25, "")
+    assert not found.usable() and found.power()["mode"] == "off"
+    for wrong in (("all", 50, ""), ("part", 0, ""), ("part", True, ""), ("auto", 50, 3)):
+        with pytest.raises(Problem):
+            found.choose(*wrong)
+
+
+def test_nobody_can_fill_more_than_there_is() -> None:
+    """A driver takes the memory of the computer once the card is full, until the system ends other programs."""
+    space, each = Space(4 * GIGA, 8 * GIGA), 128 * 1024
+    assert space.layers(4 * GIGA, each, 8192, graphics.ALL, 33) == graphics.ALL
+    assert space.layers(7 * GIGA, each, 32768, graphics.ALL, 33) is None, "llama.cpp finds what fits"
+    assert (
+        space.layers(7 * GIGA, each, 32768, 16, 33) == 16
+        and space.layers(20 * GIGA, each, 4096, 30, 33) is None
+    )
+    assert space.layers(4 * GIGA, each, 1_048_576, 9999, 0) is None
+    assert (
+        space.layers(20 * GIGA, each, 4096, 0, 33) == 0
+        and space.layers(20 * GIGA, each, 4096, None, 33) is None
+    )
+    assert space.holds(4 * GIGA, each, 32768) and not space.holds(4 * GIGA, each, 1_048_576)
+
+
+def test_work_in_the_background_only_borrows_the_card(
+    veil: Application, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    load = [Load()]
+    monkeypatch.setattr(veil.governor, "look", lambda: load[0])
+    monkeypatch.setattr(Graphics, "all", lambda self: [RADEON])
+    help = veil.binaries.card_for(2 * GIGA)
+    assert help and help.options == ("--device", "Vulkan0")
+    assert veil.binaries.card_for(8 * GIGA) is None, "it does not fit as a whole"
+    load[0] = Load("graphics")
+    assert veil.binaries.card_for(2 * GIGA) is None, "somebody plays"
+
+
+def test_a_picture_is_described_without_the_card_if_that_fails(veil: Application, tmp_path: Path) -> None:
+    script = (
+        "import sys; sys.exit(0 if 'none' in sys.argv else 5) if 'bad' in sys.argv else print(sys.argv[-1])"
+    )
+    (part,) = [one for one in PACKAGES if one.id == "llama-small"]
+    job = Job.__new__(Job)
+    job.check, job.threads = lambda size=0: None, lambda: "2"  # type: ignore[method-assign, assignment]
+    job.on_stop = lambda action: lambda: None  # type: ignore[method-assign]
+
+    def write(*options: str) -> str:
+        return asking.ask(job, veil.binaries, Path(sys.executable), part, ["-c", script, *options], tmp_path, timeout=30, failed="It failed.").strip()  # fmt: skip
+
+    assert write() == "none"
+    veil.binaries.card_for = lambda memory: Help(("--device", "Vulkan0"), {})
+    assert write() == "Vulkan0", "the card helps"
+    assert write("bad") == "", "the processor has done it"
+
+
+def test_the_part_for_the_card_comes_by_itself(veil: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+    goes_with = veil.binaries.goes_with
+    assert goes_with(["llama-balanced"]) == ()
+    monkeypatch.setattr(graphics, "may_have_card", lambda: True)
+    assert (
+        goes_with(["llama-balanced"]) == goes_with(["llama"]) == ("llama-graphics",)
+        and goes_with(["ffmpeg"]) == ()
+    )
+    veil.local_models().graphics.choose("off", 50, "")
+    assert goes_with(["llama"]) == ()
 
 
 def test_waiting_for_the_turn_can_be_stopped(talk: Talk) -> None:

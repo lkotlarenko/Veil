@@ -16,6 +16,7 @@ from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceDefinition, SourceError
 from veil.addons.booru.keyed import discover_with_key, working
 from veil.addons.booru.polite import PoliteClient
+from veil.addons.booru.thumbs import Thumbs
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
@@ -41,6 +42,7 @@ class SourceStore:
         self._context = context
         self._min_interval = min_interval
         self.outbound = PoliteClient(context.outbound, min_interval)
+        self.thumbs = Thumbs()
         self._lock = threading.RLock()
         self.clients: dict[str, SourceClient] = {}
         self._reload()
@@ -243,6 +245,7 @@ class SourceStore:
         return t("Everything works. The newest page has {count} posts, and its first file opens.", count=len(posts))  # fmt: skip
 
     def close(self) -> None:
+        self.thumbs.close()
         with self._lock:
             for client in self.clients.values():
                 client.close()

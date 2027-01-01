@@ -80,16 +80,23 @@ def write_details(
     return target
 
 
-def prepare(job: Job, pool: WorkerPool, folder: Path, loaded: Loaded, choice: Choice) -> Extras:
-    """Read everything that came with the video, and write it anew. What cannot be read is left out."""
+def prepare(job: Job, pool: WorkerPool, folder: Path, loaded: Loaded, choice: Choice,
+            names: Mapping[str, str] | None = None, square: bool = True) -> Extras:  # fmt: skip
+    """Read everything that came with the video, and write it anew. What cannot be read is left out.
+
+    ``names`` are the better names of a song, and ``square`` keeps only the middle of its picture.
+    """
     extras = Extras()
     tags: dict[str, str] = {}
     if choice.cover:
-        tags = {name: value for name in TAGS if (value := loaded.details.get(name, "")) and value != "0"}
+        told = loaded.details if names is None else names
+        tags = {name: value for name in TAGS if (value := told.get(name, "")) and value != "0"}
         tags.setdefault("title", loaded.title)
         if loaded.cover:
             try:
-                options = PictureOptions("jpg", 88, COVER_EDGE, keep_details=False, square=bool(choice.sound))
+                options = PictureOptions(
+                    "jpg", 88, COVER_EDGE, keep_details=False, square=square and bool(choice.sound)
+                )
                 jpeg = write_picture(pool, loaded.cover, options, job)
             except Problem:
                 jpeg = b""

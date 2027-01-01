@@ -26,4 +26,9 @@ _KEYS: Migration = ("ALTER TABLE booru_sources ADD COLUMN key_host TEXT NOT NULL
 # How a site wants the key, see KEY_WAYS in definition.py.
 _WAYS: Migration = ("ALTER TABLE booru_sources ADD COLUMN key_way TEXT NOT NULL DEFAULT ''",)
 
-MIGRATIONS: tuple[Migration, ...] = (*_SOURCES, _LIBRARY, _KEYS, _WAYS)
+# The folder for saved posts as files, as the id of a shared folder. Without one, it is the default folder.
+_FAVORITES: Migration = (
+    "CREATE TABLE booru_favorites (one INTEGER PRIMARY KEY CHECK (one = 1), folder TEXT NOT NULL) WITHOUT ROWID",
+)
+
+MIGRATIONS: tuple[Migration, ...] = (*_SOURCES, _LIBRARY, _KEYS, _WAYS, _FAVORITES)

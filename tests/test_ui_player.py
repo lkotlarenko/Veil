@@ -64,7 +64,7 @@ def test_the_controls_hide_while_a_video_plays(open_page: OpenPage, size: dict[s
         page.touchscreen.tap(160, 300)
         page.get_by_role("button", name="Sound").tap()
     else:
-        page.mouse.move(400, 300)
+        page.mouse.move(640, 790)  # The mouse finds them where they are.
         page.get_by_role("button", name="Sound").click()
         page.mouse.move(400, 320)
     assert shown(page)

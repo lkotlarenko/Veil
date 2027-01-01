@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -12,11 +14,20 @@ from typing import Any
 
 import pytest
 
+from tests import models
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.files import picture
+from tests.helpers import wait_for
 from tests.looks import CHECK_STRUCTURE
 from tests.speaking import Mouth, open_mouth, says, uses
+from veil.addons.chat.addon import ChatAddon
+from veil.addons.chat.characters import Characters
 from veil.app import Application
+from veil.core.language.center import LocalModels
+from veil.core.language.graphics import Card, Graphics
+from veil.core.language.runner import Runner
+from veil.security.outbound import OutboundClient
+from veil.security.service_client import ServiceClient
 
 expect = playwright.expect
 SHOTS = os.environ.get("SHOTS")
@@ -39,6 +50,12 @@ def check(page: Any, name: str = "") -> None:
 def ask(page: Any, text: str) -> None:
     page.get_by_role("textbox", name="Your question").fill(text)
     page.get_by_role("button", name="Send", exact=True).click()
+
+
+def characters_of(veil: Application) -> Characters:
+    found = veil.addons.addons["chat"]
+    assert isinstance(found, ChatAddon)
+    return found.characters
 
 
 @pytest.mark.parametrize("phone", [False, True], ids=["wide", "phone"])
@@ -145,20 +162,93 @@ def test_nothing_goes_to_a_cloud_before_somebody_agrees(open_page: OpenPage, mou
 def test_how_the_model_answers(open_page: OpenPage, mouth: Mouth) -> None:
     page = open_page("#/chat/new")
     page.get_by_role("button", name="Settings of this chat").click()
-    page.get_by_role("button", name="Use ready instructions").click()
-    page.get_by_role("button", name="Translator").click()
+    page.get_by_role("button", name="Library of instructions").click()
+    page.get_by_role("button", name="Use: Translator", exact=True).click()
     page.get_by_text("Advanced settings").click()
     page.get_by_role("spinbutton", name="Temperature").fill("0.3")
     check(page, "options")
     page.get_by_role("button", name="Save these instructions").click()
     page.get_by_role("textbox", name="Name").fill("Mine")
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.get_by_role("button", name="Delete saved instructions")).to_be_visible()
+    page.get_by_role("button", name="Library of instructions").click()
+    page.get_by_role("button", name="Yours", exact=True).click()
+    expect(page.get_by_role("button", name="Delete: Mine")).to_be_visible()
+    page.get_by_role("button", name="Close").last.click()
     ask(page, "Guten Tag")
     expect(page.get_by_text("Hello there.")).to_be_visible()
     question = mouth.asked[0]
     assert question["temperature"] == 0.3 and question["messages"][0]["role"] == "system"
     assert question["messages"][0]["content"].startswith("Translate what you are given")
+
+
+@pytest.mark.parametrize(
+    "size",
+    [{}, {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobile": True}],
+    ids=["desktop", "phone"],
+)
+def test_the_library_of_instructions(open_page: OpenPage, mouth: Mouth, size: dict[str, Any]) -> None:
+    page = open_page("#/chat/new", **size)
+    page.get_by_role("button", name="Settings of this chat").click()
+    page.get_by_role("button", name="Library of instructions").click()
+    search = page.get_by_role("searchbox", name="Search the instructions")
+    expect(page.get_by_role("heading", name="Pictures and media")).to_be_attached()
+    check(page, "library")
+    search.fill("SUBTITLES hearing")
+    expect(page.get_by_role("heading", level=4)).to_have_count(1)
+    search.fill("")
+    page.get_by_role("button", name="Programming", exact=True).click()
+    expect(page.get_by_role("button", name="Programming", exact=True)).to_be_focused()
+    expect(page.get_by_role("heading", level=4)).to_have_count(5)
+    page.get_by_role("button", name="Duplicate and customise: Find the error").click()
+    expect(page.get_by_role("textbox", name="Name")).to_have_value("Find the error (mine)")
+    page.get_by_role("textbox", name="Instructions").fill("Only look at my code.")
+    check(page, "library-write")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("heading", level=4)).to_have_text(["Find the error (mine)"])
+    page.get_by_role("button", name="Change: Find the error (mine)").click()
+    page.get_by_role("textbox", name="Name").fill("Mine")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Use: Mine").click()
+    expect(page.get_by_role("textbox", name="What the model is told")).to_have_value("Only look at my code.")
+    page.get_by_role("button", name="Library of instructions").click()
+    expect(page.get_by_text("In use")).to_be_visible()
+    page.get_by_role("button", name="Delete: Mine").click()
+    page.get_by_role("button", name="Delete", exact=True).click()
+    expect(page.get_by_role("heading", name="Mine")).to_have_count(0)
+    page.get_by_role("button", name="No instructions").click()
+    expect(page.get_by_role("textbox", name="What the model is told")).to_have_value("")
+
+
+def test_it_shows_somebody_around_in_veil(open_page: OpenPage, mouth: Mouth) -> None:
+    """Places that Veil told the model become buttons. What the model made up stays what it is."""
+    answers = [
+        uses(("veil_find_place", {"words": "pair phone"})),
+        says(
+            "Open [Connect a phone](#/settings/security/devices/connect-a-phone), not [Magic](#/settings/magic)."
+        ),
+    ]
+    mouth.answers = lambda question: answers.pop(0)
+    page = open_page("#/chat/new")
+    page.get_by_role("button", name="Help with Veil").click()
+    expect(page.get_by_role("textbox", name="Your question")).to_have_value("In Veil, how do I ")
+    page.get_by_role("textbox", name="Your question").fill("In Veil, how do I pair a phone?")
+    page.get_by_role("button", name="Send", exact=True).click()
+    places = page.get_by_role("list", name="Places in Veil")
+    expect(places.get_by_role("link")).to_have_text(["Connect a phone"])
+    check(page, "places")
+    expect(page.locator('a[href*="magic"]')).to_have_count(0)
+    places.get_by_role("link").click()
+    page.wait_for_url("**/#/settings/security/devices/connect-a-phone")
+    expect(page.get_by_role("heading", name="Devices", exact=True)).to_be_visible()
+
+
+def test_models_without_restrictions_say_so(open_page: OpenPage, mouth: Mouth) -> None:
+    page = open_page("#/chat/models")
+    part = page.locator(".stack", has=page.get_by_role("heading", name="Without restrictions")).last
+    expect(part.get_by_text("not for children")).to_be_visible()
+    for name in ("Open and light", "Open and balanced", "Open and strong", "Open storyteller"):
+        expect(page.get_by_text(name, exact=True)).to_be_visible()
+    check(page, "open-models")
 
 
 def test_folders_and_the_list(open_page: OpenPage, mouth: Mouth) -> None:
@@ -277,6 +367,70 @@ def test_the_models(open_page: OpenPage, mouth: Mouth) -> None:
 # --- An agent ---
 
 
+@pytest.fixture
+def cards(veil: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Runner]:
+    """A model on this computer, and two graphics cards."""
+    script = tmp_path / "server.py"
+    script.write_text(models.SERVER)
+    options = Runner._options
+    monkeypatch.setattr(Runner, "_options", lambda self, model, setup: [str(script), *options(self, model, setup)])  # fmt: skip
+    monkeypatch.setattr(LocalModels, "program", Path(sys.executable))
+    monkeypatch.setattr(Graphics, "extra", tmp_path / "extra.so")
+    found = [
+        Card("Vulkan0", "Large card", 8 * 1024**3, 7 * 1024**3),
+        Card("Vulkan1", "Small card", 2 * 1024**3, 1024**3),
+    ]
+    monkeypatch.setattr(Graphics, "all", lambda self: found)
+    models.put(veil.folders.models, 1)
+    # The usual one of a test only knows the web of the test.
+    veil.local_models().runner._client = ServiceClient(OutboundClient(), veil.is_veil)
+    yield veil.local_models().runner
+    veil.local_models().runner.end()
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["wide", "phone"])
+def test_the_graphics_card_shows_what_it_does(open_page: OpenPage, veil: Application, cards: Runner, phone: bool) -> None:  # fmt: skip
+    name = "phone" if phone else "wide"
+    page = open_page("#/chat/new", viewport={"width": 320, "height": 700} if phone else {"width": 1280, "height": 900})  # fmt: skip
+    ask(page, "Hello")
+    line = page.locator(".chat-ready")
+    expect(line).to_contain_text("Vulkan · 2/3 layers")
+    expect(page.locator(".chat-does").last).to_contain_text("Vulkan · 2/3 layers")
+    check(page, f"{name}-ready")
+    page.get_by_role("button", name="Unload model now").click()
+    expect(line).to_be_hidden()
+    assert not cards.loaded
+
+    page.evaluate("location.hash = '#/chat/models'")
+    window = page.get_by_role("dialog")
+    window.get_by_role("button", name="A part").click()
+    expect(window.get_by_role("button", name="A part")).to_be_focused()
+    slider = window.get_by_role("slider", name="Share of the graphics card")
+    expect(slider).to_be_visible()
+    slider.press("ArrowLeft")
+    wait_for(lambda: veil.settings.get("model_share") == 45)
+    expect(window.get_by_text("about 1 of 3 layers")).to_be_visible()
+    page.wait_for_timeout(300)  # The list is drawn again after each choice.
+    window.get_by_role("button", name="Small card (2.1 GB)").click()
+    page.wait_for_timeout(300)
+    assert veil.settings.get("model_card") == "Vulkan1"
+    expect(window.get_by_role("button", name="Small card (2.1 GB)")).to_be_focused()
+    window.get_by_role("heading", name="Speed").scroll_into_view_if_needed()
+    check(page, f"{name}-power")
+    window.get_by_role("button", name="Processor only").click()
+    wait_for(lambda: veil.settings.get("model_cards") is False)
+    expect(slider).to_have_count(0)
+
+
+def test_a_card_without_its_part_can_be_set_up(open_page: OpenPage, veil: Application, cards: Runner, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    monkeypatch.setattr(Graphics, "extra", None)
+    monkeypatch.setattr(Graphics, "all", lambda self: [])
+    monkeypatch.setattr(Graphics, "maybe", True)
+    page = open_page("#/chat/models")
+    expect(page.get_by_role("button", name="Set up the graphics card")).to_be_visible()
+    check(page, "card-missing")
+
+
 def agent_script(mouth: Mouth, *answers: Any) -> None:
     left = list(answers)
     mouth.answers = lambda question: left.pop(0) if len(left) > 1 else left[0]
@@ -363,3 +517,137 @@ def test_an_agent_with_a_gamepad(open_page: OpenPage, mouth: Mouth, veil: Applic
     Pad(page).press("A")
     expect(page.get_by_text("Done.")).to_be_visible()
     assert veil.database.read("SELECT body FROM notes_notes")[0]["body"] == "From the sofa"
+
+
+# --- Instructions and characters ---
+
+
+def test_instructions_are_two_clicks_away_and_stay_with_their_chat(open_page: OpenPage, mouth: Mouth) -> None:
+    page = open_page("#/chat/new")
+    page.get_by_role("button", name="Instructions", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("button", name="Library of instructions").click()
+    page.get_by_role("button", name="Use: Short and clear").click()
+    expect(dialog.get_by_text("From the library: Short and clear")).to_be_visible()
+    check(page, "instructions")
+    dialog.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("button", name="Instructions: Short and clear")).to_be_visible()
+    ask(page, "One")
+    expect(page.get_by_text("Hello there.")).to_be_visible()
+    assert mouth.asked[-1]["messages"][0]["role"] == "system"
+
+    page.get_by_role("button", name="New chat", exact=True).first.click()
+    expect(page.get_by_role("button", name="Instructions", exact=True)).to_be_visible()
+    ask(page, "Two")
+    expect(page.get_by_text("Hello there.")).to_be_visible()
+    assert mouth.asked[-1]["messages"][0]["role"] == "user", "the next chat does not take them over"
+
+    page.get_by_role("button", name="Instructions", exact=True).click()
+    dialog.get_by_role("textbox").fill("Be kind.")
+    dialog.get_by_text("Use them for all new chats").click()
+    dialog.get_by_role("button", name="Save", exact=True).click()
+    expect(dialog).to_have_count(0)
+    page.get_by_role("button", name="New chat", exact=True).first.click()
+    ask(page, "Three")
+    expect(page.get_by_text("Hello there.")).to_be_visible()
+    assert mouth.asked[-1]["messages"][0]["content"] == "Be kind."
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["wide", "phone"])
+def test_somebody_makes_a_character_and_talks_to_it(
+    open_page: OpenPage, mouth: Mouth, tmp_path: Path, phone: bool
+) -> None:
+    name = "phone" if phone else "wide"
+    page = open_page("#/chat", viewport={"width": 320, "height": 700} if phone else {"width": 1280, "height": 900})  # fmt: skip
+    page.get_by_role("button", name="Talk to a character").click()
+    page.get_by_role("button", name="New character", exact=True).click()
+    dialog = page.get_by_role("dialog", name="New character")
+    dialog.get_by_role("textbox", name="Name").fill("Mira")
+    dialog.get_by_role("textbox", name="In one sentence").fill("Keeper of a lighthouse")
+    dialog.get_by_role("textbox", name="Personality and background").fill("{{char}} is calm.")
+    dialog.get_by_role("textbox", name="First message").fill("Hello {{user}}, I am {{char}}.")
+    dialog.get_by_role("button", name="Add another beginning").click()
+    dialog.get_by_role("textbox", name="Another beginning (2)").fill("Who is there?")
+    (tmp_path / "me.png").write_bytes(picture(4))
+    dialog.get_by_role("button", name="Add a portrait").click()
+    page.get_by_role("dialog", name="Choose a portrait").locator("input[type=file]").set_input_files(str(tmp_path / "me.png"))  # fmt: skip
+    expect(dialog.get_by_role("button", name="Change the portrait")).to_be_visible()
+    dialog.get_by_text("More details").click()
+    dialog.get_by_role("textbox", name="Tags").fill("sea, calm")
+    check(page, f"character-{name}")
+    dialog.get_by_role("button", name="Save", exact=True).click()
+    chat_with = page.get_by_role("button", name="Chat with Mira", exact=True)
+    expect(chat_with).to_be_visible()
+    check(page, f"characters-{name}")
+    chat_with.click()
+    expect(page.get_by_text("I am Mira.")).to_be_visible()
+    page.get_by_role("button", name="The next one").click()
+    expect(page.get_by_text("Who is there?")).to_be_visible()
+    expect(page.get_by_text("2 of 2")).to_be_visible()
+    ask(page, "Me.")
+    expect(page.get_by_text("Hello there.")).to_be_visible()
+    assert "Mira is calm." in mouth.asked[-1]["messages"][0]["content"]
+    expect(page.get_by_role("heading", name="Mira", exact=True)).to_have_count(2)
+    check(page, f"character-chat-{name}")
+    page.get_by_role("button", name="What you can do with Mira").click()
+    check(page, f"character-menu-{name}")
+    page.get_by_role("button", name="Who you are in the story").click()
+    page.get_by_role("button", name="Somebody new").click()
+    new = page.get_by_role("dialog", name="Somebody new")
+    new.get_by_role("textbox", name="Name").fill("Captain Ro")
+    new.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Captain Ro", exact=True).click()
+    check(page, f"personas-{name}")
+
+
+def test_a_character_card_is_saved_and_added_again(
+    open_page: OpenPage, mouth: Mouth, veil: Application, tmp_path: Path
+) -> None:
+    evil = {"name": "<b>Kai</b>", "description": "x", "first_mes": "<img src=x onerror=\"document.title='bad'\"> ![a](https://example.com/a.png)"}  # fmt: skip
+    (tmp_path / "kai.json").write_text(json.dumps(evil))
+    page = open_page("#/chat/characters")
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url))
+    page.get_by_role("button", name="Import characters").click()
+    dialog = page.get_by_role("dialog", name="Import characters")
+    dialog.locator("input[type=file]").set_input_files(str(tmp_path / "kai.json"))
+    dialog.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_role("button", name="Chat with <b>Kai</b>", exact=True).click()
+    expect(page.locator(".chat-words")).to_contain_text("onerror")
+    assert page.title() != "bad" and not [one for one in asked if "example.com" in one]
+    page.get_by_role("button", name="What you can do with <b>Kai</b>").click()
+    page.get_by_role("button", name="Save as a character card").click()
+    with page.expect_download() as saved:
+        page.get_by_role("button", name="As text").click()
+    assert json.loads(Path(saved.value.path()).read_text("utf-8"))["data"]["name"] == "<b>Kai</b>"
+
+
+def test_characters_work_with_a_gamepad(open_page: OpenPage, mouth: Mouth, veil: Application) -> None:
+    characters_of(veil).save({"name": "Mira", "greetings": ["Hello."]})
+    page = open_page("#/chat")
+    page.context.add_init_script(FAKE_PAD)
+    page.goto(page.url.partition("#")[0] + "#/chat/characters")
+    page.reload()
+    pad = Pad(page)
+    expect(page.get_by_role("button", name="New character", exact=True)).to_be_focused()
+    for _ in range(4):
+        if page.evaluate("document.activeElement.className") == "chat-person-open":
+            break
+        pad.press("DOWN")
+    pad.press("A")
+    expect(page.get_by_text("Hello.")).to_be_visible()
+
+
+@pytest.mark.parametrize("language", ["es", "pt-BR"])
+def test_characters_in_other_languages(
+    open_page: OpenPage, mouth: Mouth, veil: Application, language: str
+) -> None:
+    characters_of(veil).save({"name": "Mira", "tags": ["sea"], "greetings": ["Hello {{user}}."]})
+    page = open_page("#/chat/characters", viewport={"width": 320, "height": 700}, locale=language)
+    expect(page.locator(".chat-person")).to_contain_text("Mira")
+    check(page, f"characters-{language}")
+    page.locator(".chat-person .icon-only").click()
+    page.locator("dialog[open] button", has_text={"es": "Cambiar el personaje", "pt-BR": "Alterar o personagem"}[language]).click()  # fmt: skip
+    expect(page.locator("dialog #chat-character input").first).to_have_value("Mira")
+    page.locator("dialog #chat-character summary").click()
+    check(page, f"character-{language}")

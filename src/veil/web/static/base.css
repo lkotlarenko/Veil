@@ -264,7 +264,7 @@
   .tile .kind { position: absolute; inset: 0; display: grid; place-items: center; }
   .tile.loaded .name, .tile.loaded .kind { display: none; }
   .tile .badges { position: absolute; inset: var(--space-1) var(--space-1) auto auto; display: flex; gap: var(--space-1); }
-  .tile .badge { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }
+  .tile .badge { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); justify-content: center; padding: 0; border: 0; border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }
   .tile .badge.mark { width: auto; padding-inline: var(--space-1); border-radius: var(--radius-1); font-size: var(--text-small); font-weight: var(--weight-strong); }
   /* A video: the sign to play it in the middle, and how long it lasts in the corner. */
   .tile .play { position: absolute; inset: 0; display: grid; place-items: center; width: min(var(--tap), 45%); aspect-ratio: 1; height: fit-content; margin: auto; border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }
@@ -274,7 +274,7 @@
   .tile.titled .play { inset-block-end: var(--caption); }
   .tile.titled .length { inset-block-end: calc(var(--caption) + var(--space-1)); }
   .tile .moving { position: absolute; inset: 0; }
-  .tile .badge .icon { width: var(--space-3); height: var(--space-3); }
+  .tile .badge .icon { width: var(--space-4); height: var(--space-4); }
   .tile[aria-pressed="true"] { background: var(--accent-soft); }
   .tile[aria-pressed="true"] img { padding: var(--space-2); }
   .tile .chosen { position: absolute; inset: var(--space-1) auto auto var(--space-1); border-radius: var(--radius-round); background: var(--surface-raised); color: var(--accent); }

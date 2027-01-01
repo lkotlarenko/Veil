@@ -4,15 +4,17 @@
 
 import { many, t } from '../../kit/i18n.js';
 import { agree } from './choice.js';
+import { createPower } from './power.js';
 
 /** @typedef {import('./types.js').Host} Host @typedef {import('./types.js').Overview} Overview */
-/** @typedef {{ id: string, name: string, note: string, size: number, sees: boolean, licence: string, home: string, own: boolean, remembers: number, checked: boolean, fits: string, length: number }} Here */
-/** @typedef {{ id: string, name: string, purpose: string, licence: string, homepage: string, size: number, state: string, offered: boolean, unavailable: string, job: string, task: string, memory: number, fits: string, from: string[] }} Offered */
+/** @typedef {{ id: string, name: string, note: string, size: number, layers: number, sees: boolean, licence: string, home: string, own: boolean, remembers: number, checked: boolean, fits: string, length: number }} Here */
+/** @typedef {{ id: string, name: string, purpose: string, licence: string, homepage: string, size: number, state: string, offered: boolean, unavailable: string, job: string, task: string, memory: number, fits: string, from: string[], unrestricted: boolean }} Offered */
 /** @typedef {{ name: string, quant: string, size: number, sees: boolean, parts: number, checked: boolean, fits: string }} Offer */
 /** @typedef {{ id: string, name: string, where: string, model: string, allowed: boolean }} Service */
-/** @typedef {{ program: boolean, graphics: boolean, loaded: string, cards: { name: string, size: number, free: number }[], memory: number, models: Here[], owner: boolean, offered: Offered[], services: Service[] }} State */
+/** @typedef {{ program: boolean, graphics: boolean, maybe: boolean, loaded: string, helped: import('./types.js').Helped | null, power: import('./types.js').Power, cards: import('./power.js').Card[], memory: number, models: Here[], owner: boolean, offered: Offered[], services: Service[] }} State */
 
 const GRAPHICS = 'graphics';
+const GRAPHICS_PART = 'llama-graphics';
 const CHATS = 'chat';
 /** A small model that describes pictures. It is also the quickest one for chatting. */
 const LIGHT = 'llama-small';
@@ -29,6 +31,7 @@ export function createModels(host, { about, refresh }) {
     no: () => h('p', { class: 'chat-fits small' }, icon('info'), t('Too large for this computer')),
   };
   const fits = (/** @type {string} */ where) => places[where]?.();
+  const power = createPower(host, { setUp: () => { void setUp(power.element, [GRAPHICS_PART]); }, changed: state => { draw(/** @type {State} */ (/** @type {unknown} */ (state))); void refresh(); } });
 
   const computer = h('p', { class: 'soft' });
   const here = h('section', { class: 'card stack fill' });
@@ -37,7 +40,7 @@ export function createModels(host, { about, refresh }) {
   const field = host.textField({ label: t('Name or address on Hugging Face'), help: t('Such as “maker/model-GGUF”, or the address of a file that ends with .gguf. Veil only takes this kind of file, which cannot run anything.'), type: 'text', inputMode: 'url', maxLength: 2000 });
   const other = h('section', { class: 'card stack fill' }, h('h2', {}, t('Another model')), h('form', { class: 'stack fill', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void look(); } } }, field.element, h('div', {}, button({ label: t('Look for it'), icon: 'search', type: 'submit' }))), found);
   const services = h('section', { class: 'card stack fill' });
-  const element = h('div', { class: 'stack fill chat-models', tabIndex: -1 }, computer, here, catalogue, other, services);
+  const element = h('div', { class: 'stack fill chat-models', tabIndex: -1 }, computer, here, power.element, catalogue, other, services);
   /** Jobs that are shown already, so that a change does not begin their card anew. @type {Map<string, HTMLElement>} */
   const cards = new Map();
 
@@ -62,20 +65,22 @@ export function createModels(host, { about, refresh }) {
     const card = state.cards[0];
     const memory = host.sizeText(state.memory);
     fill(computer, card ? t`This computer has the graphics card ${card.name} with ${host.sizeText(card.size)}, and ${memory} of memory are free.` : t`${memory} of memory are free on this computer.`);
+    power.show(state);
     const extra = state.offered.find(({ task }) => task === GRAPHICS);
     const talkers = state.offered.filter(({ task }) => task !== GRAPHICS);
     here.hidden = !state.models.length;
     fill(here, h('h2', {}, t('On this computer')), h('ul', { class: 'list' }, state.models.map(one => h('li', {}, icon(one.sees ? 'image' : 'message-circle'), h('div', { class: 'grow stack stack-none' },
       h('strong', { class: 'any-name' }, one.name), h('span', { class: 'soft small' }, [one.note, host.sizeText(one.size), one.licence, one.sees ? t('Can see pictures') : ''].filter(Boolean).join(' · ')), fits(one.fits),
       one.own && !one.checked && h('span', { class: 'soft small' }, t('Its maker published no checksum, so Veil could not check that it arrived unchanged.'))),
-    state.loaded === one.id && button({ label: t('Free the memory'), icon: 'power', onClick: async () => { await host.attempt(() => host.api('rest', {})); void reload(); } }),
+    state.loaded === one.id && h('b', { class: 'badge' }, t('Loaded')),
     state.owner && one.own && button({ label: t('Delete'), about: one.name, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: async () => {
       if (await host.ask({ title: t`Delete “${one.name}”?`, text: t`This frees ${host.sizeText(one.size)}. Your chats stay.`, confirm: t('Delete') }) && await host.attempt(() => host.api('forget', { id: one.id }))) { await reload(); element.focus(); }
     } })))));
     const missing = talkers.filter(({ state: now }) => now === 'missing').map(one => (one.id === LIGHT ? { ...one, name: t('Fast and light'), purpose: t('Quick answers to simple questions, also on older computers, and it can see pictures. It knows less than the others. Needs about 1.5 GB of memory.') } : one));
-    const usual = missing.filter(({ id, task }) => id === LIGHT || task === CHATS);
-    const rest = missing.filter(one => !usual.includes(one));
-    catalogue.hidden = !state.owner || (!missing.length && extra?.state !== 'missing');
+    const open = missing.filter(one => one.unrestricted);
+    const usual = missing.filter(({ id, task, unrestricted }) => !unrestricted && (id === LIGHT || task === CHATS));
+    const rest = missing.filter(one => !usual.includes(one) && !open.includes(one));
+    catalogue.hidden = !state.owner || !missing.length;
     /** The strongest one that runs quickly here, or else the smallest one. */
     const best = [...usual].reverse().find(one => one.fits === 'card' || (one.fits === 'memory' && one.size < QUICK)) || usual[0];
     /** @param {Offered} one */
@@ -88,7 +93,9 @@ export function createModels(host, { about, refresh }) {
         h('p', { class: 'soft small' }, one.licence, ' · ', h('a', { href: one.homepage, target: '_blank', rel: 'noopener noreferrer' }, t('Website'))), area,
         one.offered && !area.childElementCount && button({ label: t`Download ${host.sizeText(one.size)}`, about: one.name, icon: 'cloud-download', kind: one === best ? 'primary' : '', onClick: () => { void setUp(area, [...new Set(parts)]); } }));
     };
-    fill(catalogue, h('div', { class: 'stack stack-tight' }, h('h2', {}, t('Ready to download')), h('p', { class: 'soft small' }, t('The first download also brings llama.cpp, the free program that runs the models. Veil checks every file.'))), h('ul', { class: 'chat-offers' }, [...usual, ...(extra?.state === 'missing' && state.program ? [extra] : [])].map(row)),
+    fill(catalogue, h('div', { class: 'stack stack-tight' }, h('h2', {}, t('Ready to download')), h('p', { class: 'soft small' }, t('The first download also brings llama.cpp, the free program that runs the models. Veil checks every file.'))), h('ul', { class: 'chat-offers' }, [...usual].map(row)),
+      open.length > 0 && h('div', { class: 'stack stack-tight' }, h('h2', {}, t('Without restrictions')), h('p', { class: 'soft small' }, t('Other people changed these models so that they no longer refuse a question. That helps with fiction, medicine, law or security. They can also say things that are wrong, dangerous or not for children, so check what matters, and remember who uses this Veil.'))),
+      open.length > 0 && h('ul', { class: 'chat-offers' }, open.map(row)),
       rest.length > 0 && h('details', {}, h('summary', {}, t('Models of Caption that can chat, too')), h('ul', { class: 'chat-offers' }, rest.map(row))));
     other.hidden = !state.owner;
     fill(services, h('h2', {}, t('Services')), h('p', { class: 'soft' }, t('A program on another computer, such as Ollama or LM Studio, or a cloud with your own key.')),

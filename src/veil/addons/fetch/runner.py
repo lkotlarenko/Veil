@@ -14,6 +14,7 @@ import os
 import shutil
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,6 +41,7 @@ log = logging.getLogger("veil")
 CHUNK = 1024 * 1024
 TICK = 0.5
 TELL_EVERY = 1.0
+HISTORY = 90  # So many speeds are kept, one for each time.
 STOP_TIMEOUT = 6.0
 MAX_TOLD = 5000  # Files of one archive that other addons learn about.
 _PREFIX, LOADING, UNPACKING = ".veil-fetch-", ".loading", ".unpacking"
@@ -62,6 +64,15 @@ class Active:
     seen: int = 0
     thread: threading.Thread | None = None
 
+    @property
+    def stage(self) -> str:
+        """What happens to the file now."""
+        if self.doing:
+            return self.doing
+        if self.download is None or not (self.download.resting or self.download.state.parts):
+            return "resolving"
+        return "waiting" if self.download.resting else "loading"
+
     def stop(self) -> None:
         self.stopping.set()
         if self.download:
@@ -82,6 +93,8 @@ class Runner:
         self._active: dict[int, Active] = {}
         self._job = ""
         self._told = 0.0
+        self._history: deque[int] = deque(maxlen=HISTORY)
+        self._peak = 0
         self.limiter = Limiter()
 
     # --- For the addon ---
@@ -107,10 +120,17 @@ class Runner:
                 item_id: {
                     "loaded": active.download.loaded if active.download else active.item.loaded,
                     "size": active.download.state.size if active.download else active.item.size,
-                    "speed": round(active.speed), "doing": active.doing or ("waiting" if active.download and active.download.resting else "loading"),
+                    "speed": round(active.speed), "doing": active.stage, "connections": pieces[0], "parts": pieces[1],
                 }
-                for item_id, active in self._active.items() if not active.stopping.is_set()
+                for item_id, active in self._active.items()
+                if not active.stopping.is_set()
+                for pieces in [active.download.pieces() if active.download else (0, [])]
             }  # fmt: skip
+
+    def pace(self) -> dict[str, Any]:
+        """How fast everything together was in the last minutes, for the drawing at the top of the page."""
+        with self._changed:
+            return {"history": list(self._history), "peak": self._peak}
 
     def stop(self, ids: set[int], wait: bool = False) -> None:
         """Interrupt these downloads. The list has to say already that they do not go on."""
@@ -169,6 +189,9 @@ class Runner:
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         self.limit_all()
         job.told = True
+        with self._changed:
+            self._history.clear()
+            self._peak = 0
         withdraw = job.on_stop(self._poke)
         finished: list[int] = []
         try:
@@ -254,6 +277,8 @@ class Runner:
             active.speed, active.seen = (active.speed * 0.6 + speed * 0.4) if active.speed else speed, loaded
             size = active.download.state.size if active.download else active.item.size
             parts += loaded / size if size > 0 else 0.0
+        self._history.append(round(sum(active.speed for active in self._active.values())))
+        self._peak = max(self._peak, self._history[-1])
         count = len(self._active)
         name = next(iter(self._active.values())).item.name
         job.progress(
@@ -273,7 +298,7 @@ class Runner:
         except _Stopped:
             pass
         except Problem as exc:
-            self._fail(active, str(exc))
+            self._fail(active, str(exc), login=isinstance(exc, NotGiven) and exc.login)
         except OSError as exc:
             log.warning("A download could not be written: %s", type(exc).__name__)
             self._fail(active, N("Veil cannot write into the folder for this file. Look whether there is room and whether you may change it."))  # fmt: skip
@@ -285,9 +310,9 @@ class Runner:
                 self.leftovers(item)
             self._poke()
 
-    def _fail(self, active: Active, text: str) -> None:
+    def _fail(self, active: Active, text: str, *, login: bool = False) -> None:
         if not active.stopping.is_set():
-            self._store.failed(active.item.id, text)
+            self._store.failed(active.item.id, text, login)
 
     def _room(self, folder: Path, mine: Active) -> Callable[[int], bool]:
         """Keep room for everything that the others on the same disk still need."""

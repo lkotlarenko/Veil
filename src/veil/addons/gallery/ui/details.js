@@ -5,6 +5,7 @@
 import { clock } from '../../kit/clock.js';
 import { LOCALE, many, t } from '../../kit/i18n.js';
 import { chooseAlbum } from './parts.js';
+import { tagField } from './tags.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
 
@@ -17,7 +18,8 @@ function describeFacts(facts) {
   if (facts.seconds) rows.push([t('Duration'), clock(facts.seconds)]);
   if (facts.frames) rows.push([t('Movement'), t`${facts.frames.toLocaleString(LOCALE)} frames in ${(facts.milliseconds / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} seconds`]);
   if (facts.rate) rows.push([t('Frame rate'), String(Math.round(facts.rate * 100) / 100)]);
-  if (facts.sound === false) rows.push([t('Sound'), t('None')]);
+  if (facts.seconds) rows.push([t('Sound'), facts.sound ? String(facts.sound).toUpperCase() : t('None')]);
+  if (facts.bitrate) rows.push([t('Bitrate'), t`${(facts.bitrate / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} Mbit/s`]);
   if (facts.taken) rows.push([t('Taken on'), String(facts.taken).replace(/^(\d+):(\d+):/, '$1-$2-')]);
   const camera = [facts.camera?.startsWith(facts.maker) ? '' : facts.maker, facts.camera].filter(Boolean).join(' ');
   if (camera) rows.push([t('Camera'), camera]);
@@ -56,17 +58,7 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
 
   // --- Tags and albums ---
 
-  /** @type {string[]} */
-  let tags = [];
-  const field = host.tagInput({ label: t('Add a tag'), placeholder: t('Add a tag'), spaces: true, onChange: next => {
-    const before = tags;
-    const add = next.filter(tag => !before.includes(tag));
-    const remove = before.filter(tag => !next.includes(tag));
-    tags = next;
-    void host.attempt(() => changes.mark([item], { add, remove })).then(good => { if (!good) { tags = before; field.set(before, true); } });
-  } });
-  field.input.maxLength = 500;
-  const tagForm = h('form', { class: 'gallery-tag-form', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); field.take(); } } }, field.element, button({ label: t('Add'), type: 'submit' }));
+  const tags = tagField(host, item, { mark: changes.mark, library });
   const albums = h('div', { class: 'chips' });
   /** @param {number[]} inside */
   const drawAlbums = inside => {
@@ -94,8 +86,7 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
   const note = h('p', { class: 'soft small', hidden: true });
 
   void host.api(`about/${item.id}`).then(reply => {
-    tags = reply.tags;
-    field.set(tags, true);
+    tags.show(reply);
     inside = reply.albums;
     drawAlbums(inside);
     drawFacts(describeFacts(reply.facts));
@@ -109,14 +100,15 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
   if (!item.web) void host.captions().then(captions => {
     if (signal.aborted) return;
     const always = host.switchField({ label: t('Describe every picture that I open'), checked: !!host.addon.values.describe, onChange: checked => { void host.attempt(() => host.saveSettings({ describe: checked })); } });
-    fill(words, captions.panel({ id: item.id, signal }), always.element);
+    const tagged = host.switchField({ label: t('Find tags for every picture that I open'), help: t('With both switches on, one look at the picture is enough.'), checked: !!host.addon.values.autotag, onChange: checked => { void host.attempt(() => host.saveSettings({ autotag: checked })); } });
+    fill(words, captions.panel({ id: item.id, signal }), always.element, tagged.element);
   }, error => { words.textContent = host.explain(error); });
 
   /** @param {Promise<boolean>} work */
   const leave = async work => { if (await work) close(); };
   return [
     part(t('Stars'), stars),
-    part(t('Tags'), tagForm),
+    part(t('Tags'), tags.element),
     part(t('Albums'), albums, addAlbum),
     !item.web && ['image', 'video'].includes(item.kind) && part(t('Description'), words),
     part(t('File'), facts, note),

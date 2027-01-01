@@ -108,7 +108,7 @@ def test_a_start_loads_only_what_every_start_needs() -> None:
 
 # A file with more than 500 lines needs a reason. Those of the engine of extensions belong to other projects.
 LONG = {
-    "addons/fetch/addon.py": "everything that the page asks Fetch for is found in one place",
+    "app.py": "the one place where all parts are put together, in the order in which they need each other",
     "core/notifications/center.py": "one lock and one thread for everything that is said, planned and chosen",
     "core/community/library.py": "one place decides what happens to an addon of other people, from the package to its end",
     "core/contract.py": "everything that an addon can call or answer is found in one place",
@@ -117,6 +117,7 @@ LONG = {
     "household.py": "one lock for all spaces that open, rest and close",
     "addons/calendar/book.py": "events and their repetitions are read and written with the same rules",
     "addons/calendar/sync.py": "one run of comparing with a server, step after step",
+    "web/static/kit/viewer.js": "every input of the viewer changes the same picture, the same controls and the same focus",
     "addons/docs/ui/model.js": "pure functions that change a document and use each other",
 }
 

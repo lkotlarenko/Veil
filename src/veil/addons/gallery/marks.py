@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
 from typing import Any
@@ -19,7 +20,7 @@ MAX_SHOWN_TAGS = 500
 MAX_ALBUMS = 500
 MAX_ALBUM_FILES = 20_000
 MAX_NAME = 80
-_PLACES = ("gallery_saved", "gallery_stars", "gallery_tags", "gallery_album_files")
+_PLACES = ("gallery_saved", "gallery_stars", "gallery_tags", "gallery_refused_tags", "gallery_album_files")
 # ruff: noqa: S608 - only the fixed names of tables and question marks are put together here.
 _OF = "SELECT folder, relative FROM gallery_media WHERE id = ?"
 
@@ -83,16 +84,62 @@ class Marks:
             for media_id in ids:
                 for tag in remove:
                     self._database.write(
+                        "INSERT OR IGNORE INTO gallery_refused_tags SELECT folder, relative, tag FROM gallery_tags"
+                        f" WHERE (folder, relative) IN ({_OF}) AND tag = ? AND made",
+                        media_id, tag,
+                    )  # fmt: skip
+                    self._database.write(
                         f"DELETE FROM gallery_tags WHERE (folder, relative) IN ({_OF}) AND tag = ?",
                         media_id, tag,
                     )  # fmt: skip
                 for tag in add:
                     self._database.write(
-                        "INSERT OR IGNORE INTO gallery_tags SELECT folder, relative, ? FROM gallery_media WHERE id = ?",
+                        f"DELETE FROM gallery_refused_tags WHERE (folder, relative) IN ({_OF}) AND tag = ?",
+                        media_id, tag,
+                    )  # fmt: skip
+                    self._database.write(
+                        "INSERT INTO gallery_tags (folder, relative, tag) SELECT folder, relative, ? FROM gallery_media WHERE id = ?"
+                        " ON CONFLICT DO UPDATE SET made = 0",
                         tag, media_id,
                     )  # fmt: skip
                 if add and len(self.tags_of(media_id)) > MAX_TAGS:
                     raise Problem(t("A file can have up to {most} tags.", most=MAX_TAGS))
+
+    def suggest(self, media_id: int, tags: Sequence[str]) -> bool:
+        """Keep the tags that a model found, in place of its older ones. Those of a person stay, and refused ones stay away.
+        Return whether something changed."""
+        before = self.made_of(media_id)
+        with self._database.transaction():
+            self._database.write(
+                f"DELETE FROM gallery_tags WHERE (folder, relative) IN ({_OF}) AND made", media_id
+            )
+            room = MAX_TAGS - len(self.tags_of(media_id))
+            for tag in dict.fromkeys(" ".join(tag.split()).casefold() for tag in tags):
+                if room <= 0 or not 0 < len(tag) <= MAX_TAG or "," in tag:
+                    continue
+                room -= self._database.write(
+                    "INSERT OR IGNORE INTO gallery_tags (folder, relative, tag, made) SELECT folder, relative, ?, 1 FROM gallery_media AS m"
+                    " WHERE id = ? AND NOT EXISTS (SELECT 1 FROM gallery_refused_tags AS r WHERE r.folder = m.folder AND r.relative = m.relative AND r.tag = ?)",
+                    tag, media_id, tag,
+                )  # fmt: skip
+        return self.made_of(media_id) != before
+
+    def counted(self, ids: Sequence[int]) -> list[dict[str, Any]]:
+        """Return all tags of these files, with the number of files that have each one."""
+        rows = self._database.read(
+            "SELECT t.tag, COUNT(*) AS count FROM gallery_tags t JOIN gallery_media m ON m.folder = t.folder AND m.relative = t.relative"
+            " WHERE m.id IN (SELECT value FROM json_each(?)) GROUP BY t.tag ORDER BY count DESC, t.tag LIMIT ?",
+            json.dumps(list(ids)), MAX_SHOWN_TAGS,
+        )  # fmt: skip
+        return [dict(row) for row in rows]
+
+    def made_of(self, media_id: int) -> list[str]:
+        """Return those tags that a model wrote."""
+        rows = self._database.read(
+            f"SELECT tag FROM gallery_tags WHERE (folder, relative) IN ({_OF}) AND made ORDER BY tag",
+            media_id,
+        )
+        return [row["tag"] for row in rows]
 
     def tags_of(self, media_id: int) -> list[str]:
         rows = self._database.read(

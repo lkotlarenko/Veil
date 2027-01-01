@@ -84,6 +84,10 @@
     {
       "id": "days",
       "name": "Check-in of today"
+    },
+    {
+      "id": "today",
+      "name": "Your day at a glance"
     }
   ],
   "shortcuts": [

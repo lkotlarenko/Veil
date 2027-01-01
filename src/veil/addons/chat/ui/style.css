@@ -24,7 +24,37 @@
 
   /* All chats */
   .chat-side { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
-  .chat-side > p:empty { display: none; }
+  .chat-side-part { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
+  .chat-side-part[hidden], .chat-side-part > p:empty, .chat-side-part > .row:empty { display: none; }
+  .chat-sides { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-2); background: var(--surface-sunken); }
+  .chat-side-turn { flex: 1; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-1); min-width: 0; min-height: var(--tap); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-1); background: none; color: var(--text-soft); font: inherit; font-size: var(--text-small); font-weight: var(--weight-medium); overflow-wrap: anywhere; cursor: pointer; }
+  .chat-side-turn[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow-small); }
+
+  /* Characters */
+  .chat-portrait { display: inline-grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); overflow: hidden; border-radius: var(--radius-round); background: var(--accent-soft); color: var(--text-soft); }
+  .chat-portrait.small { width: 1.75rem; height: 1.75rem; }
+  .chat-portrait.large { width: 8rem; height: 8rem; }
+  .chat-portrait img { width: 100%; height: 100%; object-fit: cover; }
+  #chat-character { justify-items: start; }
+  #chat-character > :not(p), #chat-character :is(.stack, .field, .input) { width: 100%; max-width: none; }
+  #chat-character .stack > .button { width: auto; justify-self: start; }
+  .chat-face { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-width: 0; }
+  .chat-people, .chat-personas { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; min-width: 0; width: 100%; }
+  .chat-person { display: flex; align-items: center; min-width: 0; border-radius: var(--radius-2); }
+  .chat-person:hover { background: var(--surface-hover); }
+  .chat-person-open, .chat-persona { flex: 1; display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--tap); padding: var(--space-2); border: 0; border-radius: var(--radius-2); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+  .chat-person-open > .grow, .chat-persona > .grow { min-width: 0; }
+  .chat-person-open .row { flex-wrap: nowrap; gap: var(--space-1); min-width: 0; }
+  .chat-tagline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .chat-personas > li { flex-wrap: nowrap; }
+  .chat-persona[aria-pressed="true"] { background: var(--accent-soft); font-weight: var(--weight-medium); }
+  .chat-me { justify-content: flex-start; min-width: 0; max-width: 100%; }
+  .chat-who { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--text-body); }
+  .chat-who > .chat-portrait { width: 2rem; height: 2rem; }
+  .chat-with { flex: none; }
+  .chat-with > .chat-portrait { width: 2rem; height: 2rem; }
+  .chat-rules { flex: none; color: var(--text-soft); font-size: var(--text-small); }
+  .chat-rules[data-some] { color: var(--text); }
   .chat-list { display: grid; margin: 0; padding: 0; list-style: none; min-width: 0; }
   .chat-list > li { min-width: 0; }
   .chat-when { padding: var(--space-3) var(--space-3) var(--space-1); font-weight: var(--weight-medium); }
@@ -105,9 +135,12 @@
   .chat-talk { container: chat / inline-size; }
   @container chat (max-width: 30em) {
     .chat-agent > span { display: none; }
+    .chat-rules > span { display: none; }
     .chat-line > .button { padding-inline: var(--space-2); }
     .chat-model > .icon:first-child { display: none; }
   }
+  /* The menu has the instructions, too. */
+  @container chat (max-width: 21em) { .chat-rules { display: none; } }
   /* With very large letters, the title and the model get a line of their own. */
   @container chat (max-width: 15em) {
     .chat-head, .chat-line { flex-wrap: wrap; }
@@ -138,6 +171,9 @@
   .chat-foot { position: sticky; bottom: calc(var(--bar) + var(--safe-bottom)); z-index: 2; display: grid; gap: var(--space-1); min-width: 0; padding-block: var(--space-2); background: var(--surface); }
   .chat-status { padding-inline: var(--space-3); }
   .chat-status:empty { display: none; }
+  .chat-ready { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding-inline-start: var(--space-3); }
+  .chat-ready > .row { min-width: 0; flex-wrap: nowrap; }
+  .chat-ready > .button { flex: none; }
   .chat-form { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-2); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-3); background: var(--surface-raised); box-shadow: var(--shadow-small); }
   .chat-form[hidden] { display: none; }
   /* The ring goes around everything that belongs to the question. */
@@ -161,6 +197,12 @@
   .chat-catalogue { container: offers / inline-size; }
   @container offers (max-width: 14rem) { .chat-offer { padding: var(--space-3); } .chat-offer > .button > .icon { display: none; } }
   .chat-models summary { min-height: var(--tap); align-content: center; cursor: pointer; }
+
+  .chat-places { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .chat-places .button { max-width: 100%; text-align: start; }
+  .chat-library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .chat-instruction { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface); }
+  .chat-instruction[data-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
   @media (min-width: 48rem) {
     .chat-talk { min-height: calc(100dvh - var(--space-5) - var(--space-6)); margin-block: calc(var(--space-5) - var(--space-6)) calc(-1 * var(--space-7) - var(--space-6)); }

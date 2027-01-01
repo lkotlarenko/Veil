@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -20,8 +21,9 @@ from tests.browser import (  # type: ignore[attr-defined]
 from tests.files import picture
 from tests.helpers import Answer, FakeWeb, finish, wait_for
 from tests.music import mp3, wav
+from tests.test_downloader_more import playlist, rich
 from tests.test_tunes_podcasts import FEED, XML, feed, item, ranged
-from tests.tools import needs_tools, use_tools
+from tests.tools import film, needs_tools, use_tools
 from veil.addons.tunes.addon import TunesAddon
 from veil.addons.tunes.library import Choice
 from veil.app import Application
@@ -378,3 +380,71 @@ def test_a_silent_player_does_nothing(open_page: OpenPage, tunes: TunesAddon, mu
     page.evaluate("() => { window.asked = 0; const ask = requestAnimationFrame; window.requestAnimationFrame = work => { window.asked += 1; return ask(work); }; const tick = setInterval; window.setInterval = (...rest) => { window.asked += 1; return tick(...rest); }; }")  # fmt: skip
     page.wait_for_timeout(700)
     assert page.evaluate("() => window.asked") == 0
+
+
+# --- Songs from web pages ---
+
+
+class Site:
+    def __init__(self, web: FakeWeb) -> None:
+        self.web = web
+
+    def site(self, path: str, body: bytes | str, kind: str = "text/html") -> str:
+        data = body.encode() if isinstance(body, str) else body
+        self.web.pages[f"videos.example{path}"] = Answer(200, {"Content-Type": kind}, data)
+        return f"http://videos.example{path}"
+
+
+@needs_tools
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_an_album_is_imported_from_a_web_page(
+    open_page: OpenPage, filled: Application, tunes: TunesAddon, music: Path, web: FakeWeb, tmp_path: Path, size: Any, theme: str
+) -> None:  # fmt: skip
+    use_tools(filled)
+    url = playlist(Site(web), film(tmp_path / "clip.mp4", "-c:v", "libx264", "-c:a", "aac").read_bytes(), 3)  # type: ignore[arg-type]
+    page = open_page("#/tunes/songs", color_scheme=theme, **size)
+    page.get_by_role("button", name="Import songs").click()
+    expect(page.get_by_role("heading", name="Media Downloader is not ready yet")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == [], "not ready"
+    filled.addons.addons["downloader"].context.settings.set("enabled", True)
+    page.reload()
+    page.get_by_label("Address of the page").fill(url)
+    page.get_by_role("button", name="Look for songs").click()
+    expect(page.get_by_role("heading", name="All parts")).to_be_visible(timeout=30_000)
+    page.get_by_role("checkbox", name="Part 2").uncheck()
+    expect(page.get_by_text("2 of 3 songs chosen")).to_be_visible()
+    page.get_by_text("This is one album").click()
+    page.get_by_role("button", name="Change: Playlist").click()
+    page.get_by_role("dialog").get_by_role("button", name="New playlist…").click()
+    page.get_by_role("dialog").get_by_label("Name").fill("On the road")
+    page.get_by_role("dialog").get_by_role("button", name="Choose", exact=True).click()
+    expect(page.get_by_text("On the road")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == [], "found"
+    if shots := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{shots}/import-{theme}-{size['viewport']['width']}.png", full_page=True)
+    page.get_by_role("button", name="Import", exact=True).click()
+    expect(page.get_by_role("heading", name="2 of 2 songs are in your library")).to_be_visible(timeout=60_000)
+    expect(page.get_by_role("list", name="Songs")).to_contain_text("Part 3")
+    assert page.evaluate(CHECK_DESIGN) == [], "saved"
+    if shots:
+        page.screenshot(path=f"{shots}/imported-{theme}-{size['viewport']['width']}.png", full_page=True)
+    assert sorted(path.name for path in (music).rglob("*Part*")) == ["01 - Part 1.m4a", "03 - Part 3.m4a"]
+    page.get_by_role("button", name="Open the playlist").click()
+    expect(page.get_by_role("heading", name="On the road")).to_be_visible()
+
+
+@needs_tools
+def test_one_imported_song_can_go_on_to_the_editor(
+    open_page: OpenPage, filled: Application, music: Path, web: FakeWeb, tmp_path: Path
+) -> None:  # fmt: skip
+    use_tools(filled)
+    filled.addons.addons["downloader"].context.settings.set("enabled", True)
+    url = rich(Site(web), film(tmp_path / "clip.mp4", "-c:v", "libx264", "-c:a", "aac").read_bytes())  # type: ignore[arg-type]
+    page = open_page("#/tunes/import", **DESKTOP)
+    page.get_by_label("Address of the page").fill(url)
+    page.get_by_role("button", name="Look for songs").click()
+    page.get_by_role("button", name="Import", exact=True).click(timeout=30_000)
+    expect(page.get_by_role("list", name="Songs")).to_contain_text("Sea song", timeout=60_000)
+    page.get_by_role("button", name="Edit").first.click()
+    wait_for(lambda: "#/editor" in page.url)

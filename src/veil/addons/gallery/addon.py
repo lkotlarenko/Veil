@@ -18,7 +18,6 @@ from veil.addons.gallery.changes import Changes
 from veil.addons.gallery.choice import SHOWN, Choice
 from veil.addons.gallery.desk import Desk
 from veil.addons.gallery.explorer import TOP, Explorer
-from veil.addons.gallery.given import SharedMedia
 from veil.addons.gallery.index import FROM_WEB, MediaIndex
 from veil.addons.gallery.library import Library
 from veil.addons.gallery.links import Links
@@ -29,11 +28,13 @@ from veil.addons.gallery.places import MOVING
 from veil.addons.gallery.previews import TILE, Previews
 from veil.addons.gallery.swapping import Swaps
 from veil.addons.gallery.tables import WEB
+from veil.addons.gallery.tools import GalleryTools
 from veil.addons.gallery.words import Words
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Details, Figures, Media, Number
 from veil.core.finding import Found, Query, best_first
+from veil.core.glances import Glance
 from veil.core.i18n import number_text, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.job import QUEUED, UNFINISHED, Job, JobHandler
@@ -60,7 +61,7 @@ def _moment(value: object) -> int:
     return value if type(value) is int and 0 < value < 10**11 else 0
 
 
-class GalleryAddon(SharedMedia):
+class GalleryAddon(GalleryTools):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._version = 0
@@ -87,7 +88,7 @@ class GalleryAddon(SharedMedia):
         )
         self.swaps = Swaps(context, self.index, self.explorer, self.changes)
         self.desk = Desk(context, self.index, self.marks, self.changes, self.links, self._list_changed)
-        self.captions = Words(context, self.index, self.films, self.add_beside)
+        self.captions = Words(context, self.index, self.films, self.add_beside, self.marks)
         self._scan_lock = threading.Lock()
         self._quick = self._complete = ""  # The ids of the last searches for files, of both kinds.
         self._scanned = -RESCAN_AFTER
@@ -285,6 +286,15 @@ class GalleryAddon(SharedMedia):
         files = self.explorer.files_named(query)
         room = max(query.limit // 2, query.limit - len(files))
         return [*best_first(many, query)[:room], *best_first(files, query)]
+
+    def glance(self, name: str) -> Glance | None:
+        """A picture to look back on. Each time, it is another one."""
+        item = self.index.anyone()
+        if item is None:
+            return None
+        own, number, version = "/api/addons/gallery/", item["id"], item["modified"]
+        moves = f"moving/{number}?v={version}" if item["moving"] else ""
+        return Glance(item["name"], item["place"], f"file/{item['folder']}/{number}", picture=item["thumb"].removeprefix(own), moving=moves, again=True)  # fmt: skip
 
     def browse(self, call: Call) -> Reply:
         """Make a list. The page then asks for the parts that are visible."""

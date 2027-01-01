@@ -216,16 +216,24 @@
   "Right answers": "Respostas certas",
   "Fastest typing, characters in a minute": "Digitação mais rápida, caracteres por minuto",
   "One of the pictures is not complete.": "Uma das imagens não está completa.",
+  "Done for today": "Feito por hoje",
+  "{n} characters wait for a review.": {
+   "one": "{n} caractere espera por revisão.",
+   "other": "{n} caracteres esperam por revisão."
+  },
   "Time for a few characters": "Hora de alguns caracteres",
   "Five are enough for today.": "Cinco bastam por hoje.",
   "You practised on {n} days in a row. Five characters keep it going.": {
    "one": "Você praticou {n} dia. Com cinco caracteres, a sequência continua.",
    "other": "Você praticou {n} dias seguidos. Com cinco caracteres, a sequência continua."
   },
-  "{n} characters wait for a review.": {
-   "one": "{n} caractere espera por revisão.",
-   "other": "{n} caracteres esperam por revisão."
+  "Five characters keep it going": "Cinco caracteres bastam para manter a sequência",
+  "Five characters are a good start": "Cinco caracteres são um bom começo",
+  "{n} days in a row": {
+   "one": "{n} dia seguido",
+   "other": "{n} dias seguidos"
   },
+  "Ready when you are": "Quando você quiser",
   "Streak in days": "Dias seguidos",
   "Hiragana": "Hiragana",
   "Katakana": "Katakana",
@@ -890,7 +898,6 @@
   "tomato sauce": "molho de tomate",
   "cheesecake": "torta de queijo",
   "Veil could not read this answer.": "O Veil não conseguiu ler esta resposta.",
-  "Veil could not read this choice.": "O Veil não conseguiu ler esta escolha.",
   "Kana": "Kana",
   "Learn to read and write Japanese hiragana and katakana.": "Aprenda a ler e escrever hiragana e katakana do japonês.",
   "Five characters at a time are enough. The next ones come when you know these.": "Cinco caracteres por vez bastam. Os próximos vêm quando você souber estes.",
@@ -909,6 +916,7 @@
   "Monday, Wednesday and Friday": "Segunda, quarta e sexta",
   "Tuesday, Thursday and Saturday": "Terça, quinta e sábado",
   "Only on Sunday": "Só no domingo",
+  "Kana days in a row": "Dias seguidos com Kana",
   "Kana chart": "Tabela de kana",
   "All hiragana and katakana with their sounds.": "Todos os hiragana e katakana com os sons.",
   "hiragana katakana table characters japanese": "hiragana katakana tabela caracteres japonês",

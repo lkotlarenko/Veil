@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from veil.addons.chat.agent import Agent, needs_tools
+from veil.addons.chat.characters import Characters
 from veil.addons.chat.files import ChatFiles
 from veil.addons.chat.store import DONE, FAILED, STOPPED, WAITING, ChatStore
 from veil.core.agent.adapter import Way
@@ -102,10 +103,10 @@ class Writing:
 
 
 class Answers:
-    def __init__(self, store: ChatStore, files: ChatFiles, language: Callable[[], Language], agent: Agent,
+    def __init__(self, store: ChatStore, files: ChatFiles, characters: Characters, language: Callable[[], Language], agent: Agent,
                  tell: Callable[[dict[str, Any]], None]) -> None:  # fmt: skip
         self._agent = agent
-        self._store, self._files = store, files
+        self._store, self._files, self._characters = store, files, characters
         self._language = language
         self._tell = tell
         self._ending = threading.Lock()  # So that what is kept in between never comes after the end.
@@ -157,7 +158,7 @@ class Answers:
         except BaseException:
             self._end(ended, writing, number, FAILED, name, t("Something went wrong. Please try again."))
             raise
-        facts = {"read": answer.read, "written": answer.written, "speed": answer.speed, "end": answer.end, "left_out": left_out, **({"way": way} if way else {})}  # fmt: skip
+        facts = {"read": answer.read, "written": answer.written, "speed": answer.speed, "end": answer.end, "left_out": left_out, **({"way": way} if way else {}), **({"helped": answer.helped.public()} if answer.helped else {})}  # fmt: skip
         state = STOPPED if answer.end == INTERRUPTED else DONE
         if state == DONE and not answer.text.strip():
             empty = t("The model only thought, and then had no room left for an answer. Allow longer answers, or switch the thinking off.") if answer.thought else t("The model gave no answer. Try again, or choose another model.")  # fmt: skip
@@ -218,13 +219,14 @@ class Answers:
             think=options.get("think", ""), tools=way.tools if way else (), grammar=way.grammar if way else "",
         )  # fmt: skip
         turns = self._turns(number, params["sees"], way)
-        rules = "\n\n".join(filter(None, [params["prompt"], *(turn.text for turn in more if turn.role == SYSTEM)]))  # fmt: skip
+        told = self._characters.rules(params["character"], params["prompt"]) if params.get("character") else params["prompt"]  # fmt: skip
+        rules = "\n\n".join(filter(None, [told, *(turn.text for turn in more if turn.role == SYSTEM)]))  # fmt: skip
         first = [Turn(SYSTEM, rules)] if rules else []
         after = [turn for turn in more if turn.role != SYSTEM]
         left_out = 0
         for _ in range(TRIES):
             try:
-                answer = self._language().speak(job, model, [*first, *turns[left_out:], *after], wish, hear or writing.hear,
+                answer = self._language().speak(job, model, [*first, *_asked(turns[left_out:]), *after], wish, hear or writing.hear,
                                                 length=options.get("length", 0), layers=options.get("layers"))  # fmt: skip
                 return answer, left_out
             except Problem as problem:
@@ -262,6 +264,12 @@ class Answers:
         return self._store.files_of(row["id"]) if row["role"] == PERSON else ()
 
 
+def _asked(turns: Sequence[Turn]) -> list[Turn]:
+    """Many models only answer if somebody else spoke first. In a story, the character does."""
+    begins = not turns or turns[0].role == MODEL
+    return [*([Turn(PERSON, "[The story begins.]")] if begins else []), *turns]
+
+
 def _with_words(file: Any) -> str:
     text = file["text"]
     mark = "`" * max(3, _longest_run(text) + 1)
@@ -288,4 +296,4 @@ def _later_start(turns: Sequence[Turn], start: int) -> int:
 
 
 def parameters(chat: dict[str, Any], message: int, name: str, sees: bool) -> dict[str, Any]:
-    return json.loads(json.dumps({"message": message, "model": chat["model"], "prompt": chat["prompt"], "options": chat["options"], "name": name, "sees": sees}))  # type: ignore[no-any-return]  # fmt: skip
+    return json.loads(json.dumps({"message": message, "model": chat["model"], "prompt": chat["prompt"], "options": chat["options"], "character": (chat["character"] or {}).get("id"), "name": name, "sees": sees}))  # type: ignore[no-any-return]  # fmt: skip

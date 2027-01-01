@@ -10,6 +10,7 @@ Long work may say in between how far it is, see ``RunningProcess.ask``.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -18,6 +19,8 @@ from typing import Any
 from veil.core.errors import Problem
 from veil.core.packaged import part_command, part_folder
 from veil.core.process import ProcessError, RunningProcess, passed_environment
+
+log = logging.getLogger("veil")
 
 IDLE_SECONDS = 20.0
 MAX_TASKS = 500  # Then a new process starts, so that memory cannot grow forever.
@@ -88,12 +91,21 @@ class WorkerPool:
                     worker = _Worker(self._script, self._memory)
                 except ProcessError as exc:
                     raise Problem(str(exc), status=503) from exc
-            good = False
-            withdraw = on_stop(worker.stop)
+            good, wanted = False, threading.Event()
+
+            def stop() -> None:
+                wanted.set()
+                worker.stop()
+
+            withdraw = on_stop(stop)
             try:
                 answer = worker.ask(task, timeout, limit, hear)
                 good = True
                 return answer
+            except WorkerCrash:
+                if not wanted.is_set():
+                    log.warning("A helper process ended unexpectedly", extra={"fault": "helper"})
+                raise
             finally:
                 withdraw()
                 self._put_back(worker, good)

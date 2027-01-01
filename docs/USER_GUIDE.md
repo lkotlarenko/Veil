@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.5.0.*
+*This describes Veil 2.6.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -65,7 +65,10 @@ Open the Gallery and choose the folders with your pictures and videos. All optio
 - **Tidy up:** **New folder** makes a folder in the open one. To move files, choose **Select**, then the files, then **More** and **Move to a folder**. **Undo** in
   the message puts them back. Tags, stars and albums stay with a file.
 - **Collect:** choose **Select**, then some files, and give them tags or stars or put them into an album. Your
-  files do not change for that and stay where they are.
+  files do not change for that and stay where they are. For many files at once, you see which tags all of them have and which only some.
+- **Tags by themselves:** Veil can find search words for a picture together with its description. What you remove does not come back.
+- **Compare:** select two pictures, then **More** and **Compare**. They stand side by side, and move and grow together if you like.
+- **Turn** in the viewer only changes what you see. The file stays as it is.
 - **Change:** **Details** of a picture has everything about it, and buttons to rename, move, copy or delete it.
   Veil never replaces a file. What you delete waits under **Sort and filter**, **Recently deleted** for 30 days.
 - **From the web:** choose **Add** and paste the address of a picture or video. Veil saves it into your folder, or keeps
@@ -100,7 +103,7 @@ Every picture and video begins whole. **Size on the screen** at the top fills th
 With a keyboard, press Z. **Speed** next to the controls of a video goes from 0.25 to 2 times. With a keyboard, press < or >.
 
 While a video plays, its controls disappear after three seconds. Move the mouse or tap the video to see them. They stay while the video is paused, while the mouse is on them, and while
-you use them with a keyboard or a gamepad. **Hide controls** at the top puts them away until you ask for them: click or tap the video, choose **Show controls**, press H, or press the
+you use them with a keyboard or a gamepad. Going to the next picture with the arrows or a gamepad does not bring them back. **Hide controls** at the top puts them away until you ask for them: click or tap the video, choose **Show controls**, press H, or press the
 menu button of a gamepad.
 
 ## Subtitles
@@ -125,6 +128,11 @@ Open Boards, choose **Add a source** and paste one or more HTTPS addresses.
 Veil checks each site before saving it. If a site needs a user ID and an API key, enter them
 under **Sources**, or in the field that appears when you add the site. Veil asks the site right away whether it accepts them. They are stored encrypted. You are responsible for following the rules of
 the sites you add and the law where you live.
+
+**Favorites as files:** open **Saved** and choose **Favorites as files** to also store what you mark with the star on your computer. The files go into the folder **Board Favorites** inside your default folder, or a folder that you choose. Every post is
+stored once, and its file stays when you take the star away. If you like, Veil writes the tags into a small text file beside it.
+
+Veil is careful with these sites. It waits between two questions, keeps small pictures for a few minutes, and leaves a site alone that asks for a rest.
 
 ## Drop: pass files between your devices
 
@@ -165,6 +173,8 @@ before stay where they are.
 4. The arrows next to each page change the order.
 5. **Make a PDF** saves the document on this device or in Drop, or opens it in PDF. **Use the pictures** hands the pages to another tool.
 
+**Only the text:** choose **Extract text from a photo**, photograph a letter or a receipt, and copy the words. With **Recognise text in new scans (OCR)**, Veil reads every new page by itself.
+
 **Turn pages into text:**
 
 1. Open a document and choose **Recognise text**. The first time, choose your languages. Veil downloads the free program Tesseract and these languages.
@@ -179,12 +189,14 @@ Black and white makes the smallest files. The photo stays in Veil with its page,
 
 ## Fetch: download many files
 
-1. Open **Fetch** and paste links, or any text with links in it. The address of a page with a video works, too, also many at once. Press **Look up links**. Veil asks the servers for names and sizes.
-2. Choose the files and where they should go: a folder, Drop, or Fetch itself, from where you save them on any device.
-3. Choose the speed and the number of connections for all of them, if you like, and whether files that you have already are left out.
-4. Press **Download**. You can close the page. The downloads go on, also after a restart of Veil.
+1. Open **Fetch** and paste links, or any text with links in it. The address of a page with a video works, too, also many at once. Veil asks the servers for names and sizes.
+2. The links wait in the **Link collector**, in batches. Look through them, and choose where a batch should go: a folder, Drop, or Fetch itself, from where you save the files on any device.
+3. Choose the speed and the number of connections, if you like, and what happens with files that you have already.
+4. Press **Start batch**. You can close the page. The downloads go on, also after a restart of Veil.
 
-- **Pause**, **Continue** and **Speed** are above the list. **More** next to a file changes its order, its name and its own speed.
+- The list shows what is **queued**, **completed** or failed. **More** next to a file changes its order, its name and its own speed. Select several to change them together.
+- The line above the list shows the speed of the last minutes. The bar of a file has one part for each connection.
+- **Remembered folders:** Fetch suggests the folder that you chose the last time for the same site. You can make it forget one or all of them in the settings of Fetch.
 - If the website shows a checksum (SHA-256 or MD5), paste it in the same line behind the link, or add it under **More**. Veil then tells whether the file is
   exactly the right one.
 - **Unpack archives** also puts the files of a ZIP or TAR file into a folder next to it.
@@ -328,6 +340,8 @@ can pause it.
 - **Lyrics** appear if they are inside of the song, or in a file with the same name and the ending `.lrc` next to it.
 - The player has an **equalizer**, a **sleep timer**, speeds for podcasts, and can blend songs into each other.
 - **Listen** has mixes made from what you hear, and **Statistics** shows it. Only you see this, and you can delete it.
+- **Import songs** in the library saves songs, albums and playlists from web pages. Paste an address, choose the songs, and say whether they are one album and into which playlist they go. The Media Downloader does the work, so switch it on first. In the
+  settings of Tunes, you choose the format, square covers, and how the songs are sorted into folders. Only save what you may copy.
 - **Podcasts:** choose **Follow a podcast** and paste the address of its feed or web page. Veil suggests none. **Look for new episodes** asks for
   news. You can download episodes and hear them without the internet.
 
@@ -592,9 +606,25 @@ Chat talks with a language model. The model can run on your own computer, and th
 - **Answer again**, also with another model.
 - **Make cards of it** turns a table with questions and answers into cards for learning.
 - **Your chats** are on the left, with folders and a search. The button at the top hides them. On a phone, they slide in.
-- **Settings of this chat** are on the right: instructions for the model, how freely it writes, and more. **Only the chat** hides everything else.
+- **Instructions** at the top tell the model how to answer, for this chat only. Write your own, or take some from the library and change them.
+- **Settings of this chat** are on the right: how freely the model writes, and more. **Only the chat** hides everything else.
+- **Help with Veil** in the library knows every tool and setting of Veil, and shows buttons that lead there.
 
-Models can be wrong, and say it with confidence. Check what matters. After an answer, a model stays in the memory for a few minutes. You choose how long in the settings of Chat.
+Models can be wrong, and say it with confidence. Check what matters.
+
+**Without restrictions:** some models were changed by other people so that they refuse nothing. They are marked. What they write can be wrong, hurtful or dangerous, so judge it yourself.
+
+### Talk to a character
+
+Press **Characters** above your chats. Make somebody with a name, a portrait, a story and a first message, or press **Import characters** and choose character cards, as PNG pictures or JSON files. Nothing in a card can run, and Veil loads nothing from the
+internet for it. Under **About you**, you say who you are in the story. The menu of a character saves it as a card, makes a copy, or shares it with somebody in your household. Your chats are never shared with it.
+
+### Speed and memory
+
+Under **Download or manage models**, Veil offers **Set up the graphics card** if it can help. Models then answer several times as fast. Veil puts as much of a model there as fits, and the processor does the rest. In the settings of Chat, you choose another
+share, or **Processor only**. If the card cannot do it after all, Veil goes on with the processor and does not lose your question.
+
+After an answer, a model stays in the memory for a few minutes. You choose how long in the settings. **Unload model now** frees the memory at once, and when a game starts, Veil does it by itself.
 
 ### Let it work with your tools
 
@@ -634,6 +664,7 @@ protection. Only save what you are allowed to.
 - The address of a playlist or a channel shows its videos. Choose the ones that you want, and number them if their order matters.
 - **More choices** puts the cover and the names into the file, and also chapters and subtitles. **My choices** keeps what you use often under a name.
 - **Write subtitles after the download** lets Veil listen to the video afterwards. You find them in the player.
+- **Library of Tunes:** if you only save the sound, it can go straight into the library of Tunes, with its cover and names, and into a playlist.
 - When it is done, one click opens the file in another tool, such as Tunes or the Editor.
 
 ## Make the homepage yours
@@ -644,7 +675,7 @@ Open **Settings**, then **Home & Navigation**, or choose **Arrange** on the home
 - **Greeting:** a question, the time of day, your own words, or none.
 - **Order:** move tools with the arrows or drag them. A pin puts a tool in front.
 - **Start page** a tool of your choice instead of the homepage.
-- **At a glance:** small summaries, such as cards that are due, the chapter where you stopped, a pinned note, or the space on your disk. Veil only looks when the homepage
+- **At a glance:** small summaries, such as cards that are due, the chapter where you stopped, music to go on with, a random picture, your medicines, a pinned note, or the space on your disk. Veil only looks when the homepage
   opens or something changes.
 - **Background:** a little colour or a quiet pattern.
 - **Descriptions:** show or hide the short text below the name of a tool.
@@ -662,6 +693,8 @@ Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More*
 - **A to Z:** by name, in your language.
 - **Most used first:** Veil puts the tools in front that you open most, and older use counts less and less. A pin keeps a tool in front.
   **Reset usage order** starts again. The counts never leave your computer, and there are none unless you choose this order.
+- **Hide the bar automatically:** the page gets the whole window. The bar comes back when the pointer touches the edge, with the small button in the corner, or with Alt + M.
+- **Look:** the side of the window or the bottom, with or without names, lines between groups, and small signs for news.
 
 ## Notifications: let Veil tell you
 
@@ -807,7 +840,8 @@ At first, Veil follows the settings of your device for contrast and motion. Ever
 ## Use Veil as an app
 
 - **On the desktop:** **Settings**, **General**, **Put Veil on the desktop** makes an icon on the computer where Veil runs. It starts Veil if necessary. Delete the icon like any other file.
-- **As an app:** under **Veil as an app**, your browser gives Veil a window and an icon of its own, also on a phone. If this is not possible yet, the page says why. Mostly the device has to trust the certificate of Veil first.
+- **As an app:** under **Veil as an app**, your browser gives Veil a window and an icon of its own, also on a phone. If this is not possible yet, the page says why. Mostly the device has to trust the certificate of Veil first. **Check this device** goes through everything that the browser needs.
+- **On Android,** Chrome only installs Veil as a real app if the phone trusts the certificate. Whoever only taps **Proceed** at the warning gets a bookmark. The steps are on the same page.
 
 If Veil cannot be reached, the app says so. It never keeps your things on the device.
 
@@ -828,6 +862,8 @@ After wrong passwords, Veil waits longer each time. On the computer where Veil r
 Open **Settings**, then **Credits & About**. There are the version, the people behind Veil, the way to its source code, and a list of all libraries with their licences that you can search.
 
 ## If something goes wrong
+
+The owner finds **Server health** in the settings: how busy the computer is, which tools are at rest, what runs, and **Problems and faults** with what happened and what Veil did about it. Nothing in it is private.
 
 If Veil stops by itself, it starts again, and the owner sees a short message about it. Your data is safe. After three times within ten minutes, Veil starts in **safe mode**: addons by other people, automatic backups and unfinished tasks wait, and reminders
 still come. Choose **Start normally** to go back.

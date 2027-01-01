@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.6.0 — Easy to reach
+
+### Added
+- **Chat: characters.** Make somebody to talk to, with a portrait, a story and a first message, or add a character card that you have as a PNG picture or a JSON file. Nothing in a card can run or load anything from the internet. Share a character with others in your household, or save it as a card.
+- **Chat: instructions for each chat,** and a library with ready ones for writing, programming, learning, pictures, stories and translation. Change them as you like.
+- **Chat: the graphics card.** Models now use your graphics card where that is possible, and answer several times as fast. If a model does not fit, Veil puts a part of it there and lets the processor do the rest. You choose how much, and **Unload model now** frees the memory. Describing pictures gets faster, too.
+- **Chat: open models** that refuse nothing, in four sizes and clearly marked.
+- **Chat: help with Veil.** Ask how something works. The answers have buttons that lead to the right place.
+- **Fetch: a link collector.** Links wait in batches, with their names and sizes, until you start them. The list of downloads shows the speed as a line and every connection in its own part of the bar. Fetch remembers a folder for each site.
+- **Tunes: Import songs.** Paste the address of a song, an album or a playlist. The Media Downloader loads it, and Tunes gets it with a square cover, clean names and tidy folders, and at once into a playlist if you like. From the Media Downloader, sound also goes straight to the library of Tunes.
+- **Boards: favorites as files.** If you want, Veil also stores what you mark with the star in the folder **Board Favorites**. Every post is stored once.
+- **Gallery: tags by themselves.** One look at a picture finds its description and its tags. Change the tags of many files at once, compare two pictures side by side, and turn a picture while you look at it.
+- **Server health.** A page in the settings for the owner: processor, memory, tools at rest, tasks and helper programs, and a history of problems with what Veil did about each of them.
+- **Homepage:** music to go on with, a random picture, your days in a row with Kana, medicines and health at a glance.
+- **Bar:** it can hide itself, sit at the bottom, and go without names, lines or signs.
+
+### Better
+- **Veil as an app on Android.** A check in the settings shows step by step what Chrome still needs before it installs Veil as a real app.
+- **Scan** shows its text recognition at the first look. **Extract text** reads a photo right away, and new pages can be read by themselves.
+- **Viewer:** the controls stay hidden while you go from picture to picture with the keys or a gamepad. The star on a card has its right shape again.
+- **Boards** asks each site less: small pictures come from memory, the same question is never asked twice at once, and a site that wants a rest gets it.
+
+### Fixed
+- After an update, a tab that was still open could show **This page could not be opened** until it was loaded again. Veil now renews the page by itself.
+- Opening or reloading **Saved** in Boards no longer jumps to **Posts**.
+- On some computers, Veil took its own answer for a game and unloaded the model after every question.
+
+### Good to know
+- Chrome on Android only installs Veil as an app if the phone trusts its certificate. Whoever only taps **Proceed** at the warning gets a bookmark.
+- The help for the graphics card is a free part of llama.cpp with about 37 MB. It works with cards of all makers.
+
 ## 2.5.0 — Make your own
 
 ### Added

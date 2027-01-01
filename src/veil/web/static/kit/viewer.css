@@ -28,7 +28,7 @@
   .stage-bar { position: absolute; inset: auto 0 0; display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--safe-bottom)); background: var(--stage-panel); transition: opacity var(--calm), transform var(--calm); }
   .stage-bar.top { inset: 0 0 auto; display: flex; align-items: center; gap: var(--space-3); padding: calc(var(--space-2) + var(--safe-top)) var(--space-3) var(--space-2); }
   .stage.quiet .stage-bar { opacity: 0; pointer-events: none; }
-  .stage.quiet { cursor: none; }
+  .stage.quiet:not(.pointing) { cursor: none; }
   .stage.away :is(.stage-bar, .stage-step) { display: none; }
   .stage .stage-show { position: absolute; inset: auto 0 calc(var(--space-3) + var(--safe-bottom)); width: fit-content; max-width: calc(100% - var(--space-6)); margin: 0 auto; background: var(--stage-panel); border-color: var(--stage-soft); color: var(--stage-text); transition: opacity var(--calm); }
   .stage .stage-show:hover { background: var(--stage-hover); }

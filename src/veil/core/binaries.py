@@ -18,10 +18,10 @@ import sys
 import threading
 import time
 import zlib
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from veil.core.binary_catalog import ANY, PACKAGES, Package, Source
@@ -39,6 +39,9 @@ from veil.security.outbound import OutboundClient
 from veil.security.paths import new_file_flags
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
 from veil.security.updates import only
+
+if TYPE_CHECKING:
+    from veil.core.language.graphics import Help
 
 OWNER = "veil"  # The jobs belong to Veil itself, not to an addon.
 KIND = "programs"
@@ -86,6 +89,9 @@ class Binaries:
         self._computer = computer or this_computer()
         self._process = computer or this_process()
         self._known_system = system
+        # Whoever knows the graphics card of this computer tells what else to fetch with something, and lends it to work in the background.
+        self.goes_with: Callable[[Sequence[str]], Sequence[str]] = lambda wanted: ()
+        self.card_for: Callable[[int], Help | None] = lambda memory: None
         self._lock = threading.RLock()
         self._versions: dict[tuple[str, int, int], str | None] = {}
         self.looking = Turns()  # Only one picture is described at a time, whoever asked for it.
@@ -286,7 +292,7 @@ class Binaries:
                 "unavailable": unavailable, "from": self._places(newest), "from_system": package.from_system, "part_of": package.part_of,
                 "parts_name": package.parts_name, "one_part": package.one_part, "suits": list(package.suits),
                 "outdated": bool(own) and (numbers_in(own) < numbers_in(newest.version) or not self._is_whole(package)),
-                "task": package.task, "job": busy.get(package.id, ""),
+                "task": package.task, "unrestricted": package.unrestricted, "job": busy.get(package.id, ""),
                 "can_look": package.id in self._signed, "previous": self._previous(package.id),
                 "needed_by": sorted({name for program in whole.programs for name in needed_by.get(program, ())}),
             })  # fmt: skip
@@ -321,6 +327,10 @@ class Binaries:
         for item in wanted:
             if reason := self._unavailable(self._newest(item)):
                 raise Problem(reason)
+        for item in self.goes_with(tuple(wanted)):
+            package = self._packages.get(item)
+            if package and item not in wanted and not self._is_whole(package) and not self._unavailable(self._newest(item)):  # fmt: skip
+                wanted.append(item)
         with self._lock:
             running = self._unfinished()
             busy = {item for _job, asked in running for item in asked}

@@ -139,6 +139,17 @@ export function createText(host, { state, searchable, fileName }) {
     /** @type {HTMLElement | null} */ (dialog.body.querySelector('[data-first]'))?.focus();
   };
 
+  /** Read new pages without a question, in the languages of the last time. @param {boolean} ask if there are none yet */
+  const readNew = async ask => {
+    const now = state();
+    const pages = now?.pages.filter(page => page.version && !page.text).map(page => page.id) || [];
+    if (!now || !pages.length || host.runningJob('recognise')) return;
+    const known = /** @type {Known | null} */ (await host.api('languages').catch(() => null));
+    if (known?.chosen.length) watch((await host.api('recognise', { id: now.document.id, languages: known.chosen, pages })).job);
+    else if (ask || !known?.languages.length) await openStart();
+    else { host.toast(t('Choose the languages of your papers once. Then Veil reads new pages by itself.')); await openStart(); }
+  };
+
   /** Turn the text into cards for learning. */
   const openCards = async () => {
     const now = state();
@@ -156,5 +167,5 @@ export function createText(host, { state, searchable, fileName }) {
     host.toast(`${many(done.added, '{n} new card in {0}.', '{n} new cards in {0}.', chosen.keeper.name)}${old ? ` ${many(old, '{n} was there already.', '{n} were there already.')}` : ''}`);
   };
 
-  return { element, show, leave: () => { stop(); stop = () => {}; following = ''; shown = ''; texts = []; fill(progress); fill(pages); pages.hidden = actions.hidden = true; start.disabled = false; } };
+  return { element, show, readNew, open: () => { element.scrollIntoView({ block: 'nearest' }); void host.attempt(openStart); }, leave: () => { stop(); stop = () => {}; following = ''; shown = ''; texts = []; fill(progress); fill(pages); pages.hidden = actions.hidden = true; start.disabled = false; } };
 }

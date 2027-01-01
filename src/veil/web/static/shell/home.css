@@ -34,6 +34,24 @@
   .glances { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); list-style: none; }
   .glances > li { display: grid; min-width: 0; }
   .glance { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-3); width: 100%; min-height: var(--tap); padding: var(--space-3) var(--space-4); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); text-align: start; text-decoration: none; }
+  .glances > li { position: relative; }
+  .glance.pictured { padding-block: var(--space-2); padding-inline-start: var(--space-2); }
+  .glance-picture { display: block; width: var(--space-8); height: var(--space-8); overflow: hidden; border-radius: var(--radius-1); background: var(--surface-sunken); }
+  .glance-picture > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .glance.large { grid-template-columns: minmax(0, 1fr); padding: var(--space-2); }
+  .glance.large > .glance-picture { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .glance.large > .glance-text { padding-inline: var(--space-2) var(--tap); }
+  .glance-again { position: absolute; inset: auto var(--space-1) var(--space-2) auto; }
+  .glances > li:has(.glance-computer) { grid-column: span 2; }
+  @media (max-width: 36rem) { .glances > li:has(.glance-computer) { grid-column: auto; } }
+  .glance-computer:has(.glance-head) { grid-template-columns: minmax(0, 1fr); }
+  .glance-head { display: flex; align-items: center; gap: var(--space-3); }
+  .glance-head > .icon { color: var(--accent); }
+  .glance-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2) var(--space-5); }
+  .glance-meter { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: end; }
+  .glance-meter > span:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-2); }
+  .glance-meter > .glance-bar { display: block; }
+  .glance-bar.much > span { background: var(--danger); }
   .glance:hover { border-color: var(--accent); }
   .glance > .icon { color: var(--accent); }
   .glance-text { display: grid; min-width: 0; }
@@ -49,11 +67,4 @@
 
   /* Nothing runs through a text. */
   :root:is([data-pattern="dots"], [data-pattern="lines"], [data-pattern="squares"]) :is(.home-title > *, .home-tools h2) { justify-self: start; border-radius: var(--radius-1); background: var(--surface); box-shadow: 0 0 0 var(--space-1) var(--surface); }
-
-  @media (min-width: 48rem) {
-    /* Names stay for screen readers, and appear next to the pointer as usual. */
-    :root[data-rail="icons"] .nav-item { min-height: var(--tap); padding-block: 0; }
-    :root[data-rail="icons"] .nav-item > span { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    :root[data-rail="icons"] .rail-row { flex-direction: column; align-items: center; }
-  }
 }

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Photograph letters and receipts with your phone, and get clean, straight pages on every device.",
+  "description": "Photograph letters and receipts with your phone. Get clean, straight pages, and their text in many languages.",
   "category": "devices",
   "icon": "scan-line",
   "entry_frontend": "ui/index.js",
@@ -30,7 +30,26 @@
   },
   "tips": [
     "Put the paper on a table of another colour. Then Veil can find the edges automatically.",
-    "Recognise text turns pages into words that you can copy, search and learn.",
+    "Extract text (OCR) turns pages into words that you can copy, search and learn. Searchable PDF keeps them in the file.",
     "Black and white makes the smallest files."
+  ],
+  "settings_schema": [
+    {
+      "name": "read_text",
+      "kind": "switch",
+      "label": "Recognise text in new scans (OCR)",
+      "default": false,
+      "help": "Reads each new page right after its photo, on this computer. You can then search and copy its words."
+    }
+  ],
+  "words": "ocr text recognition recognise extract read copy words photo picture searchable pdf receipt letter document camera scanner languages tesseract",
+  "shortcuts": [
+    {
+      "title": "Extract text from a photo",
+      "path": "text",
+      "text": "Text recognition (OCR) for letters, receipts and pages of books.",
+      "words": "ocr recognise read copy words picture searchable pdf languages",
+      "icon": "scan-text"
+    }
   ]
 }

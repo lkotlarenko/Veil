@@ -5,6 +5,7 @@
 
 import { t } from '../../kit/i18n.js';
 import { createBar } from './bar.js';
+import { createBring } from './bring.js';
 import { createGroup, createLibrary, createSong } from './library.js';
 import { createListen, createMix } from './listen.js';
 import { createNow } from './now.js';
@@ -18,9 +19,9 @@ import { createStatistics } from './statistics.js';
 const TABS = [['', t('Listen')], ['songs', t('Library')], ['playlists', t('Playlists')], ['podcasts', t('Podcasts')], ['statistics', t('Statistics')]];
 const LIBRARY = ['songs', 'albums', 'artists', 'genres', 'places'];
 /** Pages with a way back, and the tab to which they belong. @type {Record<string, string>} */
-const INNER = { album: 'songs', artist: 'songs', genre: 'songs', song: 'songs', mix: '', now: '', playlist: 'playlists', show: 'podcasts', episode: 'podcasts' };
+const INNER = { album: 'songs', artist: 'songs', genre: 'songs', song: 'songs', import: 'songs', mix: '', now: '', playlist: 'playlists', show: 'podcasts', episode: 'podcasts' };
 /** Pages that work without any songs. */
-const ALWAYS = ['podcasts', 'show', 'episode', 'now', 'statistics'];
+const ALWAYS = ['import', 'podcasts', 'show', 'episode', 'now', 'statistics'];
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -46,6 +47,7 @@ export default function start(host) {
       case 'songs': return createLibrary(kit);
       case 'album': case 'artist': case 'genre': return createGroup(kit, name);
       case 'song': return createSong(kit);
+      case 'import': return createBring(kit);
       case 'mix': return createMix(kit, listOf);
       case 'now': return createNow(kit);
       case 'playlists': return createPlaylists(kit);
@@ -91,7 +93,7 @@ export default function start(host) {
         : host.emptyState({ icon: 'music', title: t('No music for you yet'), text: t('Ask the owner of this Veil to open a folder with music for you in the settings, under “Users”. Podcasts work without it.') });
     }
     if (!state.available) return host.emptyState({ icon: 'hard-drive', title: t('Your music is not connected'), text: t('Connect the drive with your folder, then open this page again.') });
-    return scanning ? h('p', { class: 'soft' }, t('Your songs appear here in a moment.')) : host.emptyState({ icon: 'music', title: t('No songs in this folder'), text: t('Tunes plays MP3, FLAC, Ogg, Opus, M4A, AAC and WAV files.'), action: { label: t('Look again'), icon: 'refresh-cw', run: () => { void host.attempt(async () => follow((await host.api('scan', {})).job)); } } });
+    return scanning ? h('p', { class: 'soft' }, t('Your songs appear here in a moment.')) : host.emptyState({ icon: 'music', title: t('No songs in this folder'), text: t('Tunes plays MP3, FLAC, Ogg, Opus, M4A, AAC and WAV files.'), action: { label: t('Look again'), icon: 'refresh-cw', run: () => { void host.attempt(async () => follow((await host.api('scan', {})).job)); } }, also: state.fill ? { label: t('Import songs'), icon: 'cloud-download', run: () => host.go('import') } : undefined });
   };
 
   /** @param {string} next */

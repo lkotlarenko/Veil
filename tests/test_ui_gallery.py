@@ -20,6 +20,7 @@ from tests.browser import (  # type: ignore[attr-defined]
 from tests.files import picture
 from tests.helpers import Answer, FakeWeb, wait_for
 from tests.tools import film, needs_tools, use_tools
+from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 
 expect = playwright.expect
@@ -340,3 +341,109 @@ def test_a_picture_can_be_saved_before_its_details_are_there(
         route.continue_()
     expect(page.get_by_role("button", name="Remove from saved")).to_be_visible()
     expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
+
+
+def gallery_of(veil: Application) -> GalleryAddon:
+    found = veil.addons.addons["gallery"]
+    assert isinstance(found, GalleryAddon)
+    return found
+
+
+@SIZES
+def test_the_tags_of_many_files(
+    open_page: OpenPage, filled: Application, media: Path, size: dict[str, Any]
+) -> None:
+    """Every tag says how many files have it. Nothing is saved before somebody says so."""
+    gallery = gallery_of(filled)
+    page = open_page("#/gallery", **size)
+    expect(page.get_by_role("button", name="trip one.png")).to_be_visible()
+    ids = {
+        row["relative"]: row["id"]
+        for row in gallery.context.database.read("SELECT id, relative FROM gallery_media")
+    }
+    gallery.marks.tag([ids["trip one.png"]], ["sea", "old"], [])
+    select(page, "trip one", "trip two")
+    more(page, "Tags")
+    expect(dialog(page).get_by_role("listitem").filter(has_text="old")).to_contain_text("1 of 2 have it")
+    press(page, "Add to all: sea")
+    expect(page.get_by_role("button", name="Add to all: sea")).to_be_focused()
+    press(page, "Remove from all: old")
+    dialog(page).get_by_role("textbox", name="Tags").fill("summer")
+    page.keyboard.press("Enter")
+    expect(dialog(page).get_by_role("listitem").first).to_contain_text("All of them get it")
+    assert page.evaluate(CHECK_DESIGN) == []
+    assert gallery.marks.tags_of(ids["trip two.png"]) == []
+    press(page, "Done")
+    expect(page.get_by_text("3 tags changed.")).to_be_visible()
+    assert (
+        gallery.marks.tags_of(ids["trip one.png"])
+        == gallery.marks.tags_of(ids["trip two.png"])
+        == ["sea", "summer"]
+    )
+
+
+@SIZES
+def test_keys_for_tags_and_turning(
+    open_page: OpenPage, filled: Application, media: Path, size: dict[str, Any]
+) -> None:
+    gallery = gallery_of(filled)
+    page = open_page("#/gallery", **size)
+    page.get_by_role("searchbox").fill("trip one")
+    expect(page.get_by_text("1 file", exact=True)).to_be_visible()
+    press(page, "trip one.png")
+    picture = page.locator(".stage-media img")
+    expect(picture).to_be_visible()
+    wide = picture.bounding_box()
+    page.keyboard.press("r")
+    expect(picture).to_have_attribute("style", re.compile(r"rotate\(90deg\)"))
+    high = picture.bounding_box()
+    area = page.locator(".stage-media").bounding_box()
+    assert (
+        wide
+        and high
+        and area
+        and abs(high["width"] - area["width"]) < 2
+        and abs(high["height"] - area["height"]) < 2
+    )
+    for _ in range(3):
+        page.keyboard.press("r")
+    expect(picture).not_to_have_attribute("style", re.compile("rotate"))
+    page.keyboard.press("t")
+    field = dialog(page).get_by_role("textbox", name="Add a tag")
+    expect(field).to_be_focused()
+    field.fill("rain")
+    page.keyboard.press("Enter")
+    expect(dialog(page).get_by_role("button", name="Remove rain")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    press(page, "Done")
+    item = gallery.context.database.read("SELECT id FROM gallery_media WHERE relative = 'trip one.png'")[0][
+        "id"
+    ]
+    wait_for(lambda: gallery.marks.tags_of(item) == ["rain"])
+    expect(page.locator(".stage-media")).to_be_visible()
+
+
+@SIZES
+def test_two_pictures_side_by_side(
+    open_page: OpenPage, filled: Application, media: Path, size: dict[str, Any]
+) -> None:
+    page = open_page("#/gallery", **size)
+    select(page, "trip one", "trip two")
+    press(page, "Compare")
+    pictures = dialog(page).locator("img")
+    expect(pictures).to_have_count(2)
+    expect(dialog(page).get_by_text("80 × 40").first).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    press(page, "Zoom in")
+    styles = [picture.get_attribute("style") for picture in pictures.all()]
+    assert styles[0] == styles[1] and "scale(1.4)" in str(styles[0])
+    dialog(page).get_by_role("switch", name="Move both together").click()
+    press(page, "Zoom in")
+    styles = [picture.get_attribute("style") for picture in pictures.all()]
+    assert styles[0] != styles[1]
+    press(page, "Show everything")
+    expect(pictures.first).to_have_attribute("style", "")
+    press(page, "Swap")
+    expect(pictures.first).to_have_attribute("alt", "trip two.png")
+    press(page, "Close")
+    expect(page.get_by_text("2 selected")).to_be_visible()

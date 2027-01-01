@@ -13,6 +13,7 @@ from veil.core.i18n import N
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -25,9 +26,17 @@ def _tables() -> Sequence[Migration]:
     return MIGRATIONS
 
 
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.downloader.tools import TOOLS
+
+    return TOOLS
+
+
 class AboutDownloader(Described):
+    loads_sounds = True
     migrations = Later(1, _tables)
     notifies = (TOPIC,)
+    agent_tools = staticmethod(_tools)
 
     @classmethod
     def load(cls) -> type[Addon]:

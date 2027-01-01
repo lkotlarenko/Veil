@@ -104,19 +104,21 @@ VERSIONS: dict[str, dict[str, int]] = {
                "tool/caption": 2, "tool/cards": 3, "tool/docs": 1, "tool/downloader": 1, "tool/drop": 3, "tool/editor": 1,
                "tool/fetch": 3, "tool/finances": 1, "tool/folio": 1, "tool/gallery": 8, "tool/health": 2, "tool/kana": 3,
                "tool/math": 1, "tool/meds": 2, "tool/notes": 4, "tool/scan": 2, "tool/text": 1, "tool/tunes": 1},
+    "2.4.0": {"activity": 1, "backup": 1, "captions": 2, "community": 4, "folder_book": 1, "home": 1, "household": 3, "jobs": 3, "navigation": 1, "notifications": 3, "secrets": 1, "services": 1, "settings": 1, "sharing": 1, "stands": 1, "statistics": 1, "themes": 1, "tool/books": 2, "tool/booru": 4, "tool/calendar": 2, "tool/caption": 2, "tool/cards": 3, "tool/chat": 1, "tool/docs": 1, "tool/downloader": 1, "tool/drop": 3, "tool/editor": 1, "tool/fetch": 3, "tool/finances": 1, "tool/folio": 1, "tool/gallery": 8, "tool/health": 2, "tool/kana": 3, "tool/math": 1, "tool/meds": 2, "tool/notes": 4, "tool/scan": 2, "tool/text": 1, "tool/tunes": 1},
+    "2.5.0": {"activity": 1, "backup": 1, "captions": 2, "community": 4, "folder_book": 1, "home": 1, "household": 3, "jobs": 3, "navigation": 1, "notifications": 3, "secrets": 1, "services": 1, "settings": 1, "sharing": 1, "stands": 1, "statistics": 1, "themes": 1, "tool/books": 2, "tool/booru": 4, "tool/calendar": 2, "tool/caption": 2, "tool/cards": 3, "tool/chat": 1, "tool/creator": 1, "tool/docs": 1, "tool/downloader": 1, "tool/drop": 3, "tool/editor": 1, "tool/fetch": 3, "tool/finances": 1, "tool/folio": 1, "tool/gallery": 8, "tool/health": 2, "tool/kana": 3, "tool/math": 1, "tool/meds": 2, "tool/notes": 4, "tool/scan": 2, "tool/text": 1, "tool/tunes": 1},
 }  # fmt: skip
 # A step that was published once is never edited. A new step gets a new line here.
 PUBLISHED: dict[str, tuple[str, ...]] = {
     "household": ("62cbe70a90899c79", "7dbbd69f71998396", "2d0d6fc73e69377a"),
     "secrets": ("f12fe6fbf5f7a5f6",), "settings": ("f83bef268f94e862",), "themes": ("d50a3a5c149bc356",),
     "jobs": ("ff9738f120e4ca96", "1188ec8a7356ff54", "3c17463f4e5e64b1"), "community": ("543e90edbc062a0e", "e119d585bcadc85a", "69d1104dacebb2e8", "6a358265abb6d8d3"),
-    "tool/gallery": ("785e57acfa5b9488", "4d0ffe77e440153c", "25b3905203cd5a4f", "50ed3957a35de7d2", "77fc019fe6590d1e", "de4d3c5d38aa4b65", "e845e7959256cd83", "b358f969a6afc374"),
-    "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21", "65fc8cc55c829582", "603b3ebb7e0dfd79"), "tool/drop": ("1791c54fe10356ae", "eb34e7f5e64ba5f7", "5cb96c801c09be8b"),
+    "tool/gallery": ("785e57acfa5b9488", "4d0ffe77e440153c", "25b3905203cd5a4f", "50ed3957a35de7d2", "77fc019fe6590d1e", "de4d3c5d38aa4b65", "e845e7959256cd83", "b358f969a6afc374", "72e2beeb32901ba5"),
+    "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21", "65fc8cc55c829582", "603b3ebb7e0dfd79", "d8cfe9d49e0a0a47"), "tool/drop": ("1791c54fe10356ae", "eb34e7f5e64ba5f7", "5cb96c801c09be8b"),
     "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb", "10b0d900d8d8e636"),
     "tool/kana": ("47007ad28b79ce14", "06da486a657bfb52", "285fb0dc27723c02"), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
     "services": ("489249855fe7df2c",), "backup": ("3089f9e230552bef",),
     "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6", "57b511548fc863eb", "cd81b0d04792842c", "a038ff1c93ed2d6a"), "tool/scan": ("8ce8c763776424b2", "b80ae8f919c33bf5"),
-    "tool/fetch": ("bd3408e349cb4c8e", "71864562c2a7d42b", "0f5a697abd178933"), "tool/text": ("5c5ed0585e5f155f",),
+    "tool/fetch": ("bd3408e349cb4c8e", "71864562c2a7d42b", "0f5a697abd178933", "e114626aa324203c"), "tool/text": ("5c5ed0585e5f155f",),
     "home": ("79638f0cac887367",), "folder_book": ("30446bc24a4ecbad",),
     "notifications": ("1f2966b0cd6f0c5c", "41fd13ece24d761d", "ba2bd89cfb645d11"),
     "tool/calendar": ("d498ea77b11cc6b0", "54f9242f75702e98"), "tool/meds": ("9a6a5172553264ae", "2d1dfe2f50778fb8"),
@@ -125,7 +127,8 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e", "93b5badc8e89c728"),
     "tool/downloader": ("0f4d7503229777b7",), "tool/docs": ("b3a10a24aeec3294",),
     "tool/finances": ("c8cbdbd4d901ed79",), "tool/health": ("57ab813da0cbcc75", "80d76204208cfffb"),
-    "captions": ("6db22e594c69de9d", "dcf04c882676f298"), "tool/chat": ("43b3089213cd253c",), "tool/creator": ("14aa024cab1fe32c",), "tool/caption": ("d5f4f77367f8d830", "b6ac14848bfd91cd"),
+    "captions": ("6db22e594c69de9d", "dcf04c882676f298"), "tool/chat": ("43b3089213cd253c", "75fa8e579ebbc58b"), "tool/creator": ("14aa024cab1fe32c",), "tool/caption": ("d5f4f77367f8d830", "b6ac14848bfd91cd"),
+    "faults": ("11f7702730c14492",),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

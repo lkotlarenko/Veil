@@ -1,0 +1,647 @@
+[
+ {
+  "id": "general",
+  "name": "General",
+  "text": "Language, startup, app installation and updates",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Language and region",
+    "options": [
+     "Language of Veil",
+     "Time format",
+     "First day of the week"
+    ],
+    "words": "idioma lengua língua language english español português clock hour 12 24 am pm date calendar monday sunday",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "This computer",
+    "options": [
+     "Run Veil automatically in the background",
+     "Show the icon next to the clock",
+     "Put Veil on the desktop",
+     "Quit Veil"
+    ],
+    "words": "start startup autostart boot login tray stop close exit shortcut icon",
+    "owner": true,
+    "hidden": []
+   },
+   {
+    "title": "Veil as an app",
+    "options": [],
+    "words": "install pwa web app home screen shortcut",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Updates",
+    "options": [
+     "Check for updates",
+     "Check for updates daily"
+    ],
+    "words": "version upgrade new",
+    "owner": true,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "appearance",
+  "name": "Appearance",
+  "text": "Theme, layout, animations and accessibility",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Theme",
+    "options": [
+     "Make your own theme",
+     "Open a theme file"
+    ],
+    "words": "dark light night colour color mode look",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Layout & style",
+    "options": [
+     "Spacing",
+     "Corners",
+     "Card style",
+     "Animations"
+    ],
+    "words": "density compact rounded radius border shadow flat motion animation",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Accessibility",
+    "options": [
+     "Text and button size",
+     "Contrast",
+     "Thicker focus outline"
+    ],
+    "words": "readability display high contrast font zoom bigger larger focus",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Privacy blur",
+    "options": [
+     "Blur pictures and videos",
+     "Blur strength"
+    ],
+    "words": "privacy hide",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "navigation",
+  "name": "Home & Navigation",
+  "text": "Your homepage, its summaries and the navigation bar",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Homepage",
+    "options": [
+     "Greeting",
+     "Tools",
+     "Group by category",
+     "Show descriptions",
+     "Background",
+     "Start page",
+     "Preload my most used tools",
+     "Order of the tools"
+    ],
+    "words": "home layout cards list favourite start page preload fast",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "At a glance",
+    "options": [],
+    "words": "summary summaries widgets",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Navigation bar",
+    "options": [
+     "Order",
+     "Sidebar",
+     "Place",
+     "Hide the bar automatically",
+     "Show names at the bottom",
+     "Show dividing lines",
+     "Show signs for news"
+    ],
+    "words": "menu sidebar rail tabs pin hide alphabetical sort position full screen badge",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Start over",
+    "options": [
+     "Reset the homepage"
+    ],
+    "words": "default defaults",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "notifications",
+  "name": "Notifications",
+  "text": "What Veil notifies you about, where and when",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Notifications",
+    "options": [],
+    "words": "alerts messages bell",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Delivery",
+    "options": [
+     "Messages in this browser",
+     "Messages on the computer that runs Veil",
+     "Show details",
+     "Send a test notification"
+    ],
+    "words": "push desktop popup",
+    "owner": false,
+    "hidden": [
+     "Messages on the computer that runs Veil"
+    ]
+   },
+   {
+    "title": "Notification types",
+    "options": [],
+    "words": "reminder tasks backups hide sensitive private details locked phone",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Quiet times",
+    "options": [
+     "Do not disturb",
+     "Quiet hours"
+    ],
+    "words": "night silence mute sleep",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "gamepad",
+  "name": "Gamepad & Input",
+  "text": "Gamepad buttons, pointer and keyboard",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Your gamepad",
+    "options": [
+     "Test the buttons"
+    ],
+    "words": "controller joystick",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Buttons",
+    "options": [],
+    "words": "remap assign controller",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Pointer",
+    "options": [
+     "Mouse-style pointer",
+     "Pointer speed",
+     "Fine control"
+    ],
+    "words": "cursor mouse stick",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Sticks",
+    "options": [
+     "Dead zone",
+     "Scroll speed",
+     "Invert scrolling",
+     "Button labels"
+    ],
+    "words": "dead zone deadzone drift invert xbox playstation nintendo",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Keyboard",
+    "options": [
+     "On-screen keyboard",
+     "Keyboard shortcuts"
+    ],
+    "words": "keys typing virtual",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Start over",
+    "options": [
+     "Reset to defaults"
+    ],
+    "words": "default",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "addons",
+  "name": "Addons",
+  "text": "Turn tools on or off and adjust their settings",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Built-in addons",
+    "options": [],
+    "words": "tools apps enable disable",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Third-party addons",
+    "options": [
+     "Allow third-party addons",
+     "Security & permissions"
+    ],
+    "words": "install repository store extensions plugins community discover security rights revoke quarantine blocked",
+    "owner": false,
+    "hidden": [
+     "Allow third-party addons"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "folders",
+  "name": "Folders",
+  "text": "The folders that your tools use, and where new files go",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Default folder",
+    "options": [],
+    "words": "save location usual destination downloads export",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Your folders",
+    "options": [],
+    "words": "gallery library directory path add rename order members access permission",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "services",
+  "name": "Services & Cloud",
+  "text": "Connect your own storage and services",
+  "owner": true,
+  "cards": [
+   {
+    "title": "Services",
+    "options": [
+     "Connect a service"
+    ],
+    "words": "cloud s3 webdav nas nextcloud storage account",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "backup",
+  "name": "Backup & Restore",
+  "text": "Back up your data and restore it",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Make a backup",
+    "options": [
+     "Kind of backup"
+    ],
+    "words": "export save copy",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Automatic backups",
+    "options": [],
+    "words": "schedule cloud regularly",
+    "owner": true,
+    "hidden": []
+   },
+   {
+    "title": "Restore",
+    "options": [],
+    "words": "import bring back undo",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "statistics",
+  "name": "Statistics",
+  "text": "Your usage, storage and learning progress",
+  "owner": false,
+  "cards": [
+   {
+    "title": "How you use Veil",
+    "options": [],
+    "words": "usage most used numbers chart",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Each tool",
+    "options": [],
+    "words": "genres pages budget adherence all time",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Storage",
+    "options": [],
+    "words": "storage space disk size backups",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Learning and habits",
+    "options": [],
+    "words": "streak retention mastery adherence",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Usage data",
+    "options": [
+     "Track how often I open tools",
+     "Reset my usage statistics"
+    ],
+    "words": "privacy delete",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "users",
+  "name": "Users",
+  "text": "Your profile, and the people who use this Veil",
+  "owner": false,
+  "cards": [
+   {
+    "title": "You",
+    "options": [
+     "Greet me by name"
+    ],
+    "words": "name picture photo avatar colour profile",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "People",
+    "options": [
+     "Add a person"
+    ],
+    "words": "profiles family members users accounts user account child children guest password folders permission",
+    "owner": true,
+    "hidden": []
+   },
+   {
+    "title": "Shared things",
+    "options": [],
+    "words": "share give offer inbox notes albums",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Shared with everyone",
+    "options": [],
+    "words": "household family common together",
+    "owner": true,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "security",
+  "name": "Privacy & Security",
+  "text": "Devices, password and certificate",
+  "owner": false,
+  "cards": [
+   {
+    "title": "Devices",
+    "options": [
+     "Allow devices on my Wi-Fi",
+     "Connect a phone",
+     "Remove the browser warning",
+     "Log out all devices"
+    ],
+    "words": "network lan pair qr code tablet sessions https wifi wi-fi",
+    "owner": false,
+    "hidden": [
+     "Allow devices on my Wi-Fi"
+    ]
+   },
+   {
+    "title": "Password and certificate",
+    "options": [
+     "Change password",
+     "Own certificate",
+     "Log out"
+    ],
+    "words": "login tls https key",
+    "owner": false,
+    "hidden": [
+     "Own certificate"
+    ]
+   },
+   {
+    "title": "Security activity",
+    "options": [
+     "Clear this list"
+    ],
+    "words": "activity log failed wrong password attempts history who security",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "advanced",
+  "name": "Advanced",
+  "text": "Performance, network port, helper programs, diagnostics and uninstalling",
+  "owner": true,
+  "cards": [
+   {
+    "title": "Performance",
+    "options": [
+     "Hibernate unused tools",
+     "Give way to other programs",
+     "Priority programs"
+    ],
+    "words": "ram cpu hibernate performance game recording fast slow",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Network port",
+    "options": [
+     "Port"
+    ],
+    "words": "number network address",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Helper programs",
+    "options": [],
+    "words": "ffmpeg yt-dlp deno whisper tesseract languages text recognition ocr set up download tools",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Diagnostics and bug reports",
+    "options": [
+     "Create a bug report",
+     "Start in safe mode"
+    ],
+    "words": "crash error log problem broken help repair support",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Addon Creator",
+    "options": [
+     "Show in the navigation bar"
+    ],
+    "words": "build create new visual designer developer sdk code",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "How addons are made",
+    "options": [
+     "Open the studio"
+    ],
+    "words": "studio developer sdk javascript make",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Uninstall Veil",
+    "options": [],
+    "words": "uninstall delete remove",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "health",
+  "name": "Server health",
+  "text": "How this computer and Veil are doing, and what went wrong before",
+  "owner": true,
+  "cards": [
+   {
+    "title": "Right now",
+    "options": [
+     "Show the measurements as tables"
+    ],
+    "words": "cpu ram memory disk processor monitor uptime load chart",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Problems and faults",
+    "options": [],
+    "words": "crash hang error log history bug report failed stopped",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Tools",
+    "options": [
+     "Hibernate unused now"
+    ],
+    "words": "memory hibernate sleep awake pin",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "People and devices",
+    "options": [],
+    "words": "sessions logged in",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Helper programs",
+    "options": [],
+    "words": "ffmpeg yt-dlp version missing",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ },
+ {
+  "id": "credits",
+  "name": "Credits & About",
+  "text": "Who made Veil and what it is built with",
+  "owner": false,
+  "cards": [
+   {
+    "title": "About Veil",
+    "options": [
+     "Source code",
+     "Report a problem",
+     "Show the introduction again"
+    ],
+    "words": "version licence license source code bug",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "People",
+    "options": [],
+    "words": "creator author contributors translators designers thanks",
+    "owner": false,
+    "hidden": []
+   },
+   {
+    "title": "Libraries and licences",
+    "options": [
+     "Search libraries and licences"
+    ],
+    "words": "third party open source license mit gpl",
+    "owner": false,
+    "hidden": []
+   }
+  ]
+ }
+]

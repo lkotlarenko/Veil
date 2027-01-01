@@ -48,12 +48,56 @@
       "label": "Look for new episodes when I open Podcasts",
       "default": false,
       "help": "Veil then asks the servers of your podcasts, at most once an hour. Otherwise it only looks when you ask for it."
+    },
+    {
+      "name": "import_format",
+      "kind": "choice",
+      "label": "Format of imported songs",
+      "choices": [
+        "M4A",
+        "Opus",
+        "MP3"
+      ],
+      "default": "M4A",
+      "help": "M4A plays nearly everywhere. Opus is smaller. MP3 is for older players."
+    },
+    {
+      "name": "import_square",
+      "kind": "switch",
+      "label": "Square covers for imported songs",
+      "default": true,
+      "help": "Veil then keeps the middle of a wide picture, without black bars."
+    },
+    {
+      "name": "import_places",
+      "kind": "choice",
+      "label": "How imported songs are sorted into folders",
+      "choices": [
+        "Artist / Album / 01 - Title",
+        "Album / 01 - Title",
+        "Artist / Title",
+        "Artist - Title",
+        "My own pattern"
+      ],
+      "default": "Artist / Album / 01 - Title",
+      "help": "Songs without an album go into the folder “Singles” with the first choice."
+    },
+    {
+      "name": "import_pattern",
+      "kind": "text",
+      "label": "My own pattern",
+      "default": "",
+      "help": "For example {artist}/{year} {album}/{track} {title}. It needs {title}, and / begins a folder."
     }
   ],
   "widgets": [
     {
       "id": "listened",
       "name": "Listened this week"
+    },
+    {
+      "id": "continue",
+      "name": "Continue listening"
     }
   ],
   "shortcuts": [
@@ -84,12 +128,20 @@
       "text": "What you listen to, and how much.",
       "words": "stats top charts time",
       "icon": "chart-column"
+    },
+    {
+      "title": "Import songs",
+      "path": "import",
+      "text": "Save songs from web pages into your library.",
+      "words": "download import playlist album link address",
+      "icon": "download"
     }
   ],
   "tips": [
     "Put a file with the ending .lrc next to a song, with the same name, and its lyrics move along with the music.",
     "The moon in the player stops the music after a while, or at the end of the song.",
-    "Music goes on while you use other addons. Your keyboard, headphones or lock screen can pause it."
+    "Music goes on while you use other addons. Your keyboard, headphones or lock screen can pause it.",
+    "“Import songs” saves songs, albums and playlists from web pages, with their cover and names. The Media Downloader does the work."
   ],
   "words": "music audio songs player mp3 radio"
 }

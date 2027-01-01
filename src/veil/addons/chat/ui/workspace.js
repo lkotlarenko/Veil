@@ -113,6 +113,8 @@ export function createWorkspace(host, talk, panels) {
   draw();
   return {
     element, buttons, focus, toggle,
+    /** Show a panel, if it is not there yet. @param {Name} name */
+    reveal: name => { if (!docked(name) && drawer?.name !== name) toggle(name); },
     /** What this person wanted to see the last time. @param {View} next */
     use: next => { view = { ...next }; draw(); },
     /** Whether the page is shown. @param {boolean} on */

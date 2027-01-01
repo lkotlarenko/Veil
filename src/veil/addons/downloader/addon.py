@@ -6,18 +6,20 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from veil.addons.downloader.about import TOPIC, AboutDownloader
+from veil.addons.downloader.about import TOPIC
 from veil.addons.downloader.choice import Choice, Presets
 from veil.addons.downloader.fetch import MAX_BYTES, MAX_ITEMS, Fetcher, Wish, check_address, text
+from veil.addons.downloader.names import read_facts, tags_of
 from veil.addons.downloader.packing import plan, prepare
 from veil.addons.downloader.saved import Saved
 from veil.addons.downloader.subtitles import Subtitles
+from veil.addons.downloader.tools import DownloaderTools
 from veil.core.captions.making import Making
-from veil.core.contract import Addon, AddonContext
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import many, t
 from veil.core.inputs import FilePage, OfferedFile
@@ -27,6 +29,7 @@ from veil.core.media.pictures import picture_workers
 from veil.core.media.work import Delivery, attempt, conclude, new_row
 from veil.core.notifications.notes import Note
 from veil.core.routes import Call, Reply, Route
+from veil.core.sounds import SoundPlace
 from veil.core.zipping import safe_name
 from veil.security.files import private_folder
 from veil.security.outbound import page_address
@@ -37,7 +40,25 @@ MAX_NUMBER = 100_000
 NEEDED = ("deno", "ffmpeg", "ffprobe")  # Besides yt-dlp. Everything else is only for subtitles.
 
 
-class DownloaderAddon(AboutDownloader, Addon):
+@dataclass
+class _Target:
+    """Where the files of one job go."""
+
+    keeper: str = ""
+    place: SoundPlace | None = None  # In a library of songs.
+    square: bool = True
+    album: str = ""
+    by: str = ""
+
+    @classmethod
+    def of(cls, params: Mapping[str, Any]) -> _Target:
+        place = SoundPlace.read(params["library"]) if params.get("library") else None
+        return cls(
+            params["keeper"], place, params.get("square", True), params.get("album", ""), params.get("by", "")
+        )
+
+
+class DownloaderAddon(DownloaderTools):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)
@@ -78,7 +99,29 @@ class DownloaderAddon(AboutDownloader, Addon):
     # --- What the page asks ---
 
     def state(self, call: Call) -> Reply:
-        return {"presets": self.presets.all(), "keepers": self.context.inputs.keepers()}
+        return {
+            "presets": self.presets.all(), "keepers": self.context.inputs.keepers(),
+            "libraries": self.context.sounds.libraries(),
+        }  # fmt: skip
+
+    # --- For addons with a library of songs ---
+
+    def sound_loader(self) -> dict[str, Any]:
+        programs = all(self.context.find_binary(name) for name in NEEDED) and bool(self._has_library())
+        return {"ready": self.context.settings.get("enabled") is True and programs}
+
+    def _has_library(self) -> bool:
+        try:
+            return bool(self.context.program_files("yt-dlp"))
+        except Problem:
+            return False
+
+    def look_for_sounds(self, url: str) -> dict[str, Any]:
+        url = self._checked(url)
+        return self._submit("look", {"url": url}, t("Looking at {name}", name=page_address(url).name))
+
+    def load_sounds(self, order: Mapping[str, Any]) -> dict[str, Any]:
+        return self.order({**order, "cover": True, "chapters": False})
 
     def _checked(self, value: object) -> str:
         if self.context.settings.get("enabled") is not True:
@@ -93,24 +136,35 @@ class DownloaderAddon(AboutDownloader, Addon):
 
     def start(self, call: Call) -> Reply:
         """Save one video, or some of a list."""
-        url, choice = self._checked(call.data.get("url")), Choice.read(call.data)
-        folder, keeper = call.text("folder", 64), call.text("keeper", 40)
+        return {"job": self.order(call.data)}
+
+    def order(self, data: Mapping[str, Any]) -> dict[str, Any]:
+        url, choice = self._checked(data.get("url")), Choice.read(data)
+        folder, keeper = text(data.get("folder"), 64), text(data.get("keeper"), 40)
         if folder:
             self.context.shared.find(folder)
         if keeper and keeper not in {one["id"] for one in self.context.inputs.keepers()}:
             raise Problem("Choose where the file should go.")
-        title = call.text("title", 200).strip() or page_address(url).name
-        items = self._items(call.data.get("items"), url, title)
+        place = SoundPlace.read(data["library"]) if data.get("library") else None
+        if place:
+            if not choice.sound:
+                raise Problem("Choose sound to put it into a library.")
+            self.context.sounds.check(place)
+            keeper = place.library
+        title = text(data.get("title")) or page_address(url).name
+        items = self._items(data.get("items"), url, title)
         params = {"items": items, "choice": choice.public(), "folder": "" if keeper else folder, "keeper": keeper,
-                  "numbered": call.data.get("numbered") is True, "subtitles": self._subtitles(call, choice)}  # fmt: skip
+                  "numbered": data.get("numbered") is True, "subtitles": self._subtitles(data, choice),
+                  "library": place.public() if place else None, "square": data.get("square") is not False,
+                  "album": title if data.get("album") is True else "", "by": text(data.get("by"), 100)}  # fmt: skip
         if len(items) == 1:
-            return {"job": self._submit("load", params, t("Saving “{title}”", title=items[0]["title"]))}
+            return self._submit("load", params, t("Saving “{title}”", title=items[0]["title"]))
         title = t("Saving {what} of “{title}”", what=many(len(items), "{n} video", "{n} videos"), title=title)
-        return {"job": self._submit("list", params, title, len(items))}
+        return self._submit("list", params, title, len(items))
 
-    def _subtitles(self, call: Call, choice: Choice) -> dict[str, Any] | None:
+    def _subtitles(self, data: Mapping[str, Any], choice: Choice) -> dict[str, Any] | None:
         """Check with what Veil shall write subtitles for each video, if somebody wants that. Those of the website stay, too."""
-        wanted = call.data.get("subtitles")
+        wanted = data.get("subtitles")
         if wanted is None or choice.sound:
             return None
         if not isinstance(wanted, dict) or wanted.get("source"):
@@ -190,6 +244,7 @@ class DownloaderAddon(AboutDownloader, Addon):
         digits = max(2, len(str(max(item["number"] for item in items))))
         rows = []
         subtitles = Subtitles(self.context, params.get("subtitles"))
+        target = _Target.of(params)
         for done, item in enumerate(items):
             several = len(items) > 1
             if several:
@@ -197,18 +252,19 @@ class DownloaderAddon(AboutDownloader, Addon):
             front = f"{item['number']:0{digits}} " if several and params["numbered"] else ""
             tell: Callable[[float], None] = lambda part: job.progress(part=part)  # noqa: E731
             if not several:
-                rows.append(
-                    self._save_one(job, item, choice, delivery, params["keeper"], front, tell, subtitles)
-                )
+                rows.append(self._save_one(job, item, choice, delivery, target, front, tell, subtitles))
                 break
             row = {**new_row(item["title"]), "id": None}
             rows.append(row)
             with attempt(job, row):
-                row |= self._save_one(job, item, choice, delivery, params["keeper"], front, tell, subtitles)
+                row |= self._save_one(job, item, choice, delivery, target, front, tell, subtitles)
             self._clear(job)
         result = conclude(delivery, rows, INSIDE)
         keepers = {one["id"]: one["name"] for one in self.context.inputs.keepers()}
-        return {**result, "keeper": keepers.get(params["keeper"], "")}
+        found = {**result, "keeper": keepers.get(params["keeper"], "")}
+        if target.place:
+            found |= {"library": target.place.library, "playlist": target.place.playlist}
+        return found
 
     @staticmethod
     def _clear(job: Job) -> None:
@@ -217,7 +273,7 @@ class DownloaderAddon(AboutDownloader, Addon):
             if path.is_file() and path.name.startswith(("part", "words", "cover")):
                 path.unlink(missing_ok=True)
 
-    def _save_one(self, job: Job, item: dict[str, Any], choice: Choice, delivery: Delivery, keeper: str,
+    def _save_one(self, job: Job, item: dict[str, Any], choice: Choice, delivery: Delivery, target: _Target,
                   front: str, tell: Callable[[float], None], subtitles: Subtitles) -> dict[str, Any]:  # fmt: skip
         wish = Wish(
             item["url"], item["number"], choice.height, bool(choice.sound), choice.words, choice.cover
@@ -228,7 +284,12 @@ class DownloaderAddon(AboutDownloader, Addon):
         job.progress(current=t("Almost done") if not job.total else None, part=0.9)
         infos = [self.ffmpeg.look_at(path, job) for path in loaded.parts]
         work = private_folder(job.folder / "work")
-        extras = prepare(job, self._pictures, work, loaded, choice)
+        facts = None
+        if target.place:
+            track = item["number"] if target.album else 0
+            facts = read_facts(loaded.details, loaded.title, album=target.album, by=target.by, track=track)
+        names = tags_of(facts) if facts else None
+        extras = prepare(job, self._pictures, work, loaded, choice, names, target.square)
         ending, options = plan(choice, infos, extras)
         result = work / f"result.{ending}"
         duration = max(info.duration for info in infos)
@@ -241,9 +302,17 @@ class DownloaderAddon(AboutDownloader, Addon):
         self._clear(job)
         size = result.stat().st_size
         note = subtitles.make(job, result)
-        name, number = self._deliver(result, f"{front}{loaded.title}.{ending}", delivery, keeper)
+        row = {"state": "done", "before": 0, "after": size, "note": note}
+        if target.place and facts:
+            kept = self.context.sounds.keep(result, facts, target.place)
+            target.place = kept.place  # A new playlist is only made once.
+            job.forget_bytes(size)
+            shutil.rmtree(work, ignore_errors=True)
+            said = t("This song was there already.") if kept.known else note
+            return {**row, "name": kept.name, "note": said, "id": None, "song": kept.item}
+        name, number = self._deliver(result, f"{front}{loaded.title}.{ending}", delivery, target.keeper)
         shutil.rmtree(work, ignore_errors=True)
-        return {"name": name, "state": "done", "before": 0, "after": size, "note": note, "id": number}
+        return {**row, "name": name, "id": number}
 
     def _deliver(self, made: Path, name: str, delivery: Delivery, keeper: str) -> tuple[str, int | None]:
         """Put a finished file where the user wants it. Return its name, and its number if it can be found again."""

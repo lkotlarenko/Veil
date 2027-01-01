@@ -57,9 +57,12 @@ class Library:
         )
         return [json.loads(row["item"]) for row in rows]
 
+    def cleaned(self, definition: SourceDefinition, items: Iterable[object]) -> list[dict[str, Any]]:
+        return [item for item in (self._clean(definition, item) for item in items) if item]
+
     def save(self, definition: SourceDefinition, items: Iterable[object]) -> int:
         """Save posts of one source and return how many are new."""
-        clean = [item for item in (self._clean(definition, item) for item in items) if item]
+        clean = self.cleaned(definition, items)
         if not clean:
             raise Problem("This post cannot be saved.")
         with self._database.transaction():

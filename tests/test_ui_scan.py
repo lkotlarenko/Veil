@@ -95,7 +95,7 @@ def test_no_paper_is_made_up(open_page: OpenPage) -> None:
 
 
 def add(page: Any, *photos: bytes) -> None:
-    page.get_by_label("Photos").set_input_files(
+    page.get_by_label("Photos", exact=True).set_input_files(
         [
             {"name": f"IMG_{at}.jpg", "mimeType": "image/jpeg", "buffer": data}
             for at, data in enumerate(photos)

@@ -5,25 +5,21 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from veil.addons.fetch.accounts import PATIENCE, Accounts
-from veil.addons.fetch.known import Known
+from veil.addons.fetch.collecting import MAX_SPEED, Collecting
+from veil.addons.fetch.collector import Collector
 from veil.addons.fetch.links import (
     MAX_LINK,
-    MAX_LINKS,
-    MAX_TEXT,
-    checked_link,
     checked_name,
     checked_sum,
-    find_links,
-    look_at,
 )
+from veil.addons.fetch.remembered import Remembered
 from veil.addons.fetch.runner import Runner, checksum
-from veil.addons.fetch.services import Finder
 from veil.addons.fetch.store import (
     DONE,
     FAILED,
@@ -31,40 +27,30 @@ from veil.addons.fetch.store import (
     RIGHT,
     WAITING,
     WRONG,
-    Goal,
     Item,
-    NewItem,
     Store,
 )  # fmt: skip
-from veil.addons.fetch.tools import FetchTools
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
-from veil.core.i18n import in_this_language, many, number_text, t
+from veil.core.i18n import number_text, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.job import Job, JobHandler
-from veil.core.letters import visible
 from veil.core.media_types import kind_of
 from veil.core.routes import Call, FileReply, Reply, Route
-from veil.core.subtitles import decode
 from veil.core.unpacking import archive_ending
 from veil.security.files import private_folder
 from veil.security.paths import resolve_inside
 
-INSIDE = "Downloads"
-LOOKING = 8  # Links that are looked at at the same time.
-MAX_REQUEST = 4_000_000
-MAX_SPEED = 1_000_000  # KB per second.
-MAX_CONNECTIONS = 8  # The same as in the settings.
-SKIP = "skip"  # Leave out what is there already. Otherwise it gets a number. Veil never replaces a file.
 
-
-class FetchAddon(FetchTools):
+class FetchAddon(Collecting):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._files = private_folder(context.storage / "files")
         self.store = Store(context.database, context.tell_pages, self._count)
         self.accounts = Accounts(context)
+        self.remembered = Remembered(context.database)
+        self.collector = Collector(context, self.store.tell)
         self.runner = Runner(context, self.store, self._files, self.accounts.headers)
         context.settings.on_change.append(self._setting_changed)
         self._tidy()
@@ -77,18 +63,18 @@ class FetchAddon(FetchTools):
     def routes(self) -> Sequence[Route]:
         return (
             Route("GET", "state", self.state),
-            Route("GET", "places", self.places),
-            Route("POST", "look", self.look, max_body=MAX_REQUEST),
-            Route("POST", "add", self.add, max_body=MAX_REQUEST),
+            *self.collecting_routes,
             Route("POST", "pause", self.pause),
             Route("POST", "resume", self.resume),
             Route("POST", "again", self.again),
+            Route("POST", "retry", self.retry),
             Route("POST", "keep-anyway", self.keep_anyway),
             Route("POST", "checksum", self.checksum),
             Route("POST", "rename", self.rename),
             Route("POST", "move", self.move),
             Route("POST", "limit", self.limit),
             Route("POST", "remove", self.remove),
+            Route("POST", "seen", self.seen),
             Route("GET", "file/{id}", self.file),
             Route("GET", "sites", lambda call: self.accounts.public(here=call.here)),
             Route("POST", "sites/window", self.sign_in),
@@ -127,16 +113,21 @@ class FetchAddon(FetchTools):
         version, now = self.store.version, self.runner.now()
         reply: dict[str, Any] = {
             "version": version, "running": bool(now), "now": {str(key): value for key, value in now.items()},
-            "speed": self.context.settings.get("speed"),
+            "speed": self.context.settings.get("speed"), **(self.runner.pace() if now else {}),
         }  # fmt: skip
         if call.text("version", 20) != str(version):
             reply["packages"] = self._packages()
+            reply["batches"] = self.collector.all()
         return reply
 
     def _packages(self) -> list[dict[str, Any]]:
         by_package: dict[int, list[dict[str, Any]]] = {}
+        seen = cache(self.context.shared.shows)
         for item in self.store.items():
-            by_package.setdefault(item.package, []).append(self._public(item))
+            shown = {**self._public(item), "seen": None}
+            if item.state == DONE and item.goal.root:
+                shown["seen"] = seen(Path(item.goal.root), kind_of(item.name) or "")
+            by_package.setdefault(item.package, []).append(shown)
         return [
             {
                 "id": row["id"],
@@ -164,157 +155,12 @@ class FetchAddon(FetchTools):
     def _public(item: Item) -> dict[str, Any]:
         return {
             "id": item.id, "name": item.name, "host": urlsplit(item.url).netloc, "size": item.size, "loaded": item.loaded,
-            "state": item.state, "note": item.note, "checksum": item.checksum, "checked": item.checked,
+            "state": item.state, "note": item.note, "login": item.state == FAILED and item.login, "checksum": item.checksum, "checked": item.checked,
             "limit": item.speed, "kind": kind_of(item.name) or "", "plain": item.url.lower().startswith("http:"),
             "here": item.state == DONE and not item.goal.root and bool(item.file),
             "ready": item.state == DONE and bool(item.file), "saved": item.file if item.goal.root else item.name,
             "unpacked": item.unpacked, "archive": bool(archive_ending(item.name)),
         }  # fmt: skip
-
-    def places(self, call: Call) -> Reply:
-        """Where new files can go."""
-        own = self.context.folders("folders")
-        return {
-            "folders": [
-                {
-                    "id": folder.id,
-                    "name": folder.name if folder.path in own else f"{folder.name} / {INSIDE}",
-                    "main": self.context.is_main_folder(folder.path),
-                }
-                for folder in self.context.shared.all()
-            ],
-            "keepers": self.context.inputs.keepers(),
-        }
-
-    # --- Collecting links ---
-
-    def look(self, call: Call) -> Reply:
-        """Find the links of a text or a text file, and ask what is behind them."""
-        text = call.data.get("text")
-        if call.data.get("file"):
-            (file,) = self.context.inputs.open_all([call.text("file", 200)], ("text",))
-            if file.size > MAX_TEXT:
-                raise Problem("This file is too large. Use one with fewer links.", status=413)
-            text = decode(file.path.read_bytes())
-        if not isinstance(text, str):
-            raise Problem("Paste some links first.")
-        links = find_links(text)
-        if not links:
-            raise Problem("There are no links in this text. They begin with https:// or http://.")
-        params = {"links": [[link.url, link.checksum] for link in links]}
-        title = many(len(links), "Looking at one link", "Looking at {n} links")
-        return {"job": self.context.submit("look", params, title=title, total=len(links)).snapshot()}
-
-    def _look(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        links = params["links"]
-        found: list[list[dict[str, Any]]] = [[] for _ in links]
-        pool = ThreadPoolExecutor(min(LOOKING, len(links)), "fetch-look")
-        try:
-            waiting = {
-                pool.submit(in_this_language(self._behind), url): number
-                for number, (url, _sum) in enumerate(links)
-            }
-            for done, future in enumerate(as_completed(waiting), 1):
-                job.check()
-                number = waiting[future]
-                checksum = links[number][1]
-                files = future.result()
-                # A checksum belongs to one file.
-                found[number] = [{**file, "checksum": checksum if len(files) == 1 else ""} for file in files]
-                job.progress(done, current=str(files[0]["name"]))
-        finally:
-            pool.shutdown(wait=False, cancel_futures=True)
-        every: dict[str, dict[str, Any]] = {}
-        for item in (item for files in found for item in files):
-            every.setdefault(item["url"], item)  # Several pages can have the same file.
-        return {"links": list(every.values())[:MAX_LINKS], "more": max(0, len(every) - MAX_LINKS)}
-
-    def _behind(self, url: str) -> list[dict[str, Any]]:
-        """The files behind a link. Another addon may know this website. What it says is looked at like every other link."""
-        files: list[dict[str, Any]] = []
-        for one in self.context.link_finders.find(url):
-            found = look_at(self.context.outbound, one.url)
-            if not found["page"] and not found["error"]:
-                name = found["name"] if found["named"] or not one.name else checked_name(one.name)
-                files.append({**found, "name": name, "from": url})
-        return files or Finder(self.context.outbound, self.accounts.headers).look(url)
-
-    def add(self, call: Call) -> Reply:
-        links = call.data.get("links")
-        if (
-            not isinstance(links, list)
-            or not 0 < len(links) <= MAX_LINKS
-            or not all(isinstance(link, dict) for link in links)
-        ):
-            raise Problem(t("Choose between 1 and {most} files.", most=MAX_LINKS))
-        goal = self._goal(call)
-        there = self._already(goal) if call.text("duplicates", 10) == SKIP else None
-        items: list[NewItem] = []
-        left_out: list[dict[str, str]] = []
-        for link in links:
-            size = link.get("size")
-            known = isinstance(size, int) and not isinstance(size, bool) and 0 <= size < 2**62
-            try:
-                item = NewItem(
-                    checked_link(link.get("url")), checked_name(link.get("name")), size if known else -1,
-                    checked_sum(link.get("checksum") or ""), checked_link(link["from"]) if link.get("from") else "",
-                )  # fmt: skip
-            except Problem as exc:  # One wrong link says nothing about the others.
-                if len(links) == 1:
-                    raise
-                left_out.append({"name": visible(str(link.get("name") or link.get("url") or ""), 200), "why": str(exc)})  # fmt: skip
-                continue
-            if there is not None and not there.take(item):
-                left_out.append({"name": item.name, "why": t("This file is there already.")})
-                continue
-            items.append(item)
-        if not items:
-            return {"package": None, "added": 0, "left_out": left_out}
-        name = " ".join(call.text("name", 200).split())[:100] or (
-            items[0].name if len(items) == 1 else many(len(items), "{n} file", "{n} files")
-        )
-        start = call.data.get("start") is not False
-        package = self.store.add(
-            name, goal, items, start=start, unpack=call.data.get("unpack") is True and bool(goal.root),
-            speed=self._amount(call, "speed", MAX_SPEED), connections=self._amount(call, "connections", MAX_CONNECTIONS),
-        )  # fmt: skip
-        if start:
-            self.runner.wake()
-        return {"package": package, "added": len(items), "left_out": left_out}
-
-    @staticmethod
-    def _amount(call: Call, name: str, most: int) -> int:
-        """A number for all files of a group. 0 means as the settings say."""
-        value = call.data.get(name, 0)
-        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= most:
-            raise Problem(t("Choose a number between 0 and {most}.", most=number_text(most)))
-        return value
-
-    def _already(self, goal: Goal) -> Known:
-        """What is on the list for the same place, or was put there before."""
-        same = [item for item in self.store.items() if item.goal == goal and item.state != FAILED]
-        return Known({item.url for item in same if self._waits_or_is_there(item)}, self.runner.target(goal) if goal.root else None,
-                     {(item.name.casefold(), item.size) for item in same if item.state != DONE})  # fmt: skip
-
-    def _waits_or_is_there(self, item: Item) -> bool:
-        if item.state != DONE or item.goal.keeper:
-            return True
-        path = self._path(item)
-        return path is not None and path.is_file()
-
-    def _goal(self, call: Call) -> Goal:
-        folder_id, keeper = call.text("folder", 64), call.text("keeper", 40)
-        if keeper:
-            if keeper not in {one["id"] for one in self.context.inputs.keepers()}:
-                raise Problem("Choose where the files should go.")
-            return Goal(keeper=keeper)
-        if not folder_id:
-            return Goal()
-        folder = self.context.shared.find(folder_id)
-        # In a folder for downloads, another one would only be in the way.
-        goal = Goal(str(folder.path), "" if folder.path in self.context.folders("folders") else INSIDE)
-        self.runner.target(goal)
-        return goal
 
     # --- Sites with a login ---
 
@@ -363,6 +209,22 @@ class FetchAddon(FetchTools):
         self.runner.wake()
         return self.state(call)
 
+    def retry(self, call: Call) -> Reply:
+        """Try again with these failed downloads, or with all of them. A file that was wrong is loaded from the beginning."""
+        ids = self._ids(call, (FAILED,))
+        failed = [item for item_id in ids if (item := self.store.find(item_id)) and item.state == FAILED]
+        for item in failed:
+            if item.checked == WRONG:
+                self._from_the_start(item)
+        self.store.set_state([item.id for item in failed], WAITING, (FAILED,))
+        self.runner.wake()
+        return self.state(call)
+
+    def _from_the_start(self, item: Item) -> None:
+        self.runner.stop({item.id}, wait=True)
+        self.runner.leftovers(item)
+        self.store.again(item.id)
+
     def _failed(self, call: Call) -> Item:
         item = self.store.get(call.data.get("id"))
         if item.state != FAILED:
@@ -370,10 +232,7 @@ class FetchAddon(FetchTools):
         return item
 
     def again(self, call: Call) -> Reply:
-        item = self._failed(call)
-        self.runner.stop({item.id}, wait=True)
-        self.runner.leftovers(item)
-        self.store.again(item.id)
+        self._from_the_start(self._failed(call))
         self.runner.wake()
         return self.state(call)
 
@@ -427,6 +286,11 @@ class FetchAddon(FetchTools):
         return self.state(call)
 
     def move(self, call: Call) -> Reply:
+        """Change the order of packages or of the files in one. With ``ids``, these files go to the top."""
+        if call.data.get("ids") is not None:
+            self.store.first(self._ids(call, ()))
+            self.runner.wake()
+            return self.state(call)
         table = "package" if call.data.get("package") else "item"
         self.store.move(
             table, call.number("package" if table == "package" else "id", 0), call.text("where", 10)
@@ -475,6 +339,18 @@ class FetchAddon(FetchTools):
             return resolve_inside(self.runner.target(item.goal), item.file)
         except Problem:
             return None
+
+    def seen(self, call: Call) -> Reply:
+        """The page of another addon that shows a finished file, such as the Gallery."""
+        item = self.store.get(call.data.get("id"))
+        path = self._path(item)
+        place = None
+        if path is not None and item.goal.root:
+            folder = self.runner.shared_folder(item.goal).path
+            place = self.context.shared.place_of(folder, folder / item.goal.inside / item.file, kind_of(item.name) or "")  # fmt: skip
+        if place is None:
+            raise Problem("This file is no longer available.", status=404)
+        return {"addon": place[0], "page": place[1]}
 
     def file(self, call: Call) -> Reply:
         """Send a file only as a download of unknown type, so that no browser ever opens it as a page of Veil."""

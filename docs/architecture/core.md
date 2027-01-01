@@ -1,6 +1,6 @@
 # The core and the shell
 
-*This describes Veil 2.5.0.* What every tool builds on: people, jobs, texts, messages, data, the page, and how an installed Veil runs.
+*This describes Veil 2.6.0.* What every tool builds on: people, jobs, texts, messages, data, the page, and how an installed Veil runs.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Users](#users)

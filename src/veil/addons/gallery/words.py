@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from veil.addons.gallery.index import MediaIndex
+from veil.addons.gallery.marks import Marks
 from veil.core.captions.desk import CaptionDesk
 from veil.core.captions.speech_desk import SpeechDesk
 from veil.core.captions.store import stamp_of
@@ -20,9 +21,11 @@ from veil.core.routes import Call, Reply, Route
 
 
 class Words(CaptionDesk):
-    def __init__(self, context: AddonContext, index: MediaIndex, films: FFmpeg, beside: Callable[[str, str, bytes], str]) -> None:  # fmt: skip
+    def __init__(self, context: AddonContext, index: MediaIndex, films: FFmpeg, beside: Callable[[str, str, bytes], str],
+                 marks: Marks) -> None:  # fmt: skip
         super().__init__(context, self._pictured, films, whose=lambda item: ("gallery", item))
         self._index = index
+        self._marks = marks
         self._film_tools = films
         self._texts = context.captions.store
         self.speech = SpeechDesk(
@@ -55,6 +58,10 @@ class Words(CaptionDesk):
         return InputFile(
             f"gallery:{item}", path.name, kind, path.stat().st_size, path, self._index.root_of(item)
         )
+
+    def tagged(self, item: str, tags: Sequence[str]) -> None:
+        if self._marks.suggest(int(item), tags):
+            self._context.tell_pages()
 
     def _film(self, item: str) -> InputFile:
         file = self._pictured(item)

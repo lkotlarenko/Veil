@@ -18,6 +18,7 @@ from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Details, Figures, Number, Part, Ranking
 from veil.core.finding import Found, Query
+from veil.core.glances import Glance
 from veil.core.i18n import many, number_text, t
 from veil.core.learning import MAX_PICTURE, StudyCard
 from veil.core.notifications.notes import Note, Reminder
@@ -61,6 +62,14 @@ class KanaAddon(AboutKana, Addon):
         return replace(
             reminder, text=" ".join(said) or reminder.text, path="practise/review" if waiting else ""
         )
+
+    def glance(self, name: str) -> Glance:
+        days, done = self.progress.streak()
+        waiting = len(self.progress.due())
+        text = t("Done for today") if done else t("Five characters keep it going") if days else t("Five characters are a good start")  # fmt: skip
+        if waiting:
+            text = many(waiting, "{n} character waits for a review.", "{n} characters wait for a review.")
+        return Glance(many(days, "One day in a row", "{n} days in a row") if days else t("Ready when you are"), text, "practise/review" if waiting else "practise")  # fmt: skip
 
     def find_items(self, query: Query) -> Sequence[Found]:
         """A character by its sign or its sound, and words by their sound or meaning."""

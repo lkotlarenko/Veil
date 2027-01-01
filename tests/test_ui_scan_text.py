@@ -307,3 +307,54 @@ def test_the_program_is_offered_first(open_page: OpenPage, browser: Browser, fil
     expect(dialog.locator(".chip[aria-pressed=true]")).to_contain_text(["Portuguese"])
     expect(dialog).to_contain_text("Veil can download Tesseract and Portuguese now")
     assert page.evaluate(CHECK_DESIGN) == [] and page.evaluate(CHECK_STRUCTURE) == []
+
+
+def sheet_file(*lines: str) -> dict[str, Any]:
+    paper = Image.new("RGB", (WIDTH, HEIGHT), "white")
+    for at, words in enumerate(lines):
+        ImageDraw.Draw(paper).text((90, 100 + at * 60), words, font=font("latin", 32), fill="black")
+    file = io.BytesIO()
+    paper.save(file, "JPEG", quality=92)
+    return {"name": "letter.jpg", "mimeType": "image/jpeg", "buffer": file.getvalue()}
+
+
+@needs_tesseract
+def test_text_recognition_is_easy_to_find_and_to_keep_on(
+    open_page: OpenPage, browser: Browser, filled: Application
+) -> None:
+    """One button reads a photo. A switch does the same with every new page."""
+    use_tools(filled)
+    page = open_page("#/scan/text", locale="en")
+    chooser = page.get_by_role("dialog", name="Extract text from a photo")
+    expect(chooser.get_by_role("button", name="Choose photos")).to_be_focused()
+    expect(page.get_by_text("and their text in many languages")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == [] and page.evaluate(CHECK_STRUCTURE) == []
+    chooser.get_by_label("Photos", exact=True).set_input_files(sheet_file(*ENGLISH))
+    dialog = page.get_by_role("dialog", name="Recognise text")
+    dialog.get_by_role("button", name="Start").click(timeout=60_000)
+    expect(page.get_by_text("quick brown fox")).to_be_visible(timeout=60_000)
+    expect(page.get_by_role("button", name="Extract text", exact=True)).to_be_visible()
+
+    page.evaluate("location.hash = '#/scan'")
+    always = page.get_by_role("switch", name="Recognise text in new scans (OCR)")
+    expect(always).not_to_be_checked()
+    always.check()
+    page.get_by_label("Photos", exact=True).first.set_input_files(
+        sheet_file("A second letter", "about the garden")
+    )
+    expect(page.get_by_text("about the garden")).to_be_visible(timeout=60_000)  # Without a question.
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    page.evaluate("location.hash = '#/settings/addons'")
+    page.locator("details[data-addon=scan] > summary").click()
+    expect(page.get_by_role("switch", name="Recognise text in new scans (OCR)")).to_be_checked()
+
+
+def test_text_recognition_is_found_by_its_names(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("#/", locale="en")
+    expect(page.locator(".addon-card").first).to_be_visible()
+    page.keyboard.press("Control+k")
+    for word in ("ocr", "extract text", "searchable pdf"):
+        page.get_by_role("searchbox", name="Search in Veil").fill(word)
+        expect(page.locator(".find-hit", has_text="Extract text from a photo")).to_be_visible()
+    page.locator(".find-hit", has_text="Extract text from a photo").click()
+    page.wait_for_url(re.compile("#/scan/text"))

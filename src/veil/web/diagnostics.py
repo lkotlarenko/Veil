@@ -56,6 +56,23 @@ def get_diagnostics(exchange: Exchange) -> dict[str, Any]:
     }
 
 
+def get_faults(exchange: Exchange) -> dict[str, Any]:
+    """What went wrong in the last months, with the names of the tools."""
+    stands = exchange.app.addons.stands
+    return {
+        "faults": [
+            {**fault, "about": stands[fault["about"]].name if fault["about"] in stands else ""}
+            for fault in exchange.host.faults.all()
+        ]
+    }
+
+
+def post_clear_faults(exchange: Exchange) -> dict[str, Any]:
+    exchange.host.crashes.clear()  # Otherwise they would come back with the next start.
+    exchange.host.faults.clear()
+    return get_faults(exchange)
+
+
 def post_seen(exchange: Exchange) -> dict[str, Any]:
     exchange.host.crashes.mark_seen()
     return get_diagnostics(exchange)
@@ -93,7 +110,9 @@ def post_report(exchange: Exchange) -> dict[str, Any]:
         (folders.data, folders.cache, folders.logs), (person.name for person in people)
     )
     with speaking("en"):
-        text = report.write(facts, exchange.text("note", report.LONGEST_NOTE), private)
+        fault = exchange.data.get("fault")
+        about = app.faults.lines(fault) if type(fault) is int else []
+        text = report.write(facts, exchange.text("note", report.LONGEST_NOTE), private, about)
     return {"report": text, "link": report.issue_link(facts)}
 
 
@@ -101,6 +120,8 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/diagnostics", get_diagnostics, owner=True),
     Endpoint("POST", "/api/diagnostics/seen", post_seen, owner=True),
     Endpoint("POST", "/api/diagnostics/clear", post_clear, owner=True),
+    Endpoint("GET", "/api/diagnostics/faults", get_faults, owner=True),
+    Endpoint("POST", "/api/diagnostics/faults/clear", post_clear_faults, owner=True),
     Endpoint("POST", "/api/diagnostics/start", post_start, owner=True),
     Endpoint("POST", "/api/diagnostics/report", post_report, owner=True),
 )

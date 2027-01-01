@@ -37,12 +37,12 @@ function advice({ kind, addon }) {
 /** Start Veil again, and come back to this page. @param {boolean} safe */
 const startAgain = safe => restart('/api/diagnostics/start', { safe });
 
-/** Read the report first, then copy or save it. Nothing is sent by Veil. */
-function openReport() {
+/** Read the report first, then copy or save it. Nothing is sent by Veil. @param {number} [fault] what it is about */
+export function openReport(fault) {
   const note = textField({ label: t('What were you doing when it happened?'), help: t('It is best to write in English. Leave out names and private things.'), multiline: true, rows: 3, maxLength: 2000, spellcheck: true, first: true });
   const area = h('div', { class: 'stack fill' });
   const make = async () => {
-    const { report, link } = await api('/api/diagnostics/report', { note: note.input.value });
+    const { report, link } = await api('/api/diagnostics/report', { note: note.input.value, ...(fault ? { fault } : {}) });
     fill(area,
       h('div', { class: 'field' }, h('span', { class: 'label', id: 'report-label' }, t('This is the whole report')),
         h('pre', { class: 'report', tabIndex: 0, role: 'region', 'aria-labelledby': 'report-label' }, report)),
@@ -68,7 +68,7 @@ export function recoveryNotice({ safe, news }) {
     h('div', { class: 'row' },
       safe && button({ label: t('Start normally'), kind: 'primary', icon: 'refresh-cw', onClick: () => { void attempt(() => startAgain(false)); } }),
       !safe && button({ label: 'OK', onClick: () => { void attempt(async () => { await api('/api/diagnostics/seen', {}); card.remove(); }); } }),
-      button({ label: t('Create a bug report'), icon: 'bug', onClick: openReport }),
+      button({ label: t('Create a bug report'), icon: 'bug', onClick: () => openReport() }),
       h('a', { class: 'button quiet', href: '#/settings/diagnostics' }, t('More about it'))));
   return card;
 }
@@ -84,7 +84,8 @@ export function diagnosticsSection() {
       crashes.length > 0 && h('ul', { class: 'list' }, crashes.slice(0, SHOWN).map(crash => h('li', {}, icon(crash.kind === 'power' ? 'power' : 'triangle-exclamation-point'),
         h('div', { class: 'grow' }, h('p', {}, story(crash)), h('p', { class: 'soft small' }, `${new Date(crash.at * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })} · Veil ${crash.version}`))))),
       last && h('p', { class: 'soft' }, advice(last)),
-      h('div', { class: 'row' }, button({ label: t('Create a bug report'), icon: 'bug', onClick: openReport }),
+      h('div', { class: 'row' }, button({ label: t('Create a bug report'), icon: 'bug', onClick: () => openReport() }),
+        h('a', { class: 'button', href: '#/settings/health/problems-and-faults' }, icon('heart-pulse'), t('All problems')),
         safe ? button({ label: t('Start normally'), icon: 'refresh-cw', onClick: () => { void attempt(() => startAgain(false)); } })
           : button({ label: t('Start in safe mode'), icon: 'life-buoy', onClick: () => { void attempt(async () => {
             if (await ask({ title: t('Start in safe mode?'), text: t('This helps to find out what causes trouble. Addons by others, backups by plan and unfinished tasks wait until Veil starts normally again. All devices lose the connection for a moment.'), confirm: t('Start in safe mode') })) await startAgain(true);

@@ -80,7 +80,12 @@ export function navigationPart(shell) {
   const drawSide = () => {
     const { home } = list();
     fill(side, choiceField({ label: t('Sidebar'), options: [['device', t('Set on each device')], ['names', t('Icons and names')], ['wide', t('Expanded with labels')], ['icons', t('Compact icons only')], ['auto', t('Auto')]], value: home.sidebar, onChange: sidebar => { void change({ sidebar }); } }),
-      small(t('On phones and in small windows, the navigation is always at the bottom.')));
+      choiceField({ label: t('Place'), options: [['left', t('Left')], ['right', t('Right')], ['bottom', t('Bottom')]], value: home.bar_side, onChange: value => { void change({ bar_side: value }); } }),
+      small(t('On phones and in small windows, the navigation is always at the bottom.')),
+      switchField({ label: t('Hide the bar automatically'), help: t('The page gets the whole window. The bar comes back when the pointer touches the edge, with the small button in the corner, with Alt + M, or with the menu button of a gamepad.'), checked: home.bar_hide === 'auto', onChange: on => { void change({ bar_hide: on ? 'auto' : 'never' }); } }).element,
+      switchField({ label: t('Show names at the bottom'), help: t('When off, a bar at the bottom only has icons, and more tools fit.'), checked: home.bar_names, onChange: on => { void change({ bar_names: on }); } }).element,
+      switchField({ label: t('Show dividing lines'), checked: home.bar_lines, onChange: on => { void change({ bar_lines: on }); } }).element,
+      switchField({ label: t('Show signs for news'), help: t('The small marks on tools with something new.'), checked: home.bar_signs, onChange: on => { void change({ bar_signs: on }); } }).element);
   };
   const drawWidgets = async () => {
     try {

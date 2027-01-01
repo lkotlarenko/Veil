@@ -16,10 +16,12 @@ import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { createLive } from '../kit/live.js';
 import { createBar, inBar } from './bar.js';
+import { createHiding } from './bar-hiding.js';
 import { homePage } from './home.js';
 import { pointAt } from './point.js';
 import { useShape } from './home-choices.js';
 import { followMoves, takeAlong } from './moving.js';
+import { isOld, noteVersion, renew, troubleNotice } from './renew.js';
 import { ensureSession } from './session.js';
 import { settingsSign, showSigns, watchSigns } from './sign.js';
 import { refreshTheme } from './theme-now.js';
@@ -30,7 +32,7 @@ import { refreshTheme } from './theme-now.js';
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonList} */
 let list = { version: '', language: 'auto', languages: {}, categories: {}, addons: [], all: [], person: { id: '', name: '', colour: 'teal', owner: true }, household: false, bar: { mode: 'fixed', order: [], hidden: [], pinned: [] },
-  home: { layout: 'grid', greeting: 'question', title: '', subtitle: '', grouped: true, order: [], pinned: [], start: '', widgets: [], density: 'theme', corners: 'theme', pattern: 'none', sidebar: 'device', descriptions: true, surfaces: 'theme', motion: 'system', clock: 'language', week: 'language' } };
+  home: { layout: 'grid', greeting: 'question', title: '', subtitle: '', grouped: true, order: [], pinned: [], start: '', widgets: [], density: 'theme', corners: 'theme', pattern: 'none', sidebar: 'device', descriptions: true, bar_side: 'left', bar_hide: 'never', bar_names: true, bar_lines: true, bar_signs: true, surfaces: 'theme', motion: 'system', clock: 'language', week: 'language' } };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
 /** Addresses for addons. @type {Map<string, string>} */
@@ -52,6 +54,8 @@ let searching = false;
 let searchTwice = false;
 /** So many pages stay in memory behind the one that is open, if nothing would be lost without them. */
 const KEPT = 3;
+/** Whether the page shows that it could not be opened. */
+let broken = false;
 /** @type {() => void} */
 let leave = () => {};
 /** @type {ReturnType<typeof import('./settings.js').settingsPage> | null} */
@@ -64,13 +68,16 @@ let home = null;
 
 /** @type {ReturnType<typeof createBar>} */
 let bar;
+/** @type {ReturnType<typeof createHiding>} */
+let hiding;
 /** The newest order of a bar that follows the use. It is shown on the homepage, not under somebody's finger. @type {AddonList['bar'] | null} */
 let nextBar = null;
 
 function drawShell() {
   bar = createBar({ list: () => list, current: () => current });
+  hiding = createHiding(bar.element);
   document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, t('Skip to the page')),
-    h('div', { class: 'shell' }, bar.element, main));
+    h('div', { class: 'shell' }, hiding.pill, bar.element, main), hiding.edge);
   bar.update(); // It measures its room, so it has to be on the page.
 }
 
@@ -95,9 +102,11 @@ function route() {
 async function show() {
   const { id, path } = route();
   closeAll();
+  hiding?.close();
   stopPointing();
   const mine = turn += 1;
-  const isNew = id !== current || !main.childElementCount;
+  const isNew = id !== current || broken || !main.childElementCount;
+  broken = false;
   if (isNew) {
     const old = pages.get(current);
     if (old) { old.scroll = scrollY; old.page.hide?.(); }
@@ -107,6 +116,7 @@ async function show() {
     document.documentElement.removeAttribute('data-calm');
     settling = true;
     tidy();
+    if (isOld() && canLoadAgain() && renew()) return;
   }
   if (!id && nextBar) { list.bar = nextBar; nextBar = null; bar.update(); }
   bar.mark();
@@ -157,7 +167,11 @@ async function show() {
       fill(main, emptyState({ page: true, icon: 'compass', title: t('Page not found'), text: t('Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.'), action: { label: t('Go to the homepage'), run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
   } catch (error) {
-    if (mine === turn) fill(main, emptyState({ page: true, icon: 'triangle-exclamation-point', title: t('This page could not be opened'), text: explain(error), action: { label: t('Try again'), run: () => { pages.delete(id); fill(main); void show(); } } }));
+    if (mine !== turn) return;
+    broken = true;
+    const notice = await troubleNotice(error, { safe: canLoadAgain, again: () => { closePage(id); void show(); } });
+    if (mine !== turn || !notice) return;
+    fill(main, notice);
   }
   if (mine !== turn) return;
   const first = settling;
@@ -201,6 +215,9 @@ function closePage(id) {
   pages.delete(id);
 }
 
+/** Whether loading the whole page again would lose nothing. */
+const canLoadAgain = () => !incoming.size && !links.size && [...pages.values()].every(({ page }) => page.canClose?.());
+
 /** Close pages that nobody has looked at for the longest time. Those with unsaved things stay. */
 function tidy() {
   const open = pages.get(current);
@@ -217,6 +234,7 @@ function settingsChanged(addon) {
 
 /** An addon was switched on or off, here or on another device. @param {AddonList} next */
 function useAddons(next) {
+  noteVersion(next.version);
   const before = list.addons.map(addon => addon.id).join();
   const arranged = JSON.stringify(list.bar) !== JSON.stringify(next.bar);
   const dressed = JSON.stringify(list.home) !== JSON.stringify(next.home);
@@ -271,7 +289,7 @@ async function showAddon(addon, path, mine) {
       const [module, { createHost }] = await loadAddon(addon);
       if (mine !== turn) return; // The newer address waits for the same files, and shows them.
       const host = createHost(addon, root, shell);
-      entry = { root, page: module.default(host), end: host.end, scroll: 0 };
+      try { entry = { root, page: module.default(host), end: host.end, scroll: 0 }; } catch (error) { host.end(); throw error; }
     }
     pages.set(addon.id, entry);
   }
@@ -353,8 +371,8 @@ async function start() {
   setPageActions({
     switchTab,
     search,
-    menu: () => { location.hash = '#/settings'; },
-    back,
+    menu: () => { if (!hiding?.reveal()) location.hash = '#/settings'; },
+    back: () => { if (!hiding?.close()) back(); },
   });
   try {
     await ensureSession();
@@ -379,7 +397,8 @@ async function start() {
   onNews('addons', refresh);
   // An answer that was on its way when a sign changed may still have the old one.
   watchSigns(() => list.addons, () => { if (asked) void refresh(); });
-  onNews('missed', refresh);
+  // Whatever kept a page from opening may be over, now that Veil answers again.
+  onNews('missed', async () => { await refresh(); if (broken) void show(); });
   const recolour = () => { refreshTheme().catch(() => {}); };
   onNews('themes', recolour);
   onNews('missed', recolour);

@@ -11,12 +11,14 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from veil.addons.tunes.given import NO_FOLDER, SharedTunes, copy_free
+from veil.addons.tunes.arriving import TakesSongs
+from veil.addons.tunes.given import NO_FOLDER, copy_free
 from veil.addons.tunes.library import MAX_IDS, SORTS, Choice, Library
-from veil.addons.tunes.listening import SPANS, Listening
+from veil.addons.tunes.listening import SPANS, Listening, length_text
 from veil.addons.tunes.playlists import MAX_M3U, Playlists
 from veil.addons.tunes.podcasts import Podcasts
 from veil.addons.tunes.tags import Tags
+from veil.addons.tunes.tools import TunesTools
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Media, Number, Part, Point, Ranking, shares
@@ -38,15 +40,7 @@ MAX_M3U_BODY = MAX_M3U * 2
 TOP_SHOWN = 5  # In each list of the statistics.
 
 
-def length_text(seconds: float) -> str:
-    """How long somebody listened, such as "3 h 20 min"."""
-    minutes = round(seconds / 60)
-    if minutes < 60:
-        return t("{minutes} min", minutes=number_text(minutes))
-    return t("{hours} h {minutes} min", hours=number_text(minutes // 60), minutes=minutes % 60)
-
-
-class TunesAddon(SharedTunes):
+class TunesAddon(TakesSongs, TunesTools):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.tags = Tags(context)
@@ -64,6 +58,7 @@ class TunesAddon(SharedTunes):
     @property
     def routes(self) -> Sequence[Route]:
         return (
+            *self.import_routes,
             Route("GET", "library", self.show_library),
             Route("POST", "scan", lambda call: {"job": self.start_scan()}),
             Route("POST", "take", self.take),
@@ -447,11 +442,26 @@ class TunesAddon(SharedTunes):
         return [*artists[:room], *albums[:room], *lists[:room], *podcasts[:room], *songs]
 
     def glance(self, widget: str) -> Glance | None:
+        if widget == "continue":
+            return self._going_on()
         found = self.listening.statistics("week")
         if not found["seconds"]:
             return None
         streak = many(found["streak"], "One day in a row", "{n}-day streak") if found["streak"] else ""
         return Glance(length_text(found["seconds"]), streak or t("in the last 7 days"), "statistics")
+
+    def _going_on(self) -> Glance | None:
+        """The episode that somebody began, or the song that they heard last, whatever was later."""
+        episode, heard = self.podcasts.last_begun()
+        song, played = self.listening.last_song()
+        if episode and heard >= played:
+            left = max(0.0, episode["seconds"] - episode["position"])
+            text = t("{show} · {time} left", show=episode["show_title"], time=length_text(left)) if left else episode["show_title"]  # fmt: skip
+            part = episode["position"] / episode["seconds"] if episode["seconds"] else None
+            return Glance(episode["title"], text, f"episode/{episode['id']}", part, picture=f"show/picture/{episode['show']}" if episode["picture"] else "")  # fmt: skip
+        if song is None:
+            return None
+        return Glance(song["title"], song["artist"], f"song/{song['id']}", picture=f"cover/{song['id']}?v={song['version']}" if song["cover"] else "")  # fmt: skip
 
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
         return self.listening.daily(measure, first.isoformat(), last.isoformat())

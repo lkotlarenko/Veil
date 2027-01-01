@@ -28,10 +28,10 @@ function dotsOf(media) {
 }
 
 /**
- * ``changed`` is called after every choice. ``zoom`` and ``whole`` are the ones of the picture.
- * @param {{ area: HTMLElement, media: () => HTMLElement | null, changed: () => void, zoom: (factor: number) => void, whole: () => void }} options
+ * ``changed`` is called after every choice. ``zoom``, ``whole``, ``quarters`` and ``turn`` are the ones of the picture.
+ * @param {{ area: HTMLElement, media: () => HTMLElement | null, changed: () => void, zoom: (factor: number) => void, whole: () => void, quarters: () => number, turn: () => void }} options
  */
-export function createView({ area, media, changed, zoom, whole }) {
+export function createView({ area, media, changed, zoom, whole, quarters, turn }) {
   /** @type {Fit} */
   let fit = 'fit';
   let speed = 1;
@@ -42,6 +42,8 @@ export function createView({ area, media, changed, zoom, whole }) {
     const element = media();
     area.dataset.fit = fit;
     if (!element) return;
+    // A picture that lies on its side has the height of the screen for its width.
+    if (fit !== 'original' && quarters() % 2) { element.style.width = `${area.clientHeight}px`; element.style.height = `${area.clientWidth}px`; return; }
     const [width, height] = fit === 'original' ? dotsOf(element) : [0, 0];
     // The dots of a sharp screen are smaller than what a page calls a pixel.
     element.style.width = width ? `${width / devicePixelRatio}px` : '';
@@ -72,7 +74,8 @@ export function createView({ area, media, changed, zoom, whole }) {
         choiceField({ label: t('Size on the screen'), options: FITS.map(([key, name]) => [key, name]), value: fit, onChange: next => { setFit(/** @type {Fit} */ (next)); note.textContent = FITS.find(([key]) => key === next)?.[2] || ''; } }), note,
         h('div', { class: 'field' }, h('span', { class: 'label' }, t('Zoom')), h('div', { class: 'row', role: 'group', 'aria-label': t('Zoom') },
           button({ label: t('Zoom out'), icon: 'zoom-out', iconOnly: true, onClick: () => zoom(1 / 1.4) }), button({ label: t('Zoom in'), icon: 'zoom-in', iconOnly: true, onClick: () => zoom(1.4) }),
-          button({ label: t('Reset zoom and place'), icon: 'rotate-ccw', onClick: whole }))),
+          button({ label: t('Reset zoom and place'), icon: 'rotate-ccw', onClick: whole }), button({ label: t('Turn'), icon: 'rotate-cw', onClick: turn }))),
+        h('p', { class: 'soft small' }, t('Turning only changes what you see. The file stays as it is.')),
       ];
     },
     speedControls: () => [choiceField({ label: t('Speed'), options: SPEEDS.map(value => [String(value), named(value)]), value: String(speed), onChange: next => setSpeed(Number(next)) })],

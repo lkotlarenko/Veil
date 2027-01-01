@@ -1,6 +1,6 @@
 # Shared parts
 
-*This describes Veil 2.5.0.* Larger parts that several tools use, and the website.
+*This describes Veil 2.6.0.* Larger parts that several tools use, and the website.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Moving pictures](#moving-pictures)
@@ -43,6 +43,11 @@ A helper can say how far it is: in place of a length it sends `0xFFFFFFFF` and f
 | `speaking.py`, `calls.py` | Speaks with the program or a service, and puts words, thoughts and wishes for tools together as they arrive |
 
 Nothing is started before somebody asks. After an answer, one timer ends the program. It also ends when the governor needs the memory for a game.
+
+## Songs from web pages
+
+`core/sounds.py` brings two kinds of addons together. One loads sound from web pages (`loads_sounds`), the other keeps a library (`keeps_sounds`). Neither knows the other one. The page of a library asks its own addon, which asks `context.sounds`.
+A finished song goes to the library with its names (`SoundFacts`) and the place that somebody chose (`SoundPlace`), is copied there under a free name, and appears at once.
 
 ## Agents
 

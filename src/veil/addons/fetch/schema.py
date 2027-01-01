@@ -24,4 +24,17 @@ _CONNECTIONS: Migration = ("ALTER TABLE fetch_items ADD COLUMN connections INTEG
 # The page on which the file was found. Its site may want to know it, and tells the new address of an old file.
 _PAGE: Migration = ("ALTER TABLE fetch_items ADD COLUMN page TEXT NOT NULL DEFAULT ''",)
 
-MIGRATIONS: tuple[Migration, ...] = (_LIST, _CONNECTIONS, _PAGE)
+# Links that wait in batches until somebody starts them. ``asked`` is the link as it was pasted, ``page`` where the file was found.
+_COLLECTOR: Migration = (
+    "CREATE TABLE fetch_batches (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created REAL NOT NULL)",
+    "CREATE TABLE fetch_links (id INTEGER PRIMARY KEY AUTOINCREMENT, batch INTEGER NOT NULL REFERENCES fetch_batches (id)"
+    " ON DELETE CASCADE, place INTEGER NOT NULL, asked TEXT NOT NULL, url TEXT NOT NULL, page TEXT NOT NULL, name TEXT NOT NULL,"
+    " size INTEGER NOT NULL, checksum TEXT NOT NULL, state TEXT NOT NULL, note TEXT NOT NULL, login INTEGER NOT NULL,"
+    " maybe INTEGER NOT NULL, chosen INTEGER NOT NULL)",
+    "CREATE INDEX fetch_links_by_batch ON fetch_links (batch, place)",
+    # Where files of a website went the last time. This belongs to the settings of a person, so it is part of a backup.
+    "CREATE TABLE fetch_sites (site TEXT PRIMARY KEY, kind TEXT NOT NULL, place TEXT NOT NULL, chosen REAL NOT NULL)",
+    "ALTER TABLE fetch_items ADD COLUMN login INTEGER NOT NULL DEFAULT 0",  # Whether the site wants to know who asks.
+)
+
+MIGRATIONS: tuple[Migration, ...] = (_LIST, _CONNECTIONS, _PAGE, _COLLECTOR)

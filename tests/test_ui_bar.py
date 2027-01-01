@@ -240,3 +240,105 @@ def test_the_bar_by_name(open_page: OpenPage, filled: Application) -> None:
     shown_there = phone.get_by_role("navigation", name="Main").get_by_role("link")
     expect(shown_there.nth(1)).to_be_visible()
     assert shown_there.nth(1).inner_text() == filled.addons.addons["text"].name and shown_there.count() <= 5
+
+
+# --- A bar that hides, and its other places ---
+
+ROOM = "() => { const box = document.querySelector('main').getBoundingClientRect(); return [Math.round(box.left), Math.round(innerWidth - box.right)]; }"
+
+
+def hidden(page: Any) -> bool:
+    return bool(page.evaluate("getComputedStyle(document.querySelector('.rail')).visibility === 'hidden'"))
+
+
+@pytest.mark.parametrize("side", ["left", "right", "bottom"])
+def test_a_hidden_bar_comes_back_at_the_edge_and_goes_again(
+    open_page: OpenPage, filled: Application, side: str
+) -> None:
+    filled.home.change({"bar_hide": "auto", "bar_side": side})
+    page = open_page("#/settings/general", viewport={"width": 1200, "height": 700})
+    expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
+    wait_for(lambda: hidden(page))
+    assert page.evaluate("document.querySelector('.shell').clientWidth") == page.evaluate("document.documentElement.clientWidth")  # fmt: skip
+    edge = {"left": (1, 300), "right": (1198, 300), "bottom": (600, 699)}[side]
+    page.mouse.move(600, 300)
+    page.mouse.move(*edge)
+    menu = page.get_by_role("navigation", name="Main")
+    expect(menu).to_be_visible()
+    page.mouse.move(600, 300)
+    wait_for(lambda: hidden(page))
+    page.mouse.move(*edge)
+    menu.get_by_role("link", name="Home").click()
+    expect(page.get_by_role("heading", name="What would you like to do?")).to_be_visible()
+    wait_for(lambda: hidden(page))
+
+
+def test_a_hidden_bar_by_keys_never_keeps_the_focus(open_page: OpenPage, filled: Application) -> None:
+    filled.home.change({"bar_hide": "auto"})
+    page = open_page("#/settings/general")
+    expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_focused()
+    page.keyboard.press("Alt+KeyM")
+    menu = page.get_by_role("navigation", name="Main")
+    expect(menu.get_by_role("link", name="Settings")).to_be_focused()
+    page.keyboard.press("Escape")
+    wait_for(lambda: hidden(page))
+    expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_focused()
+    assert page.url.endswith("#/settings/general"), "Escape only closed the bar"
+    pill = page.get_by_role("button", name="Show the navigation")
+    pill.focus()
+    page.keyboard.press("Enter")
+    expect(menu.get_by_role("link", name="Settings")).to_be_focused()
+    for _ in range(4):  # Whoever goes on with the Tab key leaves it behind.
+        page.keyboard.press("Tab")
+    wait_for(lambda: hidden(page))
+    assert not page.evaluate("document.querySelector('.rail').contains(document.activeElement)")
+
+
+def test_the_menu_button_of_a_gamepad_shows_the_hidden_bar(open_page: OpenPage, filled: Application) -> None:
+    filled.home.change({"bar_hide": "auto"})
+    page = open_page()
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    pad = Pad(page)
+    pad.press("START")
+    menu = page.get_by_role("navigation", name="Main")
+    expect(menu.get_by_role("link", name="Home")).to_be_focused()
+    pad.press("B")
+    wait_for(lambda: hidden(page))
+    pad.press("START")
+    expect(menu).to_be_visible()
+    pad.press("START")
+    expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
+
+
+def test_a_hidden_bar_on_the_smallest_phone(open_page: OpenPage, filled: Application) -> None:
+    filled.home.change({"bar_hide": "auto"})
+    page = open_page(viewport={"width": 320, "height": 568}, **TOUCH)
+    pill = page.get_by_role("button", name="Show the navigation")
+    expect(pill).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    pill.tap()
+    menu = page.get_by_role("navigation", name="Main")
+    expect(menu.get_by_role("button", name="More")).to_be_visible()
+    wait_for(lambda: page.evaluate(FITS) == [])
+    page.touchscreen.tap(160, 200)
+    wait_for(lambda: hidden(page))
+
+
+def test_a_bar_at_the_bottom_or_at_the_right_of_a_large_window(
+    open_page: OpenPage, filled: Application
+) -> None:
+    page = open_page("#/settings/bar", viewport={"width": 1100, "height": 700})
+    page.get_by_role("group", name="Place").get_by_role("button", name="Bottom").click()
+    wait_for(lambda: page.evaluate("document.querySelector('.rail').getBoundingClientRect().bottom") == 700)
+    wait_for(lambda: page.evaluate(FITS) == [])
+    assert len(shown(page)) > 5 and page.evaluate(ROOM)[0] == page.evaluate(ROOM)[1]
+    before = len(shown(page))
+    page.get_by_role("switch", name="Show names at the bottom").click()
+    wait_for(lambda: len(shown(page)) >= before)
+    wait_for(lambda: filled.home.public()["bar_names"] is False)
+    expect(page.get_by_role("navigation", name="Main").get_by_role("link", name="Home")).to_have_attribute("title", "Home")  # fmt: skip
+    page.get_by_role("group", name="Place").get_by_role("button", name="Right").click()
+    wait_for(lambda: page.evaluate("document.querySelector('.rail').getBoundingClientRect().right") == 1100)
+    assert page.evaluate(CHECK_DESIGN) == []

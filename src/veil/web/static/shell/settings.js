@@ -28,7 +28,7 @@ const STATISTICS = 'statistics';
 const TOOL = 'tool'; // Before the id of one tool in the statistics.
 const HEALTH = 'health';
 const PERMISSIONS = 'permissions';
-const INNER = [STUDIO, HEALTH, PERMISSIONS];
+const INNER = [STUDIO, PERMISSIONS];
 /** Places outside that ask for something to be opened, and the part that does it. @type {Record<string, string>} */
 const ORDERS = { connect: 'security', uninstall: 'advanced' };
 /** From this width on, measured in letters, the list has room at the side. */
@@ -171,7 +171,7 @@ export function settingsPage(list, shell) {
     element.toggleAttribute('data-wide', wide);
     rail.element.hidden = !wide && !!name;
     back.hidden = wide || !name;
-    title.textContent = name === HEALTH ? t('Server health') : name === PERMISSIONS ? t('Security & permissions') : wide || !section ? t('Settings') : section.name;
+    title.textContent = name === PERMISSIONS ? t('Security & permissions') : wide || !section ? t('Settings') : section.name;
     partHead.hidden = !section || INNER.includes(name);
     partTitle.hidden = !wide; // On a phone, it is the title of the page.
     partTitle.textContent = section?.name || '';

@@ -13,6 +13,7 @@
   "Choose photos": "Elegir fotos",
   "Finish the photos": "Terminar las fotos",
   "Make a PDF": "Crear un PDF",
+  "Extract text": "Extraer texto",
   "Use the pictures": "Usar las imágenes",
   "{0}, page {1}.jpg": "{0}, página {1}.jpg",
   "Rename": "Cambiar nombre",
@@ -68,10 +69,15 @@
   "This page could not be made. Please move the corners.": "No se pudo crear esta página. Mueve las esquinas.",
   "This page could not be made. Please try again.": "No se pudo crear esta página. Inténtalo de nuevo.",
   "This page takes too long for this device. Try it on another one.": "Esta página tarda demasiado en este dispositivo. Prueba en otro.",
+  "Extract text from a photo": "Extraer texto de una foto",
+  "Photograph a letter, a receipt or a page of a book, or choose photos that you have. Veil reads their text on this computer.": "Fotografía una carta, un recibo o la página de un libro, o elige fotos que ya tengas. Veil lee su texto en este ordenador.",
+  "Recognise text in new scans (OCR)": "Reconocer el texto de escaneos nuevos (OCR)",
+  "In many languages, and only on this computer.": "En muchos idiomas, y solo en este ordenador.",
   "New document": "Documento nuevo",
   "Put the paper on a table and photograph it. Veil finds its edges, makes it straight and takes the shadows out. The photos stay on your computer.": "Pon el papel sobre una mesa y fotografíalo. Veil encuentra sus bordes, lo endereza y quita las sombras. Las fotos se quedan en tu equipo.",
   "Your documents": "Tus documentos",
   "No documents yet.": "Todavía no hay documentos.",
+  "Photograph a page. Then copy its text, search for its words, or make a PDF of it.": "Fotografía una página. Después copia su texto, busca sus palabras o haz un PDF con ella.",
   "{n} documents": {
    "one": "{n} documento",
    "other": "{n} documentos"
@@ -103,6 +109,7 @@
   "New and changed": "Nuevas y cambiadas",
   "Languages on the pages": "Idiomas de las páginas",
   "Set up more languages": "Instalar más idiomas",
+  "Choose the languages of your papers once. Then Veil reads new pages by itself.": "Elige una vez los idiomas de tus papeles. Después, Veil lee las páginas nuevas por sí solo.",
   "Switch on an addon for cards in the settings first.": "Activa primero un complemento de tarjetas en los ajustes.",
   "One card for each line, in {0}": "Una tarjeta por cada línea, en {0}",
   "For lists of words such as “casa = house”.": "Para listas de palabras como “casa = house”.",
@@ -144,10 +151,18 @@
   "Page {number}: {near}": "Página {number}: {near}",
   "This would be more than {most} cards. Use a smaller document.": "Serían más de {most} tarjetas. Usa un documento más pequeño.",
   "Page {at} of {count}": "Página {at} de {count}",
-  "Photograph letters and receipts with your phone, and get clean, straight pages on every device.": "Fotografía cartas y recibos con el teléfono, y obtén páginas limpias y rectas en todos los dispositivos.",
+  "Look for scanned documents": "Buscar documentos escaneados",
+  "Read a scanned document": "Leer un documento escaneado",
+  "Photograph letters and receipts with your phone. Get clean, straight pages, and their text in many languages.": "Fotografía cartas y recibos con el teléfono. Obtén páginas limpias y rectas, y su texto en muchos idiomas.",
   "Put the paper on a table of another colour. Then Veil can find the edges automatically.": "Pon el papel sobre una mesa de otro color. Así Veil encuentra los bordes por sí solo.",
-  "Recognise text turns pages into words that you can copy, search and learn.": "“Reconocer texto” convierte las páginas en palabras que puedes copiar, buscar y aprender.",
+  "Extract text (OCR) turns pages into words that you can copy, search and learn. Searchable PDF keeps them in the file.": "Extraer texto (OCR) convierte las páginas en palabras que puedes copiar, buscar y aprender. El PDF con búsqueda las guarda en el archivo.",
   "Black and white makes the smallest files.": "“Blanco y negro” crea los archivos más pequeños.",
-  "Make a clean scan": "Crear un escaneo limpio"
+  "ocr text recognition recognise extract read copy words photo picture searchable pdf receipt letter document camera scanner languages tesseract": "ocr reconocimiento de texto reconocer extraer leer copiar palabras foto imagen pdf con búsqueda recibo carta documento cámara escáner idiomas tesseract",
+  "Make a clean scan": "Crear un escaneo limpio",
+  "Recognise text in new scans (OCR)": "Reconocer el texto de escaneos nuevos (OCR)",
+  "Reads each new page right after its photo, on this computer. You can then search and copy its words.": "Lee cada página nueva justo después de su foto, en este ordenador. Después puedes buscar y copiar sus palabras.",
+  "Extract text from a photo": "Extraer texto de una foto",
+  "Text recognition (OCR) for letters, receipts and pages of books.": "Reconocimiento de texto (OCR) para cartas, recibos y páginas de libros.",
+  "ocr recognise read copy words picture searchable pdf languages": "ocr reconocer leer copiar palabras imagen pdf con búsqueda idiomas"
  }
 }

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
@@ -125,6 +126,19 @@ _ASKED = {
     },
 }  # fmt: skip
 
+# One look at a picture is enough for a text and search words. So this asks for both at once.
+_BOTH = {
+    "en": 'Do two things in one answer. First, the text: {asked} Second, the search words: {count} different single words in English for who and what is in'
+    ' the picture, how it looks, what happens, where it is, its colours and its style. Answer only with JSON in this form: {{"caption": "the text", "tags": ["word", "word"]}}.'
+    " Write everything in English.",
+    "pt-BR": 'Faça duas coisas em uma só resposta. Primeiro, o texto: {asked} Segundo, as palavras de busca: {count} palavras soltas e diferentes em português do Brasil para'
+    ' quem e o que está na imagem, sua aparência, o que acontece, onde é, suas cores e seu estilo. Responda somente com JSON nesta forma: {{"caption": "o texto", "tags": ["palavra",'
+    ' "palavra"]}}. Escreva tudo em português do Brasil.',
+    "es": 'Haz dos cosas en una sola respuesta. Primero, el texto: {asked} Segundo, las palabras de búsqueda: {count} palabras sueltas y distintas en español para'
+    ' quién y qué hay en la imagen, su aspecto, lo que ocurre, dónde es, sus colores y su estilo. Responde solo con JSON de esta forma: {{"caption": "el texto", "tags": ["palabra",'
+    ' "palabra"]}}. Escribe todo en español.',
+}  # fmt: skip
+
 
 def clean_question(text: object) -> str:
     """Return what somebody wants to ask instead, as one line. It never looks like an option or like a place for a picture."""
@@ -145,17 +159,29 @@ class Wish:
     model: str
     detail: str = RICH
     own: str = ""
+    also: bool = False  # Search words, too, from the same look at the picture.
+
+    @property
+    def both(self) -> bool:
+        return self.also and self.style != TAGS
+
+    @property
+    def styles(self) -> tuple[str, ...]:
+        """All texts that somebody wants."""
+        return (self.style, TAGS) if self.both else (self.style,)
 
     @property
     def question(self) -> str:
         if self.style == TAGS:
             return _ASKED[self.language][TAGS][self.detail]
         asked = self.own or f"{_ASKED[self.language][self.style][self.detail]} {_PLAINLY[self.language]}"
+        if self.both:
+            return _BOTH[self.language].format(asked=asked, count=MOST_TAGS[self.detail])
         return f"{asked} {_ANSWER[self.language]}"
 
     @property
     def longest(self) -> int:
-        return LONGEST[self.style][self.detail]
+        return LONGEST[self.style][self.detail] + (LONGEST[TAGS][self.detail] * 2 if self.both else 0)
 
 
 def split_tags(text: str) -> list[str]:
@@ -175,3 +201,28 @@ def tidy(style: str, answer: str) -> str:
         return ", ".join(split_tags(text))
     text = visible(text, MAX_TEXT).strip(_MARKS)
     return text if any(sign.isalnum() for sign in text) else ""
+
+
+def _string(text: str) -> str:
+    """Read the inside of a JSON text, also if a model wrote it in a wrong way."""
+    try:
+        return str(json.loads(f'"{text}"', strict=False))
+    except ValueError:
+        return text.replace('\\"', '"').replace("\\n", " ")
+
+
+def read_both(answer: str) -> tuple[str, str]:
+    """Take a text and search words apart. An answer may end too early or be no JSON at all, and then what is there counts."""
+    text = _THOUGHTS.sub(" ", answer).split("<think>")[0]
+    caption = re.search(r'"caption"\s*:\s*"((?:[^"\\]|\\.)*)', text, re.DOTALL)
+    tags = re.search(r'"tags"\s*:\s*(?:\[([^\]]*)|"([^"]*))', text, re.DOTALL)
+    if caption is None and tags is None:
+        return ("", "") if text.lstrip(" `\njson").startswith("{") else (text, "")
+    words = (tags[1] if tags[1] is not None else tags[2]) if tags else ""
+    return _string(caption[1]) if caption else "", ", ".join(_string(part.strip(' \n"')) for part in words.split(","))  # fmt: skip
+
+
+def texts_of(wish: Wish, answer: str) -> dict[str, str]:
+    """Return what was written for each kind of text. What has no words is missing."""
+    found = dict(zip(wish.styles, read_both(answer), strict=True)) if wish.both else {wish.style: answer}
+    return {style: text for style, given in found.items() if (text := tidy(style, given))}

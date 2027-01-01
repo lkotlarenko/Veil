@@ -38,6 +38,7 @@ from veil.core.services.registry import Services
 from veil.core.settings import Settings
 from veil.core.shared import SharedFolders
 from veil.core.sharing import Parcel, SharedItem
+from veil.core.sounds import KeptSound, SoundFacts, SoundPlace, Sounds
 from veil.core.stands import Alarms
 from veil.core.transcription import LIBRARY as SPEECH
 from veil.core.transcription import Transcriber
@@ -65,7 +66,7 @@ class AddonContext:
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
                  services: Services, notifications: Notifications, transcriber: Transcriber, captions: Captions,
                  feeds: CalendarFeeds, measures: Measures, rights: FolderRights, seat: Seat, alarms: Alarms,
-                 language: Callable[[], Language], tools: ToolBox, link_finders: LinkFinders,
+                 language: Callable[[], Language], tools: ToolBox, link_finders: LinkFinders, sounds: Sounds,
                  workshop: Callable[[], Workshop]) -> None:  # fmt: skip
         self._addon = addon
         self._alarms = alarms
@@ -76,6 +77,7 @@ class AddonContext:
         self._language = language
         self._tools = tools
         self._link_finders = link_finders
+        self._sounds = sounds
         self._workshop = workshop
         self._sender = Sender(notifications, addon.id)
         self._events = events
@@ -203,6 +205,10 @@ class AddonContext:
         """What this person calls one of the folders in the settings of the addon."""
         return self._picker.name_of(folder)
 
+    def describe_folder(self, folder: Path) -> dict[str, str]:
+        """An id and a name for pages. Nothing in them tells where the folder is."""
+        return self._picker.describe(folder)
+
     def is_main_folder(self, folder: Path) -> bool:
         """Whether new files go there if somebody chose nothing else."""
         return self._shared.is_main(folder)
@@ -302,6 +308,13 @@ class AddonContext:
         if not self._addon.capabilities.make_addons:
             raise ContractError(f"{self._addon.id} did not declare that it makes addons.")
         return self._workshop()
+
+    @property
+    def sounds(self) -> Sounds:
+        """Addons that load songs from web pages, and those that keep a library of them."""
+        if not self._addon.loads_sounds and not self._addon.keeps_sounds:
+            raise ContractError(f"{self._addon.id} did not declare anything about songs.")
+        return self._sounds
 
     @property
     def link_finders(self) -> LinkFinders:
@@ -455,6 +468,10 @@ class Addon(Described):
     def files_added(self, folder: Path, files: Sequence[Path]) -> None:
         """Learn about new files in a folder that this addon shares."""
 
+    def page_of_file(self, folder: Path, file: Path) -> str:
+        """The part of the address behind the name of the addon that shows a file of such a folder. Empty is the first page."""
+        return ""
+
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
         """Return files that the user can hand to other addons."""
         return FilePage([], 0)
@@ -529,6 +546,32 @@ class Addon(Described):
     def find_links(self, url: str) -> Sequence[FoundFile]:
         """Return the files behind a link of one of the websites in ``finds_links``."""
         return ()
+
+    # --- Songs from web pages, see ``core/sounds.py`` ---
+
+    def sound_library(self) -> dict[str, Any]:
+        """The ``folders`` and ``playlists`` into which somebody can put a song, each with an ``id`` and a ``name``."""
+        raise NotImplementedError
+
+    def check_sound_place(self, place: SoundPlace) -> None:
+        """Refuse a place that does not exist."""
+        raise NotImplementedError
+
+    def keep_sound(self, path: Path, facts: SoundFacts, place: SoundPlace) -> KeptSound:
+        """Take a copy of a finished song, and show it at once."""
+        raise NotImplementedError
+
+    def sound_loader(self) -> dict[str, Any]:
+        """Whether this addon is ``ready`` to load songs."""
+        raise NotImplementedError
+
+    def look_for_sounds(self, url: str) -> dict[str, Any]:
+        """Start to look what a page offers, and return the job."""
+        raise NotImplementedError
+
+    def load_sounds(self, order: Mapping[str, Any]) -> dict[str, Any]:
+        """Start to load songs into a library, and return the job."""
+        raise NotImplementedError
 
     def glance(self, name: str) -> Glance | None:
         """Return what a widget shows on the homepage, or nothing if there is nothing to say. It has to be quick."""

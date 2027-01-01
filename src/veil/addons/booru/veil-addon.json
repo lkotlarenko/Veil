@@ -28,10 +28,25 @@
       ],
       "help": "Sites rate their posts themselves. Posts without a rating only appear under “Everything”.",
       "default": "Everything"
+    },
+    {
+      "name": "keep_favorites",
+      "kind": "switch",
+      "label": "Also store saved posts as files",
+      "help": "Veil puts them into the folder “Board Favorites” inside your default folder, or a folder that you choose under “Saved”. Files stay when you remove a post from there.",
+      "default": false
+    },
+    {
+      "name": "favorite_details",
+      "kind": "switch",
+      "label": "Store the tags beside each file",
+      "help": "As a small text file with the tags and the address of the post.",
+      "default": false
     }
   ],
   "tips": [
     "Paste several addresses at once. Veil checks each site before it saves it.",
-    "If a site needs a user ID and a key, enter them under Sources. They are stored encrypted."
+    "If a site needs a user ID and a key, enter them under Sources. They are stored encrypted.",
+    "Under “Saved”, choose “Favorites as files” to keep your saved posts on this computer, too."
   ]
 }

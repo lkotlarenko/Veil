@@ -247,3 +247,22 @@ def test_a_video_is_saved_with_subtitles_from_veil(
     assert page.evaluate(CHECK_DESIGN) == []
     saved(page)
     expect(page.get_by_text("With subtitles from Veil.")).to_be_visible()
+
+
+@needs_tools
+@SIZES
+def test_sound_goes_into_the_library_and_the_choice_is_remembered(
+    open_page: OpenPage, site: Any, clip: bytes, songs: Path, size: dict[str, Any]
+) -> None:
+    page = open_page("#/downloader", **size)
+    look(page, rich(site, clip), "Sea song")
+    page.get_by_role("button", name="Audio only (M4A)").click()
+    page.get_by_role("button", name="Library of Tunes").click()
+    expect(page.get_by_text("Folder in Tunes")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == [], "library"
+    saved(page)
+    expect(page.get_by_text("In Tunes.")).to_be_visible()
+    assert [path.name for path in songs.rglob("*.m4a")] == ["Nora Lind - Sea song.m4a"]
+    page.reload()
+    look(page, rich(site, clip), "Sea song")
+    expect(page.get_by_role("button", name="Library of Tunes")).to_have_attribute("aria-pressed", "true")

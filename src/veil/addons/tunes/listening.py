@@ -13,7 +13,7 @@ from typing import Any
 from veil.addons.tunes.library import Library
 from veil.addons.tunes.schema import MAX_DAYS
 from veil.core.database import Database
-from veil.core.i18n import N, t
+from veil.core.i18n import N, number_text, t
 from veil.core.measures import by_day
 
 LONG = 240.0  # So many seconds, or half of a song, count as heard.
@@ -30,6 +30,14 @@ MIXES = {
     "again": (N("Forgotten gems"), N("You liked these, but did not hear them for a while"), "gem"),
     "surprise": (N("Surprise"), N("Another selection every day"), "shuffle"),
 }
+
+
+def length_text(seconds: float) -> str:
+    """How long somebody listened, such as "3 h 20 min"."""
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return t("{minutes} min", minutes=number_text(minutes))
+    return t("{hours} h {minutes} min", hours=number_text(minutes // 60), minutes=minutes % 60)
 
 
 class Listening:
@@ -172,6 +180,12 @@ class Listening:
             *folders, limit,
         )  # fmt: skip
         return [{"id": row["id"], "name": row["name"], "artist": row["artist"], "cover": row["cover"], "version": int(row["modified"])} for row in rows]  # fmt: skip
+
+    def last_song(self) -> tuple[dict[str, Any] | None, float]:
+        """The song that somebody heard last, and when that was."""
+        here, folders = self._library.here()
+        rows = self._database.read(f"SELECT s.id, s.played FROM tunes_songs s WHERE {here} AND s.played > 0 ORDER BY s.played DESC LIMIT 1", *folders)  # noqa: S608 - fixed texts  # fmt: skip
+        return (self._library.describe([rows[0]["id"]])[0], rows[0]["played"]) if rows else (None, 0.0)
 
     # --- Statistics ---
 

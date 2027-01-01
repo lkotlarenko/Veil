@@ -17,15 +17,25 @@ export default function start(host) {
   const document_ = createDocument(host);
   const editor = createEditor(host);
 
-  /** Photos without a document start a new one. @param {File[]} photos */
-  const begin = async photos => {
+  /** Photos without a document start a new one. @param {File[]} photos @param {boolean} [read] also recognise their text */
+  const begin = async (photos, read) => {
     if (!photos.length) return;
     await host.attempt(async () => {
       const { document } = await host.api('create', { name: '' });
       host.go(`document/${document.id}`);
-      await document_.add(document.id, photos);
+      await document_.add(document.id, photos, read);
     });
   };
+  /** Photos of which only the words count. */
+  const askForText = () => {
+    const dialog = host.openDialog({ title: t('Extract text from a photo'), content: [
+      h('p', { class: 'soft' }, t('Photograph a letter, a receipt or a page of a book, or choose photos that you have. Veil reads their text on this computer.')),
+      document_.buttons(photos => { dialog.close(); return begin(photos, true); })] });
+  };
+  const extract = host.button({ label: t('Extract text from a photo'), icon: 'scan-text', onClick: askForText });
+  const always = host.switchField({ label: t('Recognise text in new scans (OCR)'), help: t('In many languages, and only on this computer.'), checked: !!host.addon.values.read_text, onChange: checked => {
+    void host.attempt(() => host.saveSettings({ read_text: checked })).then(done => { if (!done) always.input.checked = !checked; });
+  } });
   const field = h('input', { class: 'input', type: 'search', placeholder: t('Search by name'), 'aria-label': t('Search by name'), autocomplete: 'off', data: { search: '' }, on: { input: () => { search = field.value.trim().toLowerCase(); draw(live.value() || []); } } });
   const finder = h('div', { class: 'search', hidden: true }, icon('search'), field);
   const list = h('ul', { class: 'scan-grid' });
@@ -34,7 +44,7 @@ export default function start(host) {
     h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)),
     h('section', { class: 'card stack fill' }, h('h2', {}, t('New document')),
       h('p', { class: 'soft' }, t('Put the paper on a table and photograph it. Veil finds its edges, makes it straight and takes the shadows out. The photos stay on your computer.')),
-      document_.buttons(begin)),
+      document_.buttons(begin), h('div', { class: 'row' }, extract), always.element),
     h('section', { class: 'card stack fill' }, h('h2', {}, t('Your documents')), finder, status, list));
   const single = h('div', { class: 'stack fill', hidden: true });
 
@@ -42,7 +52,7 @@ export default function start(host) {
   const draw = documents => {
     const shown = documents.filter(({ name }) => search.split(/\s+/).every(word => name.toLowerCase().includes(word)));
     finder.hidden = documents.length <= MANY && !search;
-    fill(status, !documents.length ? t('No documents yet.') : shown.length ? many(shown.length, '{n} document', '{n} documents') : t('No matches.'));
+    fill(status, !documents.length ? [t('No documents yet.'), ' ', t('Photograph a page. Then copy its text, search for its words, or make a PDF of it.')] : shown.length ? many(shown.length, '{n} document', '{n} documents') : t('No matches.'));
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.document : undefined;
     fill(list, shown.map(item => h('li', {}, h('a', { class: 'scan-tile', href: `#/scan/document/${item.id}`, data: { document: item.id } },
       h('span', { class: 'scan-sheet' }, item.cover ? h('img', { class: 'private', src: item.cover, alt: '', loading: 'lazy' }) : icon('file-text')),
@@ -74,7 +84,9 @@ export default function start(host) {
       single.hidden = !id;
       if (kind === 'document') { fill(single, document_.element); return document_.show(Number(id)); }
       if (kind === 'page') { fill(single, editor.element); return editor.show(Number(id)); }
-      return live.reload();
+      always.input.checked = !!host.addon.values.read_text;
+      await live.reload();
+      if (path === 'text') { host.focusElement(extract); askForText(); }
     },
     canClose: () => true,
     hide: () => { editor.leave(); document_.leave(); },

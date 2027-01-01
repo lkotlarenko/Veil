@@ -17,6 +17,7 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from veil.core.condition import own_memory
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.i18n import N
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from veil.core.learning import KeptCards, StudyCard
     from veil.core.link_finders import FoundFile
     from veil.core.notifications.notes import Note, Reminder
+    from veil.core.sounds import KeptSound, SoundFacts, SoundPlace
 
 log = logging.getLogger("veil")
 MIGRATIONS: tuple[Migration, ...] = (
@@ -107,6 +109,9 @@ class Stand:
         self._leaving: threading.Event | None = None
         self._closed = False
         self.rhythm = Rhythm()
+        self.weight = (
+            0  # By how many bytes the memory of Veil grew when it was opened, as far as that can be told.
+        )
         self.pinned = False  # Whether it stays awake once it is.
         for row in database.read("SELECT gap, strain, wakes, pinned FROM stands WHERE addon = ?", about.id):
             self.pinned = bool(row["pinned"])
@@ -157,8 +162,11 @@ class Stand:
                     self._start(kind)
 
     def _start(self, kind: type[Addon]) -> None:
-        usual, now = self._usual(), self._steady()
+        usual, now, before = self._usual(), self._steady(), own_memory()
         addon = self._begin(self, kind)
+        if before is not None and (after := own_memory()) is not None:
+            # Later on, much of what it needs is still there. The largest of these numbers is closest to the truth.
+            self.weight = max(self.weight, after - before)
         kept, self._kept = self._kept, None
         if kept is not None:
             addon.carry_on(kept)
@@ -319,6 +327,10 @@ class Stand:
         with self.using() as addon:
             addon.files_added(folder, files)
 
+    def page_of_file(self, folder: Path, file: Path) -> str:
+        with self.using() as addon:
+            return addon.page_of_file(folder, file)
+
     def find_items(self, query: Query) -> Sequence[Found]:
         if not self.about.can_search:
             return ()
@@ -332,6 +344,30 @@ class Stand:
     def find_links(self, url: str) -> Sequence[FoundFile]:
         with self.using() as addon:
             return addon.find_links(url)
+
+    def sound_library(self) -> dict[str, Any]:
+        with self.using() as addon:
+            return addon.sound_library()
+
+    def check_sound_place(self, place: SoundPlace) -> None:
+        with self.using() as addon:
+            addon.check_sound_place(place)
+
+    def keep_sound(self, path: Path, facts: SoundFacts, place: SoundPlace) -> KeptSound:
+        with self.using() as addon:
+            return addon.keep_sound(path, facts, place)
+
+    def sound_loader(self) -> dict[str, Any]:
+        with self.using() as addon:
+            return addon.sound_loader()
+
+    def look_for_sounds(self, url: str) -> dict[str, Any]:
+        with self.using() as addon:
+            return addon.look_for_sounds(url)
+
+    def load_sounds(self, order: Mapping[str, Any]) -> dict[str, Any]:
+        with self.using() as addon:
+            return addon.load_sounds(order)
 
     def glance(self, name: str) -> Glance | None:
         with self.using() as addon:

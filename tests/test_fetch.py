@@ -205,7 +205,7 @@ def test_a_list_of_links_comes_as_a_file(desk: Desk) -> None:
 
 
 def test_a_list_of_links_has_an_end(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("veil.addons.fetch.addon.MAX_TEXT", 20)
+    monkeypatch.setattr("veil.addons.fetch.collecting.MAX_TEXT", 20)
     headers: dict[str, str | None] = {"Content-Type": "application/octet-stream", "X-Veil-Name": "links.txt"}
     sent = desk.browser.send("POST", "/api/files/upload", b"https://files.example/big.iso", headers)
     reply = desk.post("look", file=sent.json["file"]["ref"])

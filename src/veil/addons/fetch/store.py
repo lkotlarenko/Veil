@@ -64,6 +64,7 @@ class Item:
     unpacked: str
     connections: int = 0  # 0 means as many as the settings say.
     page: str = ""
+    login: bool = False  # The site only gives it to people who are signed in.
     goal: Goal = field(default_factory=Goal)
     parts: Parts = field(default_factory=list)
 
@@ -76,7 +77,7 @@ def _item(row: Any) -> Item:
         id=row["id"], package=row["package"], token=row["token"], url=row["url"], name=row["name"], size=row["size"],
         loaded=row["loaded"], state=row["state"], note=row["note"], tag=row["tag"], checksum=row["checksum"],
         checked=row["checked"], unpack=bool(row["unpack"]), speed=row["speed"], file=row["file"], unpacked=row["unpacked"],
-        connections=row["connections"], page=row["page"],
+        connections=row["connections"], page=row["page"], login=bool(row["login"]),
         goal=Goal(row["root"], row["inside"], row["keeper"]), parts=json.loads(row["parts"]),
     )  # fmt: skip
 
@@ -95,7 +96,8 @@ class Store:
         self._arrived = arrived  # Told the size of each finished file.
         self.version = secrets.randbelow(2**40)  # Never the same after a restart.
 
-    def _tell(self) -> None:
+    def tell(self) -> None:
+        """Something that people see is different now."""
         self.version += 1
         self._changed()
 
@@ -163,7 +165,7 @@ class Store:
                     number, secrets.token_hex(16), package, item.url, item.name, item.size,
                     WAITING if start else PAUSED, item.checksum, int(unpack), speed, connections, item.page,
                 )  # fmt: skip
-        self._tell()
+        self.tell()
         return package
 
     def set_state(self, ids: Sequence[int], state: str, only: Sequence[str]) -> None:
@@ -175,7 +177,7 @@ class Store:
                     f"UPDATE fetch_items SET state = ?, note = '' WHERE id = ? AND state IN ({marks})",  # noqa: S608 - only marks
                     state, item_id, *only,
                 )  # fmt: skip
-        self._tell()
+        self.tell()
 
     def again(self, item_id: int) -> None:
         """Forget what has arrived and start from the beginning."""
@@ -183,17 +185,17 @@ class Store:
             "UPDATE fetch_items SET state = ?, note = '', tag = '', parts = '[]', loaded = 0, checked = '' WHERE id = ?",
             WAITING, item_id,
         )  # fmt: skip
-        self._tell()
+        self.tell()
 
     def set(self, item_id: int, **values: str | int) -> None:
         """The names of the columns are written in the program, never by anybody else."""
         columns = ", ".join(f"{name} = ?" for name in values)
         self._database.write(f"UPDATE fetch_items SET {columns} WHERE id = ?", *values.values(), item_id)  # noqa: S608
-        self._tell()
+        self.tell()
 
     def rename_package(self, package: int, name: str) -> None:
         self._database.write("UPDATE fetch_packages SET name = ? WHERE id = ?", name, package)
-        self._tell()
+        self.tell()
 
     def move(self, table: str, item_id: int, where: str) -> None:
         """Change the order: a package among all, or a file inside of its package."""
@@ -218,7 +220,19 @@ class Store:
             )
             for place, row_id in enumerate(order):
                 self._database.write(f"UPDATE {names[table]} SET place = ? WHERE id = ?", place, row_id)  # noqa: S608
-        self._tell()
+        self.tell()
+
+    def first(self, ids: Sequence[int]) -> None:
+        """Bring files to the top, in the order that they have: their packages before all others, and they before the rest of each."""
+        wanted = set(ids)
+        items = [(item.id, item.package) for item in self.items()]
+        order = list(dict.fromkeys([package for number, package in items if number in wanted] + [package for _, package in items]))  # fmt: skip
+        with self._database.transaction():
+            for place, package in enumerate(order):
+                self._database.write("UPDATE fetch_packages SET place = ? WHERE id = ?", place, package)
+            for place, (number, _) in enumerate(sorted(items, key=lambda one: one[0] not in wanted)):
+                self._database.write("UPDATE fetch_items SET place = ? WHERE id = ?", place, number)
+        self.tell()
 
     def remove(self, ids: Sequence[int]) -> None:
         with self._database.transaction():
@@ -227,7 +241,7 @@ class Store:
             self._database.write(
                 "DELETE FROM fetch_packages WHERE NOT EXISTS (SELECT 1 FROM fetch_items WHERE package = fetch_packages.id)"
             )
-        self._tell()
+        self.tell()
 
     # --- Changes by the work ---
 
@@ -245,8 +259,14 @@ class Store:
         )  # fmt: skip
         for row in self._database.read("SELECT loaded FROM fetch_items WHERE id = ?", item_id):
             self._arrived(row["loaded"])
-        self._tell()
+        self.tell()
 
-    def failed(self, item_id: int, note: str) -> None:
-        self._database.write("UPDATE fetch_items SET state = ?, note = ? WHERE id = ?", FAILED, note, item_id)
-        self._tell()
+    def failed(self, item_id: int, note: str, login: bool = False) -> None:
+        self._database.write(
+            "UPDATE fetch_items SET state = ?, note = ?, login = ? WHERE id = ?",
+            FAILED,
+            note,
+            int(login),
+            item_id,
+        )
+        self.tell()

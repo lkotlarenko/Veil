@@ -1,23 +1,23 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "notes": {
     "en": [
-      "New: Addon Creator. Build a tool of your own by arranging parts, without writing code. You find it in the settings under Advanced.",
-      "The preview is the real tool, locked in like every addon. Look at it as on a phone or a computer, light or dark.",
-      "Switch to the code whenever you want, and back. Your own functions are never changed.",
-      "Install your tool with one press, save it as a file, or propose it for the community list."
+      "Chat: make characters to talk to, give each chat its own instructions, and use your graphics card for much faster answers.",
+      "Fetch collects links in batches first, and shows the speed and every connection.",
+      "Tunes imports songs, albums and playlists from web pages, with covers and tidy folders. Boards can store your favorites as files.",
+      "Server health shows how this computer is doing. On Android, a check helps you to install Veil as an app."
     ],
     "es": [
-      "Nuevo: Creador de complementos. Crea tu propia herramienta colocando partes, sin escribir código. Está en los ajustes, en Avanzado.",
-      "La vista previa es la herramienta real, aislada como cualquier complemento. Mírala como en un móvil o un ordenador, en claro u oscuro.",
-      "Pasa al código cuando quieras, y vuelve. Tus propias funciones nunca se cambian.",
-      "Instala tu herramienta con una pulsación, guárdala como archivo o propónla para la lista de la comunidad."
+      "Chat: crea personajes con los que hablar, da a cada chat sus propias instrucciones y usa tu tarjeta gráfica para respuestas mucho más rápidas.",
+      "Fetch reúne primero los enlaces en lotes, y muestra la velocidad y cada conexión.",
+      "Tunes importa canciones, álbumes y listas de páginas web, con portadas y carpetas ordenadas. Boards puede guardar tus favoritos como archivos.",
+      "Estado del servidor muestra cómo está este ordenador. En Android, una comprobación te ayuda a instalar Veil como aplicación."
     ],
     "pt-BR": [
-      "Novo: Criador de complementos. Crie sua própria ferramenta organizando partes, sem escrever código. Ele fica nas configurações, em Avançado.",
-      "A prévia é a ferramenta de verdade, isolada como qualquer complemento. Veja como em um celular ou computador, no claro ou no escuro.",
-      "Passe para o código quando quiser, e volte. Suas próprias funções nunca são alteradas.",
-      "Instale sua ferramenta com um toque, salve como arquivo ou sugira para a lista da comunidade."
+      "Chat: crie personagens para conversar, dê a cada chat suas próprias instruções e use sua placa de vídeo para respostas muito mais rápidas.",
+      "O Fetch reúne primeiro os links em lotes, e mostra a velocidade e cada conexão.",
+      "O Tunes importa músicas, álbuns e playlists de páginas da web, com capas e pastas organizadas. O Boards pode guardar seus favoritos como arquivos.",
+      "Saúde do servidor mostra como este computador está. No Android, uma verificação ajuda você a instalar o Veil como aplicativo."
     ]
   }
 }

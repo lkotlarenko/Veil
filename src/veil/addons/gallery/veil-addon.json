@@ -56,11 +56,24 @@
       "help": "The text appears below the picture, and the search finds it later. Set up descriptions first: open a picture, then its details."
     },
     {
+      "name": "autotag",
+      "kind": "switch",
+      "label": "Find tags for pictures when I open them",
+      "default": false,
+      "help": "The search and the filters find them later. If Veil also describes pictures, one look is enough for both. Your own tags always stay."
+    },
+    {
       "name": "blur_button",
       "kind": "switch",
       "label": "Show the button that blurs everything",
       "default": true,
       "help": "It stands beside the search. The key B does the same, and so does the right stick of a gamepad when you press it."
+    }
+  ],
+  "widgets": [
+    {
+      "id": "random",
+      "name": "A random picture"
     }
   ],
   "shortcuts": [

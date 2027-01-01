@@ -75,6 +75,7 @@ class Package:
     memory: int = 0  # How much memory the work with it takes, for a check before the start.
     # What a part is for, if it is not what the whole program is usually there for. It is only offered for that.
     task: str = ""
+    unrestricted: bool = False  # A model that refuses nothing. Whoever downloads it has to know that before.
 
 
 _BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/"
@@ -707,6 +708,49 @@ TALKERS = (
         )},
     ),
 )  # fmt: skip
+# Their makers took away the habit of refusing. They are shown apart from the others, and say so.
+OPEN_TALKERS = (
+    Package(
+        id="llama-open-light", name=N("Open and light"), purpose=N("A small model that refuses nothing, also for older computers. It can see pictures. Needs about 2.5 GB of memory."), version="3.5", unrestricted=True,
+        licence="Apache-2.0", homepage=f"{_HUGGING}huihui-ai/Huihui-Qwen3.5-2B-abliterated", programs=(), from_system=False, part_of="llama", memory=2500 * 1024**2, task=CHAT,
+        sources={ANY: (
+            Source(f"{_HUGGING}mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/7f5aee7d2dc4df18bd67eab85ea81e0bc2e98a2c/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf",
+                   1270809024, "aa25eea787afe56a097268f7ed3460cb623e1901d2e89cd2b654cabb42f80636"),
+            Source(f"{_HUGGING}mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/7f5aee7d2dc4df18bd67eab85ea81e0bc2e98a2c/Huihui-Qwen3.5-2B-abliterated.mmproj-Q8_0.gguf",
+                   364664448, "d5ca558662f6eb46201c08c567ecac6c5b5628cacd6182413ed12342441bf7d6"),
+        )},
+    ),
+    Package(
+        id="llama-open-balanced", name=N("Open and balanced"), purpose=N("Good answers for most questions, and it refuses nothing. It can see pictures. Needs about 4.2 GB of memory."), version="3.5", unrestricted=True,
+        licence="Apache-2.0", homepage=f"{_HUGGING}huihui-ai/Huihui-Qwen3.5-4B-abliterated", programs=(), from_system=False, part_of="llama", memory=4200 * 1024**2, task=CHAT,
+        sources={ANY: (
+            Source(f"{_HUGGING}mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/9d3aebb998fcf084086a3d1c60c31035fcfbf8e1/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
+                   2707514688, "423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c"),
+            Source(f"{_HUGGING}mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/9d3aebb998fcf084086a3d1c60c31035fcfbf8e1/Huihui-Qwen3.5-4B-abliterated.mmproj-Q8_0.gguf",
+                   366894720, "650e2af8754b8b10e21debdbaf352cab43cd2435ec8ed56b893b9b581ae4a95c"),
+        )},
+    ),
+    Package(
+        id="llama-open-strong", name=N("Open and strong"), purpose=N("Better answers and longer texts, and it refuses nothing. It can see pictures. Needs about 8 GB of memory."), version="3.5", unrestricted=True,
+        licence="Apache-2.0", homepage=f"{_HUGGING}huihui-ai/Huihui-Qwen3.5-9B-abliterated", programs=(), from_system=False, part_of="llama", memory=7800 * 1024**2, task=CHAT,
+        sources={ANY: (
+            Source(f"{_HUGGING}mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf",
+                   5627045248, "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3"),
+            Source(f"{_HUGGING}mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/Huihui-Qwen3.5-9B-abliterated.mmproj-Q8_0.gguf",
+                   624229760, "cf54897b6bbfa89c809fdc2b8236e0977bed70760b39ee8f11d87296e1d0e046"),
+        )},
+    ),
+    Package(
+        id="llama-open-writer", name=N("Open storyteller"), purpose=N("Writes stories and plays roles especially well, in many languages, and refuses nothing. It can see pictures. Needs about 10 GB of memory."), version="4", unrestricted=True,
+        licence="Apache-2.0", homepage=f"{_HUGGING}huihui-ai/Huihui-gemma-4-12B-it-abliterated", programs=(), from_system=False, part_of="llama", memory=9800 * 1024**2, task=CHAT,
+        sources={ANY: (
+            Source(f"{_HUGGING}mradermacher/Huihui-gemma-4-12B-it-abliterated-GGUF/resolve/f28c4a14112582b38d1afb0710ffbb94904aaac8/Huihui-gemma-4-12B-it-abliterated.Q4_K_M.gguf",
+                   7381382720, "46fce9e43ba9d625317e95513c6a47d126196a300536b54391c88e6d1ad9573a"),
+            Source(f"{_HUGGING}mradermacher/Huihui-gemma-4-12B-it-abliterated-GGUF/resolve/f28c4a14112582b38d1afb0710ffbb94904aaac8/Huihui-gemma-4-12B-it-abliterated.mmproj-Q8_0.gguf",
+                   158987776, "f6630235e89e2e9ba38c9534dcc3d77c33920c29de15bc2a80fd1e0af5dba2ea"),
+        )},
+    ),
+)  # fmt: skip
 PACKAGES = (
     FFMPEG,
     YT_DLP,
@@ -720,4 +764,5 @@ PACKAGES = (
     *TRANSLATORS,
     GRAPHICS,
     *TALKERS,
+    *OPEN_TALKERS,
 )

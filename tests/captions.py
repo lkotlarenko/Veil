@@ -28,6 +28,8 @@ KEY = "test-api-key"  # Only for the server in this file.
 VALUES = {"url": "http://studio.local:11434/v1", "model": "eyes", "key": KEY, "home": True, "plain": True}
 SAID = {SHORT: "A red square on white paper.", FULL: "A red square lies on white paper. Nothing is written on it.", TAGS: "square, red, paper"}  # fmt: skip
 
+SAID_BOTH = '{"caption": "A \\"red\\" square.", "tags": ["square", "red", "paper"]}'
+
 
 class Eyes:
     """What the pretended model was asked. ``say`` is its answer, and ``before`` runs while it looks."""
@@ -35,7 +37,7 @@ class Eyes:
     def __init__(self) -> None:
         self.asked: list[tuple[Wish, bytes]] = []
         self.opened: list[str] = []
-        self.say: Callable[[Wish], str] = lambda wish: SAID[wish.style]
+        self.say: Callable[[Wish], str] = lambda wish: SAID_BOTH if wish.both else SAID[wish.style]
         self.before: Callable[[Job], None] = lambda job: None
 
     def look(self, job: Job, picture: Path, wish: Wish) -> str:

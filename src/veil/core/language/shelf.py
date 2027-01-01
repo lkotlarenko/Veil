@@ -58,7 +58,7 @@ class Model:
     def public(self) -> dict[str, Any]:
         return {
             "id": self.id, "name": self.name, "note": self.note, "size": self.size, "sees": self.sees, "licence": self.licence,
-            "home": self.home, "own": self.own, "remembers": self.facts.remembers, "checked": self.checked,
+            "home": self.home, "own": self.own, "remembers": self.facts.remembers, "checked": self.checked, "layers": self.facts.layers,
         }  # fmt: skip
 
 

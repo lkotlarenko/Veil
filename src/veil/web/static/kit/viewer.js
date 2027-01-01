@@ -16,11 +16,12 @@ import { createZoom } from './zoom.js';
 
 /**
  * ``sources`` are tried in order until one works. ``ready`` returns a promise if
- * an item must be loaded first. ``actions`` are more buttons, such as for putting an item somewhere else.
+ * an item must be loaded first. ``actions`` are more buttons, such as for putting an item somewhere else. Each can have a ``key``.
+ * With ``wide``, a phone does not show it, because there it can be found in the details.
  * With ``ref``, Veil looks for subtitles of a video, and helps to play a picture that moves. Without ``save``, there is no star.
  * @typedef {{ name: string, sources: { url: string, kind: string }[], saved?: boolean, ref?: string, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], caption?: (index: number, signal: AbortSignal) => Promise<string>, details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[],
+ *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, key?: string, wide?: boolean, run: (index: number) => unknown }[], caption?: (index: number, signal: AbortSignal) => Promise<string>, details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[],
  *   speech?: { panel: (index: number, player: import('../components/spoken.js').Player, signal: AbortSignal) => HTMLElement, opened: (index: number, player: import('../components/spoken.js').Player, signal: AbortSignal) => void } }} ViewerList
  * ``speech`` makes subtitles: its panel belongs to the other settings for subtitles, and it hears of each video that opens
  */
@@ -62,8 +63,8 @@ export async function openViewer(list, start) {
   const subtitleButton = tool(t('Subtitles'), 'captions-off', () => togglePanel('subtitles'), false);
   const sizeButton = tool(t('Size on the screen'), 'proportions', () => togglePanel('size'), false);
   for (const item of [subtitleButton, sizeButton]) item.setAttribute('aria-expanded', 'false');
-  const { zoom, pan, reset, movable, scale } = createZoom({ area, target: () => media, exact: true, changed: () => wake(), lifted: (event, gesture) => lifted(event, gesture) });
-  const view = createView({ area, media: () => media, zoom, whole: () => reset(), changed: () => { sizeButton.setAttribute('aria-pressed', String(view.fit() !== 'fit')); wake(); } });
+  const { zoom, pan, reset, movable, scale, quarters, turn: turnTo } = createZoom({ area, target: () => media, exact: true, changed: () => stir(), lifted: (event, gesture) => lifted(event, gesture) });
+  const view = createView({ area, media: () => media, zoom, whole: () => reset(), quarters, turn: () => rotate(), changed: () => { sizeButton.setAttribute('aria-pressed', String(view.fit() !== 'fit')); stir(); } });
   view.speedButton.setAttribute('aria-expanded', 'false');
   view.speedButton.addEventListener('click', () => togglePanel('speed'));
 
@@ -81,14 +82,14 @@ export async function openViewer(list, start) {
   let player = null;
 
   // A phone has less room, and there two taps or two fingers zoom.
-  const zoomButtons = [tool(t('Zoom out'), 'zoom-out', () => zoom(1 / 1.4)), tool(t('Zoom in'), 'zoom-in', () => zoom(1.4))];
+  const zoomButtons = [tool(t('Turn'), 'rotate-cw', () => rotate()), tool(t('Zoom out'), 'zoom-out', () => zoom(1 / 1.4)), tool(t('Zoom in'), 'zoom-in', () => zoom(1.4))];
   for (const item of [...zoomButtons, fullButton]) item.classList.add('wide-only');
 
   const showButton = h('button', { type: 'button', class: 'button stage-show', hidden: true, on: { click: () => putAway(false) } }, icon('chevron-up'), t('Show controls'));
   const bars = [
     h('div', { class: 'stage-bar top' }, title, position, tool(t('Hide controls'), 'chevron-down', () => putAway(true)), sizeButton, blurButton, button({ label: t('Close'), icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
     h('div', { class: 'stage-bar' }, captionLine, videoRow, playerRow, h('div', { class: 'stage-buttons' },
-      tool(t('Previous'), 'chevron-left', () => go(-1)), list.save && saveButton, (list.actions || []).map(action => tool(action.label, action.icon, () => action.run(index))), list.details && detailsButton, slideButton,
+      tool(t('Previous'), 'chevron-left', () => go(-1)), list.save && saveButton, (list.actions || []).map(action => { const button = tool(action.label, action.icon, () => action.run(index)); button.classList.toggle('wide-only', !!action.wide); return button; }), list.details && detailsButton, slideButton,
       zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool(t('Next'), 'chevron-right', () => go(1))))];
   const stage = h('div', { class: 'stage' }, area,
     h('button', { type: 'button', class: 'button icon-only stage-step previous', tabIndex: -1, 'aria-label': t('Previous'), on: { click: () => go(-1) } }, icon('chevron-left')),
@@ -113,6 +114,18 @@ export async function openViewer(list, start) {
       if (!inUse() && media && !(media instanceof HTMLVideoElement && media.paused) && (!player || player.isPlaying())) stage.classList.add('quiet');
     }, HIDE_AFTER);
   };
+  /** Something happens. Controls that can be seen stay a little longer, and hidden ones stay hidden. */
+  const stir = () => { if (!away && !stage.classList.contains('quiet')) wake(); };
+  /** What the key and the button for the controls do. */
+  const turn = () => { if (!away && stage.classList.contains('quiet')) wake(); else putAway(!away); };
+  /** What somebody has turned, until the viewer closes. @type {Map<number, number>} */
+  const turned = new Map();
+  const rotate = () => { if (!media) return; reset(); turnTo(quarters() + 1); turned.set(index, quarters()); view.place(); pan(0, 0); stir(); };
+  /** Is the mouse where the controls are, or on a button at the side? @param {PointerEvent} event */
+  const near = event => [...stage.querySelectorAll('.stage-bar, .stage-step, .stage-show')].some(part => {
+    const { left, right, top, bottom, width } = part.getBoundingClientRect();
+    return width > 0 && event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
+  });
   /** Hide the controls until somebody wants them, or show them again. @param {boolean} next */
   const putAway = next => {
     if (away === next) return;
@@ -162,6 +175,7 @@ export async function openViewer(list, start) {
       return;
     }
     const item = list.item(index);
+    turnTo(turned.get(index) || 0);
     reset();
     title.textContent = item.name;
     position.textContent = t`${(index + 1).toLocaleString(LOCALE)} of ${list.count().toLocaleString(LOCALE)}`;
@@ -175,7 +189,7 @@ export async function openViewer(list, start) {
     drawPanel();
     list.need?.(index + 5);
     read();
-    wake();
+    stir();
   };
 
   /** Show what is written about a picture, as soon as somebody stays with it. */
@@ -185,7 +199,7 @@ export async function openViewer(list, start) {
     const { signal } = reading;
     const mine = index;
     restTimer = setTimeout(() => {
-      list.caption?.(mine, signal).then(text => { if (!signal.aborted && text) { captionLine.textContent = text; captionLine.hidden = false; wake(); } }, () => {}); // The picture is what counts.
+      list.caption?.(mine, signal).then(text => { if (!signal.aborted && text) { captionLine.textContent = text; captionLine.hidden = false; stir(); } }, () => {}); // The picture is what counts.
     }, REST);
   };
 
@@ -246,7 +260,7 @@ export async function openViewer(list, start) {
           if (signal.aborted) return;
           const still = () => { image.hidden = false; void loaded.then(ready); };
           if (!motion) { still(); return; }
-          player = createAnimatedPlayer({ url: source.url, name: item.name, ref: item.ref, motion, ready: () => ready(), changed: () => wake(), failed: () => {
+          player = createAnimatedPlayer({ url: source.url, name: item.name, ref: item.ref, motion, ready: () => ready(), changed: () => stir(), failed: () => {
             if (signal.aborted) return;
             player?.element.replaceWith(image);
             fill(playerRow);
@@ -275,7 +289,7 @@ export async function openViewer(list, start) {
     const next = index + step;
     if (next >= 0 && next < list.count()) show(next);
     else if (sliding && list.count()) show(0);
-    else { wake(); toast(step > 0 ? t('This is the last one.') : t('This is the first one.')); }
+    else { stir(); toast(step > 0 ? t('This is the last one.') : t('This is the first one.')); }
   };
 
   // --- Video ---
@@ -289,7 +303,7 @@ export async function openViewer(list, start) {
   const mute = () => { setPrefs({ muted: !prefs.muted }); applyVideo(); };
   const showPlaying = () => {
     if (media instanceof HTMLVideoElement) fill(playButton, icon(media.paused ? 'play' : 'pause', 'icon-filled'));
-    wake();
+    stir();
   };
   const showTime = () => {
     if (!(media instanceof HTMLVideoElement)) return;
@@ -302,7 +316,7 @@ export async function openViewer(list, start) {
     if (media.paused) media.play().catch(() => {}); else media.pause();
   };
   /** @param {number} seconds */
-  const skip = seconds => { if (media instanceof HTMLVideoElement && media.duration) { media.currentTime = Math.max(0, Math.min(media.duration, media.currentTime + seconds)); wake(); } };
+  const skip = seconds => { if (media instanceof HTMLVideoElement && media.duration) { media.currentTime = Math.max(0, Math.min(media.duration, media.currentTime + seconds)); stir(); } };
 
   const subtitles = createSubtitles({ changed: () => {
     fill(subtitleButton, icon(subtitles.isOn() ? 'captions' : 'captions-off'));
@@ -412,15 +426,18 @@ export async function openViewer(list, start) {
     lastTap = event.timeStamp;
     wasQuiet = stage.classList.contains('quiet');
     if (away) putAway(false);
-    else if (event.pointerType === 'mouse' && (player || media instanceof HTMLVideoElement)) togglePlay();
+    else if (event.pointerType === 'mouse' && (player || media instanceof HTMLVideoElement)) { togglePlay(); wake(); }
     else if (wasQuiet) wake();
     else hide();
   };
-  const turned = new ResizeObserver(() => { view.place(); pan(0, 0); });
-  turned.observe(area);
-  stage.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') wake(); });
+  const resized = new ResizeObserver(() => { view.place(); pan(0, 0); });
+  resized.observe(area);
+  // The mouse finds hidden controls where they are. A video that changes below it is no reason to show them.
+  stage.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') { if (near(event)) wake(); else stir(); point(); } });
+  let pointTimer = 0;
+  const point = () => { stage.classList.add('pointing'); clearTimeout(pointTimer); pointTimer = setTimeout(() => stage.classList.remove('pointing'), HIDE_AFTER); };
   // A finger that is lifted leaves the stage, too. That is no reason to show what it has just hidden.
-  stage.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') wake(); });
+  stage.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') stir(); });
   for (const bar of bars) bar.addEventListener('pointerdown', () => { held = true; wake(); });
   for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, () => { if (held) { held = false; wake(); } });
 
@@ -429,13 +446,16 @@ export async function openViewer(list, start) {
   /** @param {number} step */
   const slower = step => { if (!videoRow.hidden) toast(t`Speed ${view.faster(step)}`); };
 
+  /** A hidden button must not keep the focus, for then the arrows would go along the buttons instead of the pictures. */
+  const unseen = () => { if ((away || stage.classList.contains('quiet')) && bars.some(bar => bar.contains(document.activeElement))) area.focus(); };
   onAction(dialog, ({ action, x, y, repeated }) => {
-    wake();
+    stir();
+    unseen();
     const onStage = document.activeElement === area || document.activeElement === dialog;
     const isVideo = media instanceof HTMLVideoElement;
     if (action === 'back') { if (panel.isConnected) { togglePanel(); return true; } return false; }
     if (action === 'extra') { void save(); return true; }
-    if (action === 'menu') { if (!repeated) putAway(!away); return true; }
+    if (action === 'menu') { if (!repeated) turn(); return true; }
     if (action === 'search') { togglePanel('details'); return true; }
     if (action === 'zoomIn' || action === 'zoomOut') { if (isVideo) skip(action === 'zoomIn' ? SKIP_SECONDS : -SKIP_SECONDS); else zoom(action === 'zoomIn' ? 1.25 : 0.8); return true; }
     if (action === 'pan') { pan(x * -18, y * -18); return true; }
@@ -450,7 +470,7 @@ export async function openViewer(list, start) {
     if (action === 'confirm') { if (isVideo || player) togglePlay(); else if (scale() > 1) zoom(0); else zoom(2.5); return true; }
     if (action === 'left' || action === 'right') { go(action === 'right' ? 1 : -1); return true; }
     if (action === 'down' || action === 'up') {
-      if (action === 'down') putAway(false);
+      if (action === 'down') { putAway(false); wake(); }
       const target = panel.isConnected ? focusables(panel)[0] : action === 'down' ? (player ? playerRow.querySelectorAll('button')[1] : isVideo ? playButton : list.save ? saveButton : downloadLink) : null;
       if (target) focusElement(target);
       return true;
@@ -462,15 +482,17 @@ export async function openViewer(list, start) {
     const target = /** @type {HTMLElement} */ (event.target);
     if (target.matches('textarea, select, [contenteditable], input:not([type=range], [type=checkbox])')) return; // Somebody writes.
     const key = event.key.toLowerCase();
-    const actions = /** @type {Record<string, () => void>} */ ({ s: () => { void save(); }, i: () => togglePanel('details'), c: () => { if (!videoRow.hidden) subtitles.toggle(); }, b: blur, f: () => { void toggleFullScreen(); }, m: mute, h: () => putAway(!away), z: () => toast(view.nextFit()), '0': () => reset(), '<': () => slower(-1), '>': () => slower(1) });
+    const actions = /** @type {Record<string, () => void>} */ ({ s: () => { void save(); }, i: () => togglePanel('details'), c: () => { if (!videoRow.hidden) subtitles.toggle(); }, b: blur, f: () => { void toggleFullScreen(); }, m: mute, h: turn, r: rotate, z: () => toast(view.nextFit()), '0': () => reset(), '<': () => slower(-1), '>': () => slower(1) });
+    const more = (list.actions || []).find(action => action.key === key);
     if (actions[key] && !event.repeat) actions[key]();
+    else if (more && !event.repeat) void more.run(index);
     else if (player && (key === ',' || key === '.')) player.step(key === ',' ? -1 : 1);
     else if (target !== area) return;
     else if (key === ' ' || key === 'enter') { if (player || media instanceof HTMLVideoElement) togglePlay(); else if (key === ' ') slide(!sliding); else zoom(scale() > 1 ? 0 : 2.5); }
     else if (key === 'home') show(0);
     else return;
     event.preventDefault();
-    wake();
+    stir();
   });
   dialog.addEventListener('focusin', event => { if (event.target !== area) wake(); }); // A tap on the picture gives it the focus.
   dialog.addEventListener('cancel', event => { if (panel.isConnected) { event.preventDefault(); togglePanel(); } });
@@ -481,8 +503,9 @@ export async function openViewer(list, start) {
   document.removeEventListener('veil:prefs', showBlur);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   drop();
-  turned.disconnect();
+  resized.disconnect();
   clearTimeout(hideTimer);
+  clearTimeout(pointTimer);
   clearTimeout(slideTimer);
   return index;
 }

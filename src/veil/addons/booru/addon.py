@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 import urllib.parse
 from collections.abc import Mapping, Sequence
@@ -17,9 +18,11 @@ from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceError, normalize_search_tags
 from veil.addons.booru.discovery import discover_booru_source
 from veil.addons.booru.downloads import to_folder, to_zip
+from veil.addons.booru.favorites import INSIDE, Favorites, there, wanted, write_details
 from veil.addons.booru.library import MAX_SAVED, Library
 from veil.addons.booru.search import BooruSearch
 from veil.addons.booru.sources import SourceStore
+from veil.addons.booru.thumbs import Small
 from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
@@ -39,6 +42,7 @@ class BooruAddon(AboutBooru, Addon):
         super().__init__(context)
         self.sources = SourceStore(context, self.min_interval)
         self.library = Library(context.database)
+        self.favorites = Favorites(context)
         self._access = Access()
 
     @property
@@ -53,6 +57,9 @@ class BooruAddon(AboutBooru, Addon):
             Route("POST", "sources/test", self.test_source),
             Route("GET", "library", self.get_library),
             Route("POST", "library/save", self.save, MAX_LIST_BODY),
+            Route("GET", "favorites", lambda call: self.favorites.state()),
+            Route("POST", "favorites/folder", self.choose_favorites),
+            Route("POST", "favorites/keep", self.keep_favorites),
             Route("POST", "library/unsave", self.unsave, MAX_LIST_BODY),
             Route("POST", "library/pin", self.pin),
             Route("POST", "search", self.search),
@@ -76,6 +83,9 @@ class BooruAddon(AboutBooru, Addon):
             "key": key_handler(self.sources, self._access),
             "test": test_handler(self.sources),
             "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
+            "favorites": JobHandler(
+                run=self._run_favorites, parallel=1, timeout=2 * 3600.0, resume=True, keep=900.0
+            ),
             "keep": JobHandler(run=self._run_keep, parallel=2, timeout=2 * 3600.0, resume=True, keep=900.0),
         }
 
@@ -142,7 +152,51 @@ class BooruAddon(AboutBooru, Addon):
         if not isinstance(items, list) or not 1 <= len(items) <= MAX_SAVED:
             raise Problem(t("Choose between 1 and {most} posts.", most=MAX_SAVED))
         definition = self.sources.client(call.text("source", 64)).definition
-        return {"added": self.library.save(definition, items)}
+        added = self.library.save(definition, items)
+        reply: dict[str, Any] = {"added": added}
+        if self.favorites.on:
+            # The post is a favorite in any case. What the page shows is only about the file.
+            try:
+                reply["job"] = self._store(definition.id, self.library.cleaned(definition, items))
+            except Problem as problem:
+                reply["problem"] = t(str(problem))
+        return reply
+
+    def choose_favorites(self, call: Call) -> Reply:
+        self.favorites.choose(call.text("folder", 64))
+        return self.favorites.state()
+
+    def keep_favorites(self, call: Call) -> Reply:
+        """Also store the posts that were saved before somebody switched this on."""
+        client = self.sources.client(call.text("source", 64))
+        posts = self.library.saved(client.source_id)
+        if not posts:
+            raise Problem("There are no saved posts yet.")
+        return {"job": self._store(client.source_id, posts)}
+
+    def _store(self, source: str, posts: Sequence[dict[str, Any]]) -> dict[str, Any]:
+        folder = self.favorites.needed()
+        params = {"source": source, "folder": str(folder.path), "posts": wanted(posts)}
+        title = t("Saving favorites to “{name}”", name=folder.name)
+        return self.context.submit("favorites", params, title=title, total=len(posts)).snapshot()
+
+    def _run_favorites(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        client = self.sources.client(params["source"])
+        posts: dict[str, dict[str, Any]] = {}
+        for number, post in enumerate(params["posts"], start=1):
+            posts.setdefault(self._name_of(post, number), post)
+        details = self.favorites.details
+
+        def after(target: Path, name: str) -> None:
+            if details:
+                write_details(target, name, client.definition, posts[name])
+
+        return to_folder(
+            self.context, client, job, params["folder"], [(name, post["url"]) for name, post in posts.items()],
+            # The id of a source never changes, but people can give it another name.
+            inside=(INSIDE, safe_name(client.source_id, "source")), after=after,
+            known=lambda target, name: there(target, name.partition(" ")[0]) if posts[name].get("id") else False,
+        )  # fmt: skip
 
     def unsave(self, call: Call) -> Reply:
         urls = call.data.get("urls")
@@ -216,6 +270,8 @@ class BooruAddon(AboutBooru, Addon):
         allowed = client.definition.is_allowed_thumbnail if thumbnail else client.definition.is_allowed_media
         if not allowed(url):
             raise Problem("This file does not belong to the source.")
+        if thumbnail and not download:
+            return self._thumb(client, url)
         if download:
             response, url = client.open_file(url)
         else:
@@ -235,6 +291,19 @@ class BooruAddon(AboutBooru, Addon):
             if download
             else "",
         )
+
+    def _thumb(self, client: SourceClient, url: str) -> Reply:
+        found = self.sources.thumbs.get(f"{client.source_id} {url}", lambda: client.open_media(url, thumbnail=True))  # fmt: skip
+        if isinstance(found, Small):
+            data = io.BytesIO(found.data)
+            return StreamReply(
+                200, found.media_type, data.read, data.close, lambda: None, length=len(found.data)
+            )
+        begin, response = io.BytesIO(found.begin), found.response
+        return StreamReply(
+            200, safe_media_type(response.media_type, response.url) or "application/octet-stream",
+            lambda count: begin.read(count) or response.read(count), response.close, response.abort,
+        )  # fmt: skip
 
     # --- ZIP export ---
 
@@ -266,11 +335,7 @@ class BooruAddon(AboutBooru, Addon):
         items = []
         for number, post in enumerate(check_count(call.data.get("posts")), start=1):
             url = self._media_url(client, post)
-            file = PurePosixPath(
-                safe_name(PurePosixPath(urllib.parse.urlsplit(url).path).name, f"media-{number}")
-            )
-            post_id = re.fullmatch(r"p?(\d{1,20})", str(post.get("id") or ""))
-            name = f"{post_id[1]} {file.stem}" if post_id else file.stem
+            name = self._name_of({**post, "url": url}, number)
             if name.casefold() not in names:
                 items.append([name, url])
                 names.add(name.casefold())
@@ -283,6 +348,15 @@ class BooruAddon(AboutBooru, Addon):
     def _run_keep(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         client = self.sources.client(params["source"])
         return to_folder(self.context, client, job, params["folder"], params["items"])
+
+    @staticmethod
+    def _name_of(post: Mapping[str, Any], number: int) -> str:
+        """The name of a file without its ending. It begins with the number of its post."""
+        file = PurePosixPath(
+            safe_name(PurePosixPath(urllib.parse.urlsplit(str(post["url"])).path).name, f"media-{number}")
+        )
+        post_id = re.fullmatch(r"p?(\d{1,20})", str(post.get("id") or ""))
+        return f"{post_id[1]} {file.stem}" if post_id else file.stem
 
     @staticmethod
     def _media_url(client: SourceClient, record: dict[str, Any]) -> str:

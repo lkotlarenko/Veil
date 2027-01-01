@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,7 +19,8 @@ from tests.speaking import open_mouth, says, uses
 from tests.test_chat import CHAT, Talk
 from tests.test_meds import form
 from veil.app import Application
-from veil.core.agent import adapter, calc, own, schema
+from veil.core import i18n
+from veil.core.agent import adapter, calc, guide, own, schema
 from veil.core.agent.graph import Graph, Journey, Rules
 from veil.core.agent.tools import AgentTool, ToolAnswer, ToolBox, ToolError, ToolSource, check_tools
 from veil.core.errors import Problem
@@ -428,13 +430,14 @@ def test_every_tool_is_described_well(veil: Application) -> None:
         check_tools([AgentTool("Bad name", "x", "x")])
 
 
-def test_every_tool_of_an_addon_does_its_work(veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+def test_every_tool_of_an_addon_does_its_work(veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:  # fmt: skip
     """Each one runs for real, one after the other, as a model would use them."""
     monkeypatch.setattr(Job, "check", lambda self, size=0: None)
     job = Job.__new__(Job)
+    job.folder = tmp_path
     known = veil.addons.tools.chosen([source.id for source in veil.addons.tools.sources()])
 
-    def use(name: str, **given: Any) -> str:
+    def use(name: str, /, **given: Any) -> str:
         assert not schema.errors(known[name].tool.schema, given), name
         return ToolBox.use(job, known[name], given).text
 
@@ -470,15 +473,53 @@ def test_every_tool_of_an_addon_does_its_work(veil: Application, browser: Browse
     assert "No books" in use("books_find", words="sea") and "No passages" in use("books_passages")
     assert "Nothing" in use("caption_find")
     assert "no downloads" in use("fetch_downloads")
+    assert "No songs" in use("tunes_find") and "no playlists" in use("tunes_playlists")
+    assert "No playlist was made" in use("tunes_create_playlist", name="Mix", songs=[1, 2])
+    veil.database.write("INSERT INTO tunes_playlists (name, created, changed) VALUES ('Mix', 0, 0)")
+    assert "0 songs were added" in use("tunes_add_to_playlist", id=1, songs=[7]) and "empty" in use(
+        "tunes_playlists", id=1
+    )
+    assert "Nothing" in use("scan_find", words="invoice") and "Nothing" in use("scan_find")
+    veil.database.write("INSERT INTO scan_documents (name, created, changed) VALUES ('Invoice', 0, 0)")
+    assert "id 1: Invoice" in use("scan_find", words="invoice") and "No text" in use("scan_read", id=1)
+    told = use("drop_add_text", name="list", text="# One\n" + "x" * 20_000)
+    mark = told.split("id ")[1].rstrip(".")
+    assert f"id {mark}: list.txt" in use("drop_files", words="LIST") and "start = 15000" in use(
+        "drop_read", id=mark
+    )
     browser.post("/api/addons/meds/save", form())
     assert "plan:" in use("meds_list") and use("meds_doses", **days)
     browser.post("/api/addons/health/write", {"what": "weight", "day": "2026-03-05", "value": 70})
     assert use("health_overview") and use("health_numbers", what="weight", **days)
     assert use("finances_overview") and "no entries" in use("finances_entries", **days)
     assert "no tool" not in use("veil_search", words="Dentist") and "Dentist" in use("veil_search", words="Dentist")  # fmt: skip
-    for name, given in (("calendar_events", {"first": "x", "last": "y"}), ("meds_doses", {"first": "2026-01-01", "last": "2020-01-01"}), ("health_numbers", {"what": "nothing", **days}), ("books_read", {"id": 99, "section": 0}), ("caption_read", {"id": 99})):  # fmt: skip
+    for name, given in (("calendar_events", {"first": "x", "last": "y"}), ("meds_doses", {"first": "2026-01-01", "last": "2020-01-01"}), ("health_numbers", {"what": "nothing", **days}), ("drop_read", {"id": "x"}), ("scan_read", {"id": 99}), ("tunes_add_to_playlist", {"id": 99, "songs": [1]}), ("books_read", {"id": 99, "section": 0}), ("caption_read", {"id": 99})):  # fmt: skip
         with pytest.raises(Problem):
             use(name, **given)
+
+
+def test_the_guide_only_names_places_that_exist(veil: Application, browser: Browser) -> None:
+    def find(words: str, owner: bool = True) -> str:
+        on = [stand.about for stand in veil.addons.stands.values()]
+        return guide.VeilGuide(lambda: on, lambda: [], owner=owner).find_place(words)
+
+    told = find("pair my phone")
+    assert "(#/settings/security/devices/connect-a-phone)" in told and "Allow devices on my Wi-Fi" in told
+    assert "(#/compressor" in find("compress a folder").split("\n")[0]
+    assert "](#/scan/text)" in find("extract text from a photo")
+    assert (
+        "backup" in find("make a backup")
+        and "helper-programs" in find("install ffmpeg").split("\n")[0]
+        and "no such place" in find("xylophone qwertz")
+    )
+    assert "Allow devices" not in find("allow devices wifi", owner=False).replace("“Allow devices", "")
+    assert "uninstall" in find("uninstall") and "settings/advanced" not in find("uninstall", owner=False)
+    source = next(one for one in veil.addons.tools.sources() if one.id == guide.GUIDE)
+    job = Job.__new__(Job)
+    with i18n.speaking("es"):
+        told = source.use(job, "find_place", {"words": "tema oscuro"}).text
+    assert "#/settings/appearance" in told and "Ajustes" in told
+    assert "](#/notes):" in source.use(job, "list_tools", {}).text
 
 
 def test_an_interrupted_step_is_never_repeated() -> None:

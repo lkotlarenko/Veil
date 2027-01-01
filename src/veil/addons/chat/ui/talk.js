@@ -5,7 +5,10 @@
 import { many, t } from '../../kit/i18n.js';
 import { agree, chooseModel, firstModel, modelOf } from './choice.js';
 import { isOn } from './agent-settings.js';
+import { createReady } from './power.js';
 import { createMessage, fileChip, stageText } from './message.js';
+import { portrait } from './character.js';
+import { openInstructions } from './instructions.js';
 import { createSettings } from './settings.js';
 
 /** @typedef {import('./types.js').Host} Host @typedef {import('./types.js').Chat} Chat @typedef {import('./types.js').News} News @typedef {import('./types.js').Attached} Attached @typedef {import('./types.js').Overview} Overview @typedef {import('./types.js').Message} Message */
@@ -16,16 +19,18 @@ const NEAR = 160; // Pixels. Whoever reads the end of a chat follows it, and nob
 
 /**
  * @param {Host} host
- * @param {{ about: () => Overview, refresh: () => Promise<unknown>, opened: (id: number) => void }} place ``refresh`` loads the overview again
+ * @param {{ about: () => Overview, refresh: () => Promise<unknown>, opened: (id: number) => void, person: (who: import('./types.js').Person) => void, people: () => void }} place ``refresh`` loads the overview again, ``person`` shows what can be done with a character, and ``people`` shows all of them
  */
-export function createTalk(host, { about, refresh, opened }) {
+export function createTalk(host, { about, refresh, opened, person, people }) {
   const { h, fill, icon, button } = host;
   /** @type {Chat | null} */
   let chat = null;
   /** What a new chat begins with. */
-  const fresh = { model: '', prompt: '', options: /** @type {import('./types.js').Options} */ ({}), agent: /** @type {import('./types.js').AgentChoice} */ ({}), folder: /** @type {number | null} */ (null) };
+  const fresh = { model: '', prompt: '', preset: '', options: /** @type {import('./types.js').Options} */ ({}), agent: /** @type {import('./types.js').AgentChoice} */ ({}), folder: /** @type {number | null} */ (null) };
   /** @type {Attached[]} */
   let files = [];
+  /** Whether somebody is preparing a new chat. */
+  let preparing = false;
   let reading = 0;
   let sending = false;
   let asking = false;
@@ -42,6 +47,9 @@ export function createTalk(host, { about, refresh, opened }) {
   const model = button({ label: '', kind: 'quiet', onClick: () => { void pickModel(); } });
   model.classList.add('chat-model');
   const more = button({ label: t('More for this chat'), icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(); } });
+  const rules = button({ label: t('Instructions'), kind: 'quiet', onClick: () => { void instruct(); } });
+  rules.classList.add('chat-rules');
+  const who = h('button', { type: 'button', class: 'button quiet icon-only chat-with', hidden: true, on: { click: () => { if (chat?.character) person(chat.character); } } });
   const list = h('ol', { class: 'chat-messages' });
   const empty = h('div', {});
   const status = h('p', { class: 'soft small chat-status', role: 'status' });
@@ -62,15 +70,17 @@ export function createTalk(host, { about, refresh, opened }) {
   const attach = button({ label: t('Attach files'), icon: 'paperclip', iconOnly: true, kind: 'quiet', onClick: () => { void chooseFiles(); } });
   const go = button({ label: t('Send'), icon: 'arrow-up', iconOnly: true, kind: 'primary', type: 'submit' });
   const stop = button({ label: t('Stop'), icon: 'square', iconOnly: true, kind: 'primary', onClick: () => { const now = writing(); if (now) void host.attempt(() => host.api('stop', { id: now.message.id })); } });
+  const ready = createReady(host, refresh);
   const form = h('form', { class: 'chat-form', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void send(); } } }, chips, field, h('div', { class: 'chat-line' }, attach, agent, model, h('span', { class: 'grow' }), go, stop));
   const element = h('div', { class: 'chat-talk' },
-    h('div', { class: 'chat-head' }, before, title, more, after),
-    h('div', { class: 'chat-body' }, empty, list), h('div', { class: 'chat-foot' }, status, form));
+    h('div', { class: 'chat-head' }, before, who, title, rules, more, after),
+    h('div', { class: 'chat-body' }, empty, list), h('div', { class: 'chat-foot' }, status, form, ready.element));
 
-  /** Ways to begin, for somebody who does not know yet what this is good for. @returns {[string, string, string][]} */
+  /** Ways to begin, for somebody who does not know yet what this is good for. The last one needs an agent. @returns {[string, string, string, boolean?][]} */
   const starts = () => [
     [t('Explain something'), 'lightbulb', `${t('Explain in simple words:')} `], [t('Improve a text'), 'pencil', `${t('Improve this text, and keep its meaning:')}\n\n`],
     [t('Make a plan'), 'list-checks', `${t('Make a simple plan for:')} `], [t('Learn with cards'), 'layers', `${t('Make a table with ten questions and answers about:')} `],
+    [t('Help with Veil'), 'compass', `${t('In Veil, how do I')} `, true],
   ];
   const scroller = () => document.scrollingElement || document.documentElement;
   const atEnd = () => { const box = scroller(); return box.scrollHeight - box.scrollTop - box.clientHeight < NEAR; };
@@ -87,12 +97,20 @@ export function createTalk(host, { about, refresh, opened }) {
     fill(model, icon(found?.icon || 'brain'), h('span', { class: 'cut' }, found ? found.name : t('Choose a model')), icon('chevron-down'));
     model.setAttribute('aria-label', found ? t`Model: ${found.name}` : t('Choose a model'));
     more.hidden = !chat;
+    rules.hidden = false;
+    fill(rules, icon('scroll-text'), h('span', {}, t('Instructions')));
+    rules.setAttribute('aria-label', now.preset ? t`Instructions: ${now.preset}` : now.prompt ? t('Instructions of this chat') : t('Instructions'));
+    rules.toggleAttribute('data-some', !!now.prompt);
+    who.hidden = !chat?.character;
+    if (chat?.character) { fill(who, portrait(host, chat.character)); who.setAttribute('aria-label', t`What you can do with ${chat.character.name}`); who.title = chat.character.name; }
     const count = sources.filter(source => isOn(source, now.agent)).reduce((sum, source) => sum + source.tools.length, 0);
     agent.setAttribute('aria-pressed', String(!!now.agent.on));
     agent.setAttribute('aria-label', now.agent.on && count > 0 ? many(count, 'Agent, {n} tool', 'Agent, {n} tools') : t('Agent'));
     fill(agent, icon('bot'), h('span', {}, t('Agent')), now.agent.on && count > 0 && h('span', { class: 'agent-badge small' }, many(count, '{n} tool', '{n} tools')));
     if (now.agent.on && !sources.length && !asking) { asking = true; void host.api('tools').then(found => { ({ sources } = found); head(); }).catch(() => {}).finally(() => { asking = false; }); }
     settings.show(now, !!chat);
+    const loaded = about().ready;
+    ready.show(loaded && loaded.id === now.model ? loaded : null, messages.findLast(one => one.message.facts.speed && one.message.facts.helped)?.message.facts.speed || 0);
   };
   const buttons = () => {
     const busy = !!writing();
@@ -111,7 +129,7 @@ export function createTalk(host, { about, refresh, opened }) {
     element.dataset.empty = String(!empty.hidden);
     if (empty.hidden) { form.hidden = false; return; }
     fill(empty, models.length
-      ? h('div', { class: 'chat-hello' }, h('h2', {}, t('What would you like to know?')), h('div', { class: 'chat-starts' }, starts().map(([name, sign, begin]) => h('button', { type: 'button', class: 'button', on: { click: () => { field.value = begin; grow(); field.focus(); field.setSelectionRange(begin.length, begin.length); } } }, icon(sign), name))))
+      ? h('div', { class: 'chat-hello' }, h('h2', {}, t('What would you like to know?')), h('div', { class: 'chat-starts' }, starts().map(([name, sign, begin, helper]) => h('button', { type: 'button', class: 'button', on: { click: () => { if (helper) { fresh.agent = { ...fresh.agent, on: true }; head(); } field.value = begin; grow(); field.focus(); field.setSelectionRange(begin.length, begin.length); } } }, icon(sign), name)), button({ label: t('Talk to a character'), icon: 'drama', onClick: people })))
       : host.emptyState({ icon: 'brain', title: t('Chat needs a model first'), text: host.isOwner ? t('A model is a file with everything that it learned. It runs on this computer, and nothing that you write leaves it.') : t('The owner of this Veil can set one up.'), action: host.isOwner ? { label: t('Show models'), icon: 'brain', run: () => host.go('models') } : undefined }));
     form.hidden = !models.length;
   };
@@ -134,7 +152,7 @@ export function createTalk(host, { about, refresh, opened }) {
       decide: async steps => { const found = await host.api('decide', { id: message.id, steps }); if (chat?.id === found.chat.id) await load(found.chat.id, true); },
       turn: to => { void change({ leaf: to }); },
       settle: ['key', 'credit', 'model', 'no_model', 'no_service', 'blind'].includes(message.facts.code || '') ? () => { void pickModel(); } : null,
-    }));
+    }, next?.character || null));
     fill(list, messages.map(one => one.element));
     for (const one of messages) if (open.has(one.message.id)) { const details = /** @type {HTMLDetailsElement | null} */ (one.element.querySelector(':scope > details')); if (details) details.open = true; }
     head();
@@ -171,7 +189,7 @@ export function createTalk(host, { about, refresh, opened }) {
           run += 1;
           const begun = !chat;
           draw(found.chat, true);
-          if (begun) opened(found.chat.id);
+          if (begun) { preparing = false; opened(found.chat.id); }
           return true;
         } catch (error) {
           const { code } = /** @type {{ code?: string }} */ (error);
@@ -241,24 +259,29 @@ export function createTalk(host, { about, refresh, opened }) {
     const mine = services.find((/** @type {{ id: string, allowed: boolean }} */ one) => `service:${one.id}` === id.split('/')[0]);
     return mine?.allowed || agree(host, id, about().models);
   };
-  const settings = createSettings(host, { about, refresh, pickModel: () => { void pickModel(); }, sources: () => sources, forgetSites: () => (chat ? host.api('sites', { id: chat.id }) : undefined), save: async values => {
+  /** What belongs to this chat only, also before its first question. @param {Record<string, unknown>} values */
+  const keep = async values => {
     if (!chat) { Object.assign(fresh, values); head(); return; }
     const { id } = chat;
     const found = await host.api('change', { id, ...values });
     if (chat?.id === id) draw(found.chat);
-  } });
+  };
+  const settings = createSettings(host, { about, refresh, pickModel: () => { void pickModel(); }, sources: () => sources, forgetSites: () => (chat ? host.api('sites', { id: chat.id }) : undefined), save: keep });
+  const instruct = () => { const { prompt, preset } = choice(); return openInstructions(host, { about, refresh, current: { prompt, preset }, character: chat?.character?.name, save: keep }); };
   /** The whole branch as a text. */
-  const written = () => [`# ${chat?.title}`, ...(chat?.messages || []).map(one => `## ${one.role === 'user' ? t('You') : one.model || t('Answer')}\n\n${[...one.files.map(file => `*${file.name}*`), one.text].join('\n\n')}`)].join('\n\n') + '\n';
+  const written = () => [`# ${chat?.title}`, ...(chat?.messages || []).map(one => `## ${one.role === 'user' ? t('You') : chat?.character?.name || one.model || t('Answer')}\n\n${[...one.files.map(file => `*${file.name}*`), one.text].join('\n\n')}`)].join('\n\n') + '\n';
   const menu = async () => {
     if (!chat) return;
     const { id, pinned, folder } = chat;
     const chosen = await host.choose(chat.title, [
+      { value: 'rules', label: t('Instructions for this chat'), icon: 'scroll-text' },
       { value: 'name', label: t('Rename'), icon: 'pencil' },
       { value: 'pin', label: pinned ? t('Do not keep on top') : t('Keep on top'), icon: 'pin' },
       { value: 'folder', label: t('Put into a folder'), icon: 'folder' },
       { value: 'export', label: t('Save or send the whole chat'), icon: 'download' },
       { value: 'delete', label: t('Delete'), icon: 'trash', danger: true },
     ]);
+    if (chosen === 'rules') await instruct();
     if (chosen === 'name') await host.askText({ title: t('Rename the chat'), label: t('Name'), value: chat.title, confirm: t('Save'), maxLength: 120 }, async name => { draw((await host.api('change', { id, title: name })).chat); });
     if (chosen === 'pin') await change({ pinned: !pinned });
     if (chosen === 'folder') await putAway(id, folder);
@@ -306,7 +329,7 @@ export function createTalk(host, { about, refresh, opened }) {
     if (!good) done();
   };
 
-  stop.hidden = more.hidden = model.hidden = form.hidden = before.hidden = after.hidden = true; // Until Veil has answered.
+  stop.hidden = rules.hidden = more.hidden = model.hidden = form.hidden = before.hidden = after.hidden = true; // Until Veil has answered.
   grow();
   return {
     element, settings: settings.element, before, after,
@@ -319,10 +342,14 @@ export function createTalk(host, { about, refresh, opened }) {
       fill(list);
       if (!id) {
         run += 1;
+        // Every new chat begins with the same, whatever somebody chose for the one before.
+        if (!preparing) Object.assign(fresh, { ...about().beginning, options: {}, agent: {} });
+        preparing = true;
         Object.assign(fresh, { model: modelOf(fresh.model, about().models) ? fresh.model : firstModel(about().usual, about().models), folder });
         draw(null);
         return;
       }
+      preparing = false;
       title.textContent = '';
       empty.hidden = true;
       await load(id, true);
@@ -360,6 +387,8 @@ export function createTalk(host, { about, refresh, opened }) {
     read,
     focus: () => field.focus(),
     get id() { return chat?.id || null; },
+    /** The model that somebody uses at the moment. */
+    get model() { return choice().model; },
     /** Whether something would be lost. */
     busy: () => !!field.value.trim() || files.length > 0 || reading > 0 || !!element.querySelector('.chat-words form') || messages.some(one => one.steps?.busy()),
   };

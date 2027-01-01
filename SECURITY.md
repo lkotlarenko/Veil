@@ -1,6 +1,6 @@
 # Security policy
 
-*This describes Veil 2.5.0.*
+*This describes Veil 2.6.0.*
 
 ## Report a vulnerability
 
@@ -226,6 +226,7 @@ flowchart TB
 | An agent that carries something personal away | Health, medicines and money are off until you switch them on in a chat. A page is only opened after you have seen its whole address. Tools of a server from outside ask every time, and you see what they get. Pages are loaded through the one way out, so the agent never reaches your computer or your home network |
 | Answers of a model that are code | They are shown as formatted text without HTML. Pictures in them are not loaded, and a link only opens if you press it |
 | Files with language models | Only GGUF, a kind of file that holds numbers and cannot run anything. Veil reads its beginning within fixed limits, and compares the whole file with the checksum of its maker, if there is one. The program that runs the model is checked too. It only listens on this computer, with a random key for each start |
+| Character cards from strangers | Veil reads them with fixed limits for size, depth and number, and takes only the texts it knows. They are shown as plain or formatted text without HTML. A portrait is opened by the separate process for pictures and written anew. Addresses in a card are never opened, and a card gives the model no tools |
 | Chats that go to a service | Nothing is sent before you agreed, for each service on its own. A service with another address needs a new agreement |
 | A service for tools (MCP) that wants more | It gets what a tool needs after your yes, and nothing else. It cannot ask for answers of the model, files or further input. Names and descriptions of its tools are cut and cleaned, and a tool that looks like one of Veil keeps the name of its server next to it |
 | An addon that should not have got a permission | You can take away each one under **Security & permissions**. The next question of the addon is already refused, also in a task that runs. **Quarantine** stops all of it. What it tries is written down, without the contents |

@@ -37,6 +37,7 @@ from veil.core.picker import FolderPicker
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
+from veil.core.sounds import Sounds
 from veil.core.stands import SWITCHED_OFF, Addons, Alarms, Stand, ring
 from veil.security.outbound import OutboundClient
 from veil.security.paths import FolderRights
@@ -81,6 +82,7 @@ class AddonRegistry:
         self.calendar_feeds = CalendarFeeds()
         self.measures = Measures()
         self.link_finders = LinkFinders()
+        self.sounds = Sounds()
         self.transcriber = Transcriber(binaries)
         self.captions = Captions(database, secrets, binaries, services)
         # Set by the application, which knows the household.
@@ -104,7 +106,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Described]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms, self._language, self.tools, self.link_finders, lambda: self.workshop()
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms, self._language, self.tools, self.link_finders, self.sounds, lambda: self.workshop()
         )  # fmt: skip
         jobs.wake = self._wake_for_jobs
         for addon in addons:
@@ -120,11 +122,14 @@ class AddonRegistry:
 
     def _own_tools(self) -> list[ToolSource]:
         """What a model can do with Veil itself. It is only loaded when somebody needs it."""
+        from veil.core.agent.guide import VeilGuide
         from veil.core.agent.own import OwnTools
 
         own = OwnTools(lambda: {name: stand for name, stand in self.stands.items() if not stand.about.private}, self.inputs, self._outbound,
                        self._jobs.folder.parent / "agent", lambda: datetime.fromtimestamp(self._clock()))  # fmt: skip
-        return [*own.sources(), *self._servers.sources()]
+        guide = VeilGuide(lambda: [stand.about for stand in self.stands.values()],
+                          lambda: [addon for name, addon in self._known.items() if name not in self.stands and not addon.frame], owner=self._is_owner)  # fmt: skip
+        return [guide.source(), *own.sources(), *self._servers.sources()]
 
     def _find_result(self, job_id: str) -> OfferedFile | None:
         """The finished file of a task, so that another addon can go on with it."""
@@ -267,6 +272,10 @@ class AddonRegistry:
             )
         if addon.finds_links:
             self.link_finders.take(LinkSource(addon.id, addon.name, addon.finds_links, stand.find_links))
+        if addon.keeps_sounds:
+            self.sounds.take_library(addon.id, addon.name, stand)
+        if addon.loads_sounds:
+            self.sounds.take_loader(addon.id, addon.name, stand)
         if addon.calendar_feeds:
             self.calendar_feeds.take(
                 FeedSource(addon.id, addon.name, addon.icon, addon.calendar_feeds, stand.dated_items)
@@ -290,6 +299,7 @@ class AddonRegistry:
                     stand.files_added,
                     addon.shows_new_files,
                     tuple(addon.offered_kinds) if addon.offers_files else (),
+                    stand.page_of_file,
                 )
         self._arrange({**self.stands, addon.id: stand})
         return stand
@@ -304,6 +314,7 @@ class AddonRegistry:
         self.calendar_feeds.arrange(list(self.stands))
         self.measures.arrange(list(self.stands))
         self.link_finders.arrange(list(self.stands))
+        self.sounds.arrange(list(self.stands))
         self._notifications.arrange([*self.stands, *self.drafts])
 
     def switch(self, addon_id: str, enabled: bool) -> None:
@@ -440,7 +451,7 @@ class AddonRegistry:
         for stand in self.stands.values():
             at = stand.rest_time(usual)
             found.append({
-                "id": stand.id, "name": stand.name, "icon": stand.icon, "state": stand.state, "pinned": stand.pinned, "wakes": stand.wakes,
+                "id": stand.id, "name": stand.name, "icon": stand.icon, "state": stand.state, "pinned": stand.pinned, "wakes": stand.wakes, "weight": stand.weight,
                 "patience": round(stand.rhythm.patience(usual)) if usual else 0, "rests_in": None if at is None else max(0, round(at - now)),
             })  # fmt: skip
         return found

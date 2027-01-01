@@ -10,10 +10,10 @@ from typing import Any
 
 from veil.addons.drop.about import KEEP
 from veil.addons.drop.arriving import Part
-from veil.addons.drop.given import SharedDropFiles
 from veil.addons.drop.keeping import GIGABYTE, MAX_NAME, check_ids, check_start, reply_with
 from veil.addons.drop.store import DropStore
 from veil.addons.drop.together import MARK, SharedShelf
+from veil.addons.drop.tools import DropTools
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
@@ -29,7 +29,7 @@ FETCH = "fetch"
 SMALL = 64 * 1000**2
 
 
-class DropAddon(SharedDropFiles):
+class DropAddon(DropTools):
     small = SMALL
 
     def __init__(self, context: AddonContext) -> None:

@@ -75,13 +75,19 @@ def to_zip(client: SourceClient, job: Job, name: str, items: Sequence[Sequence[s
 
 
 def to_folder(context: AddonContext, client: SourceClient, job: Job, path: str,
-              items: Sequence[Sequence[str]]) -> dict[str, Any]:  # fmt: skip
-    """Save files into a folder of their source. Files that are there already are not loaded again."""
+              items: Sequence[Sequence[str]], inside: Sequence[str] = (), known: Callable[[Path, str], bool] | None = None,
+              after: Callable[[Path, str], None] | None = None) -> dict[str, Any]:  # fmt: skip
+    """Save files into a folder of their source, or into the folders ``inside``. Files that are there already are not loaded again.
+
+    ``known`` finds such a file in another way than by its name, and ``after`` is called for every file that is there now.
+    """
     folder = next((shared for shared in context.shared.all() if str(shared.path) == path), None)
     if folder is None:
         raise Problem("This folder is not available any more. Please choose it again.")
     try:
-        target = folder_inside(folder.path, safe_name(client.definition.alias, client.source_id))
+        target: Path | None = folder.path
+        for part in inside or [safe_name(client.definition.alias, client.source_id)]:
+            target = folder_inside(target, part) if target else None
     except OSError:
         target = None
     if target is None:
@@ -92,7 +98,11 @@ def to_folder(context: AddonContext, client: SourceClient, job: Job, path: str,
     present: list[str] = []
 
     def keep(name: str, url: str) -> None:
-        if any((target / f"{name}{ending}").exists() for ending in EXTENSIONS):
+        if (
+            known(target, name)
+            if known
+            else any((target / f"{name}{ending}").exists() for ending in EXTENSIONS)
+        ):
             present.append(name)
             return
         if not has_room(target):
@@ -107,6 +117,8 @@ def to_folder(context: AddonContext, client: SourceClient, job: Job, path: str,
                 present.append(name)
 
         fetch(batch, client, url, store)
+        if after:
+            after(target, name)
 
     try:
         batch.run_all([(name, lambda name=name, url=url: keep(name, url)) for name, url in items], WORKERS)

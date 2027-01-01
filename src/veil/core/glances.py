@@ -27,18 +27,23 @@ class Widget:
 class Glance:
     """What a widget shows now. ``value`` is large, such as a number. ``path`` is the place in the addon to go to.
 
-    ``part`` from 0 to 1 is drawn as a bar.
+    ``part`` from 0 to 1 is drawn as a bar. ``picture`` is a path of the addon that answers with a small picture, and
+    ``moving`` one that moves. With ``again``, people can ask for another one.
     """
 
     value: str
     text: str = ""
     path: str = ""
     part: float | None = None
+    picture: str = ""
+    moving: str = ""
+    again: bool = False
 
     def public(self) -> dict[str, Any]:
         return {
             "value": shorten(self.value, MAX_VALUE), "text": shorten(self.text, MAX_TEXT), "path": self.path,
             "part": None if self.part is None else max(0.0, min(1.0, self.part)),
+            "picture": self.picture, "moving": self.moving, "again": self.again,
         }  # fmt: skip
 
 

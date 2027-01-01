@@ -9,6 +9,7 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from veil.addons.chat.characters import Characters
 from veil.addons.chat.files import ChatFiles
 from veil.addons.chat.steps import Steps, agent_of, checked_agent
 from veil.core.database import Database
@@ -67,9 +68,10 @@ def _text(value: object, most: int) -> str:
 class ChatStore:
     """All methods may be called by any thread."""
 
-    def __init__(self, database: Database, files: ChatFiles) -> None:
+    def __init__(self, database: Database, files: ChatFiles, characters: Characters) -> None:
         self._database = database
         self._files = files
+        self._characters = characters
         self.steps = Steps(database)
 
     def nobody_writes(self) -> None:
@@ -103,12 +105,17 @@ class ChatStore:
             raise Problem("This message is not there any more.", status=404, code="gone")
         return rows[0]
 
-    def page(self, words: Sequence[str], folder: int | None, start: int) -> dict[str, Any]:
+    def page(
+        self, words: Sequence[str], folder: int | None, start: int, character: int = 0
+    ) -> dict[str, Any]:
         where: list[str] = ["1"]
         values: list[Any] = []
         if folder:
             where.append("folder = ?")
             values.append(folder)
+        if character:
+            where.append("character = ?")
+            values.append(character)
         for word in words:
             like = f"%{word.replace('~', '~~').replace('%', '~%').replace('_', '~_')}%"
             where.append("(title LIKE ? ESCAPE '~' OR EXISTS (SELECT 1 FROM chat_messages WHERE chat = chats.id AND text LIKE ? ESCAPE '~'))")  # fmt: skip
@@ -117,12 +124,13 @@ class ChatStore:
         total = self._database.read(f"SELECT COUNT(*) AS n FROM chats WHERE {fits}", *values)[0]["n"]  # noqa: S608 - fixed texts
         state = "EXISTS (SELECT 1 FROM chat_messages WHERE chat = chats.id AND state = ?)"
         rows = self._database.read(
-            f"SELECT id, title, folder, pinned, changed, {state} AS writing, {state} AS waiting FROM chats WHERE {fits} ORDER BY pinned DESC, changed DESC, id DESC LIMIT ? OFFSET ?",  # noqa: S608 - fixed texts
+            f"SELECT id, title, folder, pinned, changed, character, {state} AS writing, {state} AS waiting FROM chats WHERE {fits} ORDER BY pinned DESC, changed DESC, id DESC LIMIT ? OFFSET ?",  # noqa: S608 - fixed texts
             WRITING, WAITING, *values, PAGE, start,
         )  # fmt: skip
+        people = {number: self._characters.shown(number) for number in {row["character"] for row in rows}}
         return {"total": total, "chats": [
             {"id": row["id"], "title": row["title"], "folder": row["folder"], "pinned": bool(row["pinned"]), "changed": int(row["changed"]),
-             "writing": bool(row["writing"]), "waiting": bool(row["waiting"])} for row in rows
+             "character": people.get(row["character"]), "writing": bool(row["writing"]), "waiting": bool(row["waiting"])} for row in rows
         ]}  # fmt: skip
 
     def usual_model(self) -> str:
@@ -155,7 +163,7 @@ class ChatStore:
             )  # fmt: skip
             at = row["parent"]
         return {"id": chat["id"], "title": chat["title"], "folder": chat["folder"], "pinned": bool(chat["pinned"]), "model": chat["model"],
-                "prompt": chat["prompt"], "options": json.loads(chat["options"]), "agent": agent_of(chat["agent"]), "messages": branch[::-1]}  # fmt: skip
+                "prompt": chat["prompt"], "preset": chat["preset"], "character": self._characters.shown(chat["character"]), "options": json.loads(chat["options"]), "agent": agent_of(chat["agent"]), "messages": branch[::-1]}  # fmt: skip
 
     def branch(self, message_id: int) -> list[Any]:
         """All messages from the first one to this one."""
@@ -187,6 +195,10 @@ class ChatStore:
             known["model"] = _text(values["model"], MAX_MODEL)
         if "prompt" in values:
             known["prompt"] = _text(values["prompt"], MAX_PROMPT)
+            # Whoever changes the words does not use the ones of the library any more.
+            known["preset"] = self._preset(
+                values.get("preset", chat["preset"] if known["prompt"] == chat["prompt"] else "")
+            )
         if "options" in values:
             known["options"] = json.dumps(checked_options(values["options"]))
         if "agent" in values:
@@ -197,6 +209,10 @@ class ChatStore:
             raise Problem("Veil could not read this choice.")
         for name, value in known.items():
             self._database.write(f"UPDATE chats SET {name} = ? WHERE id = ?", value, chat["id"])  # noqa: S608 - names from above
+
+    @staticmethod
+    def _preset(name: object) -> str:
+        return " ".join(_text(name, MAX_NAME * 2).split())
 
     def _of(self, chat: int, message_id: object) -> Any:
         row = self.message(message_id)
@@ -248,6 +264,11 @@ class ChatStore:
                 if after is None and data.get("chat") and "after" not in data:
                     after = chat["leaf"]
                 question = self._add(chat["id"], after, PERSON, text, DONE, "", now)
+                person = self._characters.shown(chat["character"])
+                if (
+                    person and chat["title"] == person["name"] and text
+                ):  # Several chats with somebody need several names.
+                    self._database.write("UPDATE chats SET title = ? WHERE id = ?", title_of(f"{person['name']}: {text}"), chat["id"])  # fmt: skip
                 for place, file in enumerate(files):
                     self._database.write("INSERT INTO chat_attached VALUES (?, ?, ?)", question, file["id"], place)  # fmt: skip
             if self._database.read("SELECT 1 FROM chat_messages WHERE chat = ? AND state = ?", chat["id"], WRITING):  # fmt: skip
@@ -266,11 +287,33 @@ class ChatStore:
             raise Problem("There are very many chats. Delete some first.")
         folder = self._folder(data["folder"]) if data.get("folder") else None
         number = self._insert(
-            "INSERT INTO chats (title, folder, model, prompt, options, agent, created, changed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            title_of(text), folder, _text(data.get("model", ""), MAX_MODEL), _text(data.get("prompt", ""), MAX_PROMPT),
+            "INSERT INTO chats (title, folder, model, prompt, preset, options, agent, created, changed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            title_of(text), folder, _text(data.get("model", ""), MAX_MODEL), _text(data.get("prompt", ""), MAX_PROMPT), self._preset(data.get("preset", "")),
             json.dumps(checked_options(data.get("options", {}))), json.dumps(checked_agent(data.get("agent", {}))), now, now,
         )  # fmt: skip
         return self._chat(number)
+
+    def begin(self, character: Mapping[str, Any], greetings: Sequence[str], model: str, now: float) -> int:
+        """Start a chat with a character. Each of its greetings is a branch, so that somebody can choose one."""
+        options = {} if character["temperature"] is None else {"temperature": character["temperature"]}
+        with self._database.transaction():
+            # Whoever only looks at a character, and says nothing, leaves no chats behind.
+            self._database.write(
+                "DELETE FROM chats WHERE character = ? AND prompt = '' AND pinned = 0 AND folder IS NULL"
+                " AND NOT EXISTS (SELECT 1 FROM chat_messages WHERE chat = chats.id AND (role = ? OR state = ?))", character["id"], PERSON, WRITING,
+            )  # fmt: skip
+            chat = int(self._new({"model": model, "options": options}, character["name"], now)["id"])
+            made = [self._add(chat, None, MODEL, text, DONE, character["name"], now) for text in greetings]
+            self._database.write("UPDATE chats SET title = ?, character = ?, leaf = ? WHERE id = ?", character["name"], character["id"], made[0] if made else None, chat)  # fmt: skip
+        return chat
+
+    def beginning(self) -> dict[str, str]:
+        """The instructions that every new chat starts with. Each chat then has its own copy."""
+        rows = self._database.read("SELECT prompt, preset FROM chat_beginning")
+        return dict(rows[0]) if rows else {"prompt": "", "preset": ""}
+
+    def set_beginning(self, prompt: object, preset: object) -> None:
+        self._database.write("INSERT OR REPLACE INTO chat_beginning VALUES (1, ?, ?)", _text(prompt, MAX_PROMPT), self._preset(preset))  # fmt: skip
 
     def _add(self, chat: int, parent: int | None, role: str, text: str, state: str, model: str, now: float) -> int:  # fmt: skip
         return self._insert(

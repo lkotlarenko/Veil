@@ -16,6 +16,7 @@ from veil.core.settings import Setting
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 DAY = 86400.0
@@ -26,6 +27,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.drop.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.drop.tools import TOOLS
+
+    return TOOLS
 
 
 def _begin(common: Common) -> Part:
@@ -57,6 +64,7 @@ class AboutDrop(Described):
         Measure("size", N("Size of these files"), "B", private=True, counted=True),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("file"),)
     lends = "file"
 

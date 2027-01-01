@@ -15,6 +15,7 @@ import threading
 import time
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
@@ -172,6 +173,8 @@ class Governor:
         self.holds = False
         # How many jobs of Veil run at the moment.
         self.working: Callable[[], int] = lambda: 0
+        # Whoever wants to know that background work has to wait now, and why.
+        self.on_hold: Callable[[str], None] = lambda why: None
 
     # --- Looking ---
 
@@ -270,7 +273,8 @@ class Governor:
 
     def _wait(self) -> None:
         while True:
-            calm = not self.look().busy
+            load = self.look()
+            calm = not load.busy
             with self._lock:
                 if not self._waiting or self._ended:
                     self._thread, self.holds = None, False
@@ -280,6 +284,8 @@ class Governor:
                     self._waiting.clear()
                 else:
                     actions = [] if self.holds else [wait for _, wait in self._waiting.values()]
+                    if not self.holds:
+                        actions.append(partial(self.on_hold, load.why))
                 self.holds = not calm
             for action in actions:
                 try:

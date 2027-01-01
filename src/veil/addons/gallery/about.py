@@ -14,6 +14,7 @@ from veil.core.measures import Measure
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -23,8 +24,14 @@ def _tables() -> Sequence[Migration]:
     return MIGRATIONS
 
 
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.gallery.tools import TOOLS
+
+    return TOOLS
+
+
 class AboutGallery(Described):
-    migrations = Later(8, _tables)
+    migrations = Later(9, _tables)
     shows_new_files = True
     # The recycle bin of this computer, as far as the numbers of the folders still mean the same.
     stays_here: ClassVar[Mapping[str, str]] = {
@@ -34,6 +41,7 @@ class AboutGallery(Described):
     tells_figures = True
     measures = (Measure("taken", N("Pictures and videos from these days"), private=True),)
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("file"), Shareable("album"))
 
     @classmethod

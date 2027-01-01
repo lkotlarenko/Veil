@@ -14,7 +14,7 @@ import socket
 import sqlite3
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlencode
@@ -116,10 +116,12 @@ def _of_crash(crash: Crash) -> list[str]:
     return [title, "", f"Veil {crash.version}, ran for {round(crash.lasted)} s", "", "```", *(crash.trace or ["(no trace)"]), "```", ""]  # fmt: skip
 
 
-def write(facts: Facts, note: str, private: Iterable[str]) -> str:
-    """Return the report as Markdown."""
+def write(facts: Facts, note: str, private: Iterable[str], fault: Sequence[str] = ()) -> str:
+    """Return the report as Markdown. ``fault`` is what it is about, see ``FaultBook.lines``."""
     private = list(private)
     lines = ["## What happened", "", note.strip()[:LONGEST_NOTE] or "(nothing written)", ""]
+    if fault:
+        lines += ["## This fault", "", *fault, ""]
     lines += [
         "## Veil", "",
         f"- Version: {__version__}, {'installed' if is_packaged() else 'from source'}{', in safe mode' if facts.safe else ''}",

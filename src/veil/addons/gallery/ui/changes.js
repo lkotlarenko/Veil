@@ -5,6 +5,7 @@
 import { LOCALE, many, t } from '../../kit/i18n.js';
 import { chooseAlbum, filesText, finished } from './parts.js';
 import { placeFields } from './place-fields.js';
+import { editTags, manageTags } from './tags.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
 
@@ -88,21 +89,8 @@ export function createChanges(host, { library, learned, moved, here }) {
       return stars !== undefined && host.attempt(async () => { await mark(items, { stars }); toast(t('Done.')); });
     },
 
-    tag: async (/** @type {GalleryItem[]} */ items) => {
-      let remove = false;
-      const field = host.tagInput({ label: t('Tags'), placeholder: t('Type a tag'), spaces: true });
-      field.input.maxLength = 500;
-      const known = library().tags.slice(0, 30);
-      return form(t`Tags for ${filesText(items.length)}`, t('Done'), [
-        host.choiceField({ label: t('What to do'), options: [['add', t('Add tags')], ['remove', t('Remove tags')]], value: 'add', onChange: next => { remove = next === 'remove'; } }),
-        field.element, h('p', { class: 'soft small' }, t('Put a comma between two tags. Tags are kept in Veil. Your files do not change.')),
-        known.length > 0 && h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Tags that you use')), h('div', { class: 'chips' }, known.map(({ tag }) => h('button', { type: 'button', class: 'chip', on: { click: () => field.set([...field.tags(), tag]) } }, tag)))),
-      ], async () => {
-        field.take();
-        if (!field.tags().length) throw new Error(t('Type a tag first.'));
-        await mark(items, remove ? { remove: field.tags() } : { add: field.tags() });
-      });
-    },
+    tag: (/** @type {GalleryItem[]} */ items) => manageTags(host, items, { mark, library }),
+    editTags: (/** @type {GalleryItem} */ item) => editTags(host, item, { mark, library }),
 
     putIntoAlbum: async (/** @type {GalleryItem[]} */ items) => {
       const album = await chooseAlbum(host, library());

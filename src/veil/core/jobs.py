@@ -404,6 +404,10 @@ class JobEngine:
                 state, error = FAILED, t("Something went wrong. Please try again.")
         finally:
             timer.cancel()
+        if state == FAILED and job._stop == _TIMEOUT:
+            log.warning(
+                "A task took too long and was stopped", extra={"fault": "timeout", "about": job.addon}
+            )
         try:
             with self._lock:
                 if state == FAILED and error == _CLOSING and job.handler.resume:

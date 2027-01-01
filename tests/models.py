@@ -25,6 +25,11 @@ threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=T
 model = open(options[options.index("-m") + 1], "rb").read()
 if b"does not start" in model:
     sys.exit(1)
+card = "none" not in options[options.index("--device") + 1]
+if card and (b"card fails" in model or (b"fills the card" in model and "-ngl" in options)):
+    sys.exit(1)
+if card:
+    print("load_tensors: offloaded 2/3 layers to GPU", file=sys.stderr, flush=True)
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_POST(self):
@@ -33,6 +38,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(401); self.end_headers(); return
         if "end now" in json.dumps(question):
             os._exit(3)
+        if card and b"card ends" in model:
+            os._exit(4)
         told = {"options": options, "pid": os.getpid(), "question": question, "home": os.environ.get("HOME", "")}
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
         self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": json.dumps(told)}, "finish_reason": "stop"}]}).encode() + b"\\n\\ndata: [DONE]\\n\\n")

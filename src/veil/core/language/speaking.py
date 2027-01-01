@@ -93,6 +93,20 @@ class Wish:
         return {name: value for name, value in found.items() if value is not None}
 
 
+@dataclass(frozen=True)
+class Helped:
+    """What worked on an answer of a model on this computer."""
+
+    kind: str = ""  # Such as "Vulkan" or "Metal". Empty: only the processor.
+    card: str = ""
+    layers: int = 0  # How many of them the card had, and how many there are.
+    of: int = 0
+    fell: bool = False  # Whether the card could do less than somebody asked for.
+
+    def public(self) -> dict[str, Any]:
+        return {"kind": self.kind, "card": self.card, "layers": self.layers, "of": self.of, "fell": self.fell}
+
+
 @dataclass
 class Answer:
     text: str = ""
@@ -103,6 +117,7 @@ class Answer:
     speed: float = 0.0  # Pieces in a second.
     model: str = ""
     calls: list[ToolCall] = field(default_factory=list)
+    helped: Helped | None = None  # Only for a model of this computer.
 
 
 @dataclass(frozen=True)

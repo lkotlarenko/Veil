@@ -110,5 +110,27 @@ export function createSites(host) {
     if (where) await signIn({ url: where }, where.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0]);
   }
 
-  return { signIn, open };
+  /** The folders that were chosen for the files of a site. */
+  async function openPlaces() {
+    const list = h('ul', { class: 'list' });
+    const none = h('p', { class: 'soft' }, t('Fetch remembers no folder yet. When you choose one for a batch, it is suggested again for the same site.'));
+    const forget = async (/** @type {string} */ site) => { if (await attempt(() => host.api('places/forget', { site }))) await draw(); };
+    const all = button({ label: t('Forget all'), icon: 'trash', kind: 'danger', onClick: () => { void forget(''); } });
+    const close = button({ label: t('Close'), first: true, onClick: () => dialog.close() });
+    const draw = async () => {
+      /** @type {{ sites: { site: string, kind: string, name: string }[] }} */
+      const known = await host.api('places');
+      none.hidden = known.sites.length > 0;
+      all.hidden = known.sites.length < 2;
+      fill(list, known.sites.map(({ site, kind, name }) => h('li', {}, icon(kind === 'folder' ? 'folder' : 'inbox'), h('span', { class: 'grow stack stack-none' }, h('span', { class: 'any-name' }, site), h('span', { class: 'soft small any-name' }, name || t('In Fetch'))),
+        button({ label: t('Forget'), about: site, icon: 'x', onClick: () => { void forget(site); } }))));
+      if (!dialog.body.contains(document.activeElement)) host.focusElement(close);
+    };
+    const dialog = host.openDialog({ title: t('Remembered folders'), content: [h('p', { class: 'soft' }, t('Files of these sites go to the folder that you chose the last time. You can choose another one for each batch.')), list, none, h('div', { class: 'dialog-actions' }, all, close)] });
+    dialog.body.classList.add('fill');
+    await attempt(draw);
+    await dialog.closed;
+  }
+
+  return { signIn, open, openPlaces };
 }

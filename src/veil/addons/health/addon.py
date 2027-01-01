@@ -26,7 +26,7 @@ from veil.addons.health.checked import (
 from veil.addons.health.diary import DAY, Diary
 from veil.addons.health.exchange import Exporter, FileReader, Importer
 from veil.addons.health.given import SharedHabits
-from veil.addons.health.habits import MILESTONES, Habits, milestone_text
+from veil.addons.health.habits import BUILD, MILESTONES, Habits, milestone_text
 from veil.addons.health.tools import HealthTools
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import AddonContext
@@ -366,6 +366,10 @@ class HealthAddon(SharedHabits, HealthTools):
             done = self.diary.checked_in(today)
             return Glance(t("Written down") if done else t("How are you?"), t("Thank you for looking after yourself") if done else t("Takes ten seconds"), "today")  # fmt: skip
         habits = [habit for habit in self.habits.all() if not habit["archived"]]
+        if name == "today":
+            steps = [self.diary.checked_in(today), self._drunk(today) >= self.diary.water_goal(today), *(habit["today"] for habit in habits if habit["kind"] == BUILD)]  # fmt: skip
+            ready = steps.count(True)
+            return Glance(t("{done} of {all} done", done=number_text(ready), all=number_text(len(steps))), t("Check-in, water and habits"), "today", ready / len(steps))  # fmt: skip
         if not habits:
             return None
         best = max(habits, key=lambda habit: habit["days"])

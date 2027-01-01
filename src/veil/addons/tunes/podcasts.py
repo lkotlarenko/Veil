@@ -266,6 +266,11 @@ class Podcasts:
         """Episodes that somebody began."""
         return self._list("e.done = 0 AND e.position > 0 ORDER BY e.heard DESC LIMIT 12")
 
+    def last_begun(self) -> tuple[dict[str, Any] | None, float]:
+        """The episode that somebody heard last and did not finish, and when that was."""
+        rows = self._database.read("SELECT id, heard FROM tunes_episodes WHERE done = 0 AND position > 0 ORDER BY heard DESC LIMIT 1")  # fmt: skip
+        return (self.show_episode(rows[0]["id"]), rows[0]["heard"]) if rows else (None, 0.0)
+
     def newest(self) -> list[dict[str, Any]]:
         """What nobody heard yet, of all shows together."""
         return self._list("e.done = 0 AND e.position = 0 ORDER BY e.published DESC, e.id DESC LIMIT 30")

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import queue
 import sqlite3
 import threading
 import time
@@ -303,13 +304,19 @@ def work(kind: str) -> Any:
 )
 def test_long_tasks(browser: Browser, veil: Application, screen: Screen, monkeypatch: pytest.MonkeyPatch, kind: str, title: str) -> None:  # fmt: skip
     veil.jobs.register("compressor", {kind: JobHandler(run=work(kind))})
+    told: queue.Queue[str] = queue.Queue()
+    # Whoever joins last hears it last, so all others know about the end of a job by then.
+    veil.jobs.on_end.append(lambda job, seconds: told.put(job.id))
 
     def do() -> None:
         job = veil.jobs.submit("compressor", kind, {}, title="Compress my diary.pdf")
         if kind == "waits":
             veil.jobs.cancel(job.id)
         finish(veil.jobs, job.id)
-        wait_for(lambda: not veil.jobs._threads)
+        if kind == "waits":  # Nobody hears about a job that was cancelled.
+            wait_for(lambda: not veil.jobs._threads)
+        else:
+            assert told.get(timeout=20) == job.id
 
     on(browser)
     monkeypatch.setattr(tasks, "LONG", 0.0)

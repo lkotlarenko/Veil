@@ -9,7 +9,6 @@ in smaller groups, and in the end stay as they were.
 
 from __future__ import annotations
 
-import os
 import re
 import secrets
 from collections.abc import Callable, Sequence
@@ -18,13 +17,13 @@ from typing import Any
 
 from veil.core.binaries import Binaries
 from veil.core.binary_catalog import TRANSLATE, Package
-from veil.core.captions.engine import LIBRARY, MAX_THREADS, SERVICE
+from veil.core.captions.asking import ask
+from veil.core.captions.engine import LIBRARY, SERVICE
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.letters import visible
 from veil.core.memory import free_memory
-from veil.core.process import ProcessError, RunningProcess, run
 from veil.core.services.registry import Services
 from veil.security.files import private_folder
 
@@ -33,7 +32,6 @@ LINES, SIGNS = 20, 1200  # The most that a model gets at once. With more, small 
 CONTEXT = 4096
 TIMEOUT = 900.0  # For one group of lines on an old computer.
 MAX_LINE = 1000
-MAX_OUTPUT = 64 * 1024
 # The code of a language, its name for people, and its name for a model.
 TARGETS: dict[str, tuple[str, str]] = {
     "en": (N("English"), "English"), "pt-BR": (N("Brazilian Portuguese"), "Brazilian Portuguese"), "es": (N("Spanish"), "Spanish"),
@@ -145,7 +143,9 @@ class Translators:
                 )
             )
         (file,) = self._binaries.files(part.id)  # Compared with its checksum, once for each job.
-        return _with(lambda job, question, count: _ask(job, program, part, file, question, count))
+        return _with(
+            lambda job, question, count: _ask(job, self._binaries, program, part, file, question, count)
+        )
 
 
 def _with(ask: Ask) -> Translate:
@@ -182,38 +182,18 @@ def _with(ask: Ask) -> Translate:
     return translate
 
 
-def _ask(job: Job, program: Path, part: Package, model: Path, question: str, count: int) -> str:
-    threads = str(max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2, int(job.threads()))))
+def _ask(job: Job, binaries: Binaries, program: Path, part: Package, model: Path, question: str, count: int) -> str:  # fmt: skip
     home = private_folder(job.folder / "home")
     name = secrets.token_hex(8)
     asked, rules = home / f"{name}.txt", home / f"{name}.gbnf"
     asked.write_text(question, "utf-8", newline="\n")
     rules.write_text(grammar(count), "utf-8", newline="\n")
     options = [
-        "-m", str(model), "-f", str(asked), "--grammar-file", str(rules), "--jinja", "-st", "--no-display-prompt", "--offline",
-        # Only the processor: the graphics card belongs to games and films.
-        "--device", "none", "-t", threads, "-tb", threads, "-n", str(CONTEXT // 2), "-c", str(CONTEXT), "--temp", "0.1", "--seed", "1", "--no-warmup",
+        "-m", str(model), "-f", str(asked), "--grammar-file", str(rules), "--jinja", "-st", "--no-display-prompt",
+        "-n", str(CONTEXT // 2), "-c", str(CONTEXT), "--temp", "0.1", "--seed", "1",
     ]  # fmt: skip
-    withdraw: list[Callable[[], None]] = []
-
-    def started(process: RunningProcess) -> None:
-        withdraw.append(job.on_stop(process.stop))
-        process.limit_memory(part.memory * 2)
-
     try:
-        result = run(
-            program, options, timeout=TIMEOUT, folder=home, on_start=started, memory=part.memory * 2, polite=True, max_output=MAX_OUTPUT,
-            environment={"GGML_NO_BACKTRACE": "1", **dict.fromkeys(("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "XDG_CACHE_HOME", "LLAMA_CACHE", "TMPDIR", "TEMP", "TMP"), str(home))},
-        )  # fmt: skip
-    except ProcessError as exc:
-        job.check()  # The job ended the program. Then nothing is wrong with it.
-        raise Problem(_FAILED) from exc
+        return ask(job, binaries, program, part, options, home, timeout=TIMEOUT, failed=_FAILED)
     finally:
-        for action in withdraw:
-            action()
         asked.unlink(missing_ok=True)
         rules.unlink(missing_ok=True)
-    job.check()
-    if result.code != 0:
-        raise Problem(_FAILED)
-    return result.output.decode("utf-8", "replace")

@@ -17,10 +17,11 @@ from veil.core.i18n import N
 from veil.core.job import DISK_RESERVE, RUNNING, UNFINISHED
 from veil.core.language.work import RESTS
 from veil.core.lifecycle import PATIENCE, WARM
-from veil.core.memory import free_memory
+from veil.core.memory import free_memory, total_memory
 from veil.web.exchange import Endpoint, Exchange
 
 SETTINGS = ("rest", "room", "room_for", "model_rest", "model_cards")
+MOST_TASKS = 8
 IN_USE = N("This is in use right now. Please try again in a moment.")
 
 
@@ -29,15 +30,20 @@ def get_now(exchange: Exchange) -> dict[str, Any]:
     app = exchange.host
     states = [job.state for space in app.household.open_spaces for job in space.jobs.all()]
     load = app.governor.look()
+    # What others work on is their business, so their tasks are only counted.
+    own = [job for job in app.own.jobs.all() if job.state == RUNNING][:MOST_TASKS]
+    names = {stand.id: stand.name for stand in app.own.addons.stands.values()}
     disk = shutil.disk_usage(app.folders.data)
     return {
         "at": time.monotonic(),
         "processor": processor_times(),
         "veil": time.process_time(),
         "cores": os.cpu_count() or 1,
-        "memory": {"veil": own_memory(), "free": free_memory()},
+        "memory": {"veil": own_memory(), "free": free_memory(), "total": total_memory()},
         "disk": {"free": disk.free, "total": disk.total, "floor": DISK_RESERVE},
         "jobs": {"running": states.count(RUNNING), "waiting": sum(state in UNFINISHED for state in states) - states.count(RUNNING)},
+        "tasks": [{"id": job.id, "title": job.title, "addon": names.get(job.addon, "Veil"), "part": job.part} for job in own],
+        "sessions": sum(len(app.sessions.all(profile.id)) for profile in app.household.people.all()),
         "room": {"busy": load.busy, "why": load.why, "holds": app.governor.holds},
         "uptime": round(time.monotonic() - app.started),
     }  # fmt: skip

@@ -15,13 +15,17 @@ const TAP = 10;
  */
 export function createZoom({ area, target, exact = false, changed = () => {}, placed = () => {}, lifted = () => {} }) {
   const view = { scale: 1, x: 0, y: 0 };
+  /** How many quarters of a turn the picture was turned to the right. */
+  let quarters = 0;
   let enabled = true;
 
   /** How far the picture can go to each side. */
   const limits = () => {
     const element = exact ? target() : null;
     const beyond = (/** @type {number} */ size, /** @type {number} */ room) => Math.max(0, (view.scale * size - room) / 2);
-    return [beyond(element?.offsetWidth || area.clientWidth, area.clientWidth), beyond(element?.offsetHeight || area.clientHeight, area.clientHeight)];
+    const size = [element?.offsetWidth || area.clientWidth, element?.offsetHeight || area.clientHeight];
+    if (element && quarters % 2) size.reverse();
+    return [beyond(size[0], area.clientWidth), beyond(size[1], area.clientHeight)];
   };
   /** Whether there is more of the picture than the area shows. */
   const movable = () => limits().some(limit => limit > 1);
@@ -30,7 +34,7 @@ export function createZoom({ area, target, exact = false, changed = () => {}, pl
     view.x = Math.max(-limitX, Math.min(limitX, view.x));
     view.y = Math.max(-limitY, Math.min(limitY, view.y));
     const element = target();
-    if (element) element.style.transform = view.scale === 1 && !view.x && !view.y ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+    if (element) element.style.transform = view.scale === 1 && !view.x && !view.y && !quarters ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.scale})${quarters ? ` rotate(${quarters * 90}deg)` : ''}`;
     placed();
   };
   /** Zoom around a point. 0 goes back to the whole picture. @param {number} factor @param {number} [clientX] @param {number} [clientY] */
@@ -93,5 +97,11 @@ export function createZoom({ area, target, exact = false, changed = () => {}, pl
   /** @param {boolean} on */
   const enable = on => { enabled = on; if (!on) { fingers.clear(); reset(); } };
 
-  return { zoom, pan, reset, place, enable, movable, scale: () => view.scale };
+  /** Put the picture where another one is. The place counts in parts of the area. @param {{ scale: number, x: number, y: number }} other */
+  const follow = other => { Object.assign(view, { scale: other.scale, x: other.x * area.clientWidth, y: other.y * area.clientHeight }); place(); };
+  const where = () => ({ scale: view.scale, x: view.x / (area.clientWidth || 1), y: view.y / (area.clientHeight || 1) });
+  /** Turn the picture. Only what the screen shows changes. @param {number} next */
+  const turn = next => { quarters = ((next % 4) + 4) % 4; place(); };
+
+  return { zoom, pan, reset, place, enable, movable, follow, where, turn, quarters: () => quarters, scale: () => view.scale };
 }

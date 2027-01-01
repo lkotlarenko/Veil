@@ -1,251 +1,213 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// The list of downloads: how far they are, their order, and what can be done with them.
+// The list of downloads, in packages. It shows all of them or those of one filter, and many can be changed at once.
 
-import { many, t } from '../../kit/i18n.js';
-import { askSum } from './links.js';
-import { createSites } from './sites.js';
-import { speeds } from './speeds.js';
+import { many, number, t } from '../../kit/i18n.js';
+import { PLACES, createCards } from './card.js';
+import { arrange, percent, say } from './parts.js';
 
 /**
- * @typedef {{ id: number, name: string, host: string, size: number, loaded: number, state: 'waiting' | 'paused' | 'done' | 'failed', note: string, checksum: string, checked: '' | 'right' | 'wrong',
- *   limit: number, kind: string, plain: boolean, here: boolean, ready: boolean, saved: string, unpacked: string, archive: boolean }} Item
- * @typedef {{ id: number, name: string, place: string, items: Item[] }} Package
- * @typedef {{ loaded: number, size: number, speed: number, doing: string }} Now
- * @typedef {{ version: number, running: boolean, speed: number, now: Record<string, Now>, packages: Package[] }} State
- * @typedef {{ element: HTMLElement, draw: (item: Item, now?: Now) => void }} Row
- * @typedef {{ element: HTMLElement, draw: (group: Package, now: Record<string, Now>) => void }} Group
+ * @typedef {import('./parts.js').Item} Item
+ * @typedef {import('./parts.js').Package} Package
+ * @typedef {import('./parts.js').State} State
+ * @typedef {'all' | 'loading' | 'waiting' | 'done' | 'failed'} Filter
+ * @typedef {{ element: HTMLElement, draw: (group: Package, shown: Item[]) => void }} Group
  */
 
-const OPEN_UP_TO = 20; // Larger groups start closed.
-const STEP = 100; // So many files of a group are drawn at first.
-/** @type {[string, string, string][]} */
-const PLACES = [['first', t('To the top'), 'arrow-up'], ['up', t('Up'), 'chevron-up'], ['down', t('Down'), 'chevron-down'], ['last', t('To the end'), 'arrow-down']];
+const OPEN_UP_TO = 20; // Larger packages start closed.
+const STEP = 100; // So many files of a package are drawn at first.
+const MOST_AT_ONCE = 100; // As many files as another tool takes.
 
-/** @param {number} seconds */
-function duration(seconds) {
-  for (const [length, say] of /** @type {[number, (count: number) => string][]} */ ([
-    [86400, count => many(count, '{n} day', '{n} days')], [3600, count => many(count, '{n} hour', '{n} hours')], [60, count => many(count, '{n} minute', '{n} minutes')]])) {
-    const count = Math.round(seconds / length);
-    if (count >= 1) return say(count);
-  }
-  return t('less than a minute');
+/** Whether a download belongs to a filter. @param {Filter} filter @param {Item} item @param {State['now']} now */
+export function belongs(filter, item, now) {
+  if (filter === 'loading') return item.state === 'waiting' && !!now[item.id];
+  if (filter === 'waiting') return item.state === 'paused' || (item.state === 'waiting' && !now[item.id]);
+  return filter === 'all' || item.state === filter;
 }
 
-/** Show exactly these elements, without taking the focus away from one that stays. @param {HTMLElement} list @param {HTMLElement[]} elements */
-function arrange(list, elements) {
-  if (elements.length === list.children.length && elements.every((element, index) => list.children[index] === element)) return;
-  const focused = document.activeElement;
-  list.replaceChildren(...elements);
-  if (focused instanceof HTMLElement && list.contains(focused)) focused.focus({ preventScroll: true });
-}
-
-/** @param {import('../../../web/static/shell/host.js').Host} host */
-export function createQueue(host) {
-  const { h, fill, button, icon, sizeText, choose, askText, ask, attempt, toast } = host;
-  /** @type {Map<number, Row>} */
-  const rows = new Map();
+/** @param {import('./parts.js').Host} host @param {{ add: () => void, reload: () => Promise<void> }} page */
+export function createQueue(host, { add, reload }) {
+  const { h, button, icon, sizeText, choose, askText, ask, attempt } = host;
+  /** @type {Map<number, import('./card.js').Card>} */
+  const cards = new Map();
   /** @type {Map<number, Group>} */
   const groups = new Map();
   /** @type {State | null} */
   let state = null;
+  /** @type {Filter} */
+  let filter = 'all';
+  /** @type {Set<number> | null} */
+  let selected = null;
+  let keeps = false;
+  void host.keepers('').then(found => { keeps = found.some(({ kinds }) => !kinds); if (state) draw(state); }).catch(() => {});
 
-  const { speedText, askSpeed } = speeds(host);
-  const sites = createSites(host);
-
+  const items = () => (state?.packages || []).flatMap(group => group.items);
   /** Change something. The answer may be older than what the list shows already, so the newest state is asked for. @param {string} path @param {Record<string, unknown>} data */
-  const send = async (path, data) => { await host.api(path, data); await live.reload(); };
+  const send = async (path, data) => { await host.api(path, data); await reload(); };
   /** @param {string} path @param {Record<string, unknown>} data */
   const change = (path, data) => attempt(() => send(path, data));
 
-  // --- One download ---
-
-  /** @param {Item} item @param {Now} [now] */
-  const describe = (item, now) => {
-    if (item.state === 'failed') return item.note;
-    if (item.state === 'done') return [sizeText(item.size), item.checked === 'right' && t('The checksum is right'), item.checked === 'wrong' && t('The checksum is wrong'), item.unpacked && t`Unpacked into “${item.unpacked}”`, item.note].filter(Boolean).join(' · ');
-    const size = now?.size ?? item.size;
-    const loaded = now?.loaded ?? item.loaded;
-    const amount = size >= 0 ? (loaded ? t`${sizeText(loaded)} of ${sizeText(size)}` : sizeText(size)) : loaded ? sizeText(loaded) : '';
-    const doing = { loading: '', checking: t('Checking the checksum'), unpacking: t('Unpacking'), waiting: t('The server does not answer. Trying again soon') }[now?.doing || 'loading'] ?? '';
-    return [item.state === 'paused' ? t('Paused') : now ? doing : t('Waiting'), amount, now?.speed && !doing ? t`${sizeText(now.speed)} per second` : '',
-      now?.speed && !doing && size > loaded ? t`${duration((size - loaded) / now.speed)} left` : '', item.limit ? t`Limited to ${speedText(item.limit)}` : '', item.host].filter(Boolean).join(' · ');
-  };
-
-  /** @param {Item} first @returns {Row} */
-  function createRow(first) {
-    let item = first;
-    /** @type {Now | undefined} */
-    let running;
-    const sign = h('span', { class: 'fetch-sign' });
-    const name = h('p', { class: 'any-name' });
-    const note = h('p', { class: 'small any-name' });
-    const bar = h('progress', { class: 'progress', max: 1, value: 0 });
-    const hold = button({ label: t('Pause'), about: item.name, icon: 'pause', iconOnly: true, kind: 'quiet', onClick: () => { void change(item.state === 'waiting' ? 'pause' : 'resume', { ids: [item.id] }); } });
-    const save = button({ label: t('Save on this device'), about: item.name, icon: 'download', iconOnly: true, kind: 'quiet', onClick: () => { const link = h('a', { href: host.url(`file/${item.id}`), download: '' }); link.click(); } });
-    const more = button({ label: t('More'), about: item.name, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(item); } });
-    const element = h('li', { data: { item: `item/${first.id}` } }, sign, h('div', { class: 'grow stack stack-tight' }, name, bar, note), h('div', { class: 'row actions' }, hold, save, more));
-    let shape = '';
-    return { element, draw: (next, now) => {
-      item = next;
-      running = item.state === 'waiting' ? now : undefined;
-      const shown = item.state === 'done' ? item.saved : item.name;
-      if (name.textContent !== shown) { fill(name, shown); bar.setAttribute('aria-label', shown); }
-      const size = running?.size ?? item.size;
-      bar.hidden = item.state === 'done' || (item.state === 'failed' && !item.loaded);
-      if (running && (size < 0 || running.doing !== 'loading' && running.doing !== 'waiting')) bar.removeAttribute('value');
-      else bar.value = size > 0 ? Math.min(1, (running?.loaded ?? item.loaded) / size) : 0;
-      const words = describe(item, running);
-      if (note.textContent !== words) fill(note, words);
-      const look = [item.state, item.checked, !!running, item.ready, item.name].join();
-      if (look === shape) return;
-      shape = look;
-      const bad = item.state === 'failed' || item.checked === 'wrong';
-      note.classList.toggle('problem', bad);
-      note.classList.toggle('soft', !bad);
-      fill(sign, icon(bad ? 'triangle-exclamation-point' : item.state === 'done' ? 'circle-check' : item.state === 'paused' ? 'pause' : running ? 'download' : 'clock'));
-      const had = element.contains(document.activeElement);
-      const label = item.state === 'waiting' ? t('Pause') : item.state === 'failed' ? t('Try again') : t('Continue');
-      hold.hidden = item.state === 'done' || item.checked === 'wrong';
-      hold.setAttribute('aria-label', `${label}: ${item.name}`);
-      hold.title = label;
-      fill(hold, icon(item.state === 'waiting' ? 'pause' : item.state === 'failed' ? 'rotate-cw' : 'play'));
-      save.hidden = !item.ready;
-      if (had && element.querySelector('button[hidden]:focus')) more.focus();
-      else if (had && !element.contains(document.activeElement)) more.focus();
-    } };
-  }
-
-  /** Everything that can be done with one download. @param {Item} item */
-  async function menu(item) {
-    const file = { id: item.id, name: item.saved, kind: item.kind, size: item.size, thumb: '' };
-    const wrong = item.state === 'failed' && item.checked === 'wrong';
-    const open = item.state !== 'done';
-    const next = await choose(item.name, [
-      ...(wrong ? [{ value: 'keep-anyway', label: t('Keep the file anyway'), icon: 'check', note: t('Only if you know why the checksum differs.') }, { value: 'again', label: t('Download it again'), icon: 'rotate-cw' }] : []),
-      ...(item.state === 'failed' && !wrong && !item.plain ? [{ value: 'login', label: t('Sign in to site'), icon: 'key-round', note: item.host }] : []),
-      ...(item.ready && item.kind && host.canSend([file]) ? [{ value: 'send', label: t('Use in another tool'), icon: 'wrench' }] : []),
-      ...(open ? PLACES.map(([value, label, sign]) => ({ value: `move ${value}`, label, icon: sign })) : []),
-      ...(open ? [{ value: 'limit', label: t('Speed limit'), icon: 'gauge', note: speedText(item.limit) }, { value: 'name', label: t('Rename'), icon: 'pencil' }] : []),
-      { value: 'sum', label: item.checksum ? t('Change the checksum') : t('Compare a checksum'), icon: 'shield-check' },
-      { value: 'remove', label: t('Remove'), icon: 'trash', danger: true, note: open ? t('What was loaded so far is deleted.') : item.here ? t('The file is deleted.') : t('The file stays where it is.') },
-    ]);
-    if (!next) return;
-    if (next === 'keep-anyway' || next === 'again') await change(next, { id: item.id });
-    else if (next === 'login') {
-      // One login is enough for every file of this site.
-      if (await sites.signIn({ id: item.id }, item.host)) await change('resume', { ids: items().filter(other => other.state === 'failed' && other.host === item.host).map(other => other.id) });
-    } else if (next === 'send') await host.sendTo([file]);
-    else if (next.startsWith('move ')) await change('move', { id: item.id, where: next.slice(5) });
-    else if (next === 'limit') { const speed = await askSpeed(t('Speed limit for this file'), item.limit); if (speed !== undefined) await change('limit', { id: item.id, speed }); }
-    else if (next === 'name') await askText({ title: t('Rename'), label: t('File name'), value: item.name, confirm: t('Rename'), maxLength: 200 }, name => send('rename', { id: item.id, name }));
-    else if (next === 'sum') await askSum(host, item.checksum, async checksum => {
-      const { job } = await host.api('checksum', { id: item.id, checksum });
-      if (job) host.watchJob(job, now => { if (now.state === 'succeeded') toast(now.result.right ? t`“${item.saved}” is right.` : t`“${item.saved}” is not the file that belongs to this checksum. Do not open it.`, { problem: !now.result.right }); if (now.state === 'failed') toast(now.error, { problem: true }); });
-      await live.reload();
-    });
-    else if (next === 'remove') await remove([item]);
-  }
-
-  /** @param {Item[]} items */
-  async function remove(items) {
-    const lost = items.filter(item => item.here || item.state !== 'done');
-    if (lost.length && !await ask({ title: items.length === 1 ? t`Remove “${items[0].name}”?` : t`Remove ${items.length} downloads?`, text: lost.some(item => item.here) ? t('Files that are kept in Fetch are deleted. Files in your folders stay.') : t('What was loaded so far is deleted. Finished files in your folders stay.'), confirm: t('Remove') })) return;
+  /** @param {Item[]} gone */
+  async function remove(gone) {
+    if (!gone.length) return;
+    const lost = gone.filter(item => item.here || item.state !== 'done');
+    if (lost.length && !await ask({ title: gone.length === 1 ? t`Remove “${gone[0].name}”?` : t`Remove ${gone.length} downloads?`, text: lost.some(item => item.here) ? t('Files that are kept in Fetch are deleted. Files in your folders stay.') : t('What was loaded so far is deleted. Finished files in your folders stay.'), confirm: t('Remove') })) return;
     const inside = element.contains(document.activeElement);
-    await change('remove', { ids: items.map(item => item.id) });
-    if (inside || !document.activeElement || document.activeElement === document.body) host.focusElement(/** @type {HTMLElement} */ (element.hidden ? host.root.querySelector('[data-first]') || host.root.querySelector('h1') : element.querySelector('button:not([hidden])')));
+    await change('remove', { ids: gone.map(item => item.id) });
+    if (inside || !document.activeElement || document.activeElement === document.body) host.focusElement(/** @type {HTMLElement} */ (host.root.querySelector('[data-first]')));
   }
+  const used = createCards(host, {
+    change, send, reload, remove, items, single: item => state?.packages.find(group => group.items.length === 1 && group.items[0].id === item.id), keeps: () => keeps, selected: () => selected,
+    select: (id, on) => { if (on) selected?.add(id); else selected?.delete(id); drawSelection(); },
+  });
 
-  // --- One group ---
+  const redraw = () => { if (state) draw(state); };
+
+  // --- One package ---
 
   /** @param {Package} first @returns {Group} */
   function createGroup(first) {
     let group = first;
+    /** @type {Item[]} */
+    let shown = [];
     let most = STEP;
+    const box = h('input', { type: 'checkbox', on: { change: () => { for (const item of shown) if (box.checked) selected?.add(item.id); else selected?.delete(item.id); redraw(); } } });
     const name = h('h3', { class: 'any-name' });
     const note = h('span', { class: 'soft small' });
+    const sign = h('span', { class: 'fetch-type', data: { kind: 'package' } }, icon('package'));
+    const inside = h('span');
+    const bar = h('span', { class: 'fetch-bar thin', 'aria-hidden': 'true' }, h('span', {}, inside));
     const list = h('ul', { class: 'list fetch-items' });
-    const further = button({ label: t('Show more'), onClick: () => { most += STEP; draw(group, state?.now || {}); /** @type {HTMLElement | null} */ (list.children[most - STEP]?.querySelector('button:not([hidden])'))?.focus(); } });
+    const further = button({ label: t('Show more'), onClick: () => { most += STEP; draw(group, shown); /** @type {HTMLElement | null} */ (list.children[most - STEP]?.querySelector('button:not([hidden])'))?.focus(); } });
     const more = button({ label: t('More'), about: t`group ${first.name}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: async () => {
-      const open = group.items.filter(item => item.state === 'waiting');
-      const held = group.items.filter(item => item.state === 'paused' || item.state === 'failed');
+      const of = (/** @type {Item['state'][]} */ ...states) => group.items.filter(item => states.includes(item.state)).map(item => item.id);
+      const finished = group.items.filter(item => used.usable(item)).slice(0, MOST_AT_ONCE);
+      const seen = group.items.find(item => item.seen);
       const next = await choose(group.name, [
-        ...(open.length ? [{ value: 'pause', label: t('Pause'), icon: 'pause' }] : []), ...(held.length ? [{ value: 'resume', label: t('Continue'), icon: 'play' }] : []),
-        ...(groups.size > 1 ? PLACES.map(([value, label, sign]) => ({ value: `move ${value}`, label, icon: sign })) : []),
+        ...(of('waiting').length ? [{ value: 'pause', label: t('Pause'), icon: 'pause' }] : []), ...(of('paused').length ? [{ value: 'resume', label: t('Continue'), icon: 'play' }] : []),
+        ...(of('failed').length ? [{ value: 'retry', label: t('Try failed ones again'), icon: 'rotate-cw' }] : []),
+        ...(seen?.seen ? [{ value: 'seen', label: t`Open in ${seen.seen.name}`, icon: 'external-link' }] : []),
+        ...(finished.length > 1 ? [{ value: 'use', label: t('Use the finished files in another tool'), icon: 'wrench' }] : []),
+        ...(groups.size > 1 ? PLACES.map(([value, label, arrow]) => ({ value: `move ${value}`, label, icon: arrow })) : []),
         { value: 'name', label: t('Rename'), icon: 'pencil' }, { value: 'remove', label: t('Remove'), icon: 'trash', danger: true },
       ]);
-      if (next === 'pause' || next === 'resume') await change(next, { ids: (next === 'pause' ? open : held).map(item => item.id) });
+      if (next === 'pause') await change(next, { ids: of('waiting') });
+      else if (next === 'resume') await change(next, { ids: of('paused') });
+      else if (next === 'retry') await change(next, { ids: of('failed') });
+      else if (next === 'seen' && seen) await used.openSeen(seen);
+      else if (next === 'use') await used.use(finished);
       else if (next?.startsWith('move ')) await change('move', { package: group.id, where: next.slice(5) });
       else if (next === 'name') await askText({ title: t('Rename'), label: t('Name of this group'), value: group.name, confirm: t('Rename'), maxLength: 100 }, text => send('rename', { package: group.id, name: text }));
       else if (next === 'remove') await remove(group.items);
     } });
-    const details = h('details', { class: 'grow', open: first.items.length <= OPEN_UP_TO, on: { toggle: () => { draw(group, state?.now || {}); } } }, h('summary', {}, h('span', { class: 'grow stack stack-none' }, name, note)), list, further);
-    const element = h('section', { class: 'card fetch-group' }, more, details);
+    const details = h('details', { class: 'grow', open: first.items.length <= OPEN_UP_TO, on: { toggle: () => { draw(group, shown); } } }, h('summary', {}, sign, h('span', { class: 'grow stack stack-none' }, name, note, bar)), h('div', { class: 'fetch-inside' }, list, further));
+    const element = h('section', { class: 'card fetch-group' }, box, details, more);
     /** @type {Group['draw']} */
-    const draw = (next, now) => {
+    const draw = (next, some) => {
       group = next;
-      if (name.textContent !== group.name) { fill(name, group.name); more.setAttribute('aria-label', t`More: group ${group.name}`); }
-      const done = group.items.filter(item => item.state === 'done').length;
-      const failed = group.items.filter(item => item.state === 'failed').length;
-      const words = [t`${done} of ${many(group.items.length, '{n} file', '{n} files')} finished`, failed && t`${failed} with a problem`, group.place || t('In Fetch')].filter(Boolean).join(' · ');
-      if (note.textContent !== words) fill(note, words);
+      shown = some;
+      const single = group.items.length === 1; // Then the file says everything.
+      element.classList.toggle('single', single);
+      if (single) details.open = true;
+      say(name, group.name);
+      more.setAttribute('aria-label', t`More: group ${group.name}`);
+      box.setAttribute('aria-label', t`All files of “${group.name}”`);
+      const now = state?.now || {};
+      const done = group.items.filter(item => item.state === 'done').length, failed = group.items.filter(item => item.state === 'failed').length;
+      const sizes = group.items.map(item => [now[item.id]?.loaded ?? item.loaded, Math.max(now[item.id]?.size ?? item.size, 0)]);
+      const size = sizes.reduce((sum, [, one]) => sum + one, 0), loaded = sizes.reduce((sum, [one, all]) => sum + Math.min(one, all), 0);
+      const known = group.items.every(item => (now[item.id]?.size ?? item.size) >= 0);
+      say(note, [t`${done} of ${many(group.items.length, '{n} file', '{n} files')} finished`, size && (known ? sizeText(size) : t`at least ${sizeText(size)}`), done < group.items.length && known && size && loaded && percent(loaded / size), failed && t`${failed} with a problem`, group.place || t('In Fetch')].filter(Boolean).join(' · '));
+      bar.hidden = done === group.items.length || group.items.length < 2;
+      inside.style.scale = `${size ? loaded / size : 0} 1`;
+      box.hidden = !selected;
+      const picked = shown.filter(item => selected?.has(item.id)).length;
+      box.checked = !!picked && picked === shown.length;
+      box.indeterminate = !!picked && picked < shown.length;
       if (!details.open) return;
-      const items = group.items.slice(0, most);
-      arrange(list, items.map(item => {
-        let row = rows.get(item.id);
-        if (!row) { row = createRow(item); rows.set(item.id, row); }
-        row.draw(item, now[item.id]);
-        return row.element;
+      arrange(list, shown.slice(0, most).map(item => {
+        let card = cards.get(item.id);
+        if (!card) { card = used.create(item); cards.set(item.id, card); }
+        card.draw(item, now[item.id]);
+        return card.element;
       }));
-      further.hidden = group.items.length <= most;
+      further.hidden = shown.length <= most;
     };
     return { element, draw };
   }
 
+  // --- Many at once ---
+
+  const chosen = () => items().filter(item => selected?.has(item.id));
+  /** @param {string} path @param {(item: Item) => boolean} fits @param {Record<string, unknown>} [more] */
+  const all = (path, fits, more = {}) => async () => { const ids = chosen().filter(fits).map(item => item.id); if (ids.length) await change(path, { ids, ...more }); };
+  const text = h('p', { class: 'grow', role: 'status' });
+  /** @type {[HTMLButtonElement, (item: Item) => boolean][]} */
+  const works = [
+    [button({ label: t('Pause'), icon: 'pause', onClick: all('pause', item => item.state === 'waiting') }), item => item.state === 'waiting'],
+    [button({ label: t('Resume'), icon: 'play', onClick: all('resume', item => item.state === 'paused') }), item => item.state === 'paused'],
+    [button({ label: t('Retry failed'), icon: 'rotate-cw', onClick: all('retry', item => item.state === 'failed') }), item => item.state === 'failed'],
+    [button({ label: t('Move to top'), icon: 'arrow-up', onClick: all('move', item => item.state !== 'done') }), item => item.state !== 'done'],
+    [button({ label: t('Remove'), icon: 'trash', kind: 'danger', onClick: () => { void remove(chosen()); } }), () => true],
+  ];
+  const everything = button({ label: t('Choose all'), onClick: () => { const shown = visible(); const on = shown.some(item => !selected?.has(item.id)); for (const item of shown) if (on) selected?.add(item.id); else selected?.delete(item.id); if (state) draw(state); } });
+  const selection = h('div', { class: 'addon-selection', role: 'group', 'aria-label': t('Selected downloads'), hidden: true }, button({ label: t('Stop selecting'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => setSelecting(false) }), text, everything, works.map(([work]) => work));
+  const select = button({ label: t('Select'), icon: 'circle-check', pressed: false, onClick: () => setSelecting(!selected) });
+  /** @param {boolean} on */
+  const setSelecting = on => {
+    const inside = selection.contains(document.activeElement);
+    selected = on ? new Set() : null;
+    select.setAttribute('aria-pressed', String(on));
+    if (state) draw(state);
+    if (inside) host.focusElement(select);
+  };
+  const drawSelection = () => {
+    selection.hidden = !selected;
+    if (!selected) return;
+    const some = chosen();
+    say(text, some.length ? t`${number(some.length)} selected` : t('Choose the downloads that you want to change.'));
+    for (const [work, fits] of works) work.disabled = !some.some(fits);
+    say(everything, visible().every(item => selected?.has(item.id)) && some.length ? t('Choose none') : t('Choose all'));
+  };
+  const visible = () => items().filter(item => belongs(filter, item, state?.now || {}));
+
   // --- All together ---
 
-  const head = h('h2', {}, t('Downloads'));
-  const total = h('p', { class: 'soft small' });
-  const holdAll = button({ label: t('Pause all'), icon: 'pause', onClick: () => { void change('pause', {}); } });
-  const goAll = button({ label: t('Resume all'), icon: 'play', onClick: () => { void change('resume', {}); } });
-  const speed = button({ label: t('Speed'), icon: 'gauge', onClick: async () => { const next = await askSpeed(t('Highest speed of all downloads together'), state?.speed || 0); if (next !== undefined) await change('limit', { speed: next }); } });
   const tidy = button({ label: t('Remove finished'), icon: 'trash', onClick: () => { void remove(items().filter(item => item.state === 'done')); } });
+  const retry = button({ label: t('Retry failed'), icon: 'rotate-cw', onClick: () => { void change('retry', {}); } });
+  const tools = h('div', { class: 'row' }, select, retry, tidy);
   const list = h('div', { class: 'stack fill' });
-  const element = h('section', { class: 'stack fill', 'aria-label': t('Downloads'), hidden: true }, h('div', { class: 'stack stack-tight fill' }, head, total), h('div', { class: 'row' }, holdAll, goAll, speed, tidy), list);
-  const items = () => (state?.packages || []).flatMap(group => group.items);
-
-  /** The list only comes with an answer if it changed. @param {Omit<State, 'packages'> & { packages?: Package[] }} next @returns {State} */
-  const merge = next => ({ ...next, packages: next.packages || state?.packages || [] });
+  const empty = host.emptyState({ icon: 'folder-down', title: t('Ready for your links'), text: t('Paste links or a whole text with links here, or drop a text file anywhere on this page. Fetch loads many files at once, each over several connections, and goes on after a restart.'), action: { label: t('Add links'), icon: 'plus', run: add } });
+  const none = h('p', { class: 'soft', role: 'status' });
+  const element = h('section', { class: 'stack fill', 'aria-label': t('Downloads') }, h('h2', { class: 'hidden-label' }, t('Downloads')), tools, selection, list, none, empty);
 
   /** @param {State} next */
   const draw = next => {
     state = next;
-    const all = items();
-    const known = new Set(all.map(item => item.id));
-    for (const id of rows.keys()) if (!known.has(id)) rows.delete(id);
-    for (const id of groups.keys()) if (!state.packages.some(group => group.id === id)) groups.delete(id);
+    const every = items(), known = new Set(every.map(item => item.id));
+    for (const id of cards.keys()) if (!known.has(id)) cards.delete(id);
+    for (const id of selected || []) if (!known.has(id)) selected?.delete(id);
+    for (const id of groups.keys()) if (!next.packages.some(group => group.id === id)) groups.delete(id);
     const hadFocus = element.contains(document.activeElement);
-    arrange(list, state.packages.map(group => {
-      let shown = groups.get(group.id);
-      if (!shown) { shown = createGroup(group); groups.set(group.id, shown); }
-      shown.draw(group, next.now);
-      return shown.element;
-    }));
-    const waiting = all.filter(item => item.state === 'waiting');
-    const active = waiting.filter(item => next.now[item.id]);
-    const pace = active.reduce((sum, item) => sum + next.now[item.id].speed, 0);
-    const left = waiting.reduce((sum, item) => sum + Math.max(0, (next.now[item.id]?.size ?? item.size) - (next.now[item.id]?.loaded ?? item.loaded)), 0);
-    const words = [active.length ? t`Loading ${many(active.length, '{n} file', '{n} files')}` : waiting.length ? t('Starting') : t('Nothing is loading'),
-      pace && t`${sizeText(pace)} per second`, pace && left && t`${duration(left / pace)} left`, next.speed && t`Limited to ${speedText(next.speed)}`].filter(Boolean).join(' · ');
-    if (total.textContent !== words) fill(total, words);
-    element.hidden = !all.length;
-    holdAll.hidden = !waiting.length;
-    goAll.hidden = !all.some(item => item.state === 'paused');
-    tidy.hidden = !all.some(item => item.state === 'done');
-    if (hadFocus && !element.hidden && !element.contains(document.activeElement)) host.focusElement(/** @type {HTMLElement} */ (element.querySelector('button:not([hidden])')));
-    else if (hadFocus && document.activeElement instanceof HTMLElement && document.activeElement.hidden) host.focusElement(holdAll.hidden ? goAll.hidden ? speed : goAll : holdAll);
+    if (selected && !every.length) { selected = null; select.setAttribute('aria-pressed', 'false'); }
+    /** @type {HTMLElement[]} */
+    const elements = [];
+    for (const group of next.packages) {
+      const shown = group.items.filter(item => belongs(filter, item, next.now));
+      if (!shown.length) continue;
+      let drawn = groups.get(group.id);
+      if (!drawn) { drawn = createGroup(group); groups.set(group.id, drawn); }
+      drawn.draw(group, shown);
+      elements.push(drawn.element);
+    }
+    arrange(list, elements);
+    empty.hidden = every.length > 0;
+    say(none, every.length && !elements.length ? { all: '', loading: t('Nothing is loading now.'), waiting: t('Nothing waits.'), done: t('Nothing is finished yet.'), failed: t('Nothing went wrong.') }[filter] : '');
+    tools.hidden = !every.length;
+    retry.hidden = !every.some(item => item.state === 'failed');
+    tidy.hidden = !every.some(item => item.state === 'done');
+    drawSelection();
+    if (hadFocus && !element.contains(document.activeElement)) host.focusElement(/** @type {HTMLElement} */ (host.root.querySelector('[data-first]')));
   };
-
-  const live = host.live(async () => merge(await host.api(`state${state ? `?version=${state.version}` : ''}`)), draw);
-  return { element, load: live.reload };
+  return { element, draw, show: (/** @type {Filter} */ next) => { filter = next; if (state) draw(state); } };
 }
