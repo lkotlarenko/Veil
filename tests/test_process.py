@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -134,3 +135,23 @@ def test_a_program_that_ended_before_the_first_question_can_be_told_apart(tmp_pa
         with pytest.raises(OSError) as caught:  # It has heard something already.
             program.ask(long, 100, 10)
         assert not isinstance(caught.value, NotHeard)
+
+
+def test_a_program_that_needs_long_to_end_is_no_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A busy Windows may need longer than Veil waits. The program is ended all the same."""
+    ended: list[bool] = []
+
+    class Slow:
+        def wait(self, timeout: float) -> int:
+            raise subprocess.TimeoutExpired("slow", timeout)
+
+    class Group:
+        def kill(self) -> None:
+            ended.append(True)
+
+    program = RunningProcess.__new__(RunningProcess)
+    vars(program).update(_stopping=threading.Lock(), _process=Slow(), _group=Group())
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "platform", "win32")
+        program.stop()
+    assert ended == [True]

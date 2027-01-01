@@ -280,7 +280,7 @@ class RunningProcess:
         with self._stopping:
             if sys.platform == "win32":
                 self._group.kill()
-                self._process.wait(KILL_GRACE)
+                self.wait(KILL_GRACE)
                 return
             # The group outlives its first program, so always signal the group.
             for number in (signal.SIGTERM, signal.SIGKILL):

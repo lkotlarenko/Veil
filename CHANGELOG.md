@@ -20,6 +20,7 @@
 - If a website refuses the **Media Downloader**, the message now has a button that updates yt-dlp, if there is a newer version, and tries again.
 - In the list of tasks, a long title no longer pushes the buttons out of the window.
 - After the update to 2.6.0, a phone could show **Veil cannot be reached** although Veil was running. The update gave Veil a new certificate, and Veil's own page then hid the question of the browser whether to trust it. Updates now keep a certificate that still works, and that page has a button, **Confirm the connection**. If your phone is still stuck, delete the saved data of Veil's address in its browser once, and open the address again.
+- On Windows, stopping a program that hangs could leave an error behind, when Windows needed longer than two seconds to end it.
 
 ### Good to know
 - Compressing is not encrypting: whoever has Veil can open such a text. Use **Encrypt & Decrypt** for secrets.
