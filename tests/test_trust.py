@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.local_server import LocalServer
 from veil.security import trust
 from veil.security.tls import CertificateManager
 
@@ -80,7 +81,7 @@ def website(tmp_path: Path) -> Iterator[tuple[int, Path]]:
         def log_message(self, format: str, *args: object) -> None:
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    server = LocalServer(("127.0.0.1", 0), Page)
     server.socket = manager.context("127.0.0.1").wrap_socket(server.socket, server_side=True)
     authority = tmp_path / "authority.pem"
     authority.write_bytes(manager.authority_pem())

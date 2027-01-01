@@ -321,7 +321,8 @@ def test_an_agent_asks_before_it_changes_something(
     page.locator(".agent-work > summary").click()
     page.locator(".agent-step summary", has_text="Write a new note").click()
     page.get_by_role("link", name="Open", exact=True).click()
-    expect(page.get_by_text("Oat milk").first).to_be_visible()
+    # The list beside it has the same words, and is not always shown.
+    expect(page.get_by_text("Oat milk").filter(visible=True).first).to_be_visible()
 
 
 def test_refusing_and_websites(open_page: OpenPage, mouth: Mouth, veil: Application) -> None:

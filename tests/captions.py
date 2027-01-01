@@ -9,12 +9,13 @@ import json
 import socket
 import threading
 from collections.abc import Callable, Sequence
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.local_server import LocalServer
 from veil.core.captions.engine import Engine
 from veil.core.captions.translator import Translators
 from veil.core.captions.words import FULL, SHORT, TAGS, Wish
@@ -116,7 +117,7 @@ class VisionServer:
             def log_message(self, format: str, *args: Any) -> None:
                 """Tests are quiet."""
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        self._server = LocalServer(("127.0.0.1", 0), Site)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
 

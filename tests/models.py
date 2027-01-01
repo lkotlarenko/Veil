@@ -19,6 +19,7 @@ TEXT, NUMBER, LIST = 8, 4, 9
 SERVER = '''
 import json, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import TCPServer
 options = sys.argv[1:]
 threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
 model = open(options[options.index("-m") + 1], "rb").read()
@@ -35,7 +36,10 @@ class Handler(BaseHTTPRequestHandler):
         told = {"options": options, "pid": os.getpid(), "question": question, "home": os.environ.get("HOME", "")}
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
         self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": json.dumps(told)}, "finish_reason": "stop"}]}).encode() + b"\\n\\ndata: [DONE]\\n\\n")
-server = HTTPServer(("127.0.0.1", 0), Handler)
+class Server(HTTPServer):
+    def server_bind(self):  # Without looking up the name of this computer, which takes very long on some Macs.
+        TCPServer.server_bind(self)
+server = Server(("127.0.0.1", 0), Handler)
 print('cmd_child_to_router:state:' + json.dumps({"payload": {"stages": ["a", "b"], "current": "b", "value": 0.5}}), flush=True)
 print(f"main: server is listening on http://127.0.0.1:{server.server_address[1]}", flush=True)
 server.serve_forever()

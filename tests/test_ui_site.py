@@ -8,7 +8,7 @@ import functools
 import re
 import threading
 from collections.abc import Callable, Iterator
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ import build_site
 import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, Pad, playwright  # type: ignore[attr-defined]
+from tests.local_server import LocalServer
 from tests.looks import CHECK_STRUCTURE
 from veil.addons.cards import fsrs
 from veil.app import ADDONS
@@ -52,7 +53,7 @@ class Pages(SimpleHTTPRequestHandler):
 def site(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     folder = tmp_path_factory.mktemp("site")
     build_site.build(folder / "Veil", build_site.read_release(RELEASE))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Pages, directory=str(folder)))
+    server = LocalServer(("127.0.0.1", 0), functools.partial(Pages, directory=str(folder)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_port}/Veil/"

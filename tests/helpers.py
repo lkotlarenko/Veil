@@ -18,12 +18,13 @@ from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from email.message import Message
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from tests.local_server import LocalServer
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceDefinition
 from veil.core.job import UNFINISHED, Job
@@ -156,7 +157,7 @@ class FakeWeb:
             def log_message(self, format: str, *args: Any) -> None:
                 pass
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        self._server = LocalServer(("127.0.0.1", 0), Site)
         self._server.daemon_threads = True
         self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.01})
         self._thread.start()

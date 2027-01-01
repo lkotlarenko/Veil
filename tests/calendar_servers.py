@@ -11,11 +11,12 @@ import re
 import socket
 import threading
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from typing import Any
 from urllib.parse import unquote
 from xml.sax.saxutils import escape
 
+from tests.local_server import LocalServer
 from veil.security.outbound import OutboundClient
 from veil.security.service_client import ServiceClient
 
@@ -77,7 +78,7 @@ class CalendarServer:
             def log_message(self, format: str, *args: Any) -> None:
                 pass
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        self._server = LocalServer(("127.0.0.1", 0), Site)
         self._server.daemon_threads = True
         self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.01})
         self._thread.start()
