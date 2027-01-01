@@ -29,7 +29,7 @@ RIGHTS = {
     "study_cards": True, "programs": ["ffmpeg"], "badge": True, "network": ["a.example.org"],
     "notifications": True, "dates": True, "search": True, "measures": True, "sharing": True, "stay_awake": True,
     "language_models": True, "agent_tools": True, "tools": True, "folders": ["folders"], "calendar_feeds": True, "other_measures": True,
-    "captions": True, "speech": True, "read_text": True, "own_times": True, "resolve_links": ["a.example.org"],
+    "captions": True, "speech": True, "read_text": True, "voice_input": True, "own_times": True, "resolve_links": ["a.example.org"],
 }  # fmt: skip
 LISTS = {name: [{"id": "one", "label": "One"}] for name in ("notifications", "dates", "measures")}
 LISTS["tools"] = [{"name": "look", "title": "Look", "description": "Looks."}]

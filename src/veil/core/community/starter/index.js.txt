@@ -175,6 +175,9 @@ export default function start(host) {
         const chosen = await host.chooseFiles({ kinds: ['image', 'video'], most: 1 });
         if (chosen?.length) say((await host.captionsOf({ ref: chosen[0].ref })).descriptions[0]?.text || 'Veil knows no description of it.');
       }) }))),
+//? voice
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Speak'),
+      h('div', {}, button({ label: 'Say something', icon: 'mic', onClick: () => host.attempt(async () => say(`You said: ${await host.listen() || 'nothing'}`)) }))),
 //? speech
     h('section', { class: 'card stack fill' }, h('h2', {}, 'Write down speech'),
       h('div', {}, button({ label: 'Choose a recording', icon: 'mic', onClick: () => host.attempt(writeDown) }))),

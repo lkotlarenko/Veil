@@ -24,12 +24,13 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from veil.core.binary_catalog import ANY, PACKAGES, Package, Source
+from veil.core.binary_catalog import PACKAGES
 from veil.core.errors import Problem
 from veil.core.i18n import t, together
 from veil.core.job import DISK_RESERVE, UNFINISHED, Job, JobHandler
 from veil.core.jobs import JobEngine
 from veil.core.packaged import part_command
+from veil.core.packages import ANY, Package, Source
 from veil.core.process import ProcessError, find_binary, run
 from veil.core.signed_programs import SignedProgram
 from veil.core.this_computer import numbers_in, system_version, this_computer, this_process
@@ -149,6 +150,15 @@ class Binaries:
                     t("{name} is missing or damaged. Set it up again in the settings.", name=package.name)
                 )
         return paths
+
+    def folder_of(self, package_id: str) -> Path | None:
+        """Return the folder of a package whose archive was unpacked, if it is complete."""
+        package, folder = self._packages[package_id], self._folder / package_id
+        names = [name for source in self._sources(package) for name in source.members.values()]
+        there = self._own_version(package) == package.version and all(
+            (folder / name).is_file() for name in names
+        )
+        return folder if there else None
 
     def parts(self, package_id: str, task: str | None = "") -> list[Package]:
         """Return the optional parts of a package that are set up now, such as its languages. ``None`` means for every task."""
@@ -531,6 +541,7 @@ def _write(job: Job, content: IO[bytes], path: Path) -> None:
     from veil.core.fetch import CHUNK
 
     written = 0
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)  # The names come from the catalogue.
     with os.fdopen(os.open(path, new_file_flags(), 0o700), "wb") as file:
         while chunk := content.read(CHUNK):
             job.check()

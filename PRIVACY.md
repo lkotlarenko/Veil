@@ -32,6 +32,9 @@ from it. The owner password is only used by your own copy of Veil.
 - Voice memos and sounds in Notes lie in such a folder, too, without names, places and pictures inside. A recording stays in your browser until you save it. They go with the note, like pictures.
 - Speech is written down on this computer. The sound for that is deleted right afterwards. The text of a voice memo is kept with it. What the Editor wrote down is only in the memory and gone when Veil ends,
   unless you save it.
+- **Speaking instead of typing:** if the computer with Veil listens, sound and words are only in the memory, apart from the samples in the folder of the task until they are read. Nothing is kept or logged. If your browser listens, its maker may get the sound. Veil says so before you choose it. Addons by others get the words, but never the sound.
+- **Live Mode** opens the microphone when you start it, and closes it when you end or pause it, go to another page, or say nothing for two minutes. What you said becomes a normal message in your chat. The sound is not kept.
+- **Reading aloud** keeps texts and sounds only in the memory, and gives each sound out once. With a service that you connected, the texts that you have read aloud are sent there. Your voice and its speed are kept with your profile.
 - Frames for playing moving pictures and their small previews are kept in the cache of Veil. You can delete them at any time.
 - **Fetch** keeps your links, the names of files and how far they are, until you remove them from its list. They are never part of a backup.
 - **Text** keeps your recipes and which tools you pinned. A recipe contains what you typed into its steps, such as words to replace, but never your text.
@@ -44,6 +47,7 @@ from it. The owner password is only used by your own copy of Veil.
   Other people in your Veil do not see any of this.
 - **Subtitles** are written and translated on your computer. The sound for that is deleted right afterwards. The texts stay in your own database, as with descriptions.
 - **Chat** keeps your chats, the words of attached files and small copies of attached pictures in your own database and data folder. With a model on this computer, nothing of it leaves it. What an agent did, and what it read for that, is kept with the chat and goes with it. Nobody else in your Veil sees your chats, not even the owner.
+- **Media Downloader** remembers the newest 1,000 downloads with their addresses and names, for you alone. Clear the list, or switch the history off in the settings of the tool.
 - **Addon Creator** keeps your projects in your own database, and nobody else in your Veil sees them. Nothing of them leaves your computer. A file that you save has the name that you wrote as its author, so choose one that others may see.
 - **Compressor** compresses short parts of a video to check their quality, and deletes them right away. Up to four pictures of it are kept in a private folder for an hour.
 - The Editor removes the details inside of pictures and videos unless you switch that off. It cannot remove what is part of the picture or sound itself: the name of the program that made it inside of MP3 and

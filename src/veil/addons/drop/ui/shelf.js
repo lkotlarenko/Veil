@@ -125,7 +125,8 @@ export function createShelf(host, { together, learned }) {
   const count = h('h2');
   const clear = button({ label: t('Clear all'), icon: 'trash', kind: 'danger', onClick: () => { void clearAll(); } });
   const field = h('input', { class: 'input', type: 'search', placeholder: t('Search by name'), 'aria-label': t('Search by name'), autocomplete: 'off', on: { input: () => { search = field.value.trim().toLowerCase(); draw(); } } });
-  const searchArea = h('div', { class: 'search', hidden: true }, icon('search'), field);
+  const searchArea = host.searchBox(field);
+  searchArea.hidden = true;
   const list = h('ul', { class: 'list drop-files' });
   const nothing = h('p', { class: 'soft', role: 'status' });
   const files = h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, count, clear), searchArea, nothing, list);

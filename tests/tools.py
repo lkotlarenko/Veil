@@ -10,15 +10,19 @@ import socket
 import subprocess
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from veil.app import Application
 from veil.core.binaries import Binaries
+from veil.core.errors import Problem
 from veil.core.job import Job
 from veil.core.subtitles import Cue
 from veil.core.transcription import Transcriber, Transcript
+from veil.core.tts import wave
+from veil.core.voice_catalog import VOICES
 from veil.security.trusted_keys import TrustedKey
 
 FOLDER = os.environ.get("VEIL_TEST_TOOLS", "")
@@ -145,3 +149,48 @@ def pretend_speech(patch: pytest.MonkeyPatch, segments: tuple[Cue, ...] = SAID) 
         return [{**package, "state": "own"} if str(package["id"]).startswith("whisper") else package for package in public(self, needed_by)]  # fmt: skip
 
     patch.setattr(Binaries, "public", ready)
+
+
+def pretend_ears(veil: Application, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """A computer that is set up, without the program itself."""
+    told = SimpleNamespace(text="Hello  there.", go=threading.Event(), heard=[], short_of=set())
+    told.go.set()
+    there = veil.addons.transcriber
+
+    def check(model: str, language: str) -> tuple[str, str]:
+        if model in told.short_of:
+            raise Problem("Too little memory.")
+        return model, language
+
+    def write_down(job: Job, sound: Path, model: str, language: str, tell: Any) -> Transcript:
+        told.heard.append((sound.read_bytes(), model, language))
+        while not told.go.wait(0.01):
+            job.check()
+        return Transcript((Cue(0, 900, told.text),) if told.text else (), "en")
+
+    names = ("tiny", "base", "small")
+    monkeypatch.setattr(there, "options", lambda: {"models": [{"id": f"whisper-{name}"} for name in names], "languages": [{"id": "en"}]})  # fmt: skip
+    monkeypatch.setattr(there, "check", check)
+    monkeypatch.setattr(there, "write_down", write_down)
+    return told
+
+
+def pretend_voices(veil: Application, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """A computer whose voices are all set up, without the program itself. Each sentence is a short tone."""
+    told = SimpleNamespace(go=threading.Event(), said=[], voices=list(VOICES), seconds=0.2)
+    told.go.set()
+
+    def say(job: Job, voice: str, text: str, speed: float) -> bytes:
+        told.said.append((voice, text, speed))
+        while not told.go.wait(0.01):
+            job.check()
+        tone = b"".join(
+            (8000 if at % 50 < 25 else -8000).to_bytes(2, "little", signed=True)
+            for at in range(int(24_000 * told.seconds))
+        )
+        return wave(tone, 24_000)
+
+    mouth = veil.mouth()
+    monkeypatch.setattr(mouth, "voices", lambda: told.voices)
+    monkeypatch.setattr(mouth, "say", say)
+    return told

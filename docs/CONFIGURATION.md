@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.7.0.*
+*This describes Veil 2.8.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
@@ -137,6 +137,9 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Moving pictures from videos | 60 seconds, 30 pictures per second, 1,920 pixels |
 | Frames for playing on a page | 24 frames and 4 megapixels in one answer, 256 MB in the cache |
 | Speech to text | One sound at a time, 4 hours each and 12 hours of work. Half of the processors, at most 8. Needs 500 to 1,300 MB of free memory, depending on the model, and never takes more than 3 GB. 400,000 characters. The Editor keeps the text of 20 files until Veil ends |
+| Speaking instead of typing | A minute for each recording, and 2 recordings of one person that wait. Words are forgotten after a minute |
+| Reading aloud | 600 characters at once, 8 sentences of one person that wait. One voice at a time, with up to 3 GB of memory, which ends after 45 seconds of silence. A sound is given out once and forgotten after a minute |
+| Live Mode | The microphone closes after 2 minutes in which nobody speaks |
 | Text recognition in Scan | One task at a time, for up to 6 hours. Up to 5 languages at once. 4 minutes, 20,000 words and 400,000 characters for each page. 500 MB of text together with the places of the words. 1,000 cards at once |
 | Descriptions of pictures | One picture at a time in the whole Veil, up to 15 minutes each and 20,000 in one task. The model sees a copy with up to 768 pixels. Half of the processors, at most 8. Needs about 1.5 or 3 GB of free memory, depending on the model. 500,000 texts with 2,000 characters each, 12 words to search for. 5 failures in a row end a task |
 | Services that describe pictures | 5 minutes for a picture, an answer up to 1 MB |
@@ -145,7 +148,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Language models | 50 files of your own, up to 400 GB each. One works at a time. It stays in the memory for 0 to 60 minutes after an answer, 5 at first |
 | Agent | 1 to 50 steps for an answer, up to 16 tools in one step and 40 from each addon. A tool gives back up to 20,000 characters. A web page can have 3 MB. The same step is refused after two times |
 | Servers with tools (MCP) | 100 tools for each. The list is asked for again after 10 minutes |
-| Addon Creator | 100 projects for each person, with 200 files and 40 MB each. 1,000,000 characters in a text file, 5 MB for a picture. 20 pages, 300 parts, 20 tables with 30 fields, and 12 steps for a button |
+| Addon Creator | 100 projects for each person, with 200 files and 40 MB each. 1,000,000 characters in a text file, 5 MB for a picture. 20 pages, 300 parts, 20 tables with 30 fields, and 12 steps for a button. **Look inside** shows 50 rows of each table |
 | Caption | 2,000 pictures on its page, each kept as a copy with up to 768 pixels |
 | Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB. Logins for 50 sites. Up to 200 files of one page, found with at most 60 requests |
 | Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |
@@ -159,7 +162,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Scan | 2,000 documents with 200 pages each |
 | PDF | 3,000 pages and 300 files as the result of one task |
 | Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. With tens of thousands of lines, browsers such as Chrome need some seconds to show the field. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each. An encrypted text may ask for 100,000 to 5,000,000 rounds. 500 patterns of your own with 1,000 characters each. The best way to compress works up to 500,000 bytes, longer texts use the one of the browser, and it all ends after 3 minutes |
-| Media Downloader | 2 at a time, 8 GB and 6 hours each |
+| Media Downloader | 2 at a time, 8 GB and 6 hours each. The newest 1,000 downloads in the history |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |
 | Cards from other addons | 1,000 at once, with 5,000 characters and a picture of 64 KB each |

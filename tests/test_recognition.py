@@ -23,11 +23,12 @@ from tests.helpers import finish, wait_for
 from tests.tools import FOLDER, needs_tesseract, use_tools
 from veil.app import Application
 from veil.core import recognition
-from veil.core.binary_catalog import PACKAGES, Source
+from veil.core.binary_catalog import PACKAGES
 from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.media.pictures import picture_workers
+from veil.core.packages import Source
 from veil.core.recognition import PageText, TextReader, Unreadable
 from veil.core.workers import WorkerPool
 

@@ -16,7 +16,11 @@ import { confirmInstall, factsOf } from './stranger.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {import('./stranger.js').Offer & { trust: string }} Draft */
-/** @typedef {{ theme?: 'light' | 'dark', kind?: import('../input/actions.js').InputKind, path?: string, moved?: (path: string) => void }} Trial */
+/** @typedef {{ theme?: 'light' | 'dark', kind?: import('../input/actions.js').InputKind, path?: string, moved?: (path: string) => void, heard?: (event: Heard) => void }} Trial */
+/** @typedef {{ ask: string, given: any, problem: string, took: number }} Heard what a page asked for, and how that went */
+/** @typedef {{ tables: { name: string, count: number, columns: string[], rows: any[][] }[], values: [string, string][], files: { name: string, size: number }[] }} Kept */
+
+const ROWS = 50; // The newest ones of each table.
 
 /** @param {any} shell */
 export function createWorkshop(shell) {
@@ -44,6 +48,29 @@ export function createWorkshop(shell) {
     preview: (root, addon, trial) => {
       const page = guestPage(addon, root, { ...shell, switchTab: () => {}, back: () => {}, search: () => {} }, trial);
       return { show: (/** @type {string} */ path) => page.show(path), end: page.end };
+    },
+
+    /**
+     * What a draft has saved so far, for the person who makes it. It asks in the name of the draft, so it sees the same as the draft and nothing else, and it only reads.
+     * @param {AddonInfo} addon @param {{ database?: boolean, storage?: boolean, library?: boolean }} rights @returns {Promise<Kept>}
+     */
+    kept: async (addon, rights) => {
+      const ask = async (/** @type {string} */ service, /** @type {Record<string, unknown>} */ given = {}) => (await api(`/api/addons/${addon.id}/ask`, { service, given })).answer;
+      const quoted = (/** @type {string} */ name) => `"${name.replaceAll('"', '""')}"`;
+      /** @type {Kept} */
+      const found = { tables: [], values: [], files: [] };
+      if (rights.database) {
+        const [{ rows: names }] = await ask('db.run', { statements: [["SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%' ORDER BY name LIMIT 30", []]] });
+        const statements = names.flatMap((/** @type {{ name: string }} */ { name }) => [[`SELECT COUNT(*) AS many FROM ${quoted(name)}`, []], [`PRAGMA table_info(${quoted(name)})`, []], [`SELECT * FROM ${quoted(name)} ORDER BY rowid DESC LIMIT ${ROWS}`, []]]);
+        const answers = statements.length ? await ask('db.run', { statements }) : [];
+        found.tables = names.map((/** @type {{ name: string }} */ { name }, /** @type {number} */ at) => {
+          const columns = answers[at * 3 + 1].rows.map((/** @type {{ name: string }} */ row) => row.name);
+          return { name, count: answers[at * 3].rows[0].many, columns, rows: answers[at * 3 + 2].rows.map((/** @type {Record<string, unknown>} */ row) => columns.map((/** @type {string} */ column) => row[column])) };
+        });
+      }
+      if (rights.storage) found.values = Object.entries(await ask('store.all')).slice(0, ROWS).map(([name, value]) => [name, JSON.stringify(value)]);
+      if (rights.library) found.files = (await ask('library.list', { limit: ROWS })).files;
+      return found;
     },
 
     /** Install a finished package. The same question as for every file comes first. @param {string} name @param {BlobPart} content @returns {Promise<boolean>} */

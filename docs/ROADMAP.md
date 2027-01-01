@@ -42,8 +42,9 @@ the [changelog](../CHANGELOG.md).
 | 2.5 Make your own | 2.5.0 | An addon in which people build addons by arranging parts, or by writing code, with a preview, tests, installation and export | Done |
 | 2.6 Easy to reach | 2.6.0 | A page that never gets stuck, Veil as an app on Android, server health with a history of faults, more choices for the navigation bar and the homepage, a library of instructions, characters, the graphics card and a guide to Veil in Chat, tags made together with descriptions in the Gallery, favourites of Boards in a folder, downloads that go straight to Tunes | Done |
 | 2.7 Read and learn | 2.7.0 | Feeds, a path through Japanese from the first sign on, an Editor made for phones, a compressor for texts and a workshop for regular expressions | Done |
-| 2.8 Say it, make it | 2.8.0 | Speaking instead of typing everywhere, and an Addon Creator with more templates, several pages and the built-in addons as a beginning | Planned |
-| 2.9 Search the web | 2.9.0 | Seek, a private search of the web that asks several search engines at once, and works with Chat and the other addons | Planned |
+| 2.8 Say it, make it | 2.8.0 | Speaking instead of typing everywhere, voices that read aloud, talking live in Chat, and an Addon Creator with more templates, formulas and the built-in addons as a beginning | Done |
+| 2.9 From anywhere, and the web | 2.9.0 | A private way to Veil from outside the home through Tailscale, and Seek, a private search of the web that asks several search engines at once | Planned |
+| 3.0 In your pocket | 3.0.0 | An Android app that needs one QR code and no account, and a pass over the whole project: no open warnings, no dead code, tests that never fail by chance, documents without mistakes | Planned |
 
 ## What the principles mean for each milestone
 
@@ -368,9 +369,9 @@ Before tagging **`v2.0.0`**, perform an exhaustive, top-to-bottom quality pass s
   - [x] Run full Ruff, strict `mypy` (Linux/macOS/Windows), `pytest`, `tsc --checkJs`, Playwright, `tests/test_workflow_security.py`, `scripts/i18n_check.py`, and full secret + private-key content scan.
   - [x] Push, verify CI + all four installers (Linux, Windows, Intel Mac, Apple Silicon), tag **`v2.0.0`** on that exact verified commit, verify built files against the manifest, and list every release that waits for approval.
 
-## From 2.6.0 to 2.9.0
+## From 2.6.0 to 3.0.0
 
-Three releases in a row. Each one is tagged as soon as its checks are green, and the next one begins without waiting for its
+Five releases in a row. Each one is tagged as soon as its checks are green, and the next one begins without waiting for its
 approval. All rules of [CLAUDE.md](../CLAUDE.md) hold: addons never import each other, Veil does nothing while nobody uses it, every
 text exists in English, Spanish and Brazilian Portuguese, and everything works by touch, mouse, keyboard and gamepad.
 
@@ -395,13 +396,23 @@ text exists in English, Spanish and Brazilian Portuguese, and everything works b
 
 ### 2.8.0 — Speaking, and a stronger Addon Creator
 
-- [ ] **Speech input** in every search, in Chat and on the on-screen keyboard, by the browser or by Whisper on the own computer. Addons by others and the Creator can use it, too.
-- [ ] **Addon Creator** with more templates, built-in addons as a beginning, several pages, conditions, computed values, charts, and a look at data and events.
-- [ ] **Everything together**: measurements, documents, upgrades from older versions, and the demo on the website.
+- [x] **Speech input** in every search, in Chat and on the on-screen keyboard, by the browser or by Whisper on the own computer. Addons by others and the Creator can use it, too.
+- [x] **Reading aloud and Live Mode**: voices of the browser, on the own computer or at a service, an answer as a sound file, and talks with a model or a character.
+- [x] **Addon Creator** with more templates, built-in addons as a beginning, several pages, conditions, computed values, charts, and a look at data and events.
+- [x] **Everything together**: measurements, documents, upgrades from older versions, and the demo on the website.
 
-### 2.9.0 — Seek, a private search of the web
+### 2.9.0 — Private access from anywhere, and Seek
 
-Open before work begins: Veil ships no default online sources and no brand names, and search engines are both. The owner decides
+**Private access from anywhere** with Tailscale Serve, for networks that keep devices apart and for mobile data. No port of the
+router is opened, nothing is reachable from the public internet, and the certificate is one that every phone trusts.
+
+- [ ] **A guide of three steps** under **Settings → Phones and remote access**. Veil looks whether Tailscale is installed and signed in, only while the page is open. One press turns the access on. A QR code with a pairing code that works once opens Veil on the phone.
+- [ ] **A clear state** (on and private, off, needs to sign in) and one press that turns it off. Only the entry of Veil is removed, never another service that somebody has in Tailscale.
+- [ ] **Never public.** Veil never uses Funnel, subnet routers or exit nodes, and checks after every change that its port is not public. The tunnel ends at the loopback address of Veil and at no other port or device.
+- [ ] **No way around the login.** Headers that name a user of Tailscale count for nothing. The password, the limits for guesses, CSRF and the separation of people stay as they are. Only the exact address of this computer in the private network is accepted as host and origin, and only while the access is on.
+- [ ] **Only the owner** can set it up, see it and turn it off. Tests use a pretended Tailscale, and cover injection, foreign services, a public port and every protection that is taken away.
+
+**Seek.** Open before work begins: Veil ships no default online sources and no brand names, and search engines are both. The owner decides
 whether there is an exception for Seek, or whether everybody adds their engines themselves.
 
 - [ ] **Search core** `core/web_search.py`: several engines at once, each with a short time limit, one list without duplicates, and a rest for engines that refuse. It never gets around a challenge of a website. Every request goes through `security/outbound.py`. Keys of search services are kept like all other secrets.
@@ -409,6 +420,25 @@ whether there is an exception for Seek, or whether everybody adds their engines 
 - [ ] **Own rules** for each person: sites to prefer or hide, sets of engines, shortcuts with an exclamation mark, saved searches, collections, and a history that is optional.
 - [ ] **Chat** that can search the web with every model, shows its sources, and treats what websites say as data, never as an instruction.
 - [ ] **Other addons** through the core only: Gallery, Editor, Notes, Drop, Docs, Cards, Feeds, Media Downloader, Fetch and Tunes, and the search, Guide, statistics, homepage and speech input of Veil.
+
+### 3.0.0 — The Android app, and a pass over everything
+
+**Android app** in `android/`, in Kotlin, with an encrypted direct connection by Iroh. Somebody scans one QR code and uses Veil at
+home, on a network that keeps devices apart, or with mobile data. Open before its release: the owner creates the signing key of the app
+outside of this project, and decides whether the public relays of Iroh may be used when two devices cannot reach each other directly.
+
+- [ ] **Bridge** `core/p2p_bridge.py`: off at first, loaded when somebody wants it, and without any work while it is off. Its key is kept in `security/secrets.py`. It leads to Veil on the loopback address and nowhere else, and the login stays.
+- [ ] **Pairing** with a code that works once and for five minutes. Every device that is not on the list of the owner is refused before it can send anything to Veil. The list shows names, the last visit and the kind of connection, and removing a phone ends its connection at once.
+- [ ] **The app**: scanner without closed parts, several computers, going back, choosing and saving files, sharing into Veil, links outside, sound in the background, and the microphone. Its own bridge on the phone is closed to all other apps. English, Spanish and Brazilian Portuguese.
+- [ ] **Ready for stores**: only the permissions it needs, no copies of its key in a cloud backup, native parts for pages of 16 KB, and texts, icons and answers for the store in `android/play-store/`. Signed APK and AAB come from the same release as the installers, after the approval of the owner.
+
+**A pass over everything**
+
+- [ ] **Security**: every open warning is solved or explained, the dependencies of all languages are checked for known faults, and workflows have only the rights they need.
+- [ ] **Code**: no unused functions, routes, styles or texts, clear modules, and documented interfaces.
+- [ ] **Screens**: every addon, the settings and the first start in every language, look, size and way of input. The SDK and the Addon Creator do exactly what their documents say.
+- [ ] **Tests without chance**: no fixed waiting, no clocks or ports that collide. What once failed by chance passes twenty times in a row.
+- [ ] **Documents**: everything describes 3.0.0, with new pictures, the threats against remote access and the app, and how the app is released.
 
 ## Shared parts of the milestones before 1.0.0
 

@@ -8,7 +8,7 @@
  * @typedef {{ id: number, name: string, text: string }} Prompt
  * @typedef {{ folders: Folder[], prompts: Prompt[], models: Model[], usual: string, most_files: number, keepers: { id: string, name: string }[], view: View, ready: Ready | null, beginning: Beginning }} Overview
  * @typedef {{ prompt: string, preset: string }} Beginning ``preset`` is the name of the instructions in the library, as long as nobody changed them
- * @typedef {{ id: number, name: string, tagline: string, tags: string[], pinned: boolean, picture: string, chats?: number }} Person
+ * @typedef {{ id: number, name: string, tagline: string, tags: string[], pinned: boolean, picture: string, voice: string, voice_speed: number, chats?: number }} Person
  * @typedef {Person & { personality: string, scenario: string, greetings: string[], examples: string, notes: string, prompt: string, reminder: string, model: string, temperature: number | null }} Character
  * @typedef {{ id: number, name: string, about: string, chosen: boolean }} Persona ``id`` is 0 for the name in Veil
  * @typedef {{ kind: string, card: string, layers: number, of: number, fell: boolean }} Helped

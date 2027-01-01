@@ -7,7 +7,7 @@ import { editMark } from './parts.js';
 
 /** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
 export function createMarks(host) {
-  const { h, fill, icon, button } = host;
+  const { h, fill, button } = host;
   /** @type {import('./parts.js').Keeper[]} */
   let keepers = [];
   let pause = 0;
@@ -25,7 +25,7 @@ export function createMarks(host) {
       h('div', { class: 'row' }, button({ label: t('Open in the book'), about: mark.title, icon: 'book-open-text', onClick: () => host.go(`read/${mark.book}/mark/${mark.id}`) }), button({ label: t('Change'), about: mark.quote.slice(0, 60), icon: 'pencil', onClick: async () => { if (await editMark(host, mark, { keepers }) !== undefined) await host.attempt(() => list.start()); } }))),
   });
   return {
-    element: h('div', { class: 'stack fill bk-page' }, h('div', { class: 'addon-tools' }, h('label', { class: 'search' }, icon('search'), field)), facts, list.element),
+    element: h('div', { class: 'stack fill bk-page' }, h('div', { class: 'addon-tools' }, host.searchBox(field)), facts, list.element),
     load: async rest => { const wanted = rest.join('/'); if (wanted) field.value = wanted; await list.start(); }, changed: () => { void host.attempt(() => list.start()); },
   };
 }

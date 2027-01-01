@@ -204,7 +204,7 @@ export function createWords(desk) {
   };
   /** @param {{ romaji: string, meaning: string }} word */
   const meaning = word => h('span', { class: 'kn-meaning' }, h('span', {}, word.romaji), h('span', { class: 'soft small' }, word.meaning));
-  const element = h('div', { class: 'stack fill' }, h('div', { class: 'search' }, host.icon('search'), field),
+  const element = h('div', { class: 'stack fill' }, host.searchBox(field),
     host.choiceField({ label: t('What to show'), options: [['words', t('Words')], ['loanwords', t('Loanwords')], ['phrases', t('Sentences')]], value: kind, onChange: value => { kind = value; draw(); } }),
     host.switchField({ label: t('Only what I can read'), checked: only, onChange: value => { only = value; draw(); } }).element,
     host.switchField({ label: t('Hide the answers'), help: t('Read a word first, and then look.'), checked: hidden, onChange: value => { hidden = value; draw(); } }).element, count, list);

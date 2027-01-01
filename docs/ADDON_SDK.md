@@ -1,6 +1,6 @@
 # Write an addon for Veil
 
-*This describes Veil 2.7.0.*
+*This describes Veil 2.8.0.*
 
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.
@@ -233,6 +233,9 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `choiceField({ label, options: [[value, text]], value, onChange })` | An element with buttons side by side |
 | `sliderField({ label, min, max, step, value, usual, text, changed })` | `{ element, input, set }`. `usual` is where the button for "back" leads |
 | `presetCards({ label, presets: [{ id, name, help, icon }], value, onChange })` | An element with large cards to choose from |
+| `searchField({ label, search, down })` | `{ element, input }`. A search field with its sign and, with the permission `voice_input`, a microphone. `search` is called when somebody stops typing, and `down` when they press Enter |
+| `searchBox(input)` | An element with the sign and the microphone around an `<input type="search">` of your own |
+| `speakButton(input)` | A button that lets people speak into a field, or `null` where that is not possible |
 | `tagInput({ label, placeholder, spaces, onChange })` | `{ element, input, take, set, tags }` |
 | `fileField({ kinds, endings, sorted, most, changed })` | `{ element, files, set }`, see [Files](#files). With `sorted`, people can put the files in order |
 
@@ -519,6 +522,7 @@ marked as new. Ask only for what you need: fewer permissions mean more trust.
 | `"captions": true` | Reading descriptions and subtitles that Veil made | `host.captionsOf` | `veil.captionsOf` |
 | `"speech": true` | Writing down what is said. Needs a program | `host.speech` | `veil.speech` |
 | `"read_text": true` | Reading the text in pictures. Needs a program | `host.texts` | `veil.texts` |
+| `"voice_input": true` | Getting the words that somebody speaks into a field, since SDK 3.2 | `host.listen`, `host.speakButton`, `host.searchField` | – |
 | `"own_times": true` | Running a task by itself at a certain time. Needs a program | – | `veil.wakeAt` |
 | `"resolve_links": ["media.example"]` | Finding the files behind links to these servers, which also have to be in `network`. Needs a program | – | The group `links` |
 
@@ -737,6 +741,12 @@ It can return up to 200 files. Veil treats each address like one that somebody t
 - `veil.ffmpeg.hardware()` names the encoders of the graphics card that really work on this computer, such as `h264_nvenc`. It needs the permission `programs`, and only works in tasks.
 - `veil.wakeAt(time)` calls the function `wake` of your `tasks` once, 15 minutes from now at the earliest and within a year, also after Veil was started again. `null` takes it back. Nothing of your addon runs until then. Call it again in `wake` if it should go on.
 
+#### Speaking instead of typing
+
+With `"voice_input": true`, people can speak into the fields of your page. `searchField`, `searchBox` and the keyboard on the screen then have a microphone by themselves. For any other field, put `host.speakButton(input)` next to it, or call `await host.listen()`, which gives the words, or an empty text if somebody changed their mind.
+
+Veil listens in a window of its own, which names your addon and waits until somebody presses **Start**. The person chooses whether the computer with Veil writes down the words or the browser does. Your addon only gets the words, and never the sound. `host.canListen()` says whether the device has a way to listen. It is `false` without the permission.
+
 #### What stays closed
 
 These have no function, on purpose: writing into folders of the user (people save files with `keepJob` and `shareFile`), devices and services in the home network, starting any other program, the tools of an agent without asking, and everything about health, medicines and money.
@@ -944,3 +954,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 2.2 | Veil 2.2.1 | `clockText`, `createSplit` |
 | 3.0 | Veil 2.4.0 | `"sdk_version": 3` with `models`, `tools`, `folders`, `captionsOf`, `calendar`, `statistics`, `speech`, `texts`, `wakeAt`, `view`, `sendLink`, `library.send`, `ffmpeg.hardware`, the groups `tools` and `links`, their permissions, the fields `tools` and `accepts_links`, and settings of the kind `folders`. The owner can take permissions away again |
 | 3.1 | Veil 2.5.0 | `charts`, `dayField`, `timeField`, `dayText` and `timeText` of the page |
+| 3.2 | Veil 2.8.0 | `listen`, `canListen`, `speakButton`, `searchBox` and `searchField` of the page, and the permission `voice_input` |

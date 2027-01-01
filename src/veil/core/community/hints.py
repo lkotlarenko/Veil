@@ -30,7 +30,7 @@ USES = {
     "search": r"\bsearch\.set\b", "measures": r"\bmeasures\b", "sharing": r"\bsharing\b", "stay_awake": r"\bstayAwake\b",
     "language_models": r"\bmodels\b", "agent_tools": r"\btools\.(?:list|use)\b", "tools": r"\btools\s*:", "folders": r"\bfolders\b",
     "calendar_feeds": r"\bcalendar\b", "other_measures": r"\bstatistics\b", "captions": r"\bcaptionsOf\b", "speech": r"\bspeech\b",
-    "read_text": r"\btexts\b", "own_times": r"\bwakeAt\b", "resolve_links": r"\blinks\s*:",
+    "read_text": r"\btexts\b", "voice_input": r"\b(?:listen|speakButton)\b", "own_times": r"\bwakeAt\b", "resolve_links": r"\blinks\s*:",
 }  # fmt: skip
 _COMMENT = re.compile(r"/\*.*?\*/|(?<![:\"'`])//[^\n]*", re.DOTALL)
 

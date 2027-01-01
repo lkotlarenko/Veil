@@ -56,6 +56,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
     "captions": {"captions": True},
     "speech": {"speech": True},
     "read_text": {"read_text": True},
+    "voice_input": {"voice_input": True},
     "resolve_links": {"network": ["api.example.org"], "resolve_links": ["api.example.org"]},
 }
 

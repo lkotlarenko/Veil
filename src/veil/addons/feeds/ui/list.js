@@ -97,7 +97,7 @@ export function createList(host, { empty, changed }) {
     requestAnimationFrame(look);
   }, { capture: true, passive: true, signal: host.signal });
 
-  const element = h('div', { class: 'stack fill' }, h('div', { class: 'search' }, icon('search'), field), articles.element);
+  const element = h('div', { class: 'stack fill' }, host.searchBox(field), articles.element);
   return {
     element, mark, begin, find, field,
     until: () => until,

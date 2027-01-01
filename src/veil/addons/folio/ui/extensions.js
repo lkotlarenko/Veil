@@ -79,7 +79,7 @@ export function createExtensions(host) {
     languageButton.focus();
   } });
   const level = host.choiceField({ label: t('Show extensions'), options: LEVELS, value: choice.level, onChange: value => { choice.level = value; shown = PART; remember(); drawOffers(); } });
-  const tools = h('div', { class: 'stack fill', hidden: true }, h('div', { class: 'fo-tools' }, h('div', { class: 'search' }, icon('search'), field), languageButton), level);
+  const tools = h('div', { class: 'stack fill', hidden: true }, h('div', { class: 'fo-tools' }, host.searchBox(field), languageButton), level);
   const element = h('div', { class: 'stack fill' }, h('h1', { tabIndex: -1 }, t('Extensions')), h('p', { class: 'soft' }, t('An extension teaches Folio to read from one site. Extensions for the apps Aidoku and Rakuyomi work. Veil has none of its own and recommends none.')), top, status, tools, list);
 
   const addRepository = async () => {

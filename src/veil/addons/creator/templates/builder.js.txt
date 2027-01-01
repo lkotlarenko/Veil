@@ -3,6 +3,8 @@
 // https://github.com/lkotlarenko/Veil/blob/main/docs/ADDON_SDK.md
 
 const MOST = 500; // Entries that a list shows at once.
+const MOST_SHOWN = 30 * 1024 ** 2; // Larger pictures only show their sign, and open as usual.
+const MOST_LOADED = 200; // New entries from a website at once.
 const DAY = 86400000;
 
 /** Only names that the Addon Creator makes get into SQL. Everything that people type is a value. */
@@ -11,6 +13,94 @@ const name = text => {
   return `"${text}"`;
 };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+/** The day that is some days after another one. */
+const later = (day, days) => new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
+
+// --- Formulas, such as “weight / (height * height)” ---
+
+const SIGN = /\s*(?:(\d{1,15}(?:\.\d{1,10})?)|([a-z][a-z0-9_]*)|([-+*/(),]))/y;
+/** What a formula can do: how it is worked out here, and in the database. */
+const WORK = {
+  '+': [(a, b) => a + b, (a, b) => `(${a} + ${b})`], '-': [(a, b) => a - b, (a, b) => `(${a} - ${b})`], '*': [(a, b) => a * b, (a, b) => `(${a} * ${b})`],
+  '/': [(a, b) => (b ? a / b : null), (a, b) => `(${a} * 1.0 / NULLIF(${b}, 0))`], minus: [a => -a, a => `(-${a})`], abs: [a => Math.abs(a), a => `ABS(${a})`],
+  round: [(a, places = 0) => Math.round(a * 10 ** places) / 10 ** places, (...given) => `ROUND(${given.join(', ')})`],
+  min: [(...given) => Math.min(...given), (...given) => `MIN(${given.join(', ')})`], max: [(...given) => Math.max(...given), (...given) => `MAX(${given.join(', ')})`],
+  days: [(from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY), (from, to) => `(JULIANDAY(${to}) - JULIANDAY(${from}))`],
+  letters: [text => [...String(text)].length, text => `LENGTH(${text})`], words: [text => (String(text).match(/\S+/g) || []).length, () => 'NULL'],
+};
+const WORDS = ['days', 'letters', 'words']; // Their values are texts.
+
+/** Read a formula. It is never run as code: only the signs and functions above mean anything. */
+function read(text) {
+  const signs = [];
+  const whole = String(text ?? '').trimEnd();
+  for (SIGN.lastIndex = 0; SIGN.lastIndex < whole.length;) {
+    const found = SIGN.exec(whole);
+    if (!found) throw new Error('This formula cannot be read.');
+    signs.push(found[1] ? { number: Number(found[1]) } : found[2] ? { name: found[2] } : { sign: found[3] });
+  }
+  const at = () => signs[0]?.sign;
+  const expect = sign => { if (signs.shift()?.sign !== sign) throw new Error('This formula is not complete.'); };
+  const one = deep => {
+    if (at() === '-') { signs.shift(); return { run: 'minus', of: [one(deep + 1)] }; }
+    if (at() === '(') { signs.shift(); const inside = sum(deep + 1); expect(')'); return inside; }
+    const found = signs.shift();
+    if (!found || found.sign || deep > 40) throw new Error('This formula is not complete.');
+    if (!found.name || at() !== '(') return found;
+    if (!/^[a-z]+$/.test(found.name) || found.name === 'minus' || !Object.hasOwn(WORK, found.name)) throw new Error(`There is no function “${found.name}”.`);
+    const of = [];
+    do { signs.shift(); of.push(sum(deep + 1)); } while (at() === ',');
+    expect(')');
+    return { run: found.name, of };
+  };
+  const chain = (next, known) => deep => { let left = next(deep); while (known.includes(at())) { const run = signs.shift().sign; left = { run, of: [left, next(deep)] }; } return left; };
+  const product = chain(one, ['*', '/']), sum = chain(product, ['+', '-']);
+  const made = sum(0);
+  if (signs.length) throw new Error('This formula is not complete.');
+  return made;
+}
+/** Work a formula out with values. Without one of them, there is no answer. */
+function work(tree, values, words = false) {
+  if (tree.number !== undefined) return tree.number;
+  if (tree.name) {
+    const found = tree.name === 'today' ? today() : values[tree.name];
+    if (words) return found ?? '';
+    return found === '' || found === null || found === undefined || !Number.isFinite(Number(found)) ? null : Number(found);
+  }
+  const given = tree.of.map(one => work(one, values, WORDS.includes(tree.run)));
+  const found = given.includes(null) ? null : WORK[tree.run][0](...given);
+  return typeof found === 'number' && !Number.isFinite(found) ? null : found;
+}
+/** The same for the database. Only numbers and names of fields get into it. */
+const toSql = (tree, known) => {
+  if (tree.number !== undefined) return String(tree.number);
+  if (tree.name) { if (tree.name === 'today') return `'${today()}'`; return known.has(tree.name) ? name(tree.name) : 'NULL'; }
+  return WORK[tree.run][1](...tree.of.map(one => toSql(one, known)));
+};
+const calculated = (text, values) => { try { return work(read(text), values); } catch { return null; } };
+
+/** The entries of a feed or of a JSON list. Nothing in them is ever run. */
+const plain = text => new DOMParser().parseFromString(String(text ?? ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+function entriesOf(text, path) {
+  let found;
+  try { found = JSON.parse(text); } catch {
+    const page = new DOMParser().parseFromString(text, 'text/xml');
+    const said = (item, ...names) => { for (const key of names) { const one = [...item.children].find(child => child.localName === key); if (one) return one.textContent || one.getAttribute('href') || ''; } return ''; };
+    return [...page.querySelectorAll('item, entry')].map(item => ({ title: plain(said(item, 'title')), link: said(item, 'link'), text: plain(said(item, 'description', 'summary', 'content')).slice(0, 2000), date: said(item, 'pubDate', 'published', 'updated', 'date') }));
+  }
+  const list = pick(found, path);
+  return Array.isArray(list) ? list : [];
+}
+const pick = (found, path) => String(path || '').split('.').filter(Boolean).reduce((at, key) => at?.[key], found);
+
+/** Ways to change a text. */
+const RESHAPE = {
+  upper: (text, language) => text.toLocaleUpperCase(language), lower: (text, language) => text.toLocaleLowerCase(language),
+  title: (text, language) => text.toLocaleLowerCase(language).replace(/(^|[\s(“"-])(\p{L})/gu, (_, before, letter) => before + letter.toLocaleUpperCase(language)),
+  tidy: text => text.split('\n').map(line => line.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim(),
+  sort: (text, language) => text.split('\n').sort((a, b) => a.localeCompare(b, language, { numeric: true })).join('\n'),
+  unique: text => [...new Set(text.split('\n'))].join('\n'), reverse: text => text.split('\n').reverse().join('\n'),
+};
 
 /**
  * @param host what Veil gives to the page
@@ -19,6 +109,7 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
  */
 export function build(host, design, own = {}) {
   const { h, fill, button, t, number } = host;
+  document.head.append(h('link', { rel: 'stylesheet', href: host.file('builder.css') }));
   const tables = new Map(design.tables.map(table => [table.id, table]));
   const pages = new Map(design.pages.map(page => [page.id, page]));
   /** What is in the fields of the page, by their names. */
@@ -29,6 +120,7 @@ export function build(host, design, own = {}) {
   let lists = [];
   let current = '';
   let dialog = null;
+  let shows = 0;
 
   const refresh = () => Promise.all(lists.map(draw => draw()));
   /** Put values into a text: {title} is a field of the page, and {today} the day. */
@@ -41,7 +133,7 @@ export function build(host, design, own = {}) {
   const shown = (field, value) => {
     if (value === null || value === undefined || value === '') return '–';
     if (field.kind === 'switch') return value ? t('Yes') : t('No');
-    if (field.kind === 'number') return `${number(value, { maximumFractionDigits: 2 })}${field.unit ? ` ${t(field.unit)}` : ''}`;
+    if (['number', 'formula'].includes(field.kind)) return `${number(value, { maximumFractionDigits: 2 })}${field.unit ? ` ${t(field.unit)}` : ''}`;
     if (field.kind === 'date') return host.dayText ? host.dayText(String(value), { day: 'numeric', month: 'short', year: 'numeric' }) : String(value);
     if (field.kind === 'choice') return t(String(value));
     return String(value);
@@ -64,7 +156,7 @@ export function build(host, design, own = {}) {
     }
     if (field.kind === 'date' && host.dayField) {
       const made = host.dayField({ label, value: String(usual === 'today' ? today() : usual), today: today(), clear: field.needed ? undefined : t('No day'), onChange: () => changed() });
-      return { element: made.element, read: made.read, set: value => made.set(String(value ?? '')), hear };
+      return { element: made.element, read: made.read, set: value => made.set(String(value === 'today' ? today() : value ?? '')), hear };
     }
     if (field.kind === 'slider') {
       const made = host.sliderField({ label, help, min: field.min ?? 0, max: field.max ?? 100, step: field.step ?? 1, value: Number(usual) || (field.min ?? 0), changed: () => changed() });
@@ -73,15 +165,16 @@ export function build(host, design, own = {}) {
     const type = field.kind === 'number' ? { type: 'number', step: 'any', steps: true, ...(field.min === undefined ? {} : { min: field.min }), ...(field.max === undefined ? {} : { max: field.max }) } : field.kind === 'date' ? { type: 'date' } : {};
     const made = host.textField({ label, help, multiline: field.kind === 'long', maxLength: field.kind === 'long' ? 100000 : 1000, value: String(usual), ...type });
     made.input.addEventListener('input', () => changed());
+    const speak = field.speech && type.type === undefined && host.speakButton?.(made.input);
     return {
-      element: made.element, set: value => { made.input.value = String(value ?? ''); }, hear,
+      element: speak ? h('div', { class: 'made-speak' }, made.element, speak) : made.element, set: value => { made.input.value = String(value ?? ''); }, hear,
       read: () => (field.kind === 'number' ? (made.input.value === '' || Number.isNaN(Number(made.input.value)) ? null : Number(made.input.value)) : made.input.value),
     };
   }
 
   /** The fields of a table as a form. ``row`` is the entry to change, without it a new one. */
-  function form(table, { label, row, done, first }) {
-    const made = table.fields.map(field => [field, input(field, row ? row[field.id] : undefined)]);
+  function form(table, { label, row, done, first, start = {} }) {
+    const made = stored(table).map(field => [field, input(field, row ? row[field.id] : start[field.id])]);
     const problem = h('p', { class: 'problem', role: 'alert' });
     const save = async () => {
       const entry = made.map(([field, one]) => [field, one.read()]);
@@ -102,32 +195,71 @@ export function build(host, design, own = {}) {
     return h('div', { class: 'stack fill', role: 'group', 'aria-label': t(table.label), on: { keydown: enter } }, made.map(([, one]) => one.element), problem, h('div', {}, button({ label: t(label || 'Save'), kind: 'primary', first, onClick: () => { void save(); } })));
   }
 
-  /** Read entries, newest first if nothing else is said. */
-  async function rows({ table, sort, order, filter, most = MOST }, word = '') {
-    const about = tables.get(table);
-    if (!about) return [];
+  /** The fields that the database keeps. A formula is worked out each time. */
+  const stored = table => table.fields.filter(field => field.kind !== 'formula');
+  /** A table together with what its formulas say, so that everything can sort, filter and add up both. */
+  function source(table) {
+    const kept = new Set(stored(table).map(field => field.id)), formulas = table.fields.filter(field => field.kind === 'formula');
+    if (!formulas.length) return name(table.id);
+    const said = field => { try { return toSql(read(field.formula), kept); } catch { return 'NULL'; } };
+    return `(SELECT ${['id', 'made', ...[...kept].map(name), ...formulas.map(field => `${said(field)} AS ${name(field.id)}`)].join(', ')} FROM ${name(table.id)})`;
+  }
+  const NUMBERS = ['number', 'switch', 'formula'];
+  /** Which entries are meant: a rule of the design, what somebody chose above the list, and the words of a search. */
+  function which(about, rules, word = '') {
     const where = [], given = [];
     if (word) {
       const searched = about.fields.filter(field => ['text', 'long', 'choice'].includes(field.kind));
       if (searched.length) { where.push(`(${searched.map(field => `${name(field.id)} LIKE ? ESCAPE '\\'`).join(' OR ')})`); given.push(...searched.map(() => `%${word.replace(/[\\%_]/g, sign => `\\${sign}`)}%`)); }
     }
-    if (filter?.field && about.fields.some(field => field.id === filter.field)) {
-      const wanted = filled(filter.value);
-      where.push(`${name(filter.field)} ${{ is: '=', not: '!=', more: '>', less: '<' }[filter.how] || '='} ?`);
-      given.push(['number', 'switch'].includes(about.fields.find(field => field.id === filter.field).kind) ? Number(wanted) : wanted);
+    for (const rule of rules) {
+      const field = rule?.field && about.fields.find(one => one.id === rule.field);
+      if (!field) continue;
+      const wanted = filled(rule.value), sign = { is: '=', not: '!=', more: '>', less: '<' }[rule.how] || '=';
+      // A switch that nobody touched is off, and a text that nobody wrote is empty.
+      where.push(`${NUMBERS.includes(field.kind) ? (field.kind === 'switch' ? `COALESCE(${name(field.id)}, 0)` : name(field.id)) : `COALESCE(${name(field.id)}, '')`} ${sign} ?`);
+      given.push(NUMBERS.includes(field.kind) ? Number(wanted) : wanted);
     }
-    const by = about.fields.some(field => field.id === sort) ? name(sort) : 'id';
-    return host.db.all(`SELECT * FROM ${name(table)}${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY ${by} ${order === 'up' ? 'ASC' : 'DESC'}, id DESC LIMIT ?`, [...given, Math.min(most, MOST)]);
+    return { where: where.length ? ` WHERE ${where.join(' AND ')}` : '', given };
   }
+  /** Read entries, newest first if nothing else is said. */
+  async function rows({ table, sort, order, filter, most = MOST }, word = '', chosen = []) {
+    const about = tables.get(table);
+    if (!about) return [];
+    const { where, given } = which(about, [filter, ...chosen], word);
+    const by = about.fields.some(field => field.id === sort) ? name(sort) : 'id';
+    return host.db.all(`SELECT * FROM ${source(about)}${where} ORDER BY ${by} ${order === 'up' ? 'ASC' : 'DESC'}, id DESC LIMIT ?`, [...given, Math.min(most, MOST)]);
+  }
+  const measure = (of, field) => (!of || of === 'count' || !field ? 'COUNT(*)' : `${{ sum: 'SUM', average: 'AVG', highest: 'MAX', lowest: 'MIN' }[of] || 'SUM'}(${name(field)})`);
 
   /** One number out of a whole table. */
   async function total({ table, of = 'count', field, filter }) {
     const about = tables.get(table);
-    if (!about) return null;
-    const what = of === 'count' ? 'COUNT(*)' : `${{ sum: 'SUM', average: 'AVG', highest: 'MAX', lowest: 'MIN' }[of]}(${name(field)})`;
-    const where = filter?.field && about.fields.some(one => one.id === filter.field) ? ` WHERE ${name(filter.field)} ${{ is: '=', not: '!=', more: '>', less: '<' }[filter.how] || '='} ?` : '';
-    const found = await host.db.get(`SELECT ${what} AS value FROM ${name(table)}${where}`, where ? [filled(filter.value)] : []);
-    return found?.value ?? null;
+    if (!about || (of !== 'count' && !about.fields.some(one => one.id === field))) return null;
+    const { where, given } = which(about, [filter]);
+    if (of === 'streak') {
+      const found = await host.db.all(`SELECT DISTINCT ${name(field)} AS day FROM ${source(about)}${where} ORDER BY 1 DESC LIMIT 2000`, given);
+      const days = new Set(found.map(row => row.day));
+      // A day that is not over yet does not end it.
+      let day = days.has(today()) ? today() : later(today(), -1), count = 0;
+      for (; days.has(day); day = later(day, -1)) count += 1;
+      return count;
+    }
+    return (await host.db.get(`SELECT ${measure(of, field)} AS value FROM ${source(about)}${where}`, given))?.value ?? null;
+  }
+  /** The same number for each day, or for each choice. */
+  async function parted({ table, of, field, filter }, by, most) {
+    const about = tables.get(table);
+    const { where, given } = which(about, [filter]);
+    return host.db.all(`SELECT ${name(by.id)} AS mark, ${measure(of, field)} AS value FROM ${source(about)}${where ? `${where} AND` : ' WHERE'} ${name(by.id)} IS NOT NULL AND ${name(by.id)} != '' GROUP BY 1 ORDER BY ${by.kind === 'date' ? '1 DESC' : '2 DESC'} LIMIT ?`, [...given, most]);
+  }
+  /** A small line without numbers. What it shows stands next to it, and is said to people who do not see it. */
+  function spark(marks) {
+    const given = marks.map(mark => Number(mark.value) || 0), low = Math.min(...given), high = Math.max(...given);
+    const line = given.map((value, index) => `${((index * 100) / Math.max(1, given.length - 1)).toFixed(1)},${(22 - ((value - low) * 20) / (high - low || 1)).toFixed(1)}`).join(' ');
+    const drawing = host.svg('svg', { class: 'made-spark', viewBox: '0 0 100 24', preserveAspectRatio: 'none', role: 'img', 'aria-label': t`From ${marks[0].text} to ${marks.at(-1).text}` });
+    drawing.append(host.svg('polyline', { points: given.length > 1 ? line : '0,12 100,12' }));
+    return drawing;
   }
 
   // --- What buttons do ---
@@ -135,40 +267,46 @@ export function build(host, design, own = {}) {
   const csv = list => list.map(row => row.map(value => (/[",\n;]/.test(String(value ?? '')) ? `"${String(value).replaceAll('"', '""')}"` : String(value ?? ''))).join(',')).join('\n');
   async function asTable(id) {
     const about = tables.get(id);
-    const found = await host.db.all(`SELECT * FROM ${name(id)} ORDER BY id`);
+    const found = await host.db.all(`SELECT * FROM ${source(about)} ORDER BY id`);
     return csv([about.fields.map(field => t(field.label)), ...found.map(row => about.fields.map(field => row[field.id]))]);
   }
-  /** What a text means for a field. A number may be worked out of two others, such as “{amount} + 1”. */
+  /** What a text means for a field. A number may be worked out, such as “{amount} + 1”. */
   const typed = (field, value) => {
-    if (!['number', 'switch'].includes(field.kind)) return value;
-    const sum = /^\s*(-?[\d.]+)\s*([+\-*/])\s*(-?[\d.]+)\s*$/.exec(value);
-    const found = sum ? { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => a / b }[sum[2]](Number(sum[1]), Number(sum[3])) : Number(value);
-    return String(value).trim() === '' || !Number.isFinite(found) ? null : found;
+    if (!NUMBERS.includes(field.kind)) return value;
+    if (/^\s*($|[-+*/]\s)/.test(value)) return null; // Something in it is empty.
+    return Number.isFinite(Number(value)) ? Number(value) : calculated(value, {});
   };
-  const put = (into, value) => { values[into] = value; fields.get(into)?.set(value); };
-  const part = (found, path) => String(path || '').split('.').filter(Boolean).reduce((at, key) => at?.[key], found);
+  /** What an action writes into the fields of a table. */
+  const entryOf = (table, entry, more) => stored(tables.get(table)).filter(field => entry?.[field.id] !== undefined).map(field => [field, filled(entry[field.id], more)]);
+  const insert = (table, given) => [`INSERT INTO ${name(table)} (made${given.map(([field]) => `, ${name(field.id)}`).join('')}) VALUES (?${', ?'.repeat(given.length)})`, [new Date().toISOString(), ...given.map(([field, value]) => typed(field, value))]];
+  const put = (into, value) => { if (!into) return; values[into] = value; fields.get(into)?.set(value); for (const draw of lists) if (draw.rule) void draw(); };
+  async function website(url, more) {
+    const answer = await host.fetch(filled(url, more).replaceAll(' ', '%20'));
+    if (!answer.ok) throw new Error(t`The website answered with ${answer.status}.`);
+    return answer.text();
+  }
 
   /** Each of them ends the chain by returning false. */
   const DO = {
     say: ({ text }, more) => { host.toast(said(text, more)); },
     ask: ({ text }, more) => host.ask({ title: said(text, more), text: '', confirm: t('Yes') }),
     go: ({ page }) => { dialog?.close(); host.go(page === design.pages[0].id ? '' : page); },
-    dialog: ({ page }) => { openPage(page); },
+    dialog: ({ page }, more) => { openPage(page, more); },
     close: () => { dialog?.close(); },
     link: ({ url }, more) => host.openLink(filled(url, more)),
     copy: ({ text }, more) => host.copyText(said(text, more)),
     set: ({ into, value }, more) => { put(into, said(value, more)); return refresh(); },
+    reshape: ({ from, how, into }) => { put(into || from, RESHAPE[how || 'upper'](String(values[from] ?? ''), host.language)); return refresh(); },
     clear: () => { for (const [id, field] of fields) { field.set(''); values[id] = field.read(); } },
     add: async ({ table, entry }, more) => {
-      const about = tables.get(table);
-      const given = about.fields.filter(field => entry?.[field.id] !== undefined).map(field => [field, filled(entry[field.id], more)]);
-      const missing = about.fields.find(field => field.needed && !given.some(([one, value]) => one === field && value !== ''));
+      const given = entryOf(table, entry, more);
+      const missing = stored(tables.get(table)).find(field => field.needed && !given.some(([one, value]) => one === field && value !== ''));
       if (missing) { host.toast(t`“${t(missing.label)}” is still empty.`, { problem: true }); return false; }
-      await host.db.run(`INSERT INTO ${name(table)} (made${given.map(([field]) => `, ${name(field.id)}`).join('')}) VALUES (?${', ?'.repeat(given.length)})`, [new Date().toISOString(), ...given.map(([field, value]) => typed(field, value))]);
+      await host.db.run(...insert(table, given));
       return refresh();
     },
     update: async ({ table, entry }, more) => {
-      const given = tables.get(table).fields.filter(field => entry?.[field.id] !== undefined).map(field => [field, filled(entry[field.id], more)]);
+      const given = entryOf(table, entry, more);
       if (!more.id || !given.length) return;
       await host.db.run(`UPDATE ${name(table)} SET ${given.map(([field]) => `${name(field.id)} = ?`).join(', ')} WHERE id = ?`, [...given.map(([field, value]) => typed(field, value)), more.id]);
       await refresh();
@@ -182,19 +320,43 @@ export function build(host, design, own = {}) {
     share: async ({ table, text, file }, more) => host.shareFile(table ? { name: `${file || table}.csv`, kind: 'text', content: await asTable(table) } : { name: `${file || 'text'}.txt`, kind: 'text', content: said(text, more) }),
     notify: async ({ title, text }, more) => { await host.notify({ topic: 'news', title: said(title, more), text: said(text, more) }); }, // It says no if nobody wants to hear it. The rest goes on.
     fetch: async ({ url, path, into }, more) => {
-      const answer = await host.fetch(filled(url, more).replaceAll(' ', '%20'));
-      if (!answer.ok) throw new Error(t`The website answered with ${answer.status}.`);
-      let found = answer.text();
+      let found = await website(url, more);
       try { found = JSON.parse(found); } catch { /* It is a usual text. */ }
-      const value = part(found, path);
+      const value = pick(found, path);
       put(into, value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value, null, 2) : value);
       return refresh();
     },
-    model: async ({ text, into }, more) => {
+    load: async ({ url, path, table, entry, key }, more) => {
+      const about = tables.get(table), found = entriesOf(await website(url, more), path).slice(0, MOST_LOADED);
+      if (!found.length) throw new Error(t('There is no list in this answer.'));
+      const fields = stored(about).filter(field => entry?.[field.id]), mark = fields.find(field => field.id === key);
+      const known = new Set(mark ? (await host.db.all(`SELECT ${name(mark.id)} AS mark FROM ${name(table)}`)).map(row => String(row.mark)) : []);
+      const made = [];
+      for (const item of found.reverse()) {
+        const given = fields.map(field => {
+          const value = pick(item, entry[field.id]), day = field.kind === 'date' ? new Date(value) : null;
+          return [field, day ? (Number.isNaN(day.getTime()) ? '' : day.toISOString().slice(0, 10)) : value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value).slice(0, 10000)];
+        });
+        const sign = String(given.find(([field]) => field === mark)?.[1] ?? '');
+        if (mark && (!sign || known.has(sign))) continue;
+        known.add(sign);
+        made.push(insert(table, given));
+      }
+      if (made.length) await host.db.batch(made);
+      host.toast(made.length ? t`New entries: ${made.length}` : t('There is nothing new.'));
+      return refresh();
+    },
+    model: async ({ text, system, into, table, asked, answered }, more) => {
+      const words = said(text, more);
+      if (!words.trim()) return false;
       const [chosen = await host.models.choose()] = await host.models.chosen();
       if (!chosen) return false;
-      const answer = await host.models.ask({ model: chosen.id, turns: [{ role: 'person', text: said(text, more) }], onText: words => put(into, words) });
+      const keeps = tables.has(table) && asked && answered;
+      // The last questions go along, so that somebody can ask on.
+      const before = keeps ? (await rows({ table, most: 10 })).reverse().flatMap(row => [{ role: 'person', text: String(row[asked] ?? '') }, { role: 'model', text: String(row[answered] ?? '') }]).filter(turn => turn.text) : [];
+      const answer = await host.models.ask({ model: chosen.id, turns: [...(system ? [{ role: 'system', text: said(system, more) }] : []), ...before, { role: 'person', text: words }], onText: so => put(into, so) });
       put(into, answer.text);
+      if (keeps) await host.db.run(...insert(table, stored(tables.get(table)).filter(field => [asked, answered].includes(field.id)).map(field => [field, field.id === asked ? words : answer.text])));
       return refresh();
     },
     card: async ({ front, back }, more) => {
@@ -228,31 +390,50 @@ export function build(host, design, own = {}) {
     for (const action of actions || []) if (await DO[action.do]?.(action, row) === false) return;
   });
 
-  function openPage(id) {
+  /** Show a page above this one. ``row`` is the entry that it is about, so {title} there means the title of that entry. */
+  function openPage(id, row = {}) {
     const page = pages.get(id);
     if (!page) return;
-    const kept = { values, fields, lists };
+    const kept = { values, fields, lists, dialog }, mine = shows;
+    values = { ...values, ...row }; fields = new Map(); lists = [];
     begin(page.parts);
-    dialog = host.openDialog({ title: t(page.title), content: [h('div', { class: 'stack fill' }, parts(page.parts))] });
-    const mine = dialog;
-    void mine.closed.then(() => { if (dialog === mine) dialog = null; fields = kept.fields; lists = kept.lists; void refresh(); });
+    dialog = host.openDialog({ title: said(page.title), content: [h('div', { class: 'stack fill' }, parts(page.parts))] });
+    void dialog.closed.then(() => {
+      if (shows !== mine) return; // Another page is there already.
+      for (const [key, value] of Object.entries(values)) if (!Object.hasOwn(row, key) && kept.values[key] !== value) { kept.values[key] = value; kept.fields.get(key)?.set(value); }
+      ({ values, fields, lists, dialog } = kept);
+      void refresh();
+    });
   }
 
   // --- The parts of a page ---
 
   /** Something that is loaded, and drawn again after each change. */
-  function loaded(element, work) {
+  function loaded(element, work, rule = false) {
     const draw = async () => { try { await work(); } catch (error) { fill(element, h('p', { class: 'problem', role: 'alert' }, host.explain(error))); } };
+    draw.rule = rule; // It says whether something is shown, so it is asked each time that a field changes.
     lists.push(draw);
     void draw();
     return element;
   }
-  const filters = (part, draw) => {
-    if (!part.search) return { element: null, word: () => '' };
-    const made = host.textField({ label: t('Search'), type: 'search', maxLength: 200, 'data-search': '' });
-    let timer = 0;
-    made.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 200); });
-    return { element: made.element, word: () => made.input.value.trim() };
+  /** What stands above a list: a search, and choices out of its fields. */
+  const filters = (part, table, draw) => {
+    const chosen = new Map();
+    let search = null;
+    if (part.search) {
+      const label = t('Search');
+      let timer = 0;
+      search = part.speech && host.searchField ? host.searchField({ label, search: draw, down: draw }) : host.textField({ label, type: 'search', maxLength: 200 });
+      search.input.setAttribute('data-search', '');
+      if (!part.speech || !host.searchField) search.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 200); });
+    }
+    const choices = (part.filters || []).map(id => table.fields.find(field => field.id === id && ['choice', 'switch'].includes(field.kind))).filter(Boolean).map(field => {
+      const options = field.kind === 'switch' ? [['1', t('Yes')], ['0', t('No')]] : (field.choices || []).map(choice => [choice, t(choice)]);
+      const select = h('select', { class: 'input', on: { change: () => { if (select.value) chosen.set(field.id, select.value); else chosen.delete(field.id); draw(); } } }, h('option', { value: '' }, t('All')), options.map(([value, text]) => h('option', { value }, text)));
+      return h('label', { class: 'field' }, h('span', { class: 'label' }, t(field.label)), select);
+    });
+    const shown = search || choices.length ? h('div', { class: 'stack fill' }, search?.element, choices.length > 0 && h('div', { class: 'made-chips' }, choices)) : null;
+    return { element: shown, word: () => search?.input.value.trim() || '', chosen: () => [...chosen].map(([field, value]) => ({ field, how: 'is', value })) };
   };
   const remove = async (table, row) => {
     if (!await host.ask({ title: t('Delete this entry?'), text: t('This cannot be undone.'), confirm: t('Delete') })) return;
@@ -292,15 +473,23 @@ export function build(host, design, own = {}) {
     list: part => {
       const table = tables.get(part.table);
       if (!table) return null;
-      const list = h('ul', { class: 'list', 'aria-label': t(table.label) }), element = h('div', { class: 'stack fill' });
+      const look = part.look || 'rows', tick = table.fields.find(field => field.id === part.tick && field.kind === 'switch');
+      const list = h('ul', { class: look === 'rows' ? 'list' : 'made-cards', 'aria-label': t(table.label), ...(look === 'wide' && { 'data-wide': '' }) }), element = h('div', { class: 'stack fill' });
+      const wanted = (part.details || []).map(id => table.fields.find(field => field.id === id)).filter(Boolean);
+      const box = row => tick && h('label', { class: 'made-tick' }, h('input', { type: 'checkbox', checked: !!row[tick.id], 'aria-label': `${t(tick.label)}: ${title(table, row, part.title)}`, on: { change: event => host.attempt(async () => { await host.db.run(`UPDATE ${name(table.id)} SET ${name(tick.id)} = ? WHERE id = ?`, [event.target.checked ? 1 : 0, row.id]); await refresh(); }) } }));
+      const line = row => [box(row), h('div', { class: 'grow' }, h('p', { class: 'any-name made-name' }, title(table, row, part.title)),
+        wanted.length > 0 && h('p', { class: 'soft small any-name' }, wanted.map(field => shown(field, row[field.id])).join(' · '))), tools(table, part, row)];
+      const card = row => [h('strong', { class: 'made-name' }, title(table, row, part.title)), ...wanted.filter(field => field.kind === 'long' && row[field.id]).map(field => (host.markdown ? host.markdown(String(row[field.id])) : h('p', {}, row[field.id]))),
+        wanted.some(field => field.kind !== 'long') && h('dl', { class: 'made-facts' }, wanted.filter(field => field.kind !== 'long').flatMap(field => [h('dt', {}, t(field.label)), h('dd', {}, shown(field, row[field.id]))])), h('div', { class: 'made-tools' }, box(row), tools(table, part, row))];
       const draw = async () => {
-        const found = await rows(part, search.word());
-        fill(list, found.map(row => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, title(table, row, part.title)),
-          (part.details || []).length > 0 && h('p', { class: 'soft small any-name' }, part.details.map(id => table.fields.find(field => field.id === id)).filter(Boolean).map(field => shown(field, row[field.id])).join(' · '))), tools(table, part, row))));
-        fill(box, found.length ? list : nothing(part));
+        const found = await rows(part, above.word(), above.chosen());
+        const at = [...list.querySelectorAll('button, input')].indexOf(document.activeElement);
+        fill(list, found.map(row => h('li', { class: `${look === 'rows' ? '' : 'card'} ${tick && row[tick.id] ? 'made-done' : ''}` }, ...(look === 'rows' ? line(row) : card(row)))));
+        fill(below, found.length ? list : nothing(part));
+        if (at >= 0) { const now = [...list.querySelectorAll('button, input')]; now[Math.min(at, now.length - 1)]?.focus(); } // Whoever uses the keyboard keeps the place.
       };
-      const search = filters(part, () => draw()), box = h('div', {});
-      fill(element, search.element, box);
+      const above = filters(part, table, () => draw()), below = h('div', {});
+      fill(element, above.element, below);
       return loaded(element, draw);
     },
     table: part => {
@@ -308,38 +497,47 @@ export function build(host, design, own = {}) {
       if (!table) return null;
       const wanted = part.details?.length ? part.details.map(id => table.fields.find(field => field.id === id)).filter(Boolean) : table.fields;
       const box = h('div', { class: 'made-table', tabIndex: 0, role: 'region', 'aria-label': t(table.label) });
-      const search = filters(part, () => draw());
+      const above = filters(part, table, () => draw());
       const draw = async () => {
-        const found = await rows(part, search.word());
+        const found = await rows(part, above.word(), above.chosen());
         fill(box, found.length ? h('table', {}, h('thead', {}, h('tr', {}, wanted.map(field => h('th', { scope: 'col' }, t(field.label))), h('th', { scope: 'col' }, h('span', { class: 'hidden-label' }, t('Actions'))))),
-          h('tbody', {}, found.map(row => h('tr', {}, wanted.map(field => h('td', { class: field.kind === 'number' ? 'made-number' : '' }, shown(field, row[field.id]))), h('td', {}, h('div', { class: 'made-tools' }, tools(table, part, row))))))) : nothing(part));
+          h('tbody', {}, found.map(row => h('tr', {}, wanted.map(field => h('td', { class: ['number', 'formula'].includes(field.kind) ? 'made-number' : '' }, shown(field, row[field.id]))), h('td', {}, h('div', { class: 'made-tools' }, tools(table, part, row))))))) : nothing(part));
       };
-      return loaded(h('div', { class: 'stack fill' }, search.element, box), draw);
+      return loaded(h('div', { class: 'stack fill' }, above.element, box), draw);
     },
     number: part => {
-      const value = h('p', { class: 'made-value' });
-      return loaded(h('div', { class: 'card made-total' }, h('p', { class: 'soft' }, t(part.label)), value), async () => {
-        const field = tables.get(part.table)?.fields.find(one => one.id === part.field);
-        fill(value, shown({ kind: part.of && part.of !== 'count' && field?.kind === 'date' ? 'date' : 'number', unit: part.unit || (part.of && part.of !== 'count' ? field?.unit : '') }, await total(part)));
+      const value = h('p', { class: 'made-value' }), line = h('div', {});
+      return loaded(h('div', { class: 'card made-total' }, h('p', { class: 'soft' }, t(part.label || '')), value, line), async () => {
+        const table = tables.get(part.table), field = table?.fields.find(one => one.id === part.field), day = table?.fields.find(one => one.id === part.trend && one.kind === 'date');
+        const streak = part.of === 'streak', own = part.of && part.of !== 'count' && !streak, found = await total(part);
+        fill(value, streak ? host.many?.(found || 0, '{n} day', '{n} days') ?? String(found || 0) : shown({ kind: own && field?.kind === 'date' ? 'date' : 'number', unit: part.unit || (own ? field?.unit : '') }, found));
+        if (!day || streak) return;
+        const marks = (await parted(part, day, 30)).reverse().map(row => ({ value: row.value, text: shown({ kind: 'number' }, row.value) }));
+        fill(line, marks.length > 1 && spark(marks));
       });
+    },
+    result: part => {
+      const value = h('p', { class: 'made-value', role: 'status' });
+      return loaded(h('div', { class: 'card made-total' }, h('p', { class: 'soft' }, t(part.label || '')), value), () => fill(value, shown({ kind: 'number', unit: part.unit }, calculated(part.formula, values))));
     },
     chart: part => {
       const box = h('figure', { class: 'made-chart' });
       return loaded(box, async () => {
         const table = tables.get(part.table), by = table?.fields.find(field => field.id === part.by);
         if (!table || !by) return;
-        const counted = !part.field || part.of === 'count';
-        const grouped = await host.db.all(`SELECT ${name(by.id)} AS mark, ${counted ? 'COUNT(*)' : `SUM(${name(part.field)})`} AS value FROM ${name(table.id)} WHERE ${name(by.id)} IS NOT NULL AND ${name(by.id)} != '' GROUP BY 1 ORDER BY ${by.kind === 'date' ? '1 DESC' : '2 DESC'} LIMIT ?`, [by.kind === 'date' ? 60 : 12]);
+        const counted = !part.field || !part.of || part.of === 'count';
+        const grouped = await parted(part, by, by.kind === 'date' ? 60 : 12);
         const unit = counted ? '' : table.fields.find(field => field.id === part.field)?.unit;
         const text = value => shown({ kind: 'number', unit }, value);
         const label = t(part.label || table.label);
         if (!grouped.length) { fill(box, h('figcaption', {}, label), nothing(part)); return; }
-        const values = new Map(grouped.map(row => [String(row.mark), Number(row.value) || 0]));
-        let marks = [...values].map(([mark, value]) => ({ name: shown(by, mark), value, text: text(value) }));
+        const each = new Map(grouped.map(row => [String(row.mark), Number(row.value) || 0]));
+        let marks = [...each].map(([mark, value]) => ({ name: shown(by, mark), value, text: text(value) }));
         if (by.kind === 'date') {
-          const days = [...values.keys()].sort(), last = Date.parse(days.at(-1)), many = Math.min(60, Math.round((last - Date.parse(days[0])) / DAY) + 1);
-          marks = Array.from({ length: many }, (_, index) => new Date(last - (many - 1 - index) * DAY).toISOString().slice(0, 10)).map(day => ({ name: shown(by, day), value: values.get(day) ?? (part.look === 'line' ? null : 0), text: text(values.get(day) ?? 0) }));
+          const days = [...each.keys()].sort(), last = Date.parse(days.at(-1)), many = Math.min(60, Math.round((last - Date.parse(days[0])) / DAY) + 1);
+          marks = Array.from({ length: many }, (_, index) => new Date(last - (many - 1 - index) * DAY).toISOString().slice(0, 10)).map(day => ({ name: shown(by, day), value: each.get(day) ?? (part.look === 'line' ? null : 0), text: text(each.get(day) ?? 0) }));
         }
+        if (part.look === 'spark') { fill(box, h('figcaption', {}, label), h('p', { class: 'made-value' }, marks.at(-1).text), spark(marks)); return; }
         if (!host.charts) { fill(box, h('figcaption', {}, label), h('ul', { class: 'list' }, marks.map(mark => h('li', {}, h('p', { class: 'grow' }, mark.name), h('p', {}, mark.text))))); return; }
         const { barList, columnChart, lineChart } = await host.charts();
         const names = [t(by.label), label], scale = value => number(value, { notation: 'compact' });
@@ -348,13 +546,89 @@ export function build(host, design, own = {}) {
       });
     },
     picture: part => h('img', { class: 'made-picture', src: host.file(part.file), alt: part.about ? t(part.about) : '' }),
+    calendar: part => {
+      const table = tables.get(part.table), by = table?.fields.find(field => field.id === part.day && field.kind === 'date');
+      if (!by) return null;
+      let month = today().slice(0, 7), chosen = today();
+      const heading = h('h2', { class: 'grow', 'aria-live': 'polite' }), grid = h('div', { class: 'made-month' }), list = h('div', { class: 'stack fill' });
+      const step = by_ => { const [year, number_] = month.split('-').map(Number); month = new Date(Date.UTC(year, number_ - 1 + by_, 1)).toISOString().slice(0, 7); void draw(); };
+      const spoken = (day, options) => new Date(`${day}T12:00:00Z`).toLocaleDateString(host.language, { timeZone: 'UTC', ...options });
+      const locale = new Intl.Locale(host.language), first = (locale.getWeekInfo?.() || locale.weekInfo)?.firstDay ?? 1;
+      const draw = async () => {
+        const [year, number_] = month.split('-').map(Number), many = new Date(Date.UTC(year, number_, 0)).getUTCDate();
+        const days = Array.from({ length: many }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`);
+        const counts = new Map((await host.db.all(`SELECT ${name(by.id)} AS day, COUNT(*) AS many FROM ${source(table)} WHERE ${name(by.id)} >= ? AND ${name(by.id)} <= ? GROUP BY 1`, [days[0], days.at(-1)])).map(row => [row.day, row.many]));
+        const before = (new Date(`${days[0]}T12:00:00Z`).getUTCDay() - first + 7) % 7;
+        const focused = document.activeElement?.dataset?.day;
+        fill(heading, spoken(days[0], { month: 'long', year: 'numeric' }));
+        // 2 January 2023 was a Monday.
+        fill(grid, Array.from({ length: 7 }, (_, index) => h('span', { class: 'made-week', 'aria-hidden': 'true' }, spoken(later('2023-01-01', (first + index) % 7), { weekday: 'short' }))), Array.from({ length: before }, () => h('span', {})),
+          days.map(day => h('button', { type: 'button', class: 'made-day', data: { day, ...(counts.get(day) && { some: '' }) }, 'aria-label': `${spoken(day, { dateStyle: 'full' })}: ${number(counts.get(day) || 0)}`, 'aria-pressed': String(day === chosen), ...(day === today() && { 'aria-current': 'date' }), on: { click: () => { chosen = day; void draw(); } } }, number(Number(day.slice(8))))));
+        if (focused) grid.querySelector(`[data-day="${focused}"]`)?.focus();
+        const found = await rows({ table: part.table, sort: part.sort, filter: { field: by.id, value: chosen } });
+        const wanted = (part.details || []).map(id => table.fields.find(field => field.id === id)).filter(Boolean);
+        fill(list, h('h3', {}, spoken(chosen, { dateStyle: 'full' })), found.length ? h('ul', { class: 'list', 'aria-label': t(table.label) }, found.map(row => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, title(table, row, part.title)),
+          wanted.length > 0 && h('p', { class: 'soft small any-name' }, wanted.map(field => shown(field, row[field.id])).join(' · '))), tools(table, part, row)))) : nothing(part),
+        h('div', {}, button({ label: t('Add'), icon: 'plus', onClick: () => { const opened = host.openDialog({ title: t(table.label), content: [form(table, { first: true, start: { [by.id]: chosen }, done: () => opened.close() })] }); } })));
+      };
+      return loaded(h('div', { class: 'stack fill' }, h('div', { class: 'row' }, heading, button({ label: t('Earlier'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => step(-1) }), button({ label: t('Later'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => step(1) })), grid, list), draw);
+    },
+    quiz: part => {
+      const table = tables.get(part.table), box = h('div', { class: 'card made-quiz' });
+      if (!table) return null;
+      const fieldOf = id => table.fields.find(field => field.id === id);
+      const [front, back, level, due] = [part.front, part.back, part.level, part.due].map(fieldOf);
+      if (!front || !back || !level || !due) return null;
+      let last = 0;
+      return loaded(box, async () => {
+        const open = `(${name(due.id)} IS NULL OR ${name(due.id)} = '' OR ${name(due.id)} <= ?)`;
+        const row = await host.db.get(`SELECT * FROM ${source(table)} WHERE ${open} ORDER BY id = ?, ${name(level.id)}, id LIMIT 1`, [today(), last]);
+        const many = (await host.db.get(`SELECT COUNT(*) AS many FROM ${source(table)} WHERE ${open}`, [today()])).many;
+        if (!row) { fill(box, h('p', { role: 'status' }, t(part.empty || 'Nothing is waiting for today.'))); return; }
+        const answer = h('div', { class: 'stack fill', 'aria-live': 'polite' });
+        // Each time that somebody knows it, the next question comes twice as late.
+        const rate = knew => host.attempt(async () => {
+          const next = knew ? (Number(row[level.id]) || 0) + 1 : 0;
+          last = row.id;
+          await host.db.run(`UPDATE ${name(table.id)} SET ${name(level.id)} = ?, ${name(due.id)} = ? WHERE id = ?`, [next, later(today(), knew ? Math.min(180, 2 ** next) : 0), row.id]);
+          await refresh();
+          box.querySelector('button')?.focus();
+        });
+        const show = button({ label: t('Show the answer'), kind: 'primary', onClick: () => {
+          fill(answer, h('p', { class: 'made-value' }, shown(back, row[back.id])), h('div', { class: 'row' }, button({ label: t('Not yet'), icon: 'rotate-ccw', onClick: () => { void rate(false); } }), button({ label: t('I knew it'), icon: 'check', kind: 'primary', onClick: () => { void rate(true); } })));
+          answer.querySelector('.primary')?.focus();
+        } });
+        fill(answer, show);
+        fill(box, h('p', { class: 'soft small' }, t`Waiting: ${number(many)}`), h('p', { class: 'made-value' }, shown(front, row[front.id])), answer);
+      });
+    },
+    picture: part => h('img', { class: 'made-picture', src: host.file(part.file), alt: part.about ? t(part.about) : '' }),
     files: part => {
-      const box = h('div', { class: 'stack fill' });
+      const box = h('div', { class: 'stack fill' }), tiles = part.look === 'tiles';
+      const buttons = file => [button({ label: t('Download'), about: file.name, icon: 'download', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(() => host.library.save(file.id)) }),
+        button({ label: t('Delete'), about: file.name, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { if (await host.ask({ title: t`Delete “${file.name}”?`, text: t('This cannot be undone.'), confirm: t('Delete') })) { await host.library.remove(file.id); await refresh(); } }) })];
+      // A small copy of each picture, one after another and only of those that somebody can see.
+      let queue = Promise.resolve();
+      const seen = new IntersectionObserver(found => { for (const { target, isIntersecting } of found) if (isIntersecting) { seen.unobserve(target); queue = queue.then(() => small(target)).catch(() => {}); } });
+      const small = async place => {
+        if (!place.isConnected) return;
+        const picture = await createImageBitmap(await host.library.open(place.dataset.file), { resizeWidth: 320, resizeQuality: 'medium' });
+        const canvas = h('canvas', { width: picture.width, height: picture.height, 'aria-hidden': 'true' });
+        canvas.getContext('2d').drawImage(picture, 0, 0);
+        picture.close();
+        fill(place, canvas);
+      };
+      const tile = (file, all) => {
+        const watch = all.filter(one => ['image', 'video'].includes(one.kind));
+        const place = h('button', { type: 'button', class: 'made-tile', 'aria-label': file.name, data: { file: file.id }, on: { click: () => host.attempt(() => (watch.includes(file) && host.view ? host.view(watch, watch.indexOf(file)) : host.library.save(file.id))) } }, host.icon({ image: 'image', video: 'video', audio: 'music' }[file.kind] || 'file', 'icon-large'));
+        if (file.kind === 'image' && file.size < MOST_SHOWN) seen.observe(place);
+        return h('li', {}, place, h('p', { class: 'small cut' }, file.name), h('div', { class: 'made-tools' }, buttons(file)));
+      };
       const draw = async () => {
         const { files } = await host.library.list({ limit: 200 });
-        fill(list, files.length ? files.map(file => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, file.name), h('p', { class: 'soft small' }, host.sizeText(file.size))),
-          button({ label: t('Download'), about: file.name, icon: 'download', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(() => host.library.save(file.id)) }),
-          button({ label: t('Delete'), about: file.name, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { if (await host.ask({ title: t`Delete “${file.name}”?`, text: t('This cannot be undone.'), confirm: t('Delete') })) { await host.library.remove(file.id); await refresh(); } }) })))
+        seen.disconnect();
+        list.className = tiles && files.length ? 'made-tiles' : 'list';
+        fill(list, files.length ? files.map(file => (tiles ? tile(file, files) : h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, file.name), h('p', { class: 'soft small' }, host.sizeText(file.size))), buttons(file))))
           : h('li', { class: 'soft' }, t(part.empty || 'Nothing here yet.')));
       };
       const list = h('ul', { class: 'list', 'aria-label': t(part.label || 'Files') });
@@ -365,14 +639,31 @@ export function build(host, design, own = {}) {
   };
   /** What the fields begin with, so that a text above them can show it at once. */
   const begin = list => { for (const part of list || []) { if (part.kind === 'input') values[part.name] ??= part.value ?? (part.input === 'switch' ? 0 : ''); begin(part.parts); } };
-  const parts = list => (list || []).map(part => MAKE[part.kind]?.(part) || null);
+  /** Whether the rule of a part says that it is shown now. */
+  const holds = async ({ name: key, table, how = 'is', value }) => {
+    const now = table ? await total({ table }) : values[key], wanted = filled(value);
+    const empty = now === '' || now === null || now === undefined || now === 0;
+    if (how === 'empty' || how === 'filled') return (how === 'empty') === empty;
+    if (how === 'is' || how === 'not') return (how === 'is') === (String(now ?? '') === wanted);
+    const numbers = wanted.trim() !== '' && !Number.isNaN(Number(wanted)) && !Number.isNaN(Number(now));
+    const [left, right] = numbers ? [Number(now || 0), Number(wanted)] : [String(now ?? ''), wanted];
+    return how === 'more' ? left > right : left < right;
+  };
+  const parts = list => (list || []).map(part => {
+    const made = MAKE[part.kind]?.(part) || null;
+    if (!made || !part.when) return made;
+    const box = h('div', { hidden: true }, made);
+    return loaded(box, async () => { box.hidden = !await holds(part.when); }, !part.when.table);
+  });
   async function keep(files) { for (const file of files || []) await host.library.keep(file, file.name); if (files?.length) await refresh(); }
 
   return {
     async show(path) {
       const page = pages.get(path) || design.pages[0];
       current = page.id;
+      shows += 1;
       dialog?.close();
+      dialog = null;
       values = {}; fields = new Map(); lists = [];
       begin(page.parts);
       const bar = design.pages.filter(one => one.tab !== false);

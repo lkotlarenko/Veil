@@ -10,6 +10,8 @@ import { createMessage, fileChip, stageText } from './message.js';
 import { portrait } from './character.js';
 import { openInstructions } from './instructions.js';
 import { createSettings } from './settings.js';
+import { createAloud } from './aloud.js';
+import { openLive } from './live.js';
 
 /** @typedef {import('./types.js').Host} Host @typedef {import('./types.js').Chat} Chat @typedef {import('./types.js').News} News @typedef {import('./types.js').Attached} Attached @typedef {import('./types.js').Overview} Overview @typedef {import('./types.js').Message} Message */
 /** @typedef {import('../../../web/static/components/send-to.js').InputFile} InputFile */
@@ -39,6 +41,11 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
   let messages = [];
   /** News of answers that are not shown yet: a quick model is done before Veil has told this page that it began. @type {Map<number, string>} */
   const early = new Map();
+  /** Answers that are complete. The reply to a question can arrive later than that, and would show its answer as unfinished for ever. @type {Set<number>} */
+  const ended = new Set();
+  const aloud = createAloud(host);
+  /** Who wants to know what an answer says so far, such as Live Mode. @type {Set<(one: { message: Message, text: string }) => void>} */
+  const listeners = new Set();
 
   /** Buttons of the workspace around this chat. */
   const before = h('div', { class: 'row chat-tools' });
@@ -70,8 +77,20 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
   const attach = button({ label: t('Attach files'), icon: 'paperclip', iconOnly: true, kind: 'quiet', onClick: () => { void chooseFiles(); } });
   const go = button({ label: t('Send'), icon: 'arrow-up', iconOnly: true, kind: 'primary', type: 'submit' });
   const stop = button({ label: t('Stop'), icon: 'square', iconOnly: true, kind: 'primary', onClick: () => { const now = writing(); if (now) void host.attempt(() => host.api('stop', { id: now.message.id })); } });
+  const live = button({ label: t('Talk live'), icon: 'audio-lines', iconOnly: true, kind: 'quiet', onClick: () => {
+    aloud.stop();
+    if (!modelOf(choice().model, about().models)) { void pickModel(); return; }
+    const { name } = chat?.character || modelOf(choice().model, about().models) || { name: '' };
+    void openLive(host, {
+      name, who: chat?.character || null,
+      ask: text => ask(chat ? { chat: chat.id, text, files: [], live: true } : { ...fresh, text, files: [], live: true }),
+      stop: async () => { const now = writing(); if (now) await host.api('stop', { id: now.message.id }); },
+      follow: listen => { listeners.add(listen); return () => listeners.delete(listen); },
+      tell: spoken,
+    });
+  } });
   const ready = createReady(host, refresh);
-  const form = h('form', { class: 'chat-form', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void send(); } } }, chips, field, h('div', { class: 'chat-line' }, attach, agent, model, h('span', { class: 'grow' }), go, stop));
+  const form = h('form', { class: 'chat-form', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void send(); } } }, chips, field, h('div', { class: 'chat-line' }, attach, host.speakButton(field), agent, model, h('span', { class: 'grow' }), live, go, stop));
   const element = h('div', { class: 'chat-talk' },
     h('div', { class: 'chat-head' }, before, who, title, rules, more, after),
     h('div', { class: 'chat-body' }, empty, list), h('div', { class: 'chat-foot' }, status, form, ready.element));
@@ -116,6 +135,7 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
     const busy = !!writing();
     go.hidden = busy;
     stop.hidden = !busy;
+    live.disabled = busy || sending;
     go.disabled = sending || reading > 0;
   };
   const drawFiles = () => {
@@ -151,9 +171,12 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
       // A quick model may be done before the answer to this arrives, so the newest state is asked for.
       decide: async steps => { const found = await host.api('decide', { id: message.id, steps }); if (chat?.id === found.chat.id) await load(found.chat.id, true); },
       turn: to => { void change({ leaf: to }); },
+      aloud,
       settle: ['key', 'credit', 'model', 'no_model', 'no_service', 'blind'].includes(message.facts.code || '') ? () => { void pickModel(); } : null,
     }, next?.character || null));
     fill(list, messages.map(one => one.element));
+    aloud.only(messages.map(one => one.message.id));
+    spoken();
     for (const one of messages) if (open.has(one.message.id)) { const details = /** @type {HTMLDetailsElement | null} */ (one.element.querySelector(':scope > details')); if (details) details.open = true; }
     head();
     drawEmpty();
@@ -164,9 +187,17 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
     if (follow && messages.length) toEnd();
     if (now && early.has(now.message.id)) { const ended = early.get(now.message.id) === 'end'; early.clear(); if (ended && next) void load(next.id).catch(() => {}); else catchUp(now); }
   };
+  /** Tell whoever listens what the newest answer says now. */
+  const spoken = () => {
+    const one = messages.at(-1);
+    if (!one || one.message.role === 'user') return;
+    const ended = !['writing', 'waiting'].includes(one.message.state);
+    if (aloud.reading === one.message.id) aloud.grow(one.message.id, one.text, ended);
+    listeners.forEach(listen => listen({ message: one.message, text: one.text }));
+  };
   /** Get all of an answer that is being written. @param {ReturnType<typeof createMessage>} one */
   const catchUp = one => {
-    void host.api(`writing?${new URLSearchParams({ id: String(one.message.id) })}`).then(found => { if (found.now) one.set(found.now); else if (chat) void load(chat.id).catch(() => {}); }).catch(() => {});
+    void host.api(`writing?${new URLSearchParams({ id: String(one.message.id) })}`).then(found => { if (found.now) { one.set(found.now); spoken(); } else if (chat) void load(chat.id).catch(() => {}); }).catch(() => {});
   };
 
   /** @param {number} id @param {boolean} [end] */
@@ -177,9 +208,9 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
     if (mine === run) draw(found.chat, end);
   };
 
-  /** Ask, and agree to a cloud first if that is needed. @param {Record<string, unknown>} data @returns {Promise<boolean>} */
+  /** Ask, and agree to a cloud first if that is needed. @param {Record<string, unknown>} data @returns {Promise<number>} the new answer, or 0 */
   const ask = async data => {
-    if (sending) return false;
+    if (sending) return 0;
     sending = true;
     buttons();
     try {
@@ -189,16 +220,18 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
           run += 1;
           const begun = !chat;
           draw(found.chat, true);
+          if (ended.has(found.message)) void load(found.chat.id).catch(() => {});
+          if (host.addon.values.read_aloud && !data.live) { await aloud.follow(found.message, found.chat.character); spoken(); }
           if (begun) { preparing = false; opened(found.chat.id); }
-          return true;
+          return found.message;
         } catch (error) {
           const { code } = /** @type {{ code?: string }} */ (error);
-          if (code === 'agree' && !tries) { if (await agree(host, choice().model, about().models)) continue; return false; }
-          if (code === 'no_model') { host.toast(host.explain(error), { problem: true }); void pickModel(); return false; }
+          if (code === 'agree' && !tries) { if (await agree(host, choice().model, about().models)) continue; return 0; }
+          if (code === 'no_model') { host.toast(host.explain(error), { problem: true }); void pickModel(); return 0; }
           throw error;
         }
       }
-    } catch (error) { host.toast(host.explain(error), { problem: true }); return false; } finally { sending = false; buttons(); }
+    } catch (error) { host.toast(host.explain(error), { problem: true }); return 0; } finally { sending = false; buttons(); }
   };
   const send = async () => {
     const text = field.value.trim();
@@ -356,6 +389,7 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
     },
     /** What the server tells while it writes, or after a change somewhere else. @param {News & { chats?: boolean } | undefined} news */
     hear: news => {
+      if (news?.message && news.stage === 'end') { if (ended.size > 50) ended.clear(); ended.add(news.message); }
       if (news?.message && !messages.some(one => one.message.id === news.message)) { early.set(news.message, news.stage); if (early.size > 50) early.clear(); }
       if (!chat) { if (!news || news.chats) { head(); } return; }
       const { id } = chat;
@@ -365,7 +399,7 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
       if (!now) return;
       const follow = atEnd();
       if (news.stage === 'step') {
-        void host.api(`steps?${new URLSearchParams({ id: String(now.message.id) })}`).then(found => { now.steps?.set(found.steps); if (found.now) now.set(found.now); if (follow) requestAnimationFrame(() => setTimeout(toEnd, 70)); }).catch(() => {});
+        void host.api(`steps?${new URLSearchParams({ id: String(now.message.id) })}`).then(found => { now.steps?.set(found.steps); if (found.now) { now.set(found.now); spoken(); } if (follow) requestAnimationFrame(() => setTimeout(toEnd, 70)); }).catch(() => {});
         fill(status, stageText('step'));
         return;
       }
@@ -378,6 +412,7 @@ export function createTalk(host, { about, refresh, opened, person, people }) {
       }
       const rest = (/** @type {'text' | 'thought'} */ kind) => (news[kind] ? news[kind][1].slice(reached[kind] - news[kind][0]) : '');
       now.grow({ text: rest('text'), thought: rest('thought') });
+      spoken();
       if (follow) requestAnimationFrame(() => setTimeout(toEnd, 70)); // After the words were drawn.
     },
     /** The overview has changed. */

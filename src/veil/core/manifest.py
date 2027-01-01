@@ -38,7 +38,7 @@ from veil.core.settings import Setting
 
 SDK_VERSION = 3
 SDK_VERSIONS = (1, 2, 3)  # Those of earlier versions still work, but cannot use what came later.
-SDK = "3.1"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "3.2"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -374,7 +374,7 @@ def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
         captions=_switch(item, "captions"), language_models=_switch(item, "language_models"), agent_tools=_switch(item, "agent_tools"), link_finders=_switch(item, "link_finders"), make_addons=_switch(item, "make_addons"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
         library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
         badge=_switch(item, "badge"), **{name: _switch(item, name) for name in sorted(_SECOND_PERMISSIONS)},
-        resolve_links=tuple(resolves), **{name: _switch(item, name) for name in ("tools", "speech", "read_text", "own_times")},
+        resolve_links=tuple(resolves), **{name: _switch(item, name) for name in ("tools", "speech", "read_text", "voice_input", "own_times")},
     )  # fmt: skip
 
 

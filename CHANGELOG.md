@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.8.0 — Say it, make it
+
+### Added
+- **Speak instead of typing.** A microphone waits in the search fields of Veil, in Chat and on the keyboard on the screen. Your browser can listen, or your own computer, which sends nothing anywhere.
+- **Read aloud.** Press the loudspeaker below an answer in Chat, and Veil reads it to you. Choose a voice of your browser, a natural voice that runs on your own computer, or a service that you connect. Save an answer as a sound file.
+- **Live Mode in Chat.** Talk with a model like on the phone. You speak, it answers, and you can interrupt it. Characters can have a voice of their own.
+- **Addon Creator: seven more templates,** for pictures, habits, lists, feeds, calculations, charts and talks with a model.
+- **Addon Creator: begin with a tool of Veil.** Ten templates work like Notes, Meds, Health, Kana, Text, Calendar, Finances, Feeds, Books and Drop. Change them as you like.
+- **Addon Creator: more parts.** Fields that are worked out, parts that only show when something is true, filters, a month, questions to learn, small lines next to numbers, and a microphone in any field.
+- **Addon Creator: Look inside.** Next to the preview, you see what your tool saved and what it asked Veil for.
+- **Media Downloader: History.** Find what you saved, load it again, choose another quality, or clear the list with one press.
+
+### Better
+- **For developers:** SDK 3.2 has a microphone for the fields of addons. An addon only gets the words, never the sound.
+
+### Fixed
+- **Chat** could show **Writing…** for ever, if the end of an answer arrived before the answer.
+
+### Good to know
+- Many browsers send your voice to their maker when they listen. Veil says so before you choose. With your own computer as the listener, nothing leaves your home.
+- Natural voices are for English, Spanish, Portuguese, French, Italian and Hindi. They need 350 MB. The fast voices for English and Spanish need about 63 MB each.
+
 ## 2.7.0 — Read and learn
 
 ### Added

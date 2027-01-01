@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
+from veil.addons.creator.formulas import check_formula
 from veil.core.errors import Problem
 from veil.core.i18n import t
 
@@ -22,7 +23,15 @@ MAX_DESIGN = 600_000
 MAX_TABLES, MAX_FIELDS, MAX_PAGES, MAX_PARTS, MAX_ACTIONS, MAX_DEEP = 20, 30, 20, 300, 12, 4
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
 FUNCTION = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
-FIELD_KINDS = ("text", "long", "number", "date", "switch", "choice")
+FIELD_KINDS = (
+    "text",
+    "long",
+    "number",
+    "date",
+    "switch",
+    "choice",
+    "formula",
+)  # A formula is worked out, and never saved.
 HEAD = "// Written by the Addon Creator of Veil: what the pages show. You can change it here, too.\nexport default "
 _RESERVED = {"id", "made"}  # Every table has them.
 
@@ -30,7 +39,7 @@ _RESERVED = {"id", "made"}  # Every table has them.
 _FILTER = {"filter": "filter"}
 _LIST = {
     "table": "table", "title": "field", "details": "fields", "sort": "field", "order": ("down", "up"), **_FILTER,
-    "most": "number", "search": "flag", "change": "flag", "remove": "flag", "buttons": "buttons", "empty": "line",
+    "most": "number", "search": "flag", "speech": "flag", "filters": "fields", "change": "flag", "remove": "flag", "buttons": "buttons", "empty": "line",
 }  # fmt: skip
 SHAPES: dict[str, dict[str, Any]] = {
     "heading": {"text": "line"},
@@ -41,16 +50,27 @@ SHAPES: dict[str, dict[str, Any]] = {
     "fold": {"title": "line", "parts": "parts"},
     "button": {"label": "line", "icon": "icon", "look": ("plain", "primary", "quiet", "danger"), "actions": "actions"},
     "input": {"name": "name", "label": "line", "input": ("text", "long", "number", "date", "switch", "choice", "slider"), "help": "line", "value": "value",
-              "choices": "lines", "min": "number", "max": "number", "step": "number"},
+              "choices": "lines", "min": "number", "max": "number", "step": "number", "speech": "flag"},
     "form": {"table": "table", "label": "line"},
-    "list": _LIST,
+    "list": {**_LIST, "tick": "field", "look": ("rows", "cards", "wide")},
     "table": {name: kind for name, kind in _LIST.items() if name != "title"},
-    "number": {"label": "line", "table": "table", "of": ("count", "sum", "average", "highest", "lowest"), "field": "field", "unit": "line", **_FILTER},
-    "chart": {"label": "line", "table": "table", "by": "field", "of": ("count", "sum"), "field": "field", "look": ("columns", "line")},
+    "number": {"label": "line", "table": "table", "of": ("count", "sum", "average", "highest", "lowest", "streak"), "field": "field", "unit": "line", "trend": "field", **_FILTER},
+    "chart": {"label": "line", "table": "table", "by": "field", "of": ("count", "sum"), "field": "field", "look": ("columns", "line", "spark"), **_FILTER},
+    "result": {"label": "line", "formula": "formula", "unit": "line"},
+    "calendar": {"table": "table", "day": "field", "title": "field", "details": "fields", "change": "flag", "remove": "flag"},
+    "quiz": {"table": "table", "front": "field", "back": "field", "level": "field", "due": "field", "empty": "line"},
     "picture": {"file": "file", "about": "line"},
-    "files": {"label": "line", "kinds": "kinds", "empty": "line", "take": "flag", "offer": "flag"},
+    "files": {"label": "line", "kinds": "kinds", "empty": "line", "take": "flag", "offer": "flag", "look": ("rows", "tiles")},
     "own": {"run": "function"},
 }  # fmt: skip
+for _shape in SHAPES.values():  # Every part can depend on what is in a field, or in a table.
+    _shape["when"] = "when"
+_WHEN = {
+    "name": "name",
+    "table": "table",
+    "how": ("is", "not", "more", "less", "filled", "empty"),
+    "value": "line",
+}
 ACTIONS: dict[str, dict[str, Any]] = {
     "say": {"text": "line"},
     "ask": {"text": "line"},
@@ -60,6 +80,7 @@ ACTIONS: dict[str, dict[str, Any]] = {
     "link": {"url": "line"},
     "copy": {"text": "text"},
     "set": {"into": "name", "value": "text"},
+    "reshape": {"from": "name", "how": ("upper", "lower", "title", "tidy", "sort", "unique", "reverse"), "into": "name"},
     "clear": {},
     "add": {"table": "table", "entry": "entry"},
     "update": {"table": "table", "entry": "entry"},
@@ -68,15 +89,16 @@ ACTIONS: dict[str, dict[str, Any]] = {
     "share": {"table": "table", "text": "text", "file": "name"},
     "notify": {"title": "line", "text": "line"},
     "fetch": {"url": "line", "path": "line", "into": "name"},
-    "model": {"text": "text", "into": "name"},
+    "load": {"url": "line", "path": "line", "table": "table", "entry": "entry", "key": "field"},
+    "model": {"text": "text", "system": "text", "into": "name", "table": "table", "asked": "field", "answered": "field"},
     "card": {"front": "text", "back": "text"},
     "program": {"run": "function", "into": "name"},
     "task": {"run": "function", "into": "name"},
     "own": {"run": "function"},
-}
+}  # fmt: skip
 # What people see, so these words are translated.
 _WORDS = {"text", "line", "lines"}
-_NOT_SEEN = {("link", "url"), ("fetch", "url"), ("fetch", "path")}
+_NOT_SEEN = {("link", "url"), ("fetch", "url"), ("fetch", "path"), ("load", "url"), ("load", "path")}
 KINDS = ("image", "video", "audio", "text", "deck", "book", "subtitle")
 
 
@@ -180,7 +202,7 @@ def _table(data: object) -> dict[str, Any]:
     name = _name(item.get("id"), "tables")
     fields = []
     for entry in _list(item.get("fields"), name, MAX_FIELDS):
-        field = _object(entry, {"id", "label", "kind", "needed", "help", "unit", "choices", "value", "min", "max"}, name)  # fmt: skip
+        field = _object(entry, {"id", "label", "kind", "needed", "help", "unit", "choices", "value", "min", "max", "formula"}, name)  # fmt: skip
         kind = field.get("kind")
         made: dict[str, Any] = {
             "id": _name(field.get("id"), name),
@@ -192,10 +214,10 @@ def _table(data: object) -> dict[str, Any]:
         if made["id"] in _RESERVED:
             _wrong(name, t("“{name}” is a name that Veil uses itself.", name=made["id"]))
         made |= _values({key: value for key, value in field.items() if key not in made}, {
-            "needed": "flag", "help": "line", "unit": "line", "choices": "lines", "value": "value", "min": "number", "max": "number",
+            "needed": "flag", "help": "line", "unit": "line", "choices": "lines", "value": "value", "min": "number", "max": "number", "formula": "formula",
         }, name)  # fmt: skip
         fields.append(made)
-    if not fields:
+    if all(field["kind"] == "formula" for field in fields):
         _wrong(name, t("a table needs at least one field."))
     _once([field["id"] for field in fields], name)
     return {"id": name, "label": _words(item.get("label"), name), "fields": fields}
@@ -268,6 +290,10 @@ def _value(value: Any, kind: Any, place: str) -> Any:
             return _name(value, place, re.compile(r"(?!/|.*\.\.)[\w./ -]{1,200}")) if value else ""
         case "kinds":
             return [_value(entry, KINDS, place) for entry in _list(value, place, len(KINDS))]
+        case "formula":
+            return _words(value, place, 500)
+        case "when":
+            return _values(_object(value, set(_WHEN), place), _WHEN, place)
         case "filter":
             item = _object(value, {"field", "how", "value"}, place)
             return _values(
@@ -358,12 +384,37 @@ def host_of(url: str) -> str:
     )
 
 
+_DAYS = {"calendar": "day", "quiz": "due", "number": "trend"}
+
+
+def _kind_of(tables: Mapping[str, Mapping[str, Any]], part: Mapping[str, Any], name: str) -> str:
+    """The kind of the field that a part uses for something, or nothing if there is none."""
+    return str(tables.get(part.get("table", ""), {}).get(part.get(name, ""), {}).get("kind", ""))
+
+
+def _unclear(kind: str, value: Any, names: set[Any], tables: Mapping[str, Any]) -> str:
+    """What is wrong with a formula of a page, or with the rule that says when a part is shown."""
+    if kind == "formula":
+        return check_formula(value or "", {name for name in names if name}, page=True)
+    if value and value.get("table"):
+        return "" if value["table"] in tables else t("Choose a table.")
+    if value and value.get("name") not in names:
+        return t("Choose a field that decides whether this is shown.")
+    return ""
+
+
 def flaws(design: Mapping[str, Any], files: Mapping[str, Any]) -> list[Flaw]:
     """Everything that is well written but will not do anything."""
     tables = {table["id"]: {field["id"]: field for field in table["fields"]} for table in design["tables"]}
     pages = {page["id"] for page in design["pages"]}
     found: list[Flaw] = []
     names = {part.get("name") for _, _, part in each_part(design) if part["kind"] == "input"}
+
+    for table in design["tables"]:
+        stored = {field["id"] for field in table["fields"] if field["kind"] != "formula"}
+        for field in table["fields"]:
+            if field["kind"] == "formula" and (problem := check_formula(field.get("formula", ""), stored)):
+                found.append(Flaw(f"{field['label']}: {problem}"))
 
     def say(text: str, page: str, place: str) -> None:
         found.append(Flaw(text, page, place))
@@ -376,13 +427,17 @@ def flaws(design: Mapping[str, Any], files: Mapping[str, Any]) -> list[Flaw]:
                 say(t("Choose a table."), page, place)
             elif kind == "field" and value and table is not None and value not in table:
                 say(t("The field “{name}” is no longer there.", name=value), page, place)
+            elif kind == "fields" and table is not None and (gone := [one for one in value or [] if one not in table]):  # fmt: skip
+                say(t("The field “{name}” is no longer there.", name=gone[0]), page, place)
+            elif kind in {"formula", "when"} and (problem := _unclear(kind, value, names, tables)):
+                say(problem, page, place)
             elif kind == "page" and value not in pages:
                 say(t("Choose a page."), page, place)
             elif kind == "function" and not value:
                 say(t("Choose what it runs."), page, place)
             elif kind == "file" and f"ui/{value}" not in files:
                 say(t("Choose a picture."), page, place)
-            elif kind == "name" and name == "into" and value and value not in names:
+            elif kind == "name" and name in {"into", "from"} and value and value not in names:
                 say(t("There is no field with the name “{name}” for the answer.", name=value), page, place)
 
     for page, place, part in each_part(design):
@@ -397,11 +452,19 @@ def flaws(design: Mapping[str, Any], files: Mapping[str, Any]) -> list[Flaw]:
             say(t("Describe this picture for people who cannot see it."), page, place)
         if part["kind"] == "chart" and not part.get("by"):
             say(t("Choose what the chart shows next to each other."), page, place)
+        if part["kind"] in _DAYS and _kind_of(tables, part, _DAYS[part["kind"]]) not in {"date", ""}:
+            say(t("Choose a field with a day."), page, place)
+        if part["kind"] == "number" and part.get("of") == "streak" and _kind_of(tables, part, "field") not in {"date", ""}:  # fmt: skip
+            say(t("Choose a field with a day."), page, place)
+        if part["kind"] == "quiz" and not all(part.get(name) for name in ("front", "back", "level", "due")):
+            say(t("Choose the question, the answer, the level and the next day."), page, place)
+        if part["kind"] == "calendar" and not part.get("day"):
+            say(t("Choose a field with a day."), page, place)
         if part["kind"] == "number" and part.get("of", "count") != "count" and not part.get("field"):
             say(t("Choose the field for this number."), page, place)
         for action in actions_of(part):
             look(action, ACTIONS[action["do"]], page, place)
-            if action["do"] == "fetch" and not host_of(action.get("url", "")):
+            if action["do"] in {"fetch", "load"} and not host_of(action.get("url", "")):
                 say(
                     t("Write an address that begins with https:// and names the website itself."), page, place
                 )

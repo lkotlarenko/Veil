@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import copy
 import io
 import json
@@ -17,7 +18,9 @@ import pytest
 
 from tests.community import allow, ask, manifest, package
 from tests.helpers import Answer, Browser, FakeWeb, finish
+from tests.household import invite
 from tests.tools import needs_tools, use_tools
+from veil.addons.creator.blueprints import BLUEPRINTS
 from veil.addons.creator.design import check_design, flaws, read_design, texts_of, write_design
 from veil.addons.creator.starts import STARTS, design_for
 from veil.addons.creator.weaving import DESIGN, INDEX, first_files, needs, weave
@@ -28,6 +31,7 @@ from veil.core.manifest import FILE
 
 API = "/api/addons/creator"
 TRY = "x--try"
+ALL_STARTS = [name for name, *_ in (*STARTS, *BLUEPRINTS)]
 BOOKS: dict[str, Any] = {
     "version": 1,
     "tables": [{"id": "books", "label": "Books", "fields": [{"id": "title", "label": "Title", "kind": "text", "needed": True}, {"id": "pages", "label": "Pages", "kind": "number"}]}],
@@ -67,10 +71,10 @@ def run(steps: list[str]) -> sqlite3.Connection:
 # --- Designs ---
 
 
-@pytest.mark.parametrize("start", [name for name, *_ in STARTS])
+@pytest.mark.parametrize("start", ALL_STARTS)
 def test_every_beginning_is_a_finished_addon(allowed: Application, browser: Browser, start: str) -> None:
     project = begin(browser, start)
-    found = post(browser, project, "check", icons=["file", "globe", "list-checks", "chart-column"]).json
+    found = post(browser, project, "check", icons=[icon for _, icon, *_ in (*STARTS, *BLUEPRINTS)]).json  # fmt: skip
     assert (found["wrong"], found["better"], found["flaws"]) == ([], [], [])
     assert found["untranslated"]["es"] > 0
     data = post(browser, project, "package").json
@@ -80,7 +84,7 @@ def test_every_beginning_is_a_finished_addon(allowed: Application, browser: Brow
 
 
 def test_a_design_survives_the_way_through_its_file() -> None:
-    for start, *_ in STARTS:
+    for start in ALL_STARTS:
         design = check_design(design_for(start, "Name"))
         assert read_design(write_design(design)) == design
     with pytest.raises(Problem, match="export default"):
@@ -448,3 +452,129 @@ def test_only_the_creator_gets_the_workshop(allowed: Application) -> None:
     with pytest.raises(ContractError):
         _ = addons["gallery"].context.workshop
     assert addons["creator"].context.workshop.allowed
+
+
+# --- What the builder can do since SDK 3.2 ---
+
+
+def test_formulas_are_checked_and_never_saved() -> None:
+    fields = [
+        {"id": "price", "label": "Price", "kind": "number"},
+        {"id": "day", "label": "Day", "kind": "date"},
+    ]
+
+    def made(formula: str) -> dict[str, Any]:
+        whole = [*fields, {"id": "sum", "label": "Sum", "kind": "formula", "formula": formula}]
+        return check_design({"version": 1, "tables": [{"id": "x", "label": "X", "fields": whole}], "pages": [{"id": "home", "title": "x"}]})  # fmt: skip
+
+    for right in ("price * 2", "-price", "round(price / (3 - 1), 2)", "days(day, today)", "max(price, 1, 2)", "1.5"):  # fmt: skip
+        assert flaws(made(right), {}) == [], right
+    for wrong in ("", "price *", "(price", "price 2", "cost + 1", "alert(price)", "price; drop", "round()", "min(1)", "words(price)", "sum + 1", "(" * 30 + "1" + ")" * 30):  # fmt: skip
+        assert flaws(made(wrong), {}), wrong
+    with pytest.raises(Problem):
+        made("1" * 501)
+    steps = [text for name, text in first_files("X", "Ada", made("price * 2"), "file", ()).items() if name.endswith(".sql")]  # fmt: skip
+    with contextlib.closing(run([str(step) for step in steps])) as database:
+        columns = [row[1] for row in database.execute("PRAGMA table_info(x)")]
+    assert columns == ["id", "made", "price", "day"]
+    with pytest.raises(Problem):  # Something has to be there that can be saved.
+        check_design({"version": 1, "tables": [{"id": "x", "label": "X", "fields": [{"id": "a", "label": "A", "kind": "formula", "formula": "1"}]}], "pages": [{"id": "home", "title": "x"}]})  # fmt: skip
+
+
+def test_speaking_and_feeds_ask_for_their_permissions() -> None:
+    def wanted(*parts: dict[str, Any]) -> dict[str, Any]:
+        return needs(check_design({**copy.deepcopy(BOOKS), "pages": [{"id": "home", "title": "x", "parts": list(parts)}]}))  # fmt: skip
+
+    assert "voice_input" not in wanted({"kind": "input", "name": "a", "label": "A", "input": "text"})
+    assert wanted({"kind": "input", "name": "a", "label": "A", "input": "text", "speech": True})["voice_input"] is True  # fmt: skip
+    assert wanted({"kind": "list", "table": "books", "search": True, "speech": True})["voice_input"] is True
+    assert "voice_input" not in wanted({"kind": "list", "table": "books", "speech": True})
+    load = {"do": "load", "url": "https://feed.example/x", "table": "books", "entry": {"title": "title"}}
+    assert wanted({"kind": "button", "label": "Load", "actions": [load]})["network"] == ["feed.example"]
+
+
+def test_rules_and_new_parts_say_what_is_missing() -> None:
+    def found(part: dict[str, Any]) -> list[str]:
+        design = {**copy.deepcopy(BOOKS), "pages": [{"id": "home", "title": "x", "parts": [part]}]}
+        return [flaw.text for flaw in flaws(check_design(design), {})]
+
+    assert found({"kind": "line", "when": {"name": "nobody", "how": "filled"}})
+    assert found({"kind": "line", "when": {"table": "gone", "how": "empty"}})
+    assert not found({"kind": "line", "when": {"table": "books", "how": "empty"}})
+    assert found({"kind": "calendar", "table": "books", "day": "title"})
+    assert found({"kind": "quiz", "table": "books", "front": "title"})
+    assert found({"kind": "number", "label": "x", "table": "books", "of": "streak", "field": "title"})
+    assert found({"kind": "result", "label": "x", "formula": "unknown + 1"})
+    assert found({"kind": "list", "table": "books", "filters": ["gone"]})
+    with pytest.raises(Problem):
+        found({"kind": "line", "when": {"name": "a", "run": "steal()"}})
+
+
+# --- Addons that are like one of Veil ---
+
+# Everything that an addon of Veil may do, and nobody else.
+OWN_RIGHTS = {"shared_folders", "make_addons", "household", "language_models_own", "servers"}
+
+
+@pytest.mark.parametrize("start", [name for name, *_ in BLUEPRINTS])
+def test_an_addon_like_one_of_veil_is_locked_in_like_every_other(
+    allowed: Application, browser: Browser, start: str
+) -> None:
+    usual = next(usual for name, *_, usual in BLUEPRINTS if name == start)
+    project = begin(browser, start, usual)
+    about, own = project["about"], start.removeprefix("like-")
+    assert about["id"] != own and about["id"] not in allowed.addons.addons
+    assert not OWN_RIGHTS & set(about["permissions"])
+    for name, content in project["files"].items():
+        # Nothing of Veil is in it, and nothing runs that the sandbox would stop.
+        assert "veil/addons" not in str(content) and "eval(" not in str(content), name
+    checked = post(browser, project, "check", icons=[]).json
+    answer = post(browser, project, "try", agreed=checked["addon"]["trust"])
+    assert answer.status == 200, answer.json
+    frame = browser.get(f"/guests/{answer.json['addon']['frame']['token']}/")
+    assert "sandbox allow-scripts" in frame.headers["content-security-policy"]
+    assert "connect-src 'none'" in frame.headers["content-security-policy"]
+    # Its database is empty and its own. What the real addon keeps has other tables in another file.
+    rights = set(about["permissions"])
+    if "database" in rights:
+        given = {"statements": [["SELECT name FROM sqlite_master WHERE type = 'table'", []]]}
+        tables = {row["name"] for row in ask(browser, TRY, "ask", service="db.run", given=given)["answer"][0]["rows"]}  # fmt: skip
+        assert tables == {table["id"] for table in project["design"]["tables"]}
+        assert not any(table.startswith(f"{own}_") for table in tables)
+    # What it did not ask for stays closed.
+    refused: dict[str, tuple[str, Any]] = {"network": ("fetch", {"url": "https://example.org/"}), "language_models": ("models.chosen", {}), "input_files": ("files.read", {"ref": "x"}),
+               "database": ("db.run", {"statements": [["SELECT 1", []]]}), "storage": ("store.all", {}), "folders": ("folders.list", {}), "calendar": ("calendar.sources", {})}  # fmt: skip
+    for right, (service, given) in refused.items():
+        if right not in rights:
+            assert ask(browser, TRY, "ask", service=service, given=given).get("error"), service
+
+
+def test_an_addon_cannot_take_the_name_of_the_tool_that_it_is_like(
+    allowed: Application, browser: Browser
+) -> None:
+    project = begin(browser, "like-notes", "Notes")
+    assert post(browser, project, "check", icons=[]).json["wrong"]
+    assert post(browser, project, "try").status == 400
+
+
+def test_two_people_never_see_what_the_other_one_keeps(allowed: Application, browser: Browser) -> None:
+    """Also a remixed addon has one database for each person, and a draft belongs to whoever tries it."""
+    anna = invite(allowed, browser, "Anna")
+    add = {"statements": [["INSERT INTO notes (made, title) VALUES ('a', ?)", ["Secret of the owner"]]]}
+    look = {"statements": [["SELECT title FROM notes", []]]}
+    project = begin(browser, "like-notes", "My notes")
+    trust = post(browser, project, "check", icons=[]).json["addon"]["trust"]
+    assert post(browser, project, "try", agreed=trust).status == 200
+    assert "answer" in ask(browser, TRY, "ask", service="db.run", given=add)
+    # Anna sees neither what the draft saved nor the project.
+    assert "Secret" not in json.dumps(ask(anna.browser, TRY, "ask", service="db.run", given=look))
+    assert anna.browser.get(f"{API}/project?id={project['project']['id']}").status in {403, 404}
+    # Installed for both, each of them has own entries.
+    made = post(browser, project, "package").json
+    ref = _send(browser, made["name"], base64.b64decode(made["data"]))
+    facts = browser.post("/api/community/file", {"ref": ref}).json["addon"]
+    job = browser.post("/api/community/file/install", {"ref": ref, "sha256": facts["sha256"]}).json["job"]
+    assert finish(allowed.jobs, job["id"]).state == "succeeded"
+    assert "answer" in ask(browser, "x-my-notes", "ask", service="db.run", given=add)
+    found = json.dumps(ask(anna.browser, "x-my-notes", "ask", service="db.run", given=look))
+    assert "Secret" not in found

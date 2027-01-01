@@ -90,6 +90,7 @@ function feelSection(again) {
 function keyboardSection() {
   return section(t('Keyboard'), 'keyboard',
     choiceField({ label: t('On-screen keyboard'), options: [['auto', t('With a gamepad')], ['always', t('Always')], ['never', t('Never')]], value: prefs.keyboard, onChange: keyboard => setPrefs({ keyboard }) }),
+    switchField({ label: t('Microphone in search fields'), help: t('Speak instead of typing. Your computer with Veil writes it down, or your browser if you choose that.'), checked: prefs.speak, onChange: speak => setPrefs({ speak }) }).element,
     h('details', {}, h('summary', {}, t('Keyboard shortcuts')), keySheets().flatMap(([title, list]) => [h('h3', {}, title), list])));
 }
 

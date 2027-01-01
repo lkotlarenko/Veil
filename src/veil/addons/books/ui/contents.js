@@ -64,7 +64,7 @@ export function createContents(host, { open, here, go, edit }) {
           h('span', { class: 'grow stack stack-none' }, h('span', { class: 'bk-clip' }, hit.before, h('strong', {}, hit.text), hit.after), h('span', { class: 'soft small' }, chapterOf(hit.section)))))));
       } catch (error) { if (mine === run) fill(status, host.explain(error)); }
     };
-    fill(place, h('form', { class: 'row row-tight bk-find', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void begin(); } } }, h('label', { class: 'search grow' }, icon('search'), field), button({ label: t('Search'), icon: 'arrow-right', iconOnly: true, type: 'submit' })), status, list);
+    fill(place, h('form', { class: 'row row-tight bk-find', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void begin(); } } }, host.searchBox(field, 'grow'), button({ label: t('Search'), icon: 'arrow-right', iconOnly: true, type: 'submit' })), status, list);
     host.focusElement(field);
     if (words) void begin();
   };

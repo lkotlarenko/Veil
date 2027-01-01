@@ -21,6 +21,7 @@ import { t } from '../kit/i18n.js';
 import { ENDINGS, fits } from '../kit/kinds.js';
 import { prefs } from '../kit/prefs.js';
 import { memory } from '../kit/memory.js';
+import { canSpeak } from '../kit/speak.js';
 import { guestReach } from './guest-reach.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
@@ -49,7 +50,7 @@ const opening = {
   clear: () => { try { memory.removeItem(OPENING); } catch { /* A private window may refuse. */ } },
 };
 
-const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, shape: prefs.shape, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel, pad: prefs.pad });
+const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, shape: prefs.shape, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, speak: prefs.speak, blur: prefs.blur, blurLevel: prefs.blurLevel, pad: prefs.pad });
 const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: document.documentElement.dataset.pad || 'generic', pointer: document.documentElement.dataset.pointer === 'on' });
 
 /**
@@ -252,15 +253,17 @@ export function guestPage(addon, root, shell, trial = null) {
     if (typeof data.done === 'number') { waiting.get(data.done)?.(data.problem === undefined ? undefined : String(data.problem)); return; }
     if (typeof data.id !== 'number') return;
     if (data.ask === 'ready') { opened(); return; }
-    if (data.ask === 'failed') { opened(String(data.given?.text).slice(0, 300)); return; }
+    if (data.ask === 'failed') { trial?.heard?.({ ask: 'failed', given: {}, problem: String(data.given?.text).slice(0, 300), took: 0 }); opened(String(data.given?.text).slice(0, 300)); return; }
     /** @type {Record<string, unknown>} */
     let answer;
+    const since = performance.now();
     busy += 1;
     try {
       if (busy > MAX_WAITING) throw new VeilError(t('Too many questions at once.'), 'busy');
       if (!Object.hasOwn(allowed, data.ask)) throw new VeilError(t('Veil does not know this question.'), '');
       answer = { answer: data.id, value: await allowed[data.ask](data.given && typeof data.given === 'object' ? data.given : {}) };
     } catch (error) { answer = { answer: data.id, problem: explain(error), code: error instanceof VeilError ? error.code : '' }; } finally { busy -= 1; }
+    trial?.heard?.({ ask: String(data.ask), given: data.given, problem: answer.problem === undefined ? '' : String(answer.problem), took: performance.now() - since });
     if (live?.port === port) port.postMessage(answer);
   }
 
@@ -285,7 +288,7 @@ export function guestPage(addon, root, shell, trial = null) {
         if (loads > 1) { refuse(t('Its page tried to leave its place.'), path); return; }
         const own = [...jobs.values()].filter(job => job.addon === addon.id);
         // The frame has no origin that could be named here. Only this window can receive the message.
-        frame.contentWindow?.postMessage({ addon: { id: addon.id, name: addon.name, description: addon.description, icon: addon.icon, author: about.author, version: about.version, values: seen(), pad_actions: about.pad_actions },
+        frame.contentWindow?.postMessage({ addon: { id: addon.id, name: addon.name, description: addon.description, icon: addon.icon, author: about.author, version: about.version, values: seen(), pad_actions: about.pad_actions, listens: about.listens && canSpeak() },
           entry: about.entry, has_style: about.has_style, path, prefs: shownPrefs(), ...shownInput(), jobs: own }, '*', [port2]);
       });
     });

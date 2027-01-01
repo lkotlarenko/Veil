@@ -23,7 +23,7 @@ from veil.core.manifest import ManifestError, check_manifest, needed_version
 TOOL = {"name": "look_up", "title": "Look around", "description": "Looks.", "inputs": {"word": {"type": "string", "text": "What to look for"}}}  # fmt: skip
 NEW = {
     "language_models": True, "agent_tools": True, "calendar_feeds": True, "other_measures": True, "captions": True, "tools": True,
-    "speech": True, "read_text": True, "own_times": True, "folders": ["places"], "library": True, "input_files": True,
+    "speech": True, "read_text": True, "voice_input": True, "own_times": True, "folders": ["places"], "library": True, "input_files": True,
     "network": ["media.example"], "resolve_links": ["media.example"],
 }  # fmt: skip
 FIELDS: dict[str, Any] = {
@@ -79,7 +79,7 @@ def service(browser: Browser, addon_id: str, name: str, /, **given: Any) -> Any:
 # --- The description ---
 
 
-@pytest.mark.parametrize("name", ["language_models", "agent_tools", "calendar_feeds", "other_measures", "captions", "folders", "tools", "resolve_links", "speech", "read_text", "own_times"])  # fmt: skip
+@pytest.mark.parametrize("name", ["language_models", "agent_tools", "calendar_feeds", "other_measures", "captions", "folders", "tools", "resolve_links", "speech", "read_text", "voice_input", "own_times"])  # fmt: skip
 def test_older_rules_do_not_know_the_new_permissions(name: str) -> None:
     for version in (1, 2):
         with pytest.raises(ManifestError, match="Use sdk_version 3"):

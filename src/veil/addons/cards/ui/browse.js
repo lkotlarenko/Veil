@@ -60,7 +60,7 @@ export function createBrowser(host) {
     act(t('Move'), 'layers', () => { void moveThem(); }), act(t('Tags'), 'tag', () => { void tagThem(); }), act(t('Flag'), 'flag', () => { void flagThem(); }),
     act(t('Pause'), 'pause', () => { void run('suspend'); }), act(t('Resume'), 'play', () => { void run('resume'); }), act(t('Not today'), 'moon', () => { void run('bury'); }),
     act(t('Start over'), 'rotate-ccw', () => { void reset(); }), act(t('Delete'), 'trash', () => { void remove(); }, 'danger'));
-  const element = h('div', { class: 'stack fill' }, h('label', { class: 'search' }, icon('search'), search), h('div', { class: 'row' }, byDeck.element, byState.element, byTag.element, byOrder.element),
+  const element = h('div', { class: 'stack fill' }, host.searchBox(search), h('div', { class: 'row' }, byDeck.element, byState.element, byTag.element, byOrder.element),
     h('div', { class: 'row row-apart' }, count, select), list, h('div', { class: 'cd-more' }, moreButton), bar);
 
   const size = () => (everything ? total : chosen.size);

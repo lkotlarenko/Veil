@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.7.0.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.8.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -859,11 +859,13 @@ A project is the files of one addon, kept in the database. There is no second fo
 
 | Part | Task |
 |---|---|
+| `formulas.py` | Checks the small formulas of computed fields and rules against a list of signs and functions. They are never run as code, neither here nor in the frame |
+| `starts.py`, `blueprints.py`, `pieces.py` | The templates: eleven beginnings, and ten designs that are modelled on tools of Veil. They are plain designs without any code or data of those tools, and every one gets an id of its own |
 | `design.py` | The rules for a design: pages with parts, tables with fields, and what buttons do. It reads and writes `ui/design.js`, which only has plain values, and never runs it |
 | `weaving.py` | Turns a design into the other files: the steps of the database, the permissions, the texts to translate. What somebody wrote stays |
-| `templates/` | `builder.js` shows a design inside the frame, with nothing but the SDK. It is a part of each addon that the Creator makes |
+| `templates/` | `builder.js` shows a design inside the frame, with nothing but the SDK. It is a part of each addon that the Creator makes, together with its styles in `ui/` |
 | `store.py` | Projects and their files, with a number that grows with each change, so that two devices do not overwrite each other |
-| `ui/` | The pages, the data, the facts, the translations, the editor for code, the preview |
+| `ui/` | The pages, the data, the facts, the translations, the editor for code, the preview. `inspector.js` shows what a draft keeps, through the draft's own questions, so it sees nothing that the draft could not see |
 
 **Steps of the database.** As long as nobody has the addon, there is one step that is written again with every change. Saving or installing a package locks its steps. After that, a new field or table becomes a new step. A field that is taken out stays in the table.
 

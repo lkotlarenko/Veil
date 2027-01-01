@@ -41,7 +41,8 @@ class Capabilities:
     ``dates`` show something in a calendar, ``search`` be found by the search of Veil, ``measures`` have numbers in the statistics,
     ``sharing`` offer something to other people who use this Veil, and ``stay_awake`` ask not to be put to rest for a while.
     ``tools`` lets it offer something that a language model can do, ``resolve_links`` names the websites behind whose links it finds
-    files, ``speech`` allows to write down what is said, ``read_text`` to read the text in pictures, and ``own_times`` to do something
+    files, ``speech`` allows to write down what is said, ``read_text`` to read the text in pictures, ``voice_input``
+    to get the words that somebody speaks into a field, and ``own_times`` to do something
     by itself at certain moments.
     """
 
@@ -77,6 +78,7 @@ class Capabilities:
     resolve_links: tuple[str, ...] = ()
     speech: bool = False
     read_text: bool = False
+    voice_input: bool = False
     own_times: bool = False
     link_finders: bool = (
         False  # Only for addons of Veil: whether others may find the files behind a link for it.

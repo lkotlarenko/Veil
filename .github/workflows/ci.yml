@@ -64,7 +64,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tools
-          key: tools-${{ runner.os }}-${{ hashFiles('src/veil/core/binary_catalog.py', 'tests/fetch_tools.py') }}
+          key: tools-${{ runner.os }}-${{ hashFiles('src/veil/core/binary_catalog.py', 'src/veil/core/voice_catalog.py', 'tests/fetch_tools.py') }}
       - name: Fetch what is missing of FFmpeg, yt-dlp, Deno and the models, like Veil does
         run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
         shell: bash
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tools
-          key: tools-${{ runner.os }}-${{ hashFiles('src/veil/core/binary_catalog.py', 'tests/fetch_tools.py') }}
+          key: tools-${{ runner.os }}-${{ hashFiles('src/veil/core/binary_catalog.py', 'src/veil/core/voice_catalog.py', 'tests/fetch_tools.py') }}
       - name: Fetch what is missing of FFmpeg, yt-dlp, Deno and the models, like Veil does
         run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
         shell: bash
@@ -160,7 +160,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tools
-          key: some-tools-${{ runner.os }}-${{ hashFiles('src/veil/core/binary_catalog.py', 'tests/fetch_tools.py') }}
+          key: some-tools-${{ runner.os }}-${{ hashFiles('src/veil/core/binary_catalog.py', 'src/veil/core/voice_catalog.py', 'tests/fetch_tools.py') }}
       - name: Fetch what is missing of the programs, like Veil does
         run: python -m tests.fetch_tools "$RUNNER_TEMP/tools" ffmpeg yt-dlp deno tesseract tesseract-eng tesseract-por tesseract-jpn whisper whisper-tiny
         env:

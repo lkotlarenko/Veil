@@ -17,8 +17,9 @@ from tests.helpers import FakeWeb
 from tests.speaking import Mouth, open_mouth, says
 from tests.test_community_reach import FIELDS, NEW, PROGRAM
 from tests.test_ui_community import frame_of, inside, look
+from tests.test_ui_dictation import MICROPHONE, NO_BROWSER
 from tests.test_ui_folio import DARK, PHONE
-from tests.tools import film, needs_tools, use_tools
+from tests.tools import film, needs_tools, pretend_ears, use_tools
 from veil.app import Application
 
 expect = playwright.expect
@@ -117,6 +118,31 @@ def test_each_use_of_another_tool_is_asked_for(
     )
     dialog.get_by_role("button", name="Allow once").click()
     assert set(result(page)) == {"text", "title"}
+
+
+@needs_tools
+def test_an_addon_gets_words_and_never_the_sound(open_page: OpenPage, reach: str, veil: Application, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    ears = pretend_ears(veil, monkeypatch)
+    page = open_page("#/")
+    page.context.add_init_script(MICROPHONE)
+    page.context.add_init_script(NO_BROWSER)
+    page.goto(page.url.split("#")[0] + f"#/{reach}")
+    page.reload()
+    begin(page, """async () => {
+      testHost.root.append(testHost.searchField({ label: 'Find', search: () => {}, down: () => {} }).element);
+      return await testHost.listen() + '!';
+    }""")  # fmt: skip
+    dialog = page.get_by_role("dialog", name="Speak")
+    expect(dialog.get_by_text("gets the words that you say, but never your voice")).to_be_visible()
+    page.wait_for_timeout(300)
+    assert page.evaluate("window.microphone") is None, "it listens before somebody agreed"
+    dialog.get_by_role("button", name="Cancel").click()
+    assert result(page) == "!"
+    frame = page.frame_locator("iframe")
+    frame.get_by_role("button", name="Speak instead of typing").click()
+    dialog.get_by_role("button", name="Start").click()
+    expect(frame.get_by_role("searchbox", name="Find")).to_have_value("Hello there")
+    assert len(ears.heard) == 1
 
 
 @needs_tools

@@ -4,6 +4,7 @@
 
 import { many, t } from '../../kit/i18n.js';
 import { createChoices } from './choices.js';
+import { createHistory } from './history.js';
 import { createList, length } from './list.js';
 import { createSpeechWish } from './speech.js';
 
@@ -29,7 +30,7 @@ export default function start(host) {
   function drawOff() {
     const allow = button({ label: t('Switch it on'), kind: 'primary', first: true, onClick: async () => {
       allow.disabled = true;
-      try { await host.saveSettings({ enabled: true }); await draw(); host.focusElement(/** @type {HTMLElement} */ (area.querySelector('input, button'))); } catch (error) { allow.disabled = false; toast(explain(error), { problem: true }); }
+      try { await host.saveSettings({ enabled: true }); tabs.hidden = false; await draw(); host.focusElement(/** @type {HTMLElement} */ (area.querySelector('input, button'))); } catch (error) { allow.disabled = false; toast(explain(error), { problem: true }); }
     } });
     fill(area, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('info'), t('Before you start')),
       h('p', {}, t('The Media Downloader is switched off until you want it.')),
@@ -158,6 +159,21 @@ export default function start(host) {
         file.id && host.canSend([{ kind: host.kindOf(file.name), name: file.name }]) && button({ label: t('Use in another tool'), about: file.name, icon: 'wrench', iconOnly: true, kind: 'quiet', onClick: () => { void host.sendTo([{ id: /** @type {number} */ (file.id), name: file.name, kind: host.kindOf(file.name), size: file.after, thumb: '' }], [], { save: true }); } }))))];
   }
 
+  /** Follow what the history began, or leave it to the list of tasks if something else is on the page. @param {Job} job @param {number} id */
+  function again(job, id) {
+    if (following) { toast(t('It is in the list of tasks.')); return; }
+    host.go('');
+    follow(job, drawSaved, () => { void host.attempt(async () => again((await host.api('history/again', { id })).job, id)); });
+  }
+  const history = createHistory(host, { again, other: url => {
+    if (following) { toast(t('The Media Downloader is still busy. Try again in a moment.')); return; }
+    address = url;
+    host.go('');
+    void look();
+  } });
+  const pages = [['', t('New download'), 'cloud-download'], ['history', t('History'), 'rotate-ccw-clock']].map(([path, label, sign]) => h('button', { type: 'button', class: 'chip', data: { page: path }, on: { click: () => host.go(path) } }, icon(sign), h('span', {}, label)));
+  const tabs = h('div', { class: 'chips', role: 'group', 'aria-label': t('What is shown') }, pages);
+
   async function draw() {
     if (!host.addon.values.enabled) { drawOff(); return; }
     const setup = await host.setupCard(t('Veil needs a few free programs to find videos and save them.'), () => { void draw(); }, ['yt-dlp', 'deno', 'ffmpeg', 'ffprobe']);
@@ -168,14 +184,21 @@ export default function start(host) {
     else drawForm();
   }
 
-  fill(host.root, h('div', { class: 'tool' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)), area));
+  fill(host.root, h('div', { class: 'tool' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)), tabs, area, history.element));
   return {
     receiveLink: url => {
       if (following || !host.addon.values.enabled) { toast(t('The Media Downloader is still busy. Try again in a moment.')); return; }
       address = url;
+      host.go('');
       drawForm();
     },
-    show: async () => {
+    show: async path => {
+      tabs.hidden = !host.addon.values.enabled;
+      const past = path === 'history' && !tabs.hidden;
+      for (const one of pages) { const on = one.dataset.page === (past ? 'history' : ''); one.setAttribute('aria-pressed', String(on)); one.classList.toggle('chosen', on); }
+      area.hidden = past;
+      history.element.hidden = !past;
+      if (past) { await history.load(); return; }
       await folder.load();
       // Keep what is on the page, unless the switch was changed meanwhile.
       if (!following && (!area.childElementCount || !host.addon.values.enabled || area.querySelector('[data-first]'))) await draw();

@@ -24,7 +24,7 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutChat(Described):
-    migrations = Later(2, _tables)
+    migrations = Later(3, _tables)
     own_files = (
         OwnFiles("pictures", N("Pictures in Chat"), "pictures", tables=("chat_files",)),
         OwnFiles("portraits", N("Portraits of characters in Chat"), "portraits"),

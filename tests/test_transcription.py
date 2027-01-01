@@ -24,7 +24,7 @@ from tests.helpers import finish, wait_for
 from tests.tools import FOLDER, film, needs_tools, needs_whisper, program, spoken, use_tools
 from veil.app import Application
 from veil.core import memory, transcription
-from veil.core.binary_catalog import MODELS, PACKAGES, Source
+from veil.core.binary_catalog import MODELS, PACKAGES
 from veil.core.capabilities import Capabilities
 from veil.core.contract import Addon, AddonContext
 from veil.core.described import ContractError
@@ -33,6 +33,7 @@ from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.media import speech_worker
 from veil.core.media.encoding import AAC
 from veil.core.media.listening import Listening
+from veil.core.packages import Source
 from veil.core.process import RunningProcess
 from veil.core.subtitles import Cue
 from veil.core.transcription import NAMES, RATE, Transcriber, Transcript

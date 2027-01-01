@@ -11,6 +11,7 @@ import { openDialog } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { noteJob } from '../kit/events.js';
 import { t } from '../kit/i18n.js';
+import { canSpeak } from '../kit/speak.js';
 import { openViewer } from '../kit/viewer.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
@@ -116,6 +117,12 @@ export function guestReach({ addon, base, shell, trusted }) {
       const chosen = await choose(t('What would you like to do?'), tools.map(one => ({ value: one.id, label: one.links?.action || one.name, note: address.href.slice(0, 200), icon: one.icon })), '');
       if (chosen) shell.openLink(chosen, address.href);
       return Boolean(chosen);
+    }),
+    'speech.listen': () => trusted(async () => {
+      if (!addon.frame?.listens) throw new VeilError(t('This addon has no permission for that.'), 'permission');
+      if (!canSpeak()) throw new VeilError(t('This device cannot listen.'), '');
+      const { listening } = await import('../components/listening.js');
+      return listening({ from: addon.name });
     }),
     view: ({ files, start }) => trusted(async () => {
       /** @type {{ name: string, sources: { url: string, kind: string }[], download: string }[]} */

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.binaries import Binaries
-from veil.core.binary_catalog import TRANSLATE, Package
+from veil.core.binary_catalog import TRANSLATE
 from veil.core.captions.asking import ask
 from veil.core.captions.engine import LIBRARY, SERVICE
 from veil.core.errors import Problem
@@ -24,6 +24,7 @@ from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.letters import visible
 from veil.core.memory import free_memory
+from veil.core.packages import Package
 from veil.core.services.registry import Services
 from veil.security.files import private_folder
 

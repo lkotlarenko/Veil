@@ -1,6 +1,6 @@
 # Shared parts
 
-*This describes Veil 2.7.0.* Larger parts that several tools use, and the website.
+*This describes Veil 2.8.0.* Larger parts that several tools use, and the website.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Moving pictures](#moving-pictures)
@@ -43,6 +43,19 @@ A helper can say how far it is: in place of a length it sends `0xFFFFFFFF` and f
 | `speaking.py`, `calls.py` | Speaks with the program or a service, and puts words, thoughts and wishes for tools together as they arrive |
 
 Nothing is started before somebody asks. After an answer, one timer ends the program. It also ends when the governor needs the memory for a game.
+
+## Voices
+
+| Part | Task |
+|---|---|
+| `core/dictation.py`, `web/dictation.py` | Somebody speaks instead of typing, and this computer writes it down |
+| `core/tts.py`, `web/speech.py` | Reads one sentence after the other, with a voice on this computer or at a service |
+| `core/voice_catalog.py` | The voices and the program that Veil can fetch, with their checksums and licences |
+| `components/hearing.js`, `listening.js`, `ears.js` | The microphone: shared parts, one sentence, and a whole conversation |
+| `kit/sentences.js`, `components/reading.js`, `voice-picker.js` | Cuts a text into sentences, plays them without gaps, and lets people choose a voice |
+| `addons/chat/ui/turns.js`, `live.js` | Live Mode. `turns.js` decides who speaks and knows neither sounds nor the page, so its tests need no clock |
+
+The helper for voices ends 45 seconds after the last sentence, and the microphone closes with the page, so nothing runs while nobody speaks.
 
 ## Songs from web pages
 
@@ -102,7 +115,7 @@ the browser. The list of addons names a `demo` there, so the shell shows addons 
 downloads. All addresses in the pages are relative, because the demo lives in a folder.
 
 The demo has its own small version of what the server does for Cards, Kana, Math and themes. A test compares its learning plan with
-`fsrs.py`. `notes.js` does the same for Notes, and `text.js` for the pins and recipes of Text. `scan.js` only keeps photos in the memory of the page. `meds.js`, `calendar.js` and `repeats.js` follow their Python files, and tests compare both with the same schedules, rules and changes. Calendars elsewhere are not part of the demo. The homepage can be arranged like in the program. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
+`fsrs.py`. `notes.js` does the same for Notes, and `text.js` for the pins and recipes of Text. `feeds.js` has a few articles that are a part of the website, prepared by the reader of Feeds when the website is built. Microphones and voices are those of the browser. `scan.js` only keeps photos in the memory of the page. `meds.js`, `calendar.js` and `repeats.js` follow their Python files, and tests compare both with the same schedules, rules and changes. Calendars elsewhere are not part of the demo. The homepage can be arranged like in the program. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
 
 `.github/workflows/pages.yml` always builds the newest published release, so the website shows what people can download. The addresses and sizes of the
 files are written into the page then. The browser of a visitor asks no other site.

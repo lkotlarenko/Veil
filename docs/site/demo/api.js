@@ -9,6 +9,7 @@ import { bookFile, books, findBooks } from './books.js';
 import { calendar, findEvents } from './calendar.js';
 import { cards } from './cards.js';
 import { docs, docsFile, findDocs } from './docs.js';
+import { feeds, findArticles } from './feeds.js';
 import { finances, findMoney } from './finances.js';
 import { glances } from './glances.js';
 import { findHealth, health } from './health.js';
@@ -25,7 +26,7 @@ import { text } from './text.js';
 /** @typedef {(path: string, query: URLSearchParams, data: any) => any} Tool */
 
 /** @type {Record<string, Tool>} */
-const TOOLS = { books, calendar, cards, docs, finances, health, kana, math, meds, notes, scan, text };
+const TOOLS = { books, calendar, cards, docs, feeds, finances, health, kana, math, meds, notes, scan, text };
 /** @type {Promise<any> | null} */
 let list = null;
 const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ ([]));
@@ -61,7 +62,7 @@ async function search(text) {
   const fits = (/** @type {string[]} */ ...texts) => { const all = texts.join('\n').toLowerCase(); return words.every(word => all.includes(word)); };
   const [noted, shared, decks, found, signs] = await Promise.all([notes('list', query, undefined), notes('clips', query, undefined), cards('overview', query, undefined), cards('find', query, undefined), kana('content', query, undefined)]);
   const inside = {
-    calendar: findEvents(fits), meds: findMedicines(fits), health: findHealth(fits), finances: await findMoney(fits), books: await findBooks(fits), docs: findDocs(words.join(' ')),
+    calendar: findEvents(fits), meds: findMedicines(fits), health: findHealth(fits), finances: await findMoney(fits), books: await findBooks(fits), docs: findDocs(words.join(' ')), feeds: await findArticles(fits),
     notes: [...noted.notes.map((/** @type {any} */ note) => ({ title: note.title || note.excerpt, text: note.title ? note.excerpt : '', path: `note/${note.id}` })),
       ...shared.clips.filter((/** @type {any} */ clip) => clip.text && fits(clip.text)).map((/** @type {any} */ clip) => ({ title: clip.text.slice(0, 120), text: t('On all your devices'), icon: 'clipboard', path: `clip/${clip.id}` }))],
     cards: [...decks.decks.filter((/** @type {any} */ deck) => fits(deck.name)).map((/** @type {any} */ deck) => ({ title: deck.name, text: t('Deck'), icon: 'layers', path: `browse/${deck.id}` })),
@@ -96,7 +97,14 @@ function saveTheme(theme, id) {
 const elsewhere = (id, name, purpose, licence, homepage, unavailable) => ({ id, name, purpose, licence, homepage, unavailable, state: 'missing', version: '', newest: '', size: 0, offered: false, from: [],
   from_system: false, outdated: false, can_look: false, previous: '', job: '', needed_by: [], part_of: '', parts_name: '', one_part: false, suits: [] });
 const PROGRAMS = [elsewhere('ffmpeg', 'FFmpeg', t('Reads and writes sound and videos, on your computer.'), 'GPL-3.0-or-later', 'https://ffmpeg.org', t('This demo cannot keep sound. Veil on your computer can.')),
-  elsewhere('tesseract', 'Tesseract', t('Reads the text in pictures, on your computer.'), 'Apache-2.0', 'https://github.com/tesseract-ocr/tesseract', t('This demo cannot read text. Veil on your computer can.'))];
+  elsewhere('tesseract', 'Tesseract', t('Reads the text in pictures, on your computer.'), 'Apache-2.0', 'https://github.com/tesseract-ocr/tesseract', t('This demo cannot read text. Veil on your computer can.')),
+  elsewhere('whisper', 'whisper.cpp', t('Writes down what is said in recordings and videos, on this computer.'), 'MIT', 'https://github.com/ggml-org/whisper.cpp', t('This demo cannot write down speech. Veil on your computer can.')),
+  elsewhere('speech', 'sherpa-onnx', t('Reads texts aloud with natural voices, on this computer.'), 'Apache-2.0', 'https://github.com/k2-fsa/sherpa-onnx', t('This demo only has the voices of your browser. Veil on your computer has more.'))];
+
+/** Voices and microphones belong to the browser here. */
+const voice = keep('voice', () => ({ voice: '', speed: 100 }));
+const SPOKEN = ['en', 'es', 'pt', 'fr', 'de', 'it', 'ja'];
+const namedIn = new Intl.DisplayNames(LANGUAGE, { type: 'language' });
 
 /** @type {Record<string, (data: any, query: URLSearchParams) => any>} */
 const SHELL = {
@@ -117,6 +125,10 @@ const SHELL = {
   'statistics/habits': async () => habits((await described()).addons),
   'statistics/forget': forget,
   'statistics/choice': data => count(data.counts),
+  dictation: () => ({ ready: false, seconds: 60, languages: SPOKEN.map(id => ({ id, name: namedIn.of(id) || id, usual: true })) }),
+  speech: data => (data ? undefined : { voices: [{ id: 'kokoro', name: 'Kokoro', language: 'en-US', gender: '', pack: 'kokoro', engine: 'kokoro', ready: false }], // One that is not here, so that the page says where more are.
+    services: [], slowest: 70, fastest: 160, samples: { [LANGUAGE.split('-')[0]]: t('Hello! This is how I sound when I read something to you.') }, ...voice.read() }),
+  'speech/choice': ({ voice: name, speed }) => { voice.write({ voice: name, speed }); return voice.read(); },
   network: () => ({ enabled: false }),
   programs: () => ({ programs: PROGRAMS }),
   update: () => ({ notice: {} }),

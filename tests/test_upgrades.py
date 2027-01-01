@@ -126,9 +126,9 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "stands": ("f8d1a876dec2b535",), "statistics": ("4c36032ee105fdb2",),
     "activity": ("f2eb48447c9a4bd3",), "sharing": ("78e00103685f3513",),
     "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e", "93b5badc8e89c728"),
-    "tool/downloader": ("0f4d7503229777b7",), "tool/docs": ("b3a10a24aeec3294",),
+    "tool/downloader": ("0f4d7503229777b7", "7019902e134198b4"), "tool/docs": ("b3a10a24aeec3294",),
     "tool/finances": ("c8cbdbd4d901ed79",), "tool/health": ("57ab813da0cbcc75", "80d76204208cfffb"),
-    "captions": ("6db22e594c69de9d", "dcf04c882676f298"), "tool/chat": ("43b3089213cd253c", "75fa8e579ebbc58b"), "tool/creator": ("14aa024cab1fe32c",), "tool/caption": ("d5f4f77367f8d830", "b6ac14848bfd91cd"),
+    "captions": ("6db22e594c69de9d", "dcf04c882676f298"), "tool/chat": ("43b3089213cd253c", "75fa8e579ebbc58b", "4e8b8097d682201e"), "tool/creator": ("14aa024cab1fe32c",), "tool/caption": ("d5f4f77367f8d830", "b6ac14848bfd91cd"),
     "faults": ("11f7702730c14492",),
 }  # fmt: skip
 

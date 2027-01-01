@@ -1,6 +1,6 @@
 # Measurements
 
-*This describes Veil 2.7.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
+*This describes Veil 2.8.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
 document claims any without pointing here.
 
 ## Measure it yourself
@@ -14,11 +14,11 @@ python -m tests.benchmark --page --gallery 50000
 It works in a temporary folder and prints the conditions together with the numbers. `--program /usr/lib/veil/veil` measures an installed Veil instead, `--starts` and `--idle` choose how often and how long.
 Close other programs first.
 
-## 2.7.0
+## 2.8.0
 
 | Condition | |
 |---|---|
-| Veil | 2.7.0, source code |
+| Veil | 2.8.0, source code |
 | System | Linux 6.18, x86_64 |
 | Processor | AMD Ryzen 5 4600G with Radeon Graphics, 12 threads |
 | Memory of the computer | 16 GB |
@@ -29,22 +29,22 @@ Close other programs first.
 
 | Measured | |
 |---|---|
-| Start until the first answer, median of 21 | 285 ms |
-| Memory (RSS) 20 seconds after the start | 50.3 MB, of that 34.1 MB only for Veil |
+| Start until the first answer, median of 21 | 323 ms |
+| Memory (RSS) 20 seconds after the start | 50.6 MB, of that 34.4 MB only for Veil |
 | Idle for 60 seconds, no page open | 0 ms of processor time, 0 wake-ups |
-| JavaScript of the homepage | 35 files, 238 KB |
-| Styles of the homepage | 6 files, 89 KB |
-| Homepage ready in the browser | 81 ms |
-| Memory after 10 tools were open | 71.7 MB, of that 53.3 MB only for Veil |
+| JavaScript of the homepage | 35 files, 239 KB |
+| Styles of the homepage | 6 files, 90 KB |
+| Homepage ready in the browser | 92 ms |
+| Memory after 10 tools were open | 73.2 MB, of that 55.0 MB only for Veil |
 | Idle for 60 seconds after use | 0 ms of processor time, 0 wake-ups |
-| Gallery: first look at 50,000 files | 7428 ms, see below |
-| Gallery: complete look again | 882 ms |
-| Gallery: look when it opens, nothing changed | 172 ms |
-| Gallery: list of all files | 42 ms |
-| Gallery: search for a name | 16 ms |
+| Gallery: first look at 50,000 files | 4290 ms, see below |
+| Gallery: complete look again | 850 ms |
+| Gallery: look when it opens, nothing changed | 154 ms |
+| Gallery: list of all files | 44 ms |
+| Gallery: search for a name | 18 ms |
 
-The first look at 50,000 files and the homepage depend mostly on what else the computer has to do, so they say little about the version. 2.6.0 needed 1.7 seconds for the files, and 2.5.0 needed 5.0 and 8.0 seconds in two runs.
-The start took 17 ms longer than that of 2.6.0. One run cannot tell whether that is the new addon or the computer.
+The first look at 50,000 files and the homepage depend mostly on what else the computer has to do, so they say little about the version. 2.7.0 needed 7.4 seconds for the files, 2.6.0 needed 1.7.
+The start took 38 ms longer than that of 2.7.0, while the computer was busy with other programs. One run cannot tell how much of it is Veil.
 
 These numbers are from a computer in use, with other programs open. The comparison below was made with 2.0.0 on a quieter day.
 

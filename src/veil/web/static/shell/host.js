@@ -31,7 +31,6 @@ import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { pickFolder } from '../kit/folders.js';
 import { settingsForm } from '../kit/form.js';
 import { growingList } from '../kit/growing.js';
-import { searchField } from '../kit/long-list.js';
 import { t } from '../kit/i18n.js';
 import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
@@ -41,7 +40,7 @@ import { extraOf } from './settings-extra.js';
 
 /**
  * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string, aside?: boolean, lends?: string, shares?: boolean,
- *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, needs: string[], pad_actions: { name: string, label: string, button: string }[] } | null,
+ *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, needs: string[], listens: boolean, pad_actions: { name: string, label: string, button: string }[] } | null,
  *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string, what: string } | null, shortcuts: { title: string, path: string, text: string, words: string, icon: string }[], programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any>, settings_part?: boolean }} AddonInfo
  */
@@ -254,6 +253,15 @@ export function createHost(addon, root, shell) {
         /** @param {Parameters<typeof subtitleMany>[1]} work */ many: work => subtitleMany(host, work),
       };
     },
+    /** Reading texts aloud, and choosing a voice: see components/reading.js. It is only loaded when a page needs it. */
+    voices: async () => {
+      const [{ createReader, soundFile, readingOptions }, { chooseVoice, voiceName }] = await Promise.all([import('../components/reading.js'), import('../components/voice-picker.js')]);
+      return { createReader, soundFile, readingOptions, chooseVoice, voiceName };
+    },
+    /** Listening during a whole conversation: see components/ears.js. */
+    ears: () => import('../components/ears.js'),
+    /** Remember the voice that reads to this person, everywhere in Veil. @param {{ voice: string, speed: number }} choice */
+    keepVoice: choice => api('/api/speech/choice', choice),
     /** Put the finished file of an own job into another addon. The addon needs the route ``keep``. @param {{ id: string }} job */
     keepJob: job => keepJob(base, job),
     /** The finished file of an own job, as if somebody had chosen it. @param {import('../kit/events.js').Job} job */
@@ -273,7 +281,7 @@ export function createHost(addon, root, shell) {
     ...hostKit,
     /** @param {Parameters<typeof hostKit.createGrid>[0]} options */
     createGrid: options => hostKit.createGrid({ ...options, signal: life.signal }),
-    settingsForm, downloadJob, stopJob, folderField, fileField, manyField, soundPlaceField, createSubtitles, movingPreview, askSpeech, searchField,
+    settingsForm, downloadJob, stopJob, folderField, fileField, manyField, soundPlaceField, createSubtitles, movingPreview, askSpeech,
     /** Days and times as texts, see kit/days.js, and how to choose them. */
     days, askDay, askTime, dayField, timeField, colourField,
     /** Follow a task that makes files. A finished file can be opened in another addon. @type {typeof resultCard} */

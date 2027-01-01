@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Making and changing one character. What everybody needs is there at once, and the rest waits below.
 
+import { speedText } from './aloud.js';
 import { t } from '../../kit/i18n.js';
 import { chooseModel, modelOf } from './choice.js';
 
@@ -96,6 +97,21 @@ export async function editCharacter(host, about, id) {
       button({ label: t('Choose a model'), onClick: async () => { const next = await chooseModel(host, about().models, model); if (next) { model = next; drawModel(); } which.querySelector('button')?.focus(); } }),
       model && button({ label: t('No own model'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { model = ''; drawModel(); which.querySelector('button')?.focus(); } }));
   };
+  let voice = { voice: was.voice || '', speed: was.voice_speed || 0 };
+  const sound = h('div', { class: 'row' });
+  const drawVoice = async () => {
+    const own = !!voice.voice || !!voice.speed;
+    const name = voice.voice ? await host.voices().then(({ voiceName }) => voiceName(voice.voice)).catch(() => '') : own ? t('The best one for the language') : t('The voice that you use otherwise');
+    const inside = sound.contains(document.activeElement);
+    fill(sound, h('p', { class: 'grow any-name' }, host.icon('mic-vocal'), ' ', name, voice.speed ? ` · ${speedText(voice.speed)}` : ''),
+      button({ label: t('Choose a voice'), onClick: async () => {
+        await host.attempt(async () => { const { chooseVoice } = await host.voices(); voice = await chooseVoice({ ...voice, owner: host.isOwner }) || voice; });
+        await drawVoice();
+        sound.querySelector('button')?.focus();
+      } }),
+      own && button({ label: t('No own voice'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { voice = { voice: '', speed: 0 }; void drawVoice(); } }));
+    if (inside) sound.querySelector('button')?.focus();
+  };
   const problem = h('p', { class: 'problem', role: 'alert' });
   const save = async () => {
     if (!name.input.value.trim()) { fill(problem, t('Give the character a name.')); name.input.focus(); return; }
@@ -103,7 +119,7 @@ export async function editCharacter(host, about, id) {
     const words = Object.fromEntries(Object.entries({ ...fields, ...more }).map(([key, field]) => [key, value(field)]));
     try {
       const reply = await host.api('character', { ...(id ? { id } : {}), ...words, name: value(name), tagline: value(tagline), greetings: areas().map(area => area.value).filter(text => text.trim()),
-        tags: value(tags).split(',').map(tag => tag.trim()).filter(Boolean), model, temperature: value(temperature).trim() === '' ? null : Number(value(temperature)), ...(chosen === undefined ? {} : { portrait: chosen }) });
+        tags: value(tags).split(',').map(tag => tag.trim()).filter(Boolean), model, voice: voice.voice, voice_speed: voice.speed, temperature: value(temperature).trim() === '' ? null : Number(value(temperature)), ...(chosen === undefined ? {} : { portrait: chosen }) });
       kept = reply.id;
       dialog.close();
     } catch (error) { fill(problem, host.explain(error)); }
@@ -113,13 +129,14 @@ export async function editCharacter(host, about, id) {
     h('p', { class: 'soft small' }, t('Write {{char}} for the name of the character, and {{user}} for yours. Veil fills them in.')),
     h('details', { class: 'chat-more' }, h('summary', {}, t('More details')), h('div', { class: 'stack fill chat-advanced' },
       more.examples.element, tags.element, more.notes.element, more.prompt.element, more.reminder.element,
-      h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Model for this character')), which), temperature.element)), problem);
+      h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Model for this character')), which), h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Voice of this character')), sound), temperature.element)), problem);
   const dialog = host.openDialog({ title: id ? t`Change ${was.name || ''}` : t('New character'), content: [form], className: 'large',
     foot: [button({ label: t('Cancel'), onClick: () => dialog.close() }), button({ label: t('Save'), kind: 'primary', onClick: () => { void save(); } })] });
   dialog.body.classList.add('fill');
   drawFace();
   drawGreetings();
   drawModel();
+  void drawVoice();
   name.input.focus();
   await dialog.closed;
   return kept;

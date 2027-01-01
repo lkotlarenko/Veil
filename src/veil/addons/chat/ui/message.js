@@ -37,7 +37,7 @@ export function fileChip(host, file, remove) {
 
 /**
  * @param {Host} host @param {Message} message
- * @param {{ again: () => void, edit: () => void, send: () => void, cards: (() => void) | null, turn: (to: number) => void, settle: (() => void) | null, decide: (steps: import('./agent.js').Decision[]) => Promise<unknown> }} does @param {import('./types.js').Person | null} [who] the character that answers. ``settle`` opens what can be done about a problem
+ * @param {{ again: () => void, edit: () => void, send: () => void, cards: (() => void) | null, turn: (to: number) => void, settle: (() => void) | null, decide: (steps: import('./agent.js').Decision[]) => Promise<unknown>, aloud: ReturnType<typeof import('./aloud.js').createAloud> }} does @param {import('./types.js').Person | null} [who] the character that answers. ``settle`` opens what can be done about a problem
  */
 export function createMessage(host, message, does, who = null) {
   const { h, fill, icon, button } = host;
@@ -77,6 +77,7 @@ export function createMessage(host, message, does, who = null) {
     message.state === 'stopped' ? t('Stopped.') : '',
   ].filter(Boolean);
   const steps = mine ? null : createSteps(host, message, does.decide);
+  const voice = mine ? null : does.aloud.part(message.id, () => withoutPlaces(text, places), who);
   const goals = () => (message.state === 'done' && places.size > 0 ? placesFor(text, places) : []);
   const finish = () => {
     draw();
@@ -87,6 +88,7 @@ export function createMessage(host, message, does, who = null) {
       message.state !== 'writing' && message.state !== 'waiting' && h('div', { class: 'row chat-does' }, arrows(),
         text && button({ label: t('Copy'), icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => copy(text) }),
         button({ label: mine ? t('Change the question') : t('Change the answer'), icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: does.edit }),
+        text && voice,
         !mine && button({ label: t('Answer again'), icon: 'refresh-cw', iconOnly: true, kind: 'quiet', onClick: does.again }),
         !mine && text && button({ label: t('Send the answer to…'), icon: 'send', iconOnly: true, kind: 'quiet', onClick: does.send }),
         !mine && text && does.cards && button({ label: t('Make cards of it'), icon: 'layers', iconOnly: true, kind: 'quiet', onClick: does.cards }),
@@ -98,6 +100,8 @@ export function createMessage(host, message, does, who = null) {
   finish();
   return {
     element, message, steps,
+    /** All of its words so far. */
+    get text() { return text; },
     /** Where the next piece belongs. */
     get reached() { return { text: text.length, thought: thought.length }; },
     /** @param {{ text?: string, thought?: string }} more */

@@ -1,0 +1,62 @@
+[
+ {
+  "title": "El jardín tranquilo",
+  "folder": "Casa",
+  "articles": [
+   {
+    "title": "Qué hacer en el jardín esta semana",
+    "author": "Mara",
+    "hours": 2,
+    "html": "<p>Los días son cortos, pero unas pocas cosas facilitan la primavera.</p><h2>Tres tareas para una hora</h2><ul><li>Limpia los nidos, para que los pájaros los encuentren pronto.</li><li>Ordena las semillas y anota lo que falta.</li><li>Corta los tallos secos solo donde molesten. En los demás duermen insectos.</li></ul><p><b>Deja las hojas</b> bajo el seto. Mantienen la tierra caliente.</p>"
+   },
+   {
+    "title": "Un bancal para perezosos",
+    "author": "Mara",
+    "hours": 51,
+    "html": "<p>Algunas verduras vuelven cada año sin trabajo: ruibarbo, cebollino, acedera y espárragos.</p><blockquote><p>Planta una vez, riega el primer verano y come durante diez años.</p></blockquote><p>Dales un rincón soleado que nunca caves.</p>"
+   },
+   {
+    "title": "¿Cuánta agua necesita un tomate?",
+    "author": "Jon",
+    "hours": 190,
+    "html": "<p>Menos a menudo, pero más de una vez. El agua que se queda en la superficie da raíces débiles.</p><p>Mete un dedo en la tierra. Si está seca hasta la segunda falange, la planta quiere unos dos litros.</p>"
+   }
+  ]
+ },
+ {
+  "title": "Pequeños arreglos",
+  "folder": "Casa",
+  "articles": [
+   {
+    "title": "Una puerta que ya no chirría",
+    "author": "Ines",
+    "hours": 9,
+    "html": "<p>Necesitas un lápiz y dos minutos.</p><ol><li>Levanta un poco la puerta con una cuña.</li><li>Saca un pasador de la bisagra y frótalo con el lápiz.</li><li>Ponlo en su sitio y sigue con el siguiente.</li></ol><p>El grafito no acumula polvo; el aceite, sí.</p>"
+   },
+   {
+    "title": "Coser un botón que no se cae",
+    "author": "Ines",
+    "hours": 100,
+    "html": "<p>El truco es el cuello debajo del botón. Pon una cerilla encima, cose sobre ella, sácala y enrolla el hilo tres veces alrededor de las puntadas.</p>"
+   }
+  ]
+ },
+ {
+  "title": "Cielo de noche",
+  "folder": "",
+  "articles": [
+   {
+    "title": "Tres planetas antes de dormir",
+    "author": "Tomo",
+    "hours": 26,
+    "html": "<p>En una noche clara puedes encontrar planetas sin telescopio. No parpadean y están cerca del camino que sigue la luna.</p><h2>Cómo empezar</h2><p>Espera diez minutos sin móvil, hasta que tus ojos conozcan la oscuridad. Luego busca el punto más brillante sobre el lugar donde se puso el sol.</p>"
+   },
+   {
+    "title": "Por qué la luna parece más grande en el horizonte",
+    "author": "Tomo",
+    "hours": 300,
+    "html": "<p>No lo es. Sostén un guisante con el brazo estirado: cubre la luna en el horizonte y también en lo alto. Nuestra cabeza la compara con casas y árboles, y se equivoca.</p>"
+   }
+  ]
+ }
+]

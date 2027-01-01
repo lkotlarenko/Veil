@@ -15,7 +15,8 @@ from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # t
 from tests.helpers import Answer, FakeWeb
 from tests.looks import CHECK_STRUCTURE
 from veil.app import Application
-from veil.core.binary_catalog import LANGUAGES, Package, Source
+from veil.core.binary_catalog import LANGUAGES
+from veil.core.packages import Package, Source
 
 expect = playwright.expect
 SMALL: dict[str, Any] = {"viewport": {"width": 320, "height": 740}, "has_touch": True, "is_mobile": True}

@@ -15,7 +15,7 @@ MAX_TOOLS, MAX_INPUTS, MAX_SITES = 20, 12, 20
 FIELDS = {"tools"}
 # Those that Veil's own addons also have, under the same names. They only need the third version in addons by other people.
 SAME = {"language_models", "agent_tools", "calendar_feeds", "other_measures", "captions", "folders"}
-PERMISSIONS = FIELDS | SAME | {"resolve_links", "speech", "read_text", "own_times"}
+PERMISSIONS = FIELDS | SAME | {"resolve_links", "speech", "read_text", "voice_input", "own_times"}
 TYPES = ("string", "integer", "number", "boolean")
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
 

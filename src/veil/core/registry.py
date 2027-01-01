@@ -411,7 +411,7 @@ class AddonRegistry:
             {
                 "id": addon.id, "name": addon.name, "short_name": addon.short_name, "words": addon.words, "description": addon.description, "icon": addon.icon,
                 "category": addon.category, "has_page": bool(addon.frame) or (addon.ui() / "index.js").is_file(),
-                "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions), "needs": self.binaries.packages_of(addon.frame.needs)},
+                "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions), "listens": addon.frame.listens, "needs": self.binaries.packages_of(addon.frame.needs)},
                 "badge": addon.sign(),
                 "has_style": (addon.ui() / "style.css").is_file(),
                 "aside": addon.aside, "lends": addon.lends, "shares": bool(addon.shares), "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},

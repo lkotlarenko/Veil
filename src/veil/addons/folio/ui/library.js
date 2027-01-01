@@ -162,7 +162,7 @@ export function createLibrary(host) {
   const status = h('p', { class: 'soft small', role: 'status' });
   const amount = h('p', { class: 'soft small', role: 'status' });
   const going = h('section', { class: 'stack stack-tight fill', 'aria-label': t('Continue reading'), hidden: true });
-  const tools = h('div', { class: 'fo-tools' }, h('div', { class: 'search' }, icon('search'), field), h('div', { class: 'row fo-narrow' }, filterButton, sortButton, unreadButton));
+  const tools = h('div', { class: 'fo-tools' }, host.searchBox(field), h('div', { class: 'row fo-narrow' }, filterButton, sortButton, unreadButton));
   const scanButton = button({ label: t('Look for new files'), icon: 'folder-open', onClick: () => { void scan(); } });
   const checkButton = button({ label: t('Check for new chapters'), icon: 'refresh-cw', onClick: () => { void check(); } });
   const actions = h('div', { class: 'row fo-narrow' }, button({ label: t('Add files'), icon: 'plus', onClick: () => { void addFiles(); } }), scanButton, checkButton, button({ label: t('Backup'), icon: 'file-archive', onClick: () => { void more(); } }));

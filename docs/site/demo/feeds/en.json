@@ -1,0 +1,62 @@
+[
+ {
+  "title": "The Quiet Garden",
+  "folder": "Home",
+  "articles": [
+   {
+    "title": "What to do in the garden this week",
+    "author": "Mara",
+    "hours": 2,
+    "html": "<p>The days are short, but a few small things make spring easier.</p><h2>Three jobs for an hour</h2><ul><li>Clean the nesting boxes, so that birds find them early.</li><li>Put the seeds in order, and write down what is missing.</li><li>Cut dry stems only where they are in the way. Insects sleep in the others.</li></ul><p><b>Leave the leaves</b> under the hedge. They keep the soil warm.</p>"
+   },
+   {
+    "title": "A bed for lazy people",
+    "author": "Mara",
+    "hours": 51,
+    "html": "<p>Some vegetables come back every year without any work: rhubarb, chives, sorrel and asparagus.</p><blockquote><p>Plant once, water in the first summer, and eat for ten years.</p></blockquote><p>Give them a sunny corner that you never dig.</p>"
+   },
+   {
+    "title": "How much water does a tomato need?",
+    "author": "Jon",
+    "hours": 190,
+    "html": "<p>Less often, but more at once. Water that stays on the surface makes weak roots.</p><p>Push a finger into the soil. If it is dry down to the second joint, the plant wants about two litres.</p>"
+   }
+  ]
+ },
+ {
+  "title": "Small Repairs",
+  "folder": "Home",
+  "articles": [
+   {
+    "title": "A door that no longer creaks",
+    "author": "Ines",
+    "hours": 9,
+    "html": "<p>You need a pencil and two minutes.</p><ol><li>Lift the door a little with a wedge.</li><li>Pull out one hinge pin, and rub it with the pencil.</li><li>Put it back, and go on with the next one.</li></ol><p>Graphite does not collect dust, and oil does.</p>"
+   },
+   {
+    "title": "Sewing on a button that stays",
+    "author": "Ines",
+    "hours": 100,
+    "html": "<p>The trick is the neck below the button. Put a match on top of it, sew over the match, take it out, and wind the thread around the stitches three times.</p>"
+   }
+  ]
+ },
+ {
+  "title": "Evening Sky",
+  "folder": "",
+  "articles": [
+   {
+    "title": "Three planets before bedtime",
+    "author": "Tomo",
+    "hours": 26,
+    "html": "<p>On a clear evening, you can find planets without a telescope. They do not twinkle, and they are close to the path that the moon takes.</p><h2>How to begin</h2><p>Wait for ten minutes without a phone, until your eyes know the dark. Then look for the brightest point above the place where the sun went down.</p>"
+   },
+   {
+    "title": "Why the moon looks larger at the horizon",
+    "author": "Tomo",
+    "hours": 300,
+    "html": "<p>It does not. Hold a pea at arm's length: it covers the moon at the horizon and high above you. Our head compares it with houses and trees, and is wrong.</p>"
+   }
+  ]
+ }
+]

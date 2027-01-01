@@ -83,7 +83,7 @@ export async function openLibrary(host, { about, refresh, current }) {
       : h('p', { class: 'soft' }, shelf === OWN && !words.length ? t('Nothing of your own yet. Duplicate one of the others, or write your own.') : t('No matches.')));
   };
 
-  const dialog = host.openDialog({ title: t('Library of instructions'), className: 'large', top: [h('div', { class: 'search' }, icon('search'), field)], content: [h('p', { class: 'soft' }, t('They tell the model how to answer, for this chat only. You can change every text after you have chosen it.')), tabs, count, list],
+  const dialog = host.openDialog({ title: t('Library of instructions'), className: 'large', top: [host.searchBox(field)], content: [h('p', { class: 'soft' }, t('They tell the model how to answer, for this chat only. You can change every text after you have chosen it.')), tabs, count, list],
     foot: [button({ label: t('Write my own'), icon: 'plus', onClick: async () => { if (await writeInstructions(host, refresh, { name: '', text: '' })) { shelf = OWN; field.value = ''; draw(); } } }), !!current && button({ label: t('No instructions'), icon: 'x', onClick: () => use({ name: '', text: '' }) })] });
   dialog.body.classList.add('fill');
   draw();

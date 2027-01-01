@@ -19,6 +19,8 @@ from tests.browser import CHECK_DESIGN, FAKE_PAD, Pad, playwright  # type: ignor
 from tests.helpers import Browser
 from tests.local_server import LocalServer
 from tests.looks import CHECK_STRUCTURE
+from tests.test_ui_dictation import BROWSER, MICROPHONE
+from tests.test_ui_text_tools import open_tool
 from veil.addons.cards import fsrs
 from veil.addons.kana.path import CHECK, lessons, things, units
 from veil.addons.kana.walked import REVIEW
@@ -360,6 +362,83 @@ def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, wi
     assert page.evaluate(CHECK_DESIGN) == []
     if not place.startswith("download"):
         assert page.evaluate(CHECK_STRUCTURE) == []
+
+
+def test_feeds_can_be_read_marked_and_found(visit: Open) -> None:
+    page = visit("#/feeds")
+    expect(page.get_by_text("What to do in the garden this week")).to_be_visible()
+    page.get_by_text("What to do in the garden this week").click()
+    expect(page.get_by_role("heading", name="Three jobs for an hour")).to_be_visible()
+    page.get_by_role("button", name="Give it a star").click()
+    expect(page.get_by_role("button", name="Take the star away")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.goto(page.url.split("#")[0] + "#/feeds/starred")
+    page.reload()
+    expect(page.locator(".fd-item")).to_have_count(1)
+    page.goto(page.url.split("#")[0] + "#/feeds/all")
+    page.get_by_role("button", name="Mark all as read").click()
+    expect(page.get_by_text("6 articles are marked as read.")).to_be_visible()
+    page.get_by_role("button", name="Undo").click()
+    page.goto(page.url.split("#")[0] + "#/feeds/unread")
+    expect(page.locator(".fd-item")).to_have_count(6)
+    page.get_by_role("button", name="Look for new articles").click()
+    expect(page.get_by_text("The demo only has these feeds.")).to_be_visible()
+
+
+def test_a_text_becomes_short_and_long_again(visit: Open) -> None:
+    page = visit("#/text")
+    field = page.get_by_role("textbox", name="Your text")
+    text = "The quick brown fox jumps over the lazy dog, and then it sleeps until the morning."
+    field.fill(text)
+    open_tool(page, "compress")
+    pair = page.locator(".tx-pairs")
+    pair.get_by_role("button", name="Compress", exact=True).click()
+    expect(page.get_by_text("Opening it again was tested, and nothing is lost.")).to_be_visible()
+    assert len(field.input_value()) < len(text) / 2
+    pair.get_by_role("button", name="Decompress", exact=True).click()
+    expect(field).to_have_value(text)
+
+
+def test_a_pattern_is_built_and_kept(visit: Open) -> None:
+    page = visit("#/text")
+    open_tool(page, "pattern")
+    page.get_by_role("button", name="Add a block").click()
+    page.get_by_role("dialog").get_by_role("button", name="Any digit").click()
+    pattern = page.get_by_role("textbox", name="Pattern", exact=True)
+    expect(pattern).to_have_value(r"\d")
+    page.get_by_role("button", name="Save this pattern").click()
+    page.get_by_role("dialog").get_by_role("textbox", name="Name").fill("One number")
+    page.get_by_role("dialog").get_by_role("button", name="Save").click()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    page.reload()
+    open_tool(page, "pattern")
+    page.get_by_role("button", name="My patterns").click()
+    expect(page.get_by_role("dialog").get_by_text("One number")).to_be_visible()
+
+
+def test_the_browser_can_listen_in_the_demo(visit: Open) -> None:
+    page = visit("#/notes")
+    page.context.add_init_script(MICROPHONE)
+    page.context.add_init_script(BROWSER)
+    page.reload()
+    page.get_by_role("main").get_by_role("button", name="Speak instead of typing").first.click()
+    dialog = page.get_by_role("dialog", name="Speak")
+    dialog.get_by_role("button", name="My computer with Veil").click()
+    expect(dialog.get_by_text("This demo cannot write down speech.")).to_be_visible()
+    dialog.get_by_role("button", name="Who listens?").click()
+    dialog.get_by_role("button", name="This browser").click()
+    expect(dialog.locator(".listen-words")).to_have_text("blue")
+    dialog.get_by_role("button", name="Done").click()
+    expect(page.get_by_role("searchbox")).to_have_value("blue sky")
+
+
+def test_the_voice_is_chosen_in_the_demo(visit: Open) -> None:
+    page = visit("#/settings/general")
+    expect(page.get_by_text("The best one for the language")).to_be_visible()
+    page.get_by_role("button", name="Choose a voice").click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    expect(page.get_by_text("This demo only has the voices of your browser.")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
 
 
 def test_notes_stay_in_the_browser(visit: Open) -> None:

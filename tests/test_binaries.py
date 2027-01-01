@@ -32,10 +32,11 @@ from veil.app import Application
 from veil.core import binaries as binaries_module
 from veil.core import fetch
 from veil.core.binaries import Binaries
-from veil.core.binary_catalog import PACKAGES, Package, Source
+from veil.core.binary_catalog import PACKAGES
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.job import CANCELLED, DISK_RESERVE, FAILED, SUCCEEDED, Job
+from veil.core.packages import Package, Source
 from veil.core.this_computer import this_computer, this_process
 
 SITE = "programs.example"
@@ -545,9 +546,15 @@ def test_every_download_is_pinned_for_every_kind_of_computer() -> None:
             assert len({source.name for source in sources}) == len(sources)
             for source in sources:
                 assert source.url.startswith("https://") and "latest" not in source.url
-                assert re.fullmatch(r"[0-9a-f]{64}", source.sha256) and source.size > 10_000
+                assert re.fullmatch(r"[0-9a-f]{64}", source.sha256) and source.size > (
+                    1_000 if source.name.endswith(".json") else 10_000
+                )
                 assert not re.search("nonfree|unstable|/main/|/master/", source.url)
-                assert all(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name) for name in source.members.values())
+                assert all(
+                    re.fullmatch(r"[A-Za-z0-9][\w.+-]*", part)
+                    for name in source.members.values()
+                    for part in name.split("/")
+                )
     assert this_computer().split("-")[0] in {"linux", "macos", "windows"} or sys.platform
 
 
@@ -602,11 +609,9 @@ def test_every_part_belongs_to_something() -> None:
             if item.library:
                 assert item.task and len(item.programs) == 1  # It helps the whole, and is no model.
                 continue
-            assert (
-                not item.programs
-                and set(item.sources) == {"any"}
-                and not any(source.members for source in item.sources["any"])
-            )
+            assert not item.programs and set(item.sources) == {"any"}
+            archives = [source for source in item.sources["any"] if source.members]
+            assert not archives or len(item.sources["any"]) == 1, "either files or one archive"
         if item.library and not item.part_of:
             assert not item.from_system and (Path(binaries_module.__file__).parent / item.tried_by).is_file()
 

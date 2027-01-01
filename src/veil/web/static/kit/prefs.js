@@ -28,6 +28,8 @@ const DEFAULTS = {
   keyboard: /** @type {'auto' | 'always' | 'never'} */ ('auto'),
   /** What somebody chose about their gamepad. ``input/pad.js`` knows the rest. @type {Partial<import('../input/pad.js').PadSettings> | null} */
   pad: null,
+  /** Whether fields for searching have a microphone. */
+  speak: true,
   wideRail: false,
   /** What the homepage says about the navigation, like ``shape``. */
   sidebar: 'device',
@@ -114,6 +116,7 @@ export function applyPrefs() {
   root.dataset.surfaces = prefs.shape?.surfaces || 'theme';
   root.dataset.focus = prefs.strongFocus || high ? 'strong' : 'normal';
   root.style.fontSize = TEXT_SIZES.includes(prefs.textSize) && prefs.textSize !== 100 ? `${prefs.textSize}%` : '';
+  root.dataset.speak = prefs.speak ? 'on' : 'off';
   root.dataset.blur = prefs.blur ? 'on' : 'off';
   root.dataset.rail = railOf();
   const { side, hide, names, lines, signs } = { ...DEFAULTS.bar, ...prefs.bar };

@@ -78,7 +78,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them. Writes and translates subtitles for videos, too |
 | **Editor** | Pictures: crop, light and colours, arrows, boxes and texts, hide private places, up to 100 at once. Made for phones, too. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |
-| **Addon Creator** | Build a tool of your own by arranging parts, or write it as code, with a live preview. Under **Settings**, **Advanced** |
+| **Addon Creator** | Build a tool of your own by arranging parts, or write it as code, with a live preview. Begin with one of 21 templates. Under **Settings**, **Advanced** |
 | **Guide** | Explains all of this inside Veil: every tool with tips, first steps, ways through several tools, and your keys and buttons |
 
 Switch off what you do not need, or add tools by other people. Those are [locked in](SECURITY.md#where-the-walls-are) and only get what
@@ -110,7 +110,7 @@ drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCH
 | ![The Addon Creator with the parts of a page and its preview](docs/images/creator-light.png) | ![The code of an addon, with its preview](docs/images/creator-code-dark.png) |
 | ![Statistics with the tools that were opened in the last weeks](docs/images/statistics-light.png) | ![Server health with memory, processor and tools at rest](docs/images/health-dark.png) |
 
-The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Books, Docs, Scan, Meds, Finances, Health, Calendar, Text, Cards, Kana, Math and Guide, the statistics, the themes, the homepage and a map of how addons work. Nothing you type there leaves
+The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Books, Docs, Feeds, Scan, Meds, Finances, Health, Calendar, Text, Cards, Kana, Math and Guide, the statistics, the themes, the homepage and a map of how addons work. Nothing you type there leaves
 your browser. All tools that work with files need the program.
 
 ## Install

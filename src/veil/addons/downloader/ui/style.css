@@ -8,4 +8,8 @@
   .dl-more { width: 100%; }
   .dl-more > .stack { padding-block: var(--space-3); }
   .dl-saved { flex-wrap: nowrap; }
+  .dl-past { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); width: 100%; min-width: 0; }
+  .dl-past > .icon { flex: none; }
+  .dl-about { flex: 1 1 12rem; min-width: 0; justify-items: stretch; }
+  .dl-do { margin-inline-start: auto; }
 }

@@ -39,7 +39,7 @@ export default function start(host) {
   const all = h('div', { class: 'stack fill' },
     h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)),
     clips.element,
-    h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Your notes')), add), h('div', { class: 'search' }, icon('search'), field), filters, status, list, h('div', {}, more)));
+    h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Your notes')), add), host.searchBox(field), filters, status, list, h('div', {}, more)));
   const single = h('div', { class: 'stack fill', hidden: true });
 
   /** @param {string} what @param {string} sign @param {Group[]} groups @param {string} value @param {(name: string) => void} use */

@@ -34,7 +34,6 @@
   "New note": "Nova nota",
   "Your notes": "As suas notas",
   "all": "todas",
-  "All": "Tudo",
   "{n} notes": {
    "one": "{n} nota",
    "other": "{n} notas"
@@ -115,7 +114,6 @@
   "Nothing was recorded. Please try again.": "Nada foi gravado. Tente novamente.",
   "Voice memo {0} {1}.{2}": "Gravação de voz {0} {1}.{2}",
   "Your recording": "A sua gravação",
-  "Listen to it": "Ouvir",
   "Voice memo": "Gravação de voz",
   "Sending “{0}”": "Enviando “{0}”",
   "Sounds in Notes": "Sons em Notas",

@@ -44,7 +44,7 @@ export function createList(host, { items, more, changed }) {
   const numbered = switchField({ label: t('Number the files'), help: t('For example “01 First part”, so that they stay in their order.'), checked: false });
   const element = h('div', { class: 'stack fill' }, status,
     more && h('p', { class: 'row small' }, icon('info'), h('span', { class: 'grow' }, t`This list is longer. Veil shows the first ${number(items.length)} videos.`)),
-    rows.length >= FILTER_FROM && h('div', { class: 'search fill' }, icon('search'), field),
+    rows.length >= FILTER_FROM && host.searchBox(field, 'fill'),
     h('div', { class: 'row' }, button({ label: t('Choose all'), onClick: () => { mark(true); } }), button({ label: t('Choose none'), onClick: () => { mark(false); } })),
     list, none, numbered.element);
   draw();

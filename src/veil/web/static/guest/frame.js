@@ -13,6 +13,7 @@ import { h } from '../kit/dom.js';
 import { noteJob, tell } from '../kit/events.js';
 import { learn } from '../kit/i18n.js';
 import { prefs, reloadPrefs, setPrefs } from '../kit/prefs.js';
+import { speakThrough } from '../kit/speak.js';
 import { createGuestHost } from './host.js';
 
 /** @typedef {import('./host.js').GuestPage} GuestPage */
@@ -75,6 +76,7 @@ async function start({ addon, entry, has_style: hasStyle, path, prefs: chosen, k
   setPrefs(chosen);
   showInput({ kind, pad, pointer });
   askThrough((address, data) => (address === '/api/jobs/cancel' ? ask('jobs.stop', data) : Promise.reject(new VeilError('Addons cannot ask Veil for this.', ''))));
+  speakThrough(addon.listens ? () => ask('speech.listen') : null);
   startKeyboardAndPointer();
   keyboardLater();
   startPrompts();

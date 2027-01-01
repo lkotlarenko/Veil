@@ -53,6 +53,8 @@ def describe(
         add("speech", "low", "mic", t("Write down speech"), t("Veil does this on this computer, and only with files that the addon may read."), new=not before.speech)  # fmt: skip
     if wants.read_text:
         add("read_text", "low", "scan-text", t("Read the text in pictures"), t("Veil does this on this computer, and only with files that the addon may read."), new=not before.read_text)  # fmt: skip
+    if wants.voice_input:
+        add("voice_input", "low", "mic", t("Let you speak instead of typing"), t("Veil only listens after you pressed Start. The addon gets the words, and never your voice."), new=not before.voice_input)  # fmt: skip
     if wants.own_times:
         add("own_times", "some", "clock", t("Do something by itself"), t("It can start its program at certain times, also while nobody uses it. At most four times in an hour."), new=not before.own_times)  # fmt: skip
     if manifest.accepts_links:

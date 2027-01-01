@@ -29,8 +29,8 @@ from tests.files import picture
 from tests.helpers import PASSWORD, Answer, Browser, FakeWeb, Seen, finish, open_api_page
 from veil.app import ADDONS, Application
 from veil.core import picker
-from veil.core.binary_catalog import Package, Source
 from veil.core.folders import Folders
+from veil.core.packages import Package, Source
 from veil.core.startup import BackgroundService, MacStartup
 from veil.web import qr
 

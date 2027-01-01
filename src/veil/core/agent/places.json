@@ -17,6 +17,15 @@
     "hidden": []
    },
    {
+    "title": "Voice for reading aloud",
+    "options": [
+     "Choose a voice"
+    ],
+    "words": "speech speak tts listen read voices",
+    "owner": false,
+    "hidden": []
+   },
+   {
     "title": "This computer",
     "options": [
      "Run Veil automatically in the background",
@@ -249,9 +258,10 @@
     "title": "Keyboard",
     "options": [
      "On-screen keyboard",
+     "Microphone in search fields",
      "Keyboard shortcuts"
     ],
-    "words": "keys typing virtual",
+    "words": "keys typing virtual speak voice dictation speech",
     "owner": false,
     "hidden": []
    },

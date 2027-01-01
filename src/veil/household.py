@@ -207,7 +207,12 @@ class Household:
             client = ServiceClient(app.outbound, app.is_veil, may_stay_home=False)
             services = Services(space.database, space.secrets, client, active=False)
             space.furnish(
-                app.outbound, app.binaries, services, self.seat(profile), local_models=app.local_models
+                app.outbound,
+                app.binaries,
+                services,
+                self.seat(profile),
+                local_models=app.local_models,
+                mouth=app.mouth,
             )
             self.connect(space)
             app.community.join(space.guests)

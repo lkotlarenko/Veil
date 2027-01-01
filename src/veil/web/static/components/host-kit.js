@@ -14,8 +14,10 @@ import { choiceField, switchField, textField } from '../kit/form.js';
 import { createGrid } from '../kit/grid.js';
 import { clock } from '../kit/clock.js';
 import { linked, markdown, plainText, setCheck, webAddress } from '../kit/markdown.js';
+import { searchField } from '../kit/long-list.js';
 import { openFiles } from '../kit/open-files.js';
 import { createOrder, moveItem } from '../kit/order.js';
+import { searchBox, speakButton } from '../kit/speak.js';
 import { tagInput } from '../kit/tags.js';
 import { openViewer } from '../kit/viewer.js';
 import { createWindow } from '../kit/window.js';
@@ -28,7 +30,7 @@ import { dayField, timeField } from './when-fields.js';
 
 export const hostKit = {
   h, svg, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading,
-  textField, switchField, choiceField, sliderField, dayField, timeField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, createSplit, openViewer,
+  searchField, searchBox, speakButton, textField, switchField, choiceField, sliderField, dayField, timeField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, createSplit, openViewer,
   markdown, setCheck, plainText, linked, webAddress, copyText, copyPicture, picturesIn, saveFile, openFiles,
   jobCard, jobProblem, sizeText, clockText: clock, focusElement, onAction, isTextField,
 };

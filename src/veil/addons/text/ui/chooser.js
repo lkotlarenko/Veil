@@ -7,7 +7,7 @@ import { CATALOG, findTools } from './catalog.js';
 
 /** @param {import('./desk.js').Desk} desk @param {{ open: (id: string) => void, pinned: () => string[] }} actions */
 export function createChooser(desk, { open, pinned }) {
-  const { h, icon, fill, button, attempt } = desk.host;
+  const { h, icon, fill, button, attempt, searchBox } = desk.host;
   const list = h('div', { class: 'stack fill' });
   const status = h('p', { class: 'hidden-label', role: 'status' });
   const field = h('input', { class: 'input', type: 'search', placeholder: t('Find a tool'), 'aria-label': t('Find a tool'), autocomplete: 'off', on: {
@@ -35,7 +35,7 @@ export function createChooser(desk, { open, pinned }) {
     /** @type {HTMLElement | null} */ (pin || tool ? list.querySelector(pin ? `[data-pin="${pin}"]` : `[data-tool="${tool}"]`) : null)?.focus({ preventScroll: true });
   };
   return {
-    element: h('div', { class: 'stack fill' }, h('label', { class: 'search fill' }, icon('search'), field), status, list, h('p', { class: 'soft small' }, t('Pinned tools stay above your text, on all your devices.'))),
+    element: h('div', { class: 'stack fill' }, searchBox(field, 'fill'), status, list, h('p', { class: 'soft small' }, t('Pinned tools stay above your text, on all your devices.'))),
     show: () => { field.value = ''; draw(); }, draw, field,
   };
 }

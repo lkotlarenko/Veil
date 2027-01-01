@@ -12,9 +12,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from veil.core.binaries import Binaries
-from veil.core.binary_catalog import Package
 from veil.core.errors import Problem
 from veil.core.job import Job
+from veil.core.packages import Package
 from veil.core.process import ProcessError, RunningProcess, run
 
 log = logging.getLogger("veil")

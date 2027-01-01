@@ -18,10 +18,12 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.letters import visible
+from veil.core.tts import FASTEST, SLOWEST
 from veil.security.files import private_folder
 
 MAX_CHARACTERS, MAX_PERSONAS = 2000, 50
 MAX_MODEL = 300
+MAX_VOICE = 200
 MAX_MESSAGE = 400_000  # A text with its placeholders filled in never becomes longer.
 _LISTS = ("greetings", "tags", "extra")
 _PLACE = re.compile(r"\{\{\s*(char|user|original)\s*\}\}|<(BOT|USER)>", re.IGNORECASE)
@@ -59,11 +61,12 @@ class Characters:
     @staticmethod
     def brief(row: Any) -> dict[str, Any]:
         return {"id": row["id"], "name": row["name"], "tagline": row["tagline"], "tags": json.loads(row["tags"]), "pinned": bool(row["pinned"]),
+                "voice": row["voice"], "voice_speed": row["voice_speed"],
                 "picture": f"/api/addons/chat/portrait/{row['picture']}" if row["picture"] else ""}  # fmt: skip
 
     def all(self) -> list[dict[str, Any]]:
         rows = self._database.read(
-            "SELECT id, name, tagline, tags, pinned, picture, (SELECT COUNT(*) FROM chats WHERE character = chat_characters.id) AS chats"
+            "SELECT id, name, tagline, tags, pinned, picture, voice, voice_speed, (SELECT COUNT(*) FROM chats WHERE character = chat_characters.id) AS chats"
             " FROM chat_characters ORDER BY pinned DESC, name COLLATE NOCASE, id"
         )
         return [{**self.brief(row), "chats": row["chats"]} for row in rows]
@@ -101,7 +104,16 @@ class Characters:
         values = {
             name: json.dumps(value) if name in _LISTS else value for name, value in asdict(card).items()
         }
-        values |= {"model": model, "temperature": temperature, "changed": time.time()}
+        voice, speed = given.get("voice") or "", given.get("voice_speed") or 0
+        if not isinstance(voice, str) or len(voice) > MAX_VOICE or not voice.isprintable() or type(speed) is not int or (speed and not SLOWEST <= speed <= FASTEST):  # fmt: skip
+            raise Problem("Veil could not read this choice.")
+        values |= {
+            "model": model,
+            "temperature": temperature,
+            "voice": voice,
+            "voice_speed": speed,
+            "changed": time.time(),
+        }
         new = self._write_picture(picture) if picture else ""
         if picture is not None:
             values["picture"] = new

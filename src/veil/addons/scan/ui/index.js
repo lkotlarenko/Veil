@@ -37,7 +37,8 @@ export default function start(host) {
     void host.attempt(() => host.saveSettings({ read_text: checked })).then(done => { if (!done) always.input.checked = !checked; });
   } });
   const field = h('input', { class: 'input', type: 'search', placeholder: t('Search by name'), 'aria-label': t('Search by name'), autocomplete: 'off', data: { search: '' }, on: { input: () => { search = field.value.trim().toLowerCase(); draw(live.value() || []); } } });
-  const finder = h('div', { class: 'search', hidden: true }, icon('search'), field);
+  const finder = host.searchBox(field);
+  finder.hidden = true;
   const list = h('ul', { class: 'scan-grid' });
   const status = h('p', { class: 'soft', role: 'status' });
   const all = h('div', { class: 'stack fill' },

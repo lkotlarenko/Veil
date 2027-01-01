@@ -7,6 +7,7 @@ import { api } from '../kit/api.js';
 import { showModal } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { many, t } from '../kit/i18n.js';
+import { speakButton } from '../kit/speak.js';
 import { inOrder } from './home-choices.js';
 import { findSettings, plain } from './settings-map.js';
 
@@ -68,7 +69,7 @@ export function openSearch({ list, go }, begun) {
   const status = h('p', { class: 'soft small find-status', role: 'status' });
   const results = h('div', { class: 'find-results' });
   const close = button({ label: t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => element.close() });
-  const element = h('dialog', { class: 'dialog find', 'aria-label': t('Search') }, h('div', { class: 'find-head' }, h('form', { class: 'search grow', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); openFirst(); } } }, icon('search'), field), close), h('div', { class: 'dialog-body' }, status, results));
+  const element = h('dialog', { class: 'dialog find', 'aria-label': t('Search') }, h('div', { class: 'find-head' }, h('form', { class: 'search grow', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); openFirst(); } } }, icon('search'), field, speakButton(field)), close), h('div', { class: 'dialog-body' }, status, results));
 
   /** @param {string} name @param {Hit[]} hits */
   const section = (name, hits) => h('section', { class: 'find-group', 'aria-label': name }, h('h2', { class: 'soft small' }, name),

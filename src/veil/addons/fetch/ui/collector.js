@@ -228,7 +228,7 @@ export function createCollector(host, { add, reload, started }) {
   };
 
   const field = h('input', { class: 'input', type: 'search', placeholder: t('Filter by name or website'), 'aria-label': t('Filter by name or website'), autocomplete: 'off', on: { input: () => { filter = field.value.trim().toLowerCase(); draw(batches); } } });
-  const search = h('div', { class: 'search' }, icon('search'), field);
+  const search = host.searchBox(field);
   const none = h('p', { class: 'soft', role: 'status' });
   const plain = h('p', { class: 'row small fetch-plain' }, icon('info'), h('span', { class: 'grow' }, t('Some of these links begin with http://. Others in between could see or change such files. If the website shows a checksum, add it.')));
   const list = h('div', { class: 'stack fill' });

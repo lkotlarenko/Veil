@@ -108,7 +108,7 @@ export function createEntries(host) {
       await rows.start();
     });
   };
-  const element = h('div', { class: 'stack fill' }, h('div', { class: 'row fn-tools' }, h('label', { class: 'search grow' }, icon('search'), search), h('a', { class: 'button primary', href: '#/finances/new/out' }, icon('plus'), t('New entry')), filter, more), chips, sums, rows.element);
+  const element = h('div', { class: 'stack fill' }, h('div', { class: 'row fn-tools' }, host.searchBox(search, 'grow'), h('a', { class: 'button primary', href: '#/finances/new/out' }, icon('plus'), t('New entry')), filter, more), chips, sums, rows.element);
   chips.hidden = true;
   return { element, changed: () => { void begin(); }, show: rest => {
     const [what, value] = rest.split('/');

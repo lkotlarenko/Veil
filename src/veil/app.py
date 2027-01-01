@@ -89,6 +89,7 @@ if TYPE_CHECKING:
     from veil.core.language.center import LocalModels
     from veil.core.media.playback import Playback
     from veil.core.subtitles import Subtitles
+    from veil.core.tts import Mouth
 
 log = logging.getLogger("veil")
 
@@ -188,6 +189,7 @@ class Application:
         self.lifecycle = Lifecycle(lambda: PATIENCE[self.settings.get("rest")])
         self.started = time.monotonic()
         self._models: LocalModels | None = None
+        self._mouth: Mouth | None = None
         self._models_lock = threading.Lock()
         self.has_icon = False  # Whether a program with an icon next to the clock started Veil.
         # Whoever wants to know when the network, an update or the start at login changes.
@@ -234,7 +236,7 @@ class Application:
                 self.host_database, self.host_secrets, self.household.people, folders, self.keepers, own.contents, own.steps,
             )  # fmt: skip
             self.jobs.register(models.OWNER, {models.KIND: models.handler(lambda: self.local_models().shelf)})
-            own.furnish(self.outbound, self.binaries, self.services, self.household.seat(own.profile), copies, self.local_models)  # fmt: skip
+            own.furnish(self.outbound, self.binaries, self.services, self.household.seat(own.profile), copies, self.local_models, self.mouth)  # fmt: skip
             self.household.connect(own)
             self.addons, self.backups, self.navigation, self.home = (
                 own.addons,
@@ -279,6 +281,15 @@ class Application:
                 client = ServiceClient(self.outbound, self.is_veil)
                 self._models = open_models(self.folders, self.binaries, self.jobs, self.outbound, client, self.governor, self.settings)  # fmt: skip
             return self._models
+
+    def mouth(self) -> Mouth:
+        """The voices of this computer, for everybody. Nothing of them is there until somebody wants to hear something."""
+        with self._models_lock:
+            if self._mouth is None:
+                from veil.core.tts import Mouth
+
+                self._mouth = Mouth(self.binaries)
+            return self._mouth
 
     def _open_own(self, folders: Folders) -> Space:
         """Open the space of the owner, in the folder where Veil always kept its data."""
@@ -516,6 +527,8 @@ class Application:
         self.governor.close()
         if self._models is not None:
             self._models.runner.close()
+        if self._mouth is not None:
+            self._mouth.close()
         self.lifecycle.close()
         self.updates.close()
         self.household.close()

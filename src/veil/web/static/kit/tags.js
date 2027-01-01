@@ -4,6 +4,7 @@
 
 import { fill, h, icon } from './dom.js';
 import { t } from './i18n.js';
+import { searchBox } from './speak.js';
 
 /**
  * With ``spaces``, a tag can have several words. Otherwise they are joined with a line.
@@ -39,6 +40,6 @@ export function tagInput({ label, placeholder = '', avoid = false, search = fals
     if (event.key === 'Backspace' && !input.value && tags.length) { event.preventDefault(); set(tags.slice(0, -1)); }
   });
   draw();
-  const element = h('div', { class: 'stack stack-tight fill' }, h('label', { class: 'search' }, icon(avoid ? 'ban' : spaces ? 'tag' : 'search'), input), chips);
+  const element = h('div', { class: 'stack stack-tight fill' }, searchBox(input, '', avoid ? 'ban' : spaces ? 'tag' : 'search'), chips);
   return { element, input, take, set, tags: () => [...tags] };
 }

@@ -1,6 +1,6 @@
 # How the protection is built
 
-*This describes Veil 2.7.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
+*This describes Veil 2.8.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Encryption](#encryption)
@@ -65,6 +65,12 @@ anything that comes from outside.
 **Writing down speech.** `core/transcription.py` works the same way for addons that declare `whisper`. FFmpeg turns the sound into plain samples of 16 kHz in the folder of the job.
 `core/media/speech_worker.py` loads whisper.cpp with `ctypes`, checks a few known defaults so that a library with another layout is refused, loads the model and locks itself. Then it gets ten minutes of samples at a
 time. The whole Veil writes down one sound at a time, with half of the processors. `components/speech-dialog.js` asks for model and language.
+
+**Speaking instead of typing.** `core/dictation.py` uses the same helper for a page. The page makes plain samples of the recording, so nothing has to open a file from a browser. The task is in no list, and the words are given out once to the
+person who spoke. A page of an addon by others has no microphone at all: `host.listen` opens a window of the shell, and only the words go back.
+
+**Reading aloud.** `core/tts.py` starts `core/media/voice_worker.py`, which loads sherpa-onnx with `ctypes` and gets one sentence after the other. On Linux and macOS it cannot write files once the voice is loaded, and on Linux it cannot start anything. Sounds are in the memory only, belong to
+one person and are given out once, as an answer to a POST, so no address of them exists. `core/services/speech.py` asks services through `security/outbound.py` or `security/service_client.py`. Only what begins like a sound reaches a page, with a fixed type and at most 12 MB.
 
 **Describing pictures.** `core/captions` is for every addon that declares the capability `captions`. An addon makes a `CaptionDesk`, gives it a function that finds a file for an id, and adds its routes and its job handler. The page then gets the
 panel, the text for a viewer and the question for many pictures from `host.captions()`.

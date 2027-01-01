@@ -69,7 +69,7 @@ export function createHome(host, { open }) {
   });
   return {
     element: h('div', { class: 'stack fill' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)), start,
-      h('section', { class: 'card stack fill' }, h('h2', {}, t('Your documents')), h('div', { class: 'search' }, icon('search'), field), filter, status, list, h('div', {}, more))),
+      h('section', { class: 'card stack fill' }, h('h2', {}, t('Your documents')), host.searchBox(field), filter, status, list, h('div', {}, more))),
     reload: () => live.reload(),
     folders: () => (live.value()?.folders || []).map(({ name }) => name),
   };

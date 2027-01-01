@@ -57,10 +57,12 @@ from veil.security.paths import FolderRights
 from veil.security.secrets import KeyKeeper, SecretStore
 
 if TYPE_CHECKING:
+    from veil.core.dictation import Dictation
     from veil.core.language.center import LocalModels
     from veil.core.media.playback import Playback
     from veil.core.stands import Stand
     from veil.core.subtitles import Subtitles
+    from veil.core.tts import Mouth, Speech
 
 
 log = logging.getLogger("veil")
@@ -70,6 +72,8 @@ PERSON = (
     Setting("language", "choice", N("Language"), default=AUTOMATIC, choices=(AUTOMATIC, *languages())),
     Setting("preload", "switch", N("Preload my most used tools"), default=False),
     Setting("heard", "choice", "", default=ENGLISH, choices=tuple(languages())),
+    Setting("voice", "text", N("Voice"), default=""),  # Empty: the best one for the language.
+    Setting("voice_speed", "number", N("Speaking speed"), default=100, minimum=70, maximum=160),
 )
 
 
@@ -202,12 +206,14 @@ class Space:
         seat: Seat,
         everybody: Copies | None = None,
         local_models: Callable[[], LocalModels] | None = None,
+        mouth: Callable[[], Mouth] | None = None,
     ) -> None:
         """Start the addons and everything around them. If that fails, whoever called this closes the database.
 
         ``everybody`` is what only the owner has: a way to put the whole household into a backup. ``local_models`` are the same for all.
         """
         folders, owner = self.folders, self.rights.chooses
+        self._mouth, self._services = mouth, services
         sender = self.sender = self.notifications.take(
             Source(
                 VEIL,
@@ -246,6 +252,19 @@ class Space:
         from veil.core.subtitles import Subtitles
 
         return Subtitles(self.addons.inputs, self.addons.captions.subtitles_of)
+
+    @cached_property
+    def dictation(self) -> Dictation:
+        from veil.core.dictation import Dictation
+
+        return Dictation(self.jobs, self.addons.transcriber)
+
+    @cached_property
+    def speech(self) -> Speech:
+        from veil.core.tts import Speech
+
+        assert self._mouth is not None  # noqa: S101 - whoever furnishes a space for pages names it.
+        return Speech(self.jobs, self._mouth(), self._services)
 
     @cached_property
     def playback(self) -> Playback:

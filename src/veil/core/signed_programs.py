@@ -17,8 +17,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from veil.core.binary_catalog import ANY, Package, Source
 from veil.core.errors import Problem
+from veil.core.packages import ANY, Package, Source
 from veil.security.files import private_folder, write_private
 from veil.security.outbound import OutboundClient
 from veil.security.trusted_keys import YT_DLP, TrustedKey

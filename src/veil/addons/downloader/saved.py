@@ -52,6 +52,9 @@ class Saved:
         path = resolve_inside(folder, f"{self._inside}/{rows[0]['name']}") if folder else None
         return OfferedFile(path, rows[0]["name"]) if path else None
 
+    def is_there(self, number: int) -> bool:
+        return self.locate(number) is not None
+
     def find(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
         words, places = search.casefold().split(), {str(folder.path) for folder in self._context.shared.all()}
         rows = [

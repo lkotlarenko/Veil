@@ -3,6 +3,7 @@
 // The addon while it is made: the real one, in the same locked frame that an installed addon gets.
 
 import { t } from '../../kit/i18n.js';
+import { createInspector } from './inspector.js';
 
 /** @param {import('./desk.js').Desk} desk @returns {import('./desk.js').View & { page: (path: string) => void, later: () => void }} */
 export function createPreview(desk) {
@@ -23,6 +24,7 @@ export function createPreview(desk) {
   /** @type {any} */
   let addon = null;
   const place = h('div', { class: 'mk-screen' });
+  const inspector = createInspector(desk, () => addon);
   const note = h('div', { role: 'status' });
   /** @param {string} label @param {[any, string, string][]} options @param {() => any} now @param {(value: any) => void} set */
   const choice = (label, options, now, set) => {
@@ -34,7 +36,7 @@ export function createPreview(desk) {
     choice(t('Light or dark'), [[undefined, 'palette', t('Like Veil')], ['light', 'sun', t('Light')], ['dark', 'moon', t('Dark')]], () => theme, value => { theme = value; }),
     choice(t('Used with'), [[undefined, 'mouse-pointer-click', t('What you use now')], ['touch', 'hand', t('Fingers')], ['keyboard', 'keyboard', t('Keyboard')], ['gamepad', 'gamepad-2', t('Gamepad')]], () => kind, value => { kind = value; }),
     button({ label: t('Start again'), icon: 'refresh-cw', iconOnly: true, kind: 'quiet', onClick: () => { void start(); } }),
-    button({ label: t('Empty what it saved'), icon: 'eraser', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { await host.api('stop', {}); await start(); host.toast(t('The preview begins empty again.')); }) })), note, place);
+    button({ label: t('Empty what it saved'), icon: 'eraser', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { await host.api('stop', {}); await start(); host.toast(t('The preview begins empty again.')); }) })), note, place, inspector.element);
 
   const close = () => { trial?.end(); trial = null; fill(place); };
   function draw() {
@@ -43,7 +45,7 @@ export function createPreview(desk) {
     close();
     const root = h('div', { class: 'mk-page-root' });
     fill(place, root);
-    trial = kit.preview(root, addon, { theme, kind, moved: (/** @type {string} */ next) => { path = next; } });
+    trial = kit.preview(root, addon, { theme, kind, moved: (/** @type {string} */ next) => { path = next; }, heard: inspector.heard });
     void trial?.show(path);
   }
   async function start() {
@@ -63,6 +65,7 @@ export function createPreview(desk) {
       addon = answer.addon;
       fill(note);
       draw();
+      inspector.fresh();
     } catch (error) {
       if (mine !== turn || !there) return;
       if (/** @type {any} */ (error).code !== 'ask') { fill(note, h('p', { class: 'problem' }, host.explain(error))); return; }

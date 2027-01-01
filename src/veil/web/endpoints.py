@@ -13,11 +13,13 @@ from veil.web import (
     community,
     computer,
     diagnostics,
+    dictation,
     folders,
     me,
     notifications,
     services,
     shares,
+    speech,
     statistics,
     studio,
     system,
@@ -48,6 +50,8 @@ def core_endpoints() -> list[Endpoint]:
         *studio.ENDPOINTS,
         *computer.ENDPOINTS,
         *diagnostics.ENDPOINTS,
+        *dictation.ENDPOINTS,
+        *speech.ENDPOINTS,
         *statistics.ENDPOINTS,
     ]
 

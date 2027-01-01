@@ -12,7 +12,8 @@ import { t } from '../../kit/i18n.js';
  *   files: Record<string, string | { size: number }>, locked: string[], flaws: { text: string, page: string, part: string }[], needs: Item,
  *   words: { languages: Record<string, { page: Item, program: Item }>, texts: { part: 'page' | 'program', text: string }[], problem: string } }} Project
  */
-/** @typedef {{ projects: Item[], allowed: boolean, languages: string[], starts: { id: string, icon: string, name: string, text: string }[], shapes: Record<string, Item>, actions: Record<string, Item>, categories: Record<string, string> }} State */
+/** @typedef {{ id: string, icon: string, name: string, text: string, usual?: string }} Start ``usual`` is a name for the new addon */
+/** @typedef {{ projects: Item[], allowed: boolean, languages: string[], starts: Start[], blueprints: Start[], shapes: Record<string, Item>, actions: Record<string, Item>, categories: Record<string, string> }} State */
 /** @typedef {{ element: HTMLElement, show?: (path: string) => void, changed?: () => void, hide?: () => void }} View */
 /** @typedef {ReturnType<typeof createDesk>} Desk */
 

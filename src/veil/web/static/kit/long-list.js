@@ -2,9 +2,10 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // A list in a dialog with a search above it. Only a part of a long list is drawn, and the rest while somebody scrolls.
 
-import { h, icon } from './dom.js';
+import { h } from './dom.js';
 import { growingList } from './growing.js';
 import { t } from './i18n.js';
+import { searchBox } from './speak.js';
 
 /** With more entries than this, a list has a search. */
 export const MANY = 12;
@@ -20,7 +21,7 @@ export function searchField({ label, search, down }) {
     input: () => { clearTimeout(pause); pause = window.setTimeout(search, 200); },
     keydown: (/** @type {KeyboardEvent} */ event) => { if (event.key === 'Enter') { event.preventDefault(); down(); } },
   } });
-  return { input, element: h('div', { class: 'search' }, icon('search'), input) };
+  return { input, element: searchBox(input) };
 }
 
 /**

@@ -20,7 +20,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -30,6 +30,8 @@ from veil import __version__  # noqa: E402 - needs the path above
 from veil.addons.books.formats.common import prepared  # noqa: E402
 from veil.addons.books.formats.texts import read_text  # noqa: E402
 from veil.addons.cards.starters import starters  # noqa: E402
+from veil.addons.feeds.reading import read_article  # noqa: E402
+from veil.addons.feeds.store import excerpt_of  # noqa: E402
 from veil.addons.finances.checked import CURRENCIES, digits  # noqa: E402
 from veil.addons.finances.ledger import FIRST, ICONS  # noqa: E402
 from veil.addons.kana.conjugation import public as kana_conjugation  # noqa: E402
@@ -66,6 +68,7 @@ LIVE = (
     "scan",
     "books",
     "docs",
+    "feeds",
     "meds",
     "finances",
     "health",
@@ -160,6 +163,16 @@ def example_books(folder: Path) -> list[dict[str, Any]]:
         found.append({"file": file.name, "title": book["about"]["title"], "author": book["about"]["author"], "size": file.stat().st_size,
                       "letters": sum(size for size, _ in sections), "contents": book["contents"], "sections": sections})  # fmt: skip
     return found
+
+
+def example_feeds(file: Path) -> list[dict[str, Any]]:
+    """The feeds of the demo, with articles as the program would keep them."""
+    found = json.loads(file.read_text(encoding="utf-8"))
+    for feed in found:
+        for story in feed["articles"]:
+            article = read_article(story.pop("html"), "https://example.org/")
+            story |= {"content": article.blocks, "words": article.words, "excerpt": excerpt_of(article, story["title"])}  # fmt: skip
+    return cast("list[dict[str, Any]]", found)
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -298,7 +311,7 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
     for addon in ADDONS:
         if addon.id in LIVE:
             shutil.copytree(addon.ui(), folder / "addons" / addon.id)
-    shutil.copytree(SITE / "demo", folder / "demo", ignore=shutil.ignore_patterns("locales"))
+    shutil.copytree(SITE / "demo", folder / "demo", ignore=shutil.ignore_patterns("locales", "feeds"))
     shutil.copytree(SITE / "download", folder / "download", ignore=shutil.ignore_patterns("locales"))
     shutil.copytree(ROOT / "docs" / "images", folder / "images")
     shutil.copy2(ROOT / "docs" / "assets" / "social-preview.png", folder / "images")
@@ -312,6 +325,7 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
             write_json(
                 folder / "demo" / f"books.{language}.json", example_books(SITE / "demo" / "books" / language)
             )
+            write_json(folder / "demo" / f"feeds.{language}.json", example_feeds(SITE / "demo" / "feeds" / f"{language}.json"))  # fmt: skip
             write_json(folder / "demo" / f"finances.{language}.json", spoken(money_basics()))
             ready = [
                 {**{key: getattr(one, key) for key in ("id", "name", "text", "icon")}, "cards": [[card.front, card.back] for card in one.cards()]}

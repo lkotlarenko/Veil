@@ -5,6 +5,7 @@
 import { emptyState } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
+import { searchBox } from '../kit/speak.js';
 import { addonsPart } from './settings-addons.js';
 import { appearancePart } from './settings-appearance.js';
 import { backupPart } from './settings-backup.js';
@@ -12,6 +13,7 @@ import { foldersPart } from './settings-folders.js';
 import { gamepadPart } from './settings-gamepad.js';
 import { navigationPart, shapeCard } from './settings-home.js';
 import { languageCard } from './settings-language.js';
+import { voiceCard } from './settings-voice.js';
 import { usersPart } from './settings-users.js';
 import { findSettings, GROUPS, MOVED, sectionsFor, slug } from './settings-map.js';
 import { notificationsPart } from './settings-notifications.js';
@@ -90,7 +92,7 @@ function createRail(list) {
       : h('p', { class: 'soft' }, t('No matches. Try another word.')));
   };
   return {
-    element: h('nav', { class: 'settings-rail', 'aria-label': t('Parts of the settings'), data: { region: 'parts' } }, h('div', { class: 'search' }, icon('search'), input), found, parts),
+    element: h('nav', { class: 'settings-rail', 'aria-label': t('Parts of the settings'), data: { region: 'parts' } }, searchBox(input), found, parts),
     /** @param {string} id */
     mark: id => { for (const item of items) { const here = item.id === id; if (here) { item.link.setAttribute('aria-current', 'page'); item.link.dataset.first = ''; } else { item.link.removeAttribute('aria-current'); delete item.link.dataset.first; } item.open(!here); } },
   };
@@ -132,7 +134,7 @@ export function settingsPage(list, shell) {
   const homeShell = { list, use: shell.use };
   const generalPart = () => {
     const program = list().demo ? null : programCards(list());
-    return { element: h('div', { class: 'settings-part' }, languageCard(homeShell), program?.elements), stop: () => { program?.stop(); } };
+    return { element: h('div', { class: 'settings-part' }, languageCard(homeShell), voiceCard(() => list().person.owner), program?.elements), stop: () => { program?.stop(); } };
   };
   const charts = () => `kit/chart.css?v=${list().version}`;
   /** @type {Record<string, () => Part>} */

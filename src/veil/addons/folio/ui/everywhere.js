@@ -12,13 +12,13 @@ const KEY = 'veil-folio-everywhere';
 
 /** The field with which a search begins. @param {import('./parts.js').Host} host */
 export function searchForm(host) {
-  const { h, icon, button } = host;
+  const { h, button } = host;
   const field = h('input', { class: 'input', type: 'search', placeholder: t('Search all sites'), 'aria-label': t('Search all sites'), autocomplete: 'off', enterKeyHint: 'search', maxLength: 300, data: { search: '' } });
   const element = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => {
     event.preventDefault();
     const words = field.value.trim();
     if (words) host.go(`everywhere/${encodeURIComponent(words)}`); else field.focus();
-  } } }, h('div', { class: 'search grow' }, icon('search'), field), button({ label: t('Search'), type: 'submit' }));
+  } } }, host.searchBox(field, 'grow'), button({ label: t('Search'), type: 'submit' }));
   return { element, field };
 }
 

@@ -16,6 +16,7 @@ export const GROUPS = [{ id: 'personal', name: t('Personal') }, { id: 'tools', n
 export const SECTIONS = [
   { id: 'general', group: 'personal', name: t('General'), icon: 'settings', text: t('Language, startup, app installation and updates'), member: t('Language, time format and app installation'), cards: [
     { title: t('Language and region'), options: [t('Language of Veil'), t('Time format'), t('First day of the week')], words: t('idioma lengua língua language english español português clock hour 12 24 am pm date calendar monday sunday') },
+    { title: t('Voice for reading aloud'), options: [t('Choose a voice')], words: t('speech speak tts listen read voices') },
     { title: t('This computer'), owner: true, options: [t('Run Veil automatically in the background'), t('Show the icon next to the clock'), t('Put Veil on the desktop'), t('Restart Veil'), t('Quit Veil')], words: t('start startup autostart boot login tray stop close exit shortcut icon') },
     { title: t('Veil as an app'), words: t('install pwa web app home screen shortcut') },
     { title: t('Updates'), owner: true, options: [t('Check for updates'), t('Check for updates daily')], words: t('version upgrade new') }] },
@@ -39,7 +40,7 @@ export const SECTIONS = [
     { title: t('Buttons'), words: t('remap assign controller') },
     { title: t('Pointer'), options: [t('Mouse-style pointer'), t('Pointer speed'), t('Fine control')], words: t('cursor mouse stick') },
     { title: t('Sticks'), options: [t('Dead zone'), t('Scroll speed'), t('Invert scrolling'), t('Button labels')], words: t('dead zone deadzone drift invert xbox playstation nintendo') },
-    { title: t('Keyboard'), options: [t('On-screen keyboard'), t('Keyboard shortcuts')], words: t('keys typing virtual') },
+    { title: t('Keyboard'), options: [t('On-screen keyboard'), t('Microphone in search fields'), t('Keyboard shortcuts')], words: t('keys typing virtual speak voice dictation speech') },
     { title: t('Start over'), options: [t('Reset to defaults')], words: t('default') }] },
   { id: 'addons', group: 'tools', name: t('Addons'), icon: 'blocks', text: t('Turn tools on or off and adjust their settings'), cards: [
     { title: t('Built-in addons'), words: t('tools apps enable disable') },

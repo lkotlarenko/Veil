@@ -7,7 +7,7 @@ import { CHOICES, nameFor } from './names.js';
 import { pick } from './form.js';
 
 /** @typedef {import('./desk.js').Item} Item */
-const KINDS = ['text', 'long', 'number', 'date', 'switch', 'choice'];
+const KINDS = ['text', 'long', 'number', 'date', 'switch', 'choice', 'formula'];
 
 /** @param {import('./desk.js').Desk} desk @returns {import('./desk.js').View} */
 export function createData(desk) {
@@ -26,10 +26,11 @@ export function createData(desk) {
   };
   const number = (/** @type {string} */ value) => (value === '' || Number.isNaN(Number(value)) ? undefined : Number(value));
 
-  /** @param {Item} field */
-  const fieldRow = field => {
+  /** @param {Item} table @param {Item} field */
+  const fieldRow = (table, field) => {
     const more = h('div', { class: 'stack fill' });
-    const showMore = () => fill(more, host.switchField({ label: t('Must be filled in'), checked: !!field.needed, onChange: on => { if (on) field.needed = true; else delete field.needed; desk.commit(); } }).element,
+    const showMore = () => (field.kind === 'formula' ? fill(more, text(field, 'formula', t('Formula'), { maxLength: 500, spellcheck: false, help: t`You can use the fields ${table.fields.filter((/** @type {Item} */ one) => ['number', 'date', 'text'].includes(one.kind)).map((/** @type {Item} */ one) => one.id).join(', ') || '–'}, today, + - * / ( ) and round, min, max, abs, days and letters. It is worked out each time, and never saved.` }), text(field, 'unit', t('Unit'), { maxLength: 20 })) : showUsual());
+    const showUsual = () => fill(more, host.switchField({ label: t('Must be filled in'), checked: !!field.needed, onChange: on => { if (on) field.needed = true; else delete field.needed; desk.commit(); } }).element,
       field.kind === 'choice' && text(field, 'choices', t('Choices'), { multiline: true, help: t('One in each line.'), shown: (field.choices || []).join('\n'), maxLength: 5000 }, value => [...new Set(value.split('\n').map(line => line.trim()).filter(Boolean))]),
       field.kind === 'number' && [text(field, 'unit', t('Unit'), { maxLength: 20 }), text(field, 'min', t('Smallest number'), { type: 'number', step: 'any' }, number), text(field, 'max', t('Largest number'), { type: 'number', step: 'any' }, number)],
       field.kind === 'date' ? host.switchField({ label: t('Begin with today'), checked: field.value === 'today', onChange: on => { if (on) field.value = 'today'; else delete field.value; desk.commit(); } }).element
@@ -38,12 +39,12 @@ export function createData(desk) {
     const details = h('details', { class: 'mk-action' }, h('summary', {}, t('More')), more);
     details.addEventListener('toggle', () => { if (details.open) showMore(); });
     return h('div', { class: 'grow stack fill' }, h('div', { class: 'mk-field' }, text(field, 'label', t('Field')),
-      pick(desk, { label: t('Kind'), options: KINDS.map(kind => [kind, CHOICES[kind]]), value: field.kind, changed: kind => { field.kind = kind; for (const name of ['choices', 'unit', 'min', 'max', 'value']) delete field[name]; if (kind === 'choice') field.choices = [t('One'), t('Two')]; desk.commit(); showMore(); } })), details);
+      pick(desk, { label: t('Kind'), options: KINDS.map(kind => [kind, CHOICES[kind]]), value: field.kind, changed: kind => { field.kind = kind; for (const name of ['choices', 'unit', 'min', 'max', 'value', 'formula', 'needed']) delete field[name]; if (kind === 'choice') field.choices = [t('One'), t('Two')]; desk.commit(); showMore(); if (kind === 'formula') details.open = true; } })), details);
   };
 
   /** @param {Item} table */
   function tableCard(table) {
-    const order = host.createOrder({ label: t`Fields of ${table.label}`, name: (/** @type {Item} */ field) => field.label, row: (/** @type {Item} */ field) => [fieldRow(field), table.fields.length > 1 && button({ label: t('Remove'), about: field.label, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => {
+    const order = host.createOrder({ label: t`Fields of ${table.label}`, name: (/** @type {Item} */ field) => field.label, row: (/** @type {Item} */ field) => [fieldRow(table, field), table.fields.length > 1 && button({ label: t('Remove'), about: field.label, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => {
       table.fields = table.fields.filter((/** @type {Item} */ one) => one !== field);
       desk.commit();
       order.set(table.fields);

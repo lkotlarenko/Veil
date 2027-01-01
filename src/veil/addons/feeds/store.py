@@ -187,7 +187,7 @@ class Store:
         article = read_article(entry.html, entry.link or base, trackers=not self._trackers())
         title = entry.title or shorten(article.words, 100) or t("Without a title")
         files = json.dumps([[one.address, one.type, one.size] for one in entry.files])
-        excerpt = _excerpt(article, title)
+        excerpt = excerpt_of(article, title)
         picture = _first_picture(article)
         values = (title[:MAX_TITLE], entry.author[:200], entry.link, excerpt, picture, files, now, mark)
         if known is not None:
@@ -232,7 +232,7 @@ class Store:
         row = self.row(number)
         with self._database.transaction():
             self._write_text(number, row["title"], row["author"], article)
-            self._database.write("UPDATE feeds_items SET whole = 1, picture = ?, excerpt = ? WHERE id = ?", _first_picture(article), _excerpt(article, row["title"]) or row["excerpt"], number)  # fmt: skip
+            self._database.write("UPDATE feeds_items SET whole = 1, picture = ?, excerpt = ? WHERE id = ?", _first_picture(article), excerpt_of(article, row["title"]) or row["excerpt"], number)  # fmt: skip
 
     # --- Articles ---
 
@@ -319,7 +319,7 @@ def hash_of(entry: Entry) -> str:
     return hashlib.sha256(told.encode("utf-8", "surrogatepass")).hexdigest()[:24]
 
 
-def _excerpt(article: Article, title: str) -> str:
+def excerpt_of(article: Article, title: str) -> str:
     text = one_line(article.words[:2000])
     return shorten(text.removeprefix(title).lstrip(" .:–-"), EXCERPT)
 

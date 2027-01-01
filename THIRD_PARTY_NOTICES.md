@@ -240,6 +240,12 @@ keeps it in its private data folder. Programs that are already on the computer a
 | Huihui-Qwen3.5-4B-abliterated | Apache-2.0 | [Hugging Face](https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF), commit 9d3aebb998fcf084086a3d1c60c31035fcfbf8e1 | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-Qwen3.5-4B-abliterated), made from the model of [Qwen](https://huggingface.co/Qwen/Qwen3.5-4B) | The open and balanced model for Chat, 3.1 GB |
 | Huihui-Qwen3.5-9B-abliterated | Apache-2.0 | [Hugging Face](https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF), commit 419ca34f424adbd9276c09e0271cb6b718e8da1d | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated), made from the model of [Qwen](https://huggingface.co/Qwen/Qwen3.5-9B) | The open and strong model for Chat, 6.3 GB |
 | Huihui-gemma-4-12B-it-abliterated | Apache-2.0 | [Hugging Face](https://huggingface.co/mradermacher/Huihui-gemma-4-12B-it-abliterated-GGUF), commit f28c4a14112582b38d1afb0710ffbb94904aaac8 | [huihui-ai](https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-abliterated), made from the model of [Google](https://huggingface.co/google/gemma-4-12B-it) | The open storyteller for Chat, 7.5 GB |
+| sherpa-onnx 1.13.8 | Apache-2.0, GPL-3.0-or-later | [GitHub](https://github.com/k2-fsa/sherpa-onnx), release 1.13.8 | the same page | Reading texts aloud |
+| eSpeak NG data | GPL-3.0-or-later | [GitHub](https://github.com/k2-fsa/sherpa-onnx), release tts-models | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | How words are pronounced, for the voices |
+| Kokoro-82M 1.0 | Apache-2.0 | [GitHub](https://github.com/k2-fsa/sherpa-onnx), release tts-models | [hexgrad](https://huggingface.co/hexgrad/Kokoro-82M) | 40 of its voices, one file with 350 MB |
+| Piper voices Kristin, John and Cori | Public domain | [Hugging Face](https://huggingface.co/rhasspy/piper-voices), commit 8d2c956a41f53fda9e69322732b123196795ab29 | the same page. They are trained on recordings of [LibriVox](https://librivox.org), which are in the public domain | Fast English voices, 64 to 114 MB each |
+| Piper voice Claude | Apache-2.0 | [Hugging Face](https://huggingface.co/rhasspy/piper-voices), the same commit | the same page | Fast Spanish voice, 63 MB |
+| Piper voice Dave (davefx) | CC0-1.0 | [Hugging Face](https://huggingface.co/rhasspy/piper-voices), the same commit | the same page | Fast Spanish voice, 63 MB |
 
 The FFmpeg builds contain x264 and x265 (GPL-2.0-or-later), LAME (LGPL), libvpx, Opus, dav1d,
 SVT-AV1 and other libraries under licences that fit the GPL. They are built with `--enable-gpl`
@@ -255,6 +261,9 @@ terms of its own for passing it on. Veil passes none of these files on: your Vei
 whisper.cpp contains ggml (MIT). It uses the runtime library for OpenMP: on Linux the one of the system (libgomp), and the package for Windows on ARM
 brings the one of LLVM (Apache-2.0 WITH LLVM-exception). llama.cpp contains ggml, too, and small libraries: cpp-httplib and nlohmann/json (MIT), stb_image and miniaudio (public domain or MIT).
 Its packages for Windows bring the runtime library of LLVM.
+
+sherpa-onnx contains eSpeak NG (GPL-3.0-or-later), ONNX Runtime (MIT), kaldi-native-fbank, OpenFst and other small libraries (Apache-2.0, MIT or BSD). Veil only
+starts it in a process of its own. Veil offers only voices whose recordings are free, so some well-known voices of Piper are missing.
 
 ### Runtime packages
 

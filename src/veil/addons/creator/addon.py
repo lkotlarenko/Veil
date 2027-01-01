@@ -14,12 +14,14 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from veil.addons.creator.about import AboutCreator
+from veil.addons.creator.blueprints import BLUEPRINTS
 from veil.addons.creator.design import ACTIONS, SHAPES, check_design, flaws, read_design, texts_of
 from veil.addons.creator.starts import STARTS, design_for, icon_of
 from veil.addons.creator.store import Files, Projects, check_path
 from veil.addons.creator.weaving import (
     BUILDER,
     DESIGN,
+    LOOKS,
     described_texts,
     description,
     first_files,
@@ -94,6 +96,7 @@ class CreatorAddon(AboutCreator, Addon):
         return {
             "projects": self.projects.all(), "allowed": self.context.workshop.allowed, "languages": known_languages(),
             "starts": [{"id": name, "icon": icon, "name": t(title), "text": t(text)} for name, icon, title, text in STARTS],
+            "blueprints": [{"id": name, "icon": icon, "name": t(title), "text": t(text), "usual": t(usual)} for name, icon, title, text, usual in BLUEPRINTS],
             "shapes": SHAPES, "actions": ACTIONS, "categories": {name: t(text) for name, text in CATEGORIES.items()},
         }  # fmt: skip
 
@@ -302,7 +305,7 @@ class CreatorAddon(AboutCreator, Addon):
         files = self.projects.files(project)
         names = [name for name in icons if isinstance(name, str)] if isinstance(icons, list) else []
         whole = self._project(project)
-        answer = self.context.workshop.check(files, names, {BUILDER, DESIGN}, whole["needs"])
+        answer = self.context.workshop.check(files, names, {BUILDER, DESIGN, LOOKS}, whole["needs"])
         if (
             DESIGN in files and whole["design"] is None
         ):  # It still works as code, but nobody can arrange it any more.

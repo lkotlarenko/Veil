@@ -14,11 +14,12 @@ from veil.addons.chat.agent import Agent, needs_tools
 from veil.addons.chat.characters import Characters
 from veil.addons.chat.files import ChatFiles
 from veil.addons.chat.store import DONE, FAILED, STOPPED, WAITING, ChatStore
+from veil.addons.chat.tools import ALOUD
 from veil.core.agent.adapter import Way
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.job import Job, Stopped
-from veil.core.language.center import Language
+from veil.core.language.center import SERVICE, Language
 from veil.core.language.speaking import (
     MODEL,
     PERSON,
@@ -216,11 +217,12 @@ class Answers:
         options = params["options"]
         wish = Wish(
             temperature=options.get("temperature"), top_p=options.get("top_p"), longest=options.get("longest", 0), seed=options.get("seed"),
-            think=options.get("think", ""), tools=way.tools if way else (), grammar=way.grammar if way else "",
+            think=options.get("think") or ("off" if params.get("live") and not model.startswith(SERVICE) else ""), tools=way.tools if way else (), grammar=way.grammar if way else "",
         )  # fmt: skip
         turns = self._turns(number, params["sees"], way)
         told = self._characters.rules(params["character"], params["prompt"]) if params.get("character") else params["prompt"]  # fmt: skip
-        rules = "\n\n".join(filter(None, [told, *(turn.text for turn in more if turn.role == SYSTEM)]))  # fmt: skip
+        aloud = ALOUD if params.get("aloud") else ""
+        rules = "\n\n".join(filter(None, [told, aloud, *(turn.text for turn in more if turn.role == SYSTEM)]))  # fmt: skip
         first = [Turn(SYSTEM, rules)] if rules else []
         after = [turn for turn in more if turn.role != SYSTEM]
         left_out = 0
@@ -295,5 +297,7 @@ def _later_start(turns: Sequence[Turn], start: int) -> int:
     return at if at < len(turns) else start
 
 
-def parameters(chat: dict[str, Any], message: int, name: str, sees: bool) -> dict[str, Any]:
-    return json.loads(json.dumps({"message": message, "model": chat["model"], "prompt": chat["prompt"], "options": chat["options"], "character": (chat["character"] or {}).get("id"), "name": name, "sees": sees}))  # type: ignore[no-any-return]  # fmt: skip
+def parameters(
+    chat: dict[str, Any], message: int, name: str, sees: bool, *, live: bool = False, aloud: bool = False
+) -> dict[str, Any]:
+    return json.loads(json.dumps({"message": message, "model": chat["model"], "prompt": chat["prompt"], "options": chat["options"], "character": (chat["character"] or {}).get("id"), "name": name, "sees": sees, "live": live, "aloud": aloud}))  # type: ignore[no-any-return]  # fmt: skip

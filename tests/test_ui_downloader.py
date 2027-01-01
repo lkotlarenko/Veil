@@ -312,3 +312,40 @@ def test_a_long_title_leaves_room_for_the_buttons_in_the_tasks(
         button.element_handle(),
     )
     assert inside and page.evaluate(CHECK_DESIGN) == []
+
+
+@needs_tools
+@SIZES
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_the_history_finds_downloads_again_and_is_cleared(
+    open_page: OpenPage, site: Any, clip: bytes, size: dict[str, Any], theme: str
+) -> None:
+    page = open_page("#/downloader", color_scheme=theme, **size)
+    look(page, playlist(site, clip, 3), "All parts")
+    saved(page)
+    page.get_by_role("button", name="History").click()
+    rows = page.get_by_role("list", name="History").get_by_role("listitem")
+    expect(rows).to_have_count(3)
+    expect(rows.first).to_contain_text("videos.example")
+    assert page.evaluate(CHECK_DESIGN) == [] and page.evaluate(CHECK_STRUCTURE) == []
+    field = page.get_by_role("searchbox", name="Search your downloads")
+    field.fill("part 2")
+    expect(rows).to_have_count(1)
+    with page.expect_download() as download:
+        rows.first.get_by_role("button", name="Download: ").click()
+    assert download.value.suggested_filename == "Part 2.mp4"
+    page.get_by_role("button", name="Did not work").click()
+    expect(page.get_by_role("heading", name="No matches")).to_be_visible()
+    page.get_by_role("button", name="All", exact=True).click()
+    page.get_by_role("button", name="Download again").click()
+    expect(page.get_by_role("heading", name="Saved")).to_be_visible(timeout=SLOW)
+    page.go_back()
+    field.fill("")
+    expect(rows).to_have_count(4)
+    page.get_by_role("button", name="More: ").first.click()
+    page.get_by_role("dialog").get_by_role("button", name="Remove from the history").click()
+    expect(rows).to_have_count(3)
+    page.get_by_role("button", name="Clear history").click()
+    page.get_by_role("dialog").get_by_role("button", name="Clear history").click()
+    expect(page.get_by_role("heading", name="No downloads yet")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []

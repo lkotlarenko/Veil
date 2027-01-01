@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.7.0.*
+*This describes Veil 2.8.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -620,6 +620,32 @@ a model for it with one click:
 Veil finds the language out by itself. Choosing it helps with short recordings. One recording is written down at a time, up to 4 hours long, and you see how far it is. Read the text
 once: names, numbers and quiet voices are often misheard.
 
+## Speak instead of typing
+
+Where you see a microphone, you can speak: in the search fields of Veil, below a chat, and on the keyboard on the screen. Press it, say what you want, and press **Done**, or just stop speaking. **Cancel** throws everything away.
+
+The first time, you choose who listens:
+
+- **My computer with Veil** writes it down itself, and nothing is sent anywhere. It needs the free program and a model from [Speech to text](#speech-to-text).
+- **This browser** is quicker, but many browsers send your voice to their maker for that.
+
+**Language** changes what you speak. One recording can last a minute. If nothing happens, look whether the browser may use the microphone. Phones only allow it once they [trust Veil](#use-veil-as-an-app).
+
+## Let Veil read to you
+
+Press the loudspeaker below an answer in **Chat**. Veil begins with the first sentence while it prepares the others. You can pause, change the speed, choose another voice, and **Save as a sound file**.
+
+Under **Settings**, **General**, **Voice for reading aloud**, choose a voice, listen to it and set its speed:
+
+| Voices | Where they work |
+|---|---|
+| **This browser** | On your device. Only voices that need no internet are offered |
+| **Natural voices** | On the computer with Veil, 350 MB. English, Spanish, Portuguese, French, Italian and Hindi |
+| **Fast voices** | On the computer with Veil, 63 MB each. English and Spanish, also for old computers |
+| **A service** | Connect a program or a cloud under **Settings**, **Services & Cloud**. A cloud gets every text that it reads |
+
+**The best one for the language** lets Veil look at the language of each text and choose a voice.
+
 ## Caption: describe pictures in words
 
 Veil can look at a picture and write down what it shows. This helps people who cannot see it, and it helps you to find the picture again.
@@ -666,10 +692,21 @@ Models can be wrong, and say it with confidence. Check what matters.
 
 **Without restrictions:** some models were changed by other people so that they refuse nothing. They are marked. What they write can be wrong, hurtful or dangerous, so judge it yourself.
 
+### Talk live
+
+Press **Talk live** below your question. You speak, the model answers aloud, and then it listens again.
+
+- **Interrupt** it with the button, or just begin to speak. Use headphones if it hears itself.
+- **Only listen while I press** is better in loud rooms. Hold the button while you speak, or press it once to begin and once to end.
+- **Show what is said** writes everything on the screen. It is in your chat afterwards, too.
+- **Switch the microphone off** or **Pause** whenever you want. When nobody says anything for two minutes, or when you go somewhere else, Veil closes the microphone by itself.
+
+A large model thinks longer, so a small one feels more like a talk. An agent that needs your permission says so, and you decide on the screen.
+
 ### Talk to a character
 
 Press **Characters** above your chats. Make somebody with a name, a portrait, a story and a first message, or press **Import characters** and choose character cards, as PNG pictures or JSON files. Nothing in a card can run, and Veil loads nothing from the
-internet for it. Under **About you**, you say who you are in the story. The menu of a character saves it as a card, makes a copy, or shares it with somebody in your household. Your chats are never shared with it.
+internet for it. Under **About you**, you say who you are in the story. The menu of a character saves it as a card, makes a copy, or shares it with somebody in your household. Your chats are never shared with it. A character can have a voice of its own for reading aloud and talking live.
 
 ### Speed and memory
 
@@ -718,6 +755,7 @@ protection. Only save what you are allowed to.
 - **Write subtitles after the download** lets Veil listen to the video afterwards. You find them in the player.
 - **Library of Tunes:** if you only save the sound, it can go straight into the library of Tunes, with its cover and names, and into a playlist.
 - When it is done, one click opens the file in another tool, such as Tunes or the Editor.
+- **History** shows what you saved, with a search. Load something again, choose another quality, or send the file to another tool. **Clear history** empties the list, and your files stay. You can switch the history off in the settings of the tool.
 
 ## Make the homepage yours
 
@@ -952,15 +990,25 @@ Health, medicines and money always stay closed.
 
 Nobody has to write code for this. Open **Settings**, **Advanced**, **Addon Creator**. If you use it often, switch on **Show in the navigation bar** there.
 
-1. Begin with a list of things, a diary with numbers, something from the internet, or an empty page. Give it a name.
-2. **Pages** shows what your tool consists of. **Add a part** offers texts, fields, buttons, forms, lists, tables, numbers, charts, pictures, files and cards. Press on a part to change it. Move it with the arrows, or drag it with the mouse.
+1. Choose a beginning and give it a name. There are eleven, from an empty page to a dashboard with charts. **Start from a tool of Veil** has ten more that work like tools you know, such as Notes, Meds or Calendar. The tool itself stays as it is, and the new one never sees what you keep there.
+2. **Pages** shows what your tool consists of. **Add a part** offers texts, fields, buttons, forms, lists, tables, numbers, charts, results, a month, questions to learn, pictures, files and cards. Press on a part to change it. Move it with the arrows, or drag it with the mouse.
 3. For a button, choose what should happen: save an entry, ask first, open a page, send a notification, ask a website, and more, in the order that you like. Write a name in curly brackets, such as `{word}`, to use what is in a field.
-4. **Data** has the tables in which your tool keeps things. Every person in your Veil has own entries.
+4. **Data** has the tables in which your tool keeps things. A field of the kind **Worked out** calculates from other fields, such as `price * amount`. Every person in your Veil has own entries.
 5. **About** has the name, the icon and the version. It also shows what your tool may do, and how much trust that needs. Veil works that out from the parts that you use.
 6. **Languages** is the place for translations.
 
 The **preview** is the real tool, and every change shows at once. Look at it like on a phone or a computer, light or dark, and as if you used fingers, a keyboard or a gamepad. What you save in it is only for trying, and never touches an installed tool.
 For the preview, **Allow third-party addons** has to be on under **Settings**, **Addons**, because what you build is locked in like every addon. If your tool can reach something outside of itself, such as a website, you confirm that once before it starts.
+
+**Look inside** is below the preview. **What it saved** shows the tables, values and files of your try, and **What it asked for** every question to Veil with its answer.
+
+**More that parts can do:**
+
+- **Only show it if** hides a part until something is true, for example until a table has entries.
+- **Choices above the list** filter a list, and **Tick off with** puts a box in front of each entry. Lists can also look like cards.
+- **Voice Input** puts a microphone into a field. Veil listens, and your tool only gets the words.
+- **Worked out** and **Result** know `+ - * / ( )` and `round`, `min`, `max`, `abs`, `days`, `letters` and `today`. A result on a page also knows `words`.
+- **Load a list** reads a feed or a list from a website, and saves only what is new.
 
 **Check and share** says what has to be repaired, and leads you there. Then **Install into my Veil** makes it one of your tools, and **Save as a file** gives you a file for every other Veil. **Give it to everybody** explains how to propose it for the community list, and writes the file for that.
 

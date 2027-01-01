@@ -1,0 +1,33 @@
+/* Written by the Addon Creator of Veil, together with builder.js. Your own looks belong into style.css, which it never touches. */
+@layer addon {
+  .made-speak { display: flex; gap: var(--space-2); align-items: end; }
+  .made-speak > :first-child { flex: 1; min-width: 0; }
+  .made-row:has(> .made-total) > * { flex-basis: 7.5rem; }
+  .made-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); align-items: end; }
+  .made-tick { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); cursor: pointer; }
+  .made-tick input { width: 1.375rem; height: 1.375rem; accent-color: var(--accent); }
+  .made-done .made-name { text-decoration: line-through; color: var(--text-soft); }
+  .made-cards { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .made-cards:not([data-wide]) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+  .made-cards > li { display: grid; gap: var(--space-2); align-content: start; min-width: 0; overflow-wrap: anywhere; }
+  .made-cards .made-tools { flex-wrap: wrap; margin-block-start: auto; }
+  .made-tools { display: flex; align-items: center; justify-content: end; }
+  .made-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--text-small); }
+  .made-facts dt { color: var(--text-soft); }
+  .made-facts dd { margin: 0; overflow-wrap: anywhere; }
+  .made-spark { display: block; width: 100%; height: 3rem; margin-block-start: var(--space-2); overflow: visible; color: var(--accent); }
+  .made-spark polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .made-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+  .made-week { color: var(--text-soft); font-size: var(--text-small); text-align: center; }
+  .made-day { position: relative; display: grid; place-items: center; min-width: 0; min-height: var(--tap); padding: 0; color: inherit; font: inherit; font-variant-numeric: tabular-nums; background: var(--surface-raised); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); cursor: pointer; }
+  .made-day:hover { background: var(--surface-hover); }
+  .made-day[aria-current] { border-color: var(--accent); font-weight: var(--weight-strong); }
+  .made-day[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
+  .made-day[data-some]::after { position: absolute; inset-block-end: 0.3rem; width: 0.375rem; height: 0.375rem; background: currentColor; border-radius: 50%; content: ""; }
+  .made-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .made-tiles > li { display: grid; gap: var(--space-1); min-width: 0; }
+  .made-tile { display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; color: var(--text-soft); background: var(--surface-sunken); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); cursor: pointer; }
+  .made-tile canvas { width: 100%; height: 100%; object-fit: cover; }
+  .made-quiz { display: grid; gap: var(--space-4); justify-items: center; padding: var(--space-5) var(--space-4); text-align: center; }
+  .made-quiz .made-value { overflow-wrap: anywhere; }
+}

@@ -34,7 +34,7 @@ def _tools() -> Sequence[AgentTool]:
 
 class AboutDownloader(Described):
     loads_sounds = True
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
     notifies = (TOPIC,)
     agent_tools = staticmethod(_tools)
 

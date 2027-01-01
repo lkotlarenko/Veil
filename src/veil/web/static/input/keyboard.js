@@ -6,6 +6,7 @@ import { currentScope } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
 import { prefs } from '../kit/prefs.js';
+import { canSpeak, listen, putWords } from '../kit/speak.js';
 import { fieldOf, onAction, setKeyboard } from './actions.js';
 import { focusables, focusElement } from './focus.js';
 
@@ -83,6 +84,18 @@ function moveCursor(field, step) {
   field.setSelectionRange(position, position);
 }
 
+/** Somebody talks into the field. The keyboard makes room for that and comes back. @param {Field} field */
+async function speak(field) {
+  closeKeyboard(true);
+  const words = await listen().catch(() => '');
+  if (!field.isConnected) return;
+  putWords(field, words);
+  closing = true; // The focus alone must not open it a second time.
+  field.focus({ preventScroll: true });
+  closing = false;
+  openKeyboard(field);
+}
+
 /** @param {Field} field */
 export function openKeyboard(field) {
   if (prefs.keyboard === 'never' || field.disabled) return;
@@ -139,6 +152,7 @@ export function openKeyboard(field) {
       !numbers && toLayer('accents', t('Accents'), 'áçõ'), !numbers && toLayer('symbols', t('Signs'), '?#+'),
       !numbers && key(t('Space'), t('Space'), () => insert(field, ' '), 'space'),
       field instanceof HTMLTextAreaElement && key(t('New line'), icon('corner-down-left'), () => insert(field, '\n'), 'wide'),
+      !numbers && field.type !== 'password' && canSpeak() && key(t('Speak instead of typing'), icon('mic'), () => { void speak(field); }, 'wide'),
       key(t('Delete'), icon('delete'), () => deleteBefore(field), 'wide'),
       key(t('Clear'), t('Clear'), () => replace(field, 0, textOf(field).length, ''), 'wide'),
       key(t('Done'), t('Done'), submit, 'wide done'),

@@ -27,7 +27,7 @@ export function createFeed(host) {
     results.show(found.works, true, !!next);
   });
   const field = h('input', { class: 'input', type: 'search', placeholder: t('Search in this catalog'), 'aria-label': t('Search in this catalog'), autocomplete: 'off', enterKeyHint: 'search', data: { search: '' } });
-  const finder = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => { event.preventDefault(); const words = field.value.trim(); if (words) host.go(`feed/${id}/${search}/${encodeURIComponent(words)}`); } } }, h('div', { class: 'search grow' }, icon('search'), field), button({ label: t('Search'), type: 'submit' }));
+  const finder = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => { event.preventDefault(); const words = field.value.trim(); if (words) host.go(`feed/${id}/${search}/${encodeURIComponent(words)}`); } } }, host.searchBox(field, 'grow'), button({ label: t('Search'), type: 'submit' }));
   const title = h('h1', { tabIndex: -1 });
   const folders = h('ul', { class: 'fo-chapters' });
   const message = h('div');

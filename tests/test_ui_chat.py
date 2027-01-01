@@ -651,3 +651,28 @@ def test_characters_in_other_languages(
     expect(page.locator("dialog #chat-character input").first).to_have_value("Mira")
     page.locator("dialog #chat-character summary").click()
     check(page, f"character-{language}")
+
+
+def test_a_very_quick_answer_is_never_shown_as_unfinished(open_page: OpenPage, mouth: Mouth) -> None:
+    """The news that it ended can be here before the reply to the question is."""
+    page = open_page("#/chat", viewport={"width": 1280, "height": 900})
+    ask(page, "First")
+    expect(page.get_by_role("button", name="Answer again")).to_be_visible()
+    wait = threading.Event()
+    mouth.answers = lambda question: says("Yes", wait, ".")
+
+    def late(route: Any) -> None:
+        reply = route.fetch()
+        page.wait_for_timeout(
+            700
+        )  # The page learns of the new question by itself, and then that the answer is done.
+        wait.set()
+        page.wait_for_timeout(700)
+        route.fulfill(response=reply)
+
+    page.route("**/api/addons/chat/ask", late)
+    page.get_by_role("textbox", name="Your question").fill("Second")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(2500)
+    expect(page.get_by_role("button", name="Send", exact=True)).to_be_visible()
+    expect(page.get_by_role("status").filter(has_text="Writing…")).to_have_count(0)

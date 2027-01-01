@@ -57,4 +57,9 @@ MIGRATIONS: tuple[Migration, ...] = (
         # What every new chat begins with.
         "CREATE TABLE chat_beginning (one INTEGER PRIMARY KEY CHECK (one = 1), prompt TEXT NOT NULL, preset TEXT NOT NULL) WITHOUT ROWID",
     ),
+    (
+        # How a character sounds, see core/tts.py. An empty voice is the one of this person, and so is a speed of 0.
+        "ALTER TABLE chat_characters ADD COLUMN voice TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE chat_characters ADD COLUMN voice_speed INTEGER NOT NULL DEFAULT 0",
+    ),
 )  # fmt: skip

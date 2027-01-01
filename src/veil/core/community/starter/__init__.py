@@ -38,7 +38,7 @@ def _traits(manifest: Manifest) -> set[str]:
         "awake": wants.stay_awake, "tasks": manifest.entry_backend and (wants.input_files or wants.own_times),
         "models": wants.language_models, "agent": wants.agent_tools, "folders": wants.folders, "calendar": wants.calendar_feeds,
         "statistics": wants.other_measures, "captions": wants.captions, "speech": wants.speech and wants.input_files,
-        "reading": wants.read_text and wants.input_files, "wakes": wants.own_times, "tools": manifest.tools, "links": wants.resolve_links,
+        "reading": wants.read_text and wants.input_files, "wakes": wants.own_times, "voice": wants.voice_input, "tools": manifest.tools, "links": wants.resolve_links,
     }  # fmt: skip
     return {name for name, there in found.items() if there}
 

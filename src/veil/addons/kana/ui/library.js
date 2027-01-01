@@ -56,7 +56,7 @@ export function createLibrary(desk) {
   const choiceOf = (label, options, take) => h('div', { class: 'choice', role: 'group', 'aria-label': label }, options.map(([value, text]) => h('button', { type: 'button', data: { value }, 'aria-pressed': 'false', on: { click: () => { take(value); draw(); } } }, text)));
   const levels = choiceOf(t('Level'), content.levels.map(name => [name, name]), value => { level = value; search = field.value = ''; });
   const kinds = choiceOf(t('What to show'), [['words', t('Words')], ['kanji', t('Kanji')], ['sentences', t('Sentences')]], value => { kind = /** @type {typeof kind} */ (value); });
-  const element = h('div', { class: 'stack fill' }, h('div', { class: 'search' }, host.icon('search'), field), h('div', { class: 'row kn-options' }, levels, kinds), h('div', { class: 'row row-apart' }, count, send), place,
+  const element = h('div', { class: 'stack fill' }, host.searchBox(field), h('div', { class: 'row kn-options' }, levels, kinds), h('div', { class: 'row row-apart' }, count, send), place,
     h('p', { class: 'small soft' }, t('N5 is for beginners, and N1 is the highest level of the usual exam. There is no official list for each level, so this is an estimate.')));
   return { element, show: wantedText => { if (wantedText) { search = field.value = wantedText.toLowerCase(); } draw(); }, hide: desk.voice.stop };
 }

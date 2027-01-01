@@ -13,9 +13,10 @@ from typing import Any
 from veil.addons.downloader.about import TOPIC
 from veil.addons.downloader.choice import Choice, Presets
 from veil.addons.downloader.fetch import MAX_BYTES, MAX_ITEMS, Fetcher, Wish, check_address, text
+from veil.addons.downloader.history import History
 from veil.addons.downloader.names import read_facts, tags_of
 from veil.addons.downloader.packing import plan, prepare
-from veil.addons.downloader.saved import Saved
+from veil.addons.downloader.saved import NOT_THERE, Saved
 from veil.addons.downloader.subtitles import Subtitles
 from veil.addons.downloader.tools import DownloaderTools
 from veil.core.captions.making import Making
@@ -28,7 +29,7 @@ from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media.pictures import picture_workers
 from veil.core.media.work import Delivery, attempt, conclude, new_row
 from veil.core.notifications.notes import Note
-from veil.core.routes import Call, Reply, Route
+from veil.core.routes import Call, FileReply, Reply, Route
 from veil.core.sounds import SoundPlace
 from veil.core.zipping import safe_name
 from veil.security.files import private_folder
@@ -65,6 +66,7 @@ class DownloaderAddon(DownloaderTools):
         self.fetcher = Fetcher(context)
         self.presets = Presets(context.database)
         self.saved = Saved(context, INSIDE)
+        self.history = History(context.database, self.saved.is_there)
         self._pictures = picture_workers(1)
 
     def close(self) -> None:
@@ -83,6 +85,10 @@ class DownloaderAddon(DownloaderTools):
             Route("POST", "start", self.start, max_body=MAX_REQUEST),
             Route("POST", "keep", self.keep),
             Route("POST", "give", self.give),
+            Route("GET", "history", self.show_history),
+            Route("POST", "history/again", self.load_again),
+            Route("POST", "history/remove", self.forget),
+            Route("GET", "saved/{id}", self.file),
             Route("POST", "preset", self.save_preset),
             Route("POST", "preset/remove", self.remove_preset),
         )
@@ -204,6 +210,40 @@ class DownloaderAddon(DownloaderTools):
         """The same for a file that was saved in a folder."""
         return {"name": self.saved.give(call.data.get("id"), call.text("keeper", 40))}
 
+    def show_history(self, call: Call) -> Reply:
+        return self.history.find(
+            call.text("words", 200), call.text("shown", 10), max(0, call.number("from", 0))
+        )
+
+    def load_again(self, call: Call) -> Reply:
+        """Load something from the history once more, in the same way. Everything is checked anew, as it may be old."""
+        order = self.history.order(call.number("id", 0))
+        item = order["items"][0]
+        item["url"] = self._checked(item["url"])
+        if order["folder"]:
+            self.context.shared.find(order["folder"])
+        if order["keeper"] and order["keeper"] not in {one["id"] for one in self.context.inputs.keepers()}:
+            raise Problem("Choose where the file should go.")
+        if order["library"]:
+            self.context.sounds.check(SoundPlace.read(order["library"]))
+        Choice.read(order["choice"])
+        return {"job": self._submit("load", order, t("Saving “{title}”", title=item["title"]))}
+
+    def forget(self, call: Call) -> Reply:
+        """Forget one download, or all of them. The files stay where they are."""
+        if call.data.get("all") is True:
+            self.history.clear()
+        else:
+            self.history.remove(call.number("id", 0))
+        return {"any": self.history.any()}
+
+    def file(self, call: Call) -> Reply:
+        """Send a saved file only as a download of unknown type, so that no browser opens it as a page of Veil."""
+        found = self.saved.locate(call.params["id"])
+        if found is None:
+            raise Problem(NOT_THERE, status=404)
+        return FileReply(found.path, "application/octet-stream", found.name)
+
     def save_preset(self, call: Call) -> Reply:
         self.presets.save(call.text("name", 200), Choice.read(call.data))
         return self.state(call)
@@ -252,19 +292,36 @@ class DownloaderAddon(DownloaderTools):
             front = f"{item['number']:0{digits}} " if several and params["numbered"] else ""
             tell: Callable[[float], None] = lambda part: job.progress(part=part)  # noqa: E731
             if not several:
-                rows.append(self._save_one(job, item, choice, delivery, target, front, tell, subtitles))
+                try:
+                    row = self._save_one(job, item, choice, delivery, target, front, tell, subtitles)
+                except Problem as exc:
+                    if not job.stopping:
+                        self._remember(delivery, params, item, {"state": "failed", "note": str(exc)})
+                    raise
+                rows.append(row)
+                self._remember(delivery, params, item, row)
                 break
             row = {**new_row(item["title"]), "id": None}
             rows.append(row)
             with attempt(job, row):
                 row |= self._save_one(job, item, choice, delivery, target, front, tell, subtitles)
             self._clear(job)
+            self._remember(delivery, params, item, row)
         result = conclude(delivery, rows, INSIDE)
         keepers = {one["id"]: one["name"] for one in self.context.inputs.keepers()}
         found = {**result, "keeper": keepers.get(params["keeper"], "")}
         if target.place:
             found |= {"library": target.place.library, "playlist": target.place.playlist}
         return found
+
+    def _remember(self, delivery: Delivery, params: Mapping[str, Any], item: Mapping[str, Any], row: Mapping[str, Any]) -> None:  # fmt: skip
+        """Put one video into the history, unless the person does not want one."""
+        if self.context.settings.get("history") is not True:
+            return
+        keepers = {one["id"]: one["name"] for one in self.context.inputs.keepers()}
+        folder = delivery.folder.name if delivery.folder else ""
+        order = {**params, "items": [dict(item)], "numbered": False}
+        self.history.add(order, row, keepers.get(params["keeper"], "") or folder)
 
     @staticmethod
     def _clear(job: Job) -> None:

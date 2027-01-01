@@ -391,7 +391,7 @@ def make(package: Package, runner: Runner, places: Places, crashed: Callable[[st
         "id": PREFIX + manifest.id, "service_place": f"veil-addon-{manifest.id}",
         "notifies": manifest.notifications, "calendar_feeds": manifest.dates, "measures": manifest.measures, "tells_figures": wants.measures,
         "can_search": wants.search, "shares": (Shareable(SHARED_KIND, whole=True),) if wants.sharing else (),
-        "frame": Frame(secrets.token_urlsafe(24), manifest.entry_frontend.rpartition("/")[2], package.page_file, f"{package.page_folder}/style.css" in package.files, package.page_words, tuple(action.public() for action in manifest.pad_actions), needs),
+        "frame": Frame(secrets.token_urlsafe(24), manifest.entry_frontend.rpartition("/")[2], package.page_file, f"{package.page_folder}/style.css" in package.files, package.page_words, tuple(action.public() for action in manifest.pad_actions), needs, wants.voice_input),
     }  # fmt: skip
     addon = cast(type[Guest], type("InstalledAddon", (Guest,), members))
     addon.use(replace(

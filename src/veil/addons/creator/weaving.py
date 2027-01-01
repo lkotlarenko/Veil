@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Turns a design into the files of a real addon, and leaves everything alone that people wrote themselves.
 
-These files belong to the Creator: ``ui/design.js``, ``ui/builder.js``, and the steps in ``database`` that carry its mark.
+These files belong to the Creator: ``ui/design.js``, ``ui/builder.js``, ``ui/builder.css``, and the steps in ``database`` that carry its mark.
 In the description and the translations it only touches what the design needs. Everything else is written once and never again.
 """
 
@@ -29,9 +29,10 @@ from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.manifest import FILE, SDK_VERSION, needed_version
 
-DESIGN, BUILDER, INDEX, STYLE, PROGRAM = (
+DESIGN, BUILDER, LOOKS, INDEX, STYLE, PROGRAM = (
     "ui/design.js",
     "ui/builder.js",
+    "ui/builder.css",
     "ui/index.js",
     "ui/style.css",
     "backend.js",
@@ -86,6 +87,8 @@ def needs(design: Mapping[str, Any]) -> dict[str, Any]:
                 found["keep_files"] = True
             if part.get("offer"):
                 found["offer_files"] = sorted({*found.get("offer_files", []), *(part.get("kinds") or ["image", "text"])}, key=KINDS.index)  # fmt: skip
+        if part.get("speech") and (part["kind"] == "input" or part.get("search")):
+            found["voice_input"] = True
         for action in actions_of(part):
             match action["do"]:
                 case "notify":
@@ -94,7 +97,7 @@ def needs(design: Mapping[str, Any]) -> dict[str, Any]:
                     found["language_models"] = True
                 case "card":
                     found["study_cards"] = True
-                case "fetch":
+                case "fetch" | "load":
                     hosts.append(host_of(action.get("url", "")))
     if hosts := sorted({host for host in hosts if host}):
         found["network"] = hosts
@@ -195,7 +198,7 @@ def _steps(files: Files, design: Mapping[str, Any], locked: Collection[str]) -> 
     known = _known(text_of(files, name) for name in sorted(files, key=_step_number) if _own_step(files, name))
     lines = []
     for table in design["tables"]:
-        columns = [(field["id"], _TYPES.get(field["kind"], "TEXT")) for field in table["fields"]]
+        columns = [(field["id"], _TYPES.get(field["kind"], "TEXT")) for field in table["fields"] if field["kind"] != "formula"]  # fmt: skip
         if table["id"] not in known:
             rest = "".join(f', "{name}" {kind}' for name, kind in columns)
             lines.append(f'CREATE TABLE "{table["id"]}" (id INTEGER PRIMARY KEY, made TEXT NOT NULL{rest});')
@@ -290,7 +293,7 @@ def weave(files: Mapping[str, str | bytes], design: Mapping[str, Any], locked: C
         old: dict[str, Any] | None = read_design(text_of(files, DESIGN)) if DESIGN in files else None
     except Problem:
         old = None
-    made[DESIGN], made[BUILDER] = write_design(design), template("builder.js")
+    made[DESIGN], made[BUILDER], made[LOOKS] = write_design(design), template("builder.js"), template("builder.css")  # fmt: skip
     made.setdefault(INDEX, template("index.js"))
     made.setdefault(STYLE, template("style.css"))
     _steps(made, design, locked)

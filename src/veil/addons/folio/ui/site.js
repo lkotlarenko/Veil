@@ -44,7 +44,7 @@ export function createSite(host) {
     const chosen = await chooseFilters(host, site.filters, filters);
     if (chosen) find(chosen);
   } });
-  const finder = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => { event.preventDefault(); find(filters); } } }, h('div', { class: 'search grow' }, icon('search'), field), button({ label: t('Search'), type: 'submit' }));
+  const finder = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => { event.preventDefault(); find(filters); } } }, host.searchBox(field, 'grow'), button({ label: t('Search'), type: 'submit' }));
   const title = h('h1', { tabIndex: -1 });
   const web = h('a', { class: 'button quiet', target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), t('Web page'));
   /** @param {typeof openOptions} open */

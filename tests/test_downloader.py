@@ -44,6 +44,12 @@ class Loader:
         wait_for(lambda: (job := self.veil.jobs.get(job_id)) and job.finished, 60)
         return finish(self.veil.jobs, job_id)
 
+    def again(self, entry: int) -> Job:
+        reply = self.browser.post("/api/addons/downloader/history/again", {"id": entry})
+        assert reply.status == 200, reply.json
+        wait_for(lambda: (job := self.veil.jobs.get(reply.json["job"]["id"])) and job.finished, 60)
+        return finish(self.veil.jobs, reply.json["job"]["id"])
+
     def save(self, url: str, **data: Any) -> Job:
         folder = self.browser.get("/api/shared-folders").json["folders"][0]["id"]
         return self.run("start", url, folder=folder, **data)

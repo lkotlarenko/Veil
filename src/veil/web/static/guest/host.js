@@ -14,12 +14,13 @@ import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { VeilError } from '../kit/api.js';
 import { LANGUAGE, many, number, t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
+import { canSpeak } from '../kit/speak.js';
 import { chosenFiles } from './files.js';
 import { taskPage } from './task-page.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, version: string, author: string,
- *   values: Record<string, any>, pad_actions: { name: string, label: string, button: string }[] }} GuestInfo
+ *   values: Record<string, any>, pad_actions: { name: string, label: string, button: string }[], listens?: boolean }} GuestInfo
  * @typedef {{ id: string, name: string, kind: string, size: number, created: number }} OwnFile a file of its library
  * @typedef {{ rows: Record<string, any>[], changes: number, lastId: number }} SqlAnswer
  * @typedef {{ ref: string, name: string, kind: string, size: number }} GivenFile
@@ -84,7 +85,7 @@ export function createGuestHost(addon, root, ask) {
     ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '3.1',
+    sdk: '3.2',
     /** The language of Veil for this person, such as ``es``, and texts in it. The words lie in ``locales/es.json`` of the addon. */
     language: LANGUAGE, t, many, number,
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
@@ -229,6 +230,10 @@ export function createGuestHost(addon, root, ask) {
       /** @param {string} source @param {string} measure @param {string} [first] @param {string} [last] @returns {Promise<Record<string, number> | null>} */
       read: (source, measure, first, last) => service('statistics.read', { source, measure, first, last }),
     },
+    /** Whether somebody can speak into a field here. Then ``searchField`` and the keyboard on the screen have a microphone by themselves. */
+    canListen: () => canSpeak(),
+    /** Let somebody speak instead of typing. Veil listens in a window of its own, and the page only gets the words. @returns {Promise<string>} empty if they changed their mind */
+    listen: () => ask('speech.listen'),
     /** Writing down what is said. The work itself is for a task: ``veil.speech.write``. */
     speech: {
       /** The models and languages that are there. Without any model, call ``setUp``. @returns {Promise<{ models: { id: string, name: string, help: string }[], languages: { id: string, name: string, usual: boolean }[] }>} */

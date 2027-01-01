@@ -95,6 +95,9 @@ export function apiBytes(path) {
   return instead ? instead(path) : withLogin(() => send(path, undefined, response => response.arrayBuffer()));
 }
 
+/** Get a sound that is only there once. @param {string} path @param {Record<string, unknown>} data @returns {Promise<ArrayBuffer>} */
+export const apiSound = (path, data) => withLogin(() => send(path, data, response => response.arrayBuffer()));
+
 /** Get a file without its bytes ever being in the memory of the page as a whole: browsers keep large ones on the disk. @param {string} path @returns {Promise<Blob>} */
 export const apiBlob = path => withLogin(() => send(path, undefined, response => response.blob()));
 

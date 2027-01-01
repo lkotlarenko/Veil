@@ -85,7 +85,7 @@ export default function start(host) {
     blurButton.hidden = host.addon.values.blur_button === false;
   };
   const form = h('form', { class: 'addon-tools', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); clearTimeout(typing); void find(); } } },
-    h('label', { class: 'search' }, host.icon('search'), search),
+    host.searchBox(search),
     selection.button,
     slim(t('Sort and filter'), 'funnel', () => { void latest().then(() => filters.open()); }),
     slim(t('Add'), 'plus', () => { void openAdd(); }),

@@ -37,6 +37,15 @@
       "audio"
     ]
   },
+  "shortcuts": [
+    {
+      "title": "Download history",
+      "path": "history",
+      "text": "Find what you downloaded, and download it again.",
+      "words": "recent past downloads videos songs again clear",
+      "icon": "rotate-ccw-clock"
+    }
+  ],
   "settings_schema": [
     {
       "name": "enabled",
@@ -44,6 +53,13 @@
       "label": "Allow downloading videos",
       "help": "Only for videos that you may copy, such as your own or freely licensed ones.",
       "default": false
+    },
+    {
+      "name": "history",
+      "kind": "switch",
+      "label": "Keep a history",
+      "help": "Veil remembers the last 1,000 downloads, so that you find them again. Only you see them.",
+      "default": true
     }
   ],
   "tips": [

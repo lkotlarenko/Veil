@@ -179,13 +179,13 @@ class ChatAddon(WithCharacters):
             raise Problem("Choose a model first.", code="no_model")
         name, sees = self._check(model)
         chat, message = self.chats.ask(data, time.time())
-        job = self._begin(chat, message, name, sees)
+        job = self._begin(chat, message, name, sees, data.get("live") is True)
         return {**self._told(chat), "job": job, "message": message}
 
-    def _begin(self, chat: int, message: int, name: str, sees: bool) -> str:
+    def _begin(self, chat: int, message: int, name: str, sees: bool, live: bool = False) -> str:
         shown = self.chats.get(chat)
         try:
-            return self.context.submit("answer", parameters(shown, message, name, sees), title=t("Answer in “{title}”", title=shown["title"])).id  # fmt: skip
+            return self.context.submit("answer", parameters(shown, message, name, sees, live=live, aloud=live and bool(self.context.settings.get("live_brief"))), title=t("Answer in “{title}”", title=shown["title"])).id  # fmt: skip
         except Problem as problem:
             self.chats.give_up(message)
             self.chats.write(message, "", "", "failed", model=name, error=str(problem))

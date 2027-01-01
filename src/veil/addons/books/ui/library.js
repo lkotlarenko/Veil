@@ -104,7 +104,7 @@ export function createLibrary(host) {
     draw: (/** @type {{ name: string, books: number, done: number, author: string, covers: { id: number, version: number }[] }} */ one) => h('button', { type: 'button', class: 'bk-tile', on: { click: () => host.go(`${kind}/${encodeURIComponent(one.name)}`) } }, stackOf(host, one.covers, kind === 'authors' ? 'user' : 'layers'), h('span', { class: 'bk-tile-text' }, h('span', { class: 'bk-tile-title' }, one.name), h('span', { class: 'soft small' }, [kind === 'series' && one.author, one.done ? t`${one.done} of ${one.books} read` : bookCount(one.books)].filter(Boolean).join(' · ')))),
   });
   const newShelf = button({ label: t('New shelf'), icon: 'plus', onClick: async () => { await host.askText({ title: t('New shelf'), label: t('Name'), confirm: t('Save'), maxLength: 120 }, async name => { host.go(`shelf/${(await host.api('shelf/save', { name })).id}`); }); } });
-  const tools = h('div', { class: 'addon-tools' }, h('label', { class: 'search' }, icon('search'), field), filterButton, sortButton, newShelf, books.tools);
+  const tools = h('div', { class: 'addon-tools' }, host.searchBox(field), filterButton, sortButton, newShelf, books.tools);
 
   const begin = async () => {
     const mine = `${kind}/${of}`;

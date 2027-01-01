@@ -19,13 +19,18 @@ CONTAINERS = ("", "mp4", "mkv")  # Without a choice, the one that fits what the 
 MAX_WORDS = 10  # Languages of subtitles for one video.
 MAX_PRESETS = 30
 MAX_NAME = 40
-MAX_SAVED = 200
+MAX_SAVED = 1000  # As many as the history has.
 MIGRATIONS: tuple[Migration, ...] = (
     (
         "CREATE TABLE downloader_presets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, choice TEXT NOT NULL)",
         # The files that were saved last, so that other tools can go on with them.
         "CREATE TABLE downloader_saved (id INTEGER PRIMARY KEY, root TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,"
         " size INTEGER NOT NULL, saved REAL NOT NULL)",
+    ),
+    (
+        "CREATE TABLE downloader_history (id INTEGER PRIMARY KEY AUTOINCREMENT, moment REAL NOT NULL, url TEXT NOT NULL,"
+        " title TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, sound INTEGER NOT NULL, state TEXT NOT NULL,"
+        " note TEXT NOT NULL, place TEXT NOT NULL, saved INTEGER, work TEXT NOT NULL)",
     ),
 )
 WRONG = N("Choose what to save.")

@@ -90,6 +90,7 @@ class Frame:
         Mapping[str, str], ...
     ] = ()  # What buttons of a gamepad do there: name, label and button.
     needs: tuple[str, ...] = ()  # The programs without which it cannot open.
+    listens: bool = False  # Whether people can speak into its fields.
 
 
 @dataclass(frozen=True)

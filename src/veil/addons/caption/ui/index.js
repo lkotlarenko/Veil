@@ -34,7 +34,8 @@ export default function start(host) {
     clearTimeout(typing);
     typing = setTimeout(() => { search = field.value.trim(); void load(true); }, 300);
   } } });
-  const finder = h('div', { class: 'search', hidden: true }, icon('search'), field);
+  const finder = host.searchBox(field);
+  finder.hidden = true;
   const status = h('p', { class: 'soft', role: 'status' });
   const list = h('ul', { class: 'caption-grid' });
   const more = button({ label: t('Show more'), onClick: () => { void load(false); } });

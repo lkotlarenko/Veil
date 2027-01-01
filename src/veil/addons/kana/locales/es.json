@@ -155,7 +155,6 @@
   "Go on with": "Seguir con",
   "Learn next": "Aprender a continuación",
   "Continue": "Continuar",
-  "Start": "Empezar",
   "You know all rows. Keep them fresh with a round now and then.": "Conoces todas las filas. Haz una ronda de vez en cuando para no olvidarlas.",
   "{n} characters should come back now.": {
    "one": "{n} carácter debe volver ahora.",
@@ -167,7 +166,6 @@
   "today at {0}": "hoy a las {0}",
   "tomorrow at {0}": "mañana a las {0}",
   "on {0}": "en {0}",
-  "All": "Todo",
   "Choose rows": "Elegir filas",
   "Opens when you know enough characters for five words.": "Se abre cuando sepas suficientes caracteres para cinco palabras.",
   "These sounds only exist in katakana.": "Estos sonidos solo existen en katakana.",
@@ -1738,7 +1736,6 @@
   "Five characters at a time are enough. The next ones come when you know these.": "Cinco caracteres a la vez bastan. Los siguientes llegan cuando te sepas estos.",
   "Practise in Cards makes a deck of the characters that are hard for you.": "“Practicar en Tarjetas” crea un mazo con los caracteres que te cuestan.",
   "What you learned comes back for a review just before you would forget it. Look at the top of the learning path.": "Lo que aprendiste vuelve para un repaso justo antes de que lo olvides. Mira arriba en el camino de aprendizaje.",
-  "Voice": "Voz",
   "If your device has no Japanese voice, the voice of Veil always speaks. It is calculated on your device and needs no internet.": "Si tu dispositivo no tiene una voz japonesa, siempre habla la voz de Veil. Se calcula en tu dispositivo y no necesita internet.",
   "The Japanese voice of my device": "La voz japonesa de mi dispositivo",
   "The voice of Veil": "La voz de Veil",

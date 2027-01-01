@@ -44,7 +44,7 @@ export function createLibrary(kit) {
   const facts = h('p', { class: 'soft small', role: 'status' });
   const place = h('div');
   const way = h('div', { class: 'row' });
-  const element = h('div', { class: 'stack fill tn-page' }, kinds, h('div', { class: 'addon-tools' }, h('label', { class: 'search' }, icon('search'), field), lovedButton, sortButton, mixButton, importButton), way, facts, place);
+  const element = h('div', { class: 'stack fill tn-page' }, kinds, h('div', { class: 'addon-tools' }, host.searchBox(field), lovedButton, sortButton, mixButton, importButton), way, facts, place);
 
   /** What the list of songs shows, for the server. */
   const choice = () => ({ view: loved ? 'loved' : kind === 'places' ? 'place' : 'all', of: kind === 'places' ? inside : '', search: field.value, sort: kind === 'places' ? 'file' : sorts.songs });
