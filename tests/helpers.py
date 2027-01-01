@@ -288,6 +288,19 @@ def wait_for(ready: Callable[[], object], seconds: float = PATIENCE) -> None:
         time.sleep(0.005)
 
 
+def delete(path: Path) -> None:
+    """Delete a file that Veil has just sent. Windows refuses that until the server has closed it, too."""
+
+    def gone() -> bool:
+        try:
+            path.unlink()
+        except PermissionError:
+            return False
+        return True
+
+    wait_for(gone)
+
+
 def finish(engine: JobEngine, job_id: str, seconds: float = PATIENCE) -> Job:
     """Wait for the end of a job."""
 

@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 import pytest
 
-from tests.helpers import Answer, Browser
+from tests.helpers import Answer, Browser, delete
 from tests.household import invite
 from tests.test_downloader import Loader, clip, loader, page  # noqa: F401
 from tests.tools import needs_tools
@@ -39,7 +39,7 @@ def test_a_video_is_found_again_and_loaded_once_more(loader: Loader, clip: bytes
     reply = loader.browser.get(f"{BASE}/saved/{entry['file']}")
     assert reply.status == 200 and "attachment" in reply.headers["Content-Disposition"]
     (file,) = loader.files()
-    file.unlink()
+    delete(file)
     (entry,) = past(loader.browser)["items"]
     assert entry["file"] is None and entry["kept"]
     job = loader.again(entry["id"])
