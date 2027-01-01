@@ -7,16 +7,18 @@ from __future__ import annotations
 import re
 import sqlite3
 import threading
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from functools import partial
 from typing import Any
 
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceDefinition, SourceError
+from veil.addons.booru.keyed import discover_with_key, working
+from veil.addons.booru.polite import PoliteClient
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 
 MAX_SOURCES = 500
 MAX_CREDENTIAL = 512
@@ -38,6 +40,7 @@ class SourceStore:
     def __init__(self, context: AddonContext, min_interval: float) -> None:
         self._context = context
         self._min_interval = min_interval
+        self.outbound = PoliteClient(context.outbound, min_interval)
         self._lock = threading.RLock()
         self.clients: dict[str, SourceClient] = {}
         self._reload()
@@ -52,7 +55,7 @@ class SourceStore:
         plain = SourceDefinition(
             id=row["id"], alias=row["alias"], source_url=row["source_url"],
             source_img_path=row["source_img_path"], api=row["api"], api_host=row["api_host"],
-            api_requires_key=bool(row["api_requires_key"]), enabled=bool(row["enabled"]),
+            api_requires_key=bool(row["api_requires_key"]), enabled=bool(row["enabled"]), key_way=row["key_way"],
         )  # fmt: skip
         if row["key_host"] and self._context.has_secret(f"{plain.id}/api_key"):
             return _keyed(plain, row["key_host"])
@@ -86,7 +89,7 @@ class SourceStore:
             for source_id, definition in wanted.items():
                 if source_id not in self.clients:
                     self.clients[source_id] = SourceClient(
-                        definition, self._min_interval, self._context.outbound,
+                        definition, self._min_interval, self.outbound,
                         partial(self._credentials, source_id), environment=self._context.seat.is_owner,
                     )  # fmt: skip
             ordered = {source_id: self.clients[source_id] for source_id in wanted}
@@ -107,10 +110,10 @@ class SourceStore:
             with self._context.database.transaction():
                 for item in new:
                     self._context.database.write(
-                        "INSERT INTO booru_sources (id, alias, source_url, source_img_path, api, api_host, api_requires_key, enabled)"
-                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        "INSERT INTO booru_sources (id, alias, source_url, source_img_path, api, api_host, api_requires_key, enabled, key_way)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         item.id, item.alias, item.source_url, item.source_img_path, item.api, item.api_host,
-                        int(item.api_requires_key), int(item.enabled),
+                        int(item.api_requires_key), int(item.enabled), item.key_way,
                     )  # fmt: skip
             self._reload()
 
@@ -129,8 +132,10 @@ class SourceStore:
                 alias = f"{str(found['alias'])[: 79 - len(str(number))]} {number}"
                 number += 1
             definition = SourceDefinition(
-                source_id, alias, str(found["source_url"]), str(found["source_img_path"])
-            )
+                source_id, alias, str(found["source_url"]), str(found["source_img_path"]),
+                api=str(found.get("api", "")), api_host=str(found.get("api_host", "")),
+                api_requires_key=bool(found.get("api_requires_key")), key_way=str(found.get("key_way", "")),
+            )  # fmt: skip
             self.add([definition])
             return definition
 
@@ -187,24 +192,55 @@ class SourceStore:
         """Ask the site for its newest posts with this key, and keep the key if that works."""
         plain = self.client(source_id).definition
         user_id, api_key = self.check_access(user_id, api_key)
-        for host in (plain.site_host, f"api.{plain.site_domain}"):
-            trial = SourceClient(_keyed(plain, host), 0.0, self._context.outbound, lambda: (user_id, api_key))
-            try:
-                found = trial.fetch_listing([], 0).posts
-            except SourceError:
-                continue
-            finally:
-                trial.close()
-            if found:
-                break
-        else:
-            raise Problem(
-                "The site did not accept this user ID and API key. Compare them with your account there. Some sites have no keys at all."
-            )
+        found, _posts = working(
+            plain, self.outbound, user_id, api_key, lambda trial: trial.fetch_listing([], 0).posts
+        )
         with self._lock:
             self._save_credentials(self.client(source_id).source_id, user_id, api_key)
-            self._context.database.write("UPDATE booru_sources SET key_host = ? WHERE id = ?", host, plain.id)
+            self._context.database.write("UPDATE booru_sources SET key_host = ?, key_way = ? WHERE id = ?", found.api_host, found.key_way, plain.id)  # fmt: skip
             self._reload()
+
+    def add_with_key(self, url: str, user_id: str, api_key: str, progress: Callable[[str], None]) -> SourceDefinition:  # fmt: skip
+        """Add a site that shows nothing without a key."""
+        user_id, api_key = self.check_access(user_id, api_key)
+        found = discover_with_key(self.outbound, url, user_id, api_key, progress)
+        with self._lock:
+            facts = {name: getattr(found, name) for name in ("alias", "source_url", "source_img_path", "api", "api_host", "api_requires_key", "key_way")}  # fmt: skip
+            source = self.add_found({"key": found.id, **facts})
+            self._save_credentials(source.id, user_id, api_key)
+        return source
+
+    # --- Looking after a source ---
+
+    def rename(self, source_id: str, name: str) -> None:
+        name = " ".join(name.split())
+        if not 1 <= len(name) <= 80 or not name.isprintable():
+            raise Problem("Enter a name with up to 80 characters.")
+        with self._lock:
+            now = self.client(source_id).definition
+            check_unique(
+                [replace(one, alias=name) if one.id == now.id else one for one in self.definitions()]
+            )
+            self._context.database.write("UPDATE booru_sources SET alias = ? WHERE id = ?", name, now.id)
+            self._reload()
+
+    def test(self, source_id: str, progress: Callable[[str], None]) -> str:
+        """Ask the site for posts and open a picture, without anything from the cache."""
+        definition = self.client(source_id).definition
+        trial = SourceClient(definition, 0.0, self.outbound, partial(self._credentials, definition.id), environment=self._context.seat.is_owner)  # fmt: skip
+        try:
+            progress(N("Checking the list of posts…"))
+            posts = trial.fetch_listing([], 0).posts
+            if not posts:
+                raise SourceError("The site answers, but shows no posts at the moment.")
+            progress(N("Checking a picture…"))
+            try:
+                trial.open_file(posts[0]["url"])[0].close()
+            except SourceError as exc:
+                raise SourceError(t("The list of posts works, but a picture does not open. {why}", why=str(exc))) from exc  # fmt: skip
+        finally:
+            trial.close()
+        return t("Everything works. The newest page has {count} posts, and its first file opens.", count=len(posts))  # fmt: skip
 
     def close(self) -> None:
         with self._lock:

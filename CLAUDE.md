@@ -46,8 +46,9 @@ Assume the user is not technical. These laws come first.
    byte limits applied after decompression. Programs that Veil starts only reach the
    internet through `security/proxy.py`, which follows the same rules. One exception, ordered by the owner:
    a storage service or a calendar server may be in the home network if its owner allows that for this one service. Those requests
-   go through `security/service_client.py`, which never follows redirects and never reaches this computer,
-   link-local addresses or cloud metadata.
+   go through `security/service_client.py`, which never follows redirects and never reaches link-local addresses,
+   cloud metadata or this computer. Only a program for artificial intelligence may be on this computer, if the owner of Veil
+   switches that on for this one service: exactly `127.0.0.1` and `::1`, never a port of Veil itself.
 7. Subprocesses go through `core/process.py`: argument lists, never a shell,
    absolute binary paths, timeouts, process-tree kill. User values can never
    become options.
@@ -73,7 +74,9 @@ Assume the user is not technical. These laws come first.
 3. Work over about 1 second is a job with progress, cancel, timeout, disk
    pre-check and cleanup.
 4. Idle means no polling loops. Report idle CPU and RAM when changing the core.
-5. Write to a temp file, verify, then rename. Never overwrite originals.
+5. Write to a temp file, verify, then rename. Never overwrite originals. One exception, ordered by the owner: the
+   Compressor may put a smaller file in the place of an original after somebody confirmed it, but only once the original
+   lies in Veil's recycle bin, from where it can be brought back.
 
 ## 3. Architecture
 Everything a user can do is an addon: Gallery, Boards and every later utility.

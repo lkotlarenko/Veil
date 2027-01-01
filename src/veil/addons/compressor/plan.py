@@ -67,6 +67,38 @@ def own_wishes(quality: int, short_side: int, **others: Any) -> Wishes:
     )  # fmt: skip
 
 
+FIXES = ("again", "stronger", "format", "sound", "size")
+
+
+def stronger(wishes: Wishes) -> str:
+    """The fix for a file that did not get smaller, if there is one."""
+    return "stronger" if not wishes.target and (wishes.quality < WORST or wishes.picture_quality > 40) else ""
+
+
+def with_fix(wishes: Wishes, fix: str) -> Wishes:
+    """The settings after somebody chose what should be different for a file that did not work."""
+    if fix == "stronger":
+        return replace(wishes, preset="custom", quality=min(WORST, wishes.quality + 5), picture_quality=max(40, wishes.picture_quality - 15))  # fmt: skip
+    if fix == "format":
+        return replace(wishes, codec="h264")
+    if fix == "sound":
+        return replace(wishes, sound="aac", sound_bits=SOUND_BITS["aac"])
+    if fix == "size":
+        return replace(PRESETS["small"], details=wishes.details)
+    return wishes
+
+
+def check_fixes(given: object) -> dict[str, str]:
+    """What a page sent: one fix for some of the files."""
+    if given is None:
+        return {}
+    if not isinstance(given, dict) or not all(
+        isinstance(ref, str) and fix in FIXES for ref, fix in given.items()
+    ):
+        raise Problem("Choose what should be different this time.")
+    return dict(given)
+
+
 @dataclass(frozen=True)
 class Motion:
     """How a moving picture becomes smaller."""

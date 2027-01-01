@@ -26,6 +26,12 @@ NOTHING = -90.0  # Decibels. Quieter than any recording, so it was put there by 
 MOST_LEVELS = 1_000_000  # More than a day.
 
 
+def _on_time(rate: int) -> str:
+    """Let plain samples begin with the file. Without this, sound that begins after the picture, or has a gap, moves forward:
+    samples have no times, so FFmpeg would only write down one after the other."""
+    return f"aresample={int(rate)}:async=1:first_pts=0"
+
+
 class Listening(FFmpeg):
     def _listen(self, job: Job, options: Sequence[str], watch: Callable[[bytes], None]) -> ProcessResult:
         command = ["-hide_banner", "-nostdin", "-nostats", *options]
@@ -61,7 +67,7 @@ class Listening(FFmpeg):
     def samples(self, job: Job, path: Path, rate: int, longest: float, take: Callable[[bytes], None]) -> None:
         """Read a sound from its beginning to its end. ``take`` gets it in pieces: one channel, 16 bits, little-endian."""
         options = ["-v", "error", *_open(Cut(path, 0, longest)), "-map", "0:a:0",
-                   "-ac", "1", "-ar", str(int(rate)), "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]  # fmt: skip
+                   "-af", _on_time(rate), "-ac", "1", "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]  # fmt: skip
         result = self._listen(job, options, take)
         if result.code != 0 and not result.output:
             raise Problem(UNREADABLE)
@@ -90,7 +96,18 @@ class Listening(FFmpeg):
             if not job.engine.has_space(min(longest, math.ceil(seconds + 1) * RATE * SAMPLE)):
                 raise Problem("There is not enough free disk space.")
             try:
-                options = ["-map", "0:a:0", "-ac", "1", "-ar", str(RATE), "-c:a", "pcm_s16le", "-f", "s16le"]
+                options = [
+                    "-map",
+                    "0:a:0",
+                    "-af",
+                    _on_time(RATE),
+                    "-ac",
+                    "1",
+                    "-c:a",
+                    "pcm_s16le",
+                    "-f",
+                    "s16le",
+                ]
                 try:
                     self._write(job, _open(path), sound, options, duration=seconds,
                                 tell=lambda part: job.progress(part=part * 0.05), limit=longest)  # fmt: skip

@@ -311,7 +311,7 @@ export async function openViewer(list, start) {
   } });
 
   /** @type {import('../components/spoken.js').Player} */
-  const listener = { offer: (track, now) => subtitles.offer(track, now), withdraw: id => subtitles.withdraw(id), seek: at => { if (media instanceof HTMLVideoElement) media.currentTime = at; } };
+  const listener = { offer: (track, now) => subtitles.offer(track, now), withdraw: id => subtitles.withdraw(id), seek: at => { if (media instanceof HTMLVideoElement) media.currentTime = subtitles.place(at); } };
   /** @param {HTMLVideoElement} element @param {string} [ref] */
   const openSubtitles = async (element, ref) => {
     watching = new AbortController();
@@ -342,9 +342,11 @@ export async function openViewer(list, start) {
     slideButton.setAttribute('aria-pressed', String(on));
     clearTimeout(slideTimer);
     applyVideo();
-    if (on) { toast(t`Slideshow: every ${prefs.slideSeconds} seconds.`); if (!(media instanceof HTMLVideoElement)) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000); }
+    if (on) { toast(media instanceof HTMLVideoElement ? t('Slideshow: the next one comes when this video ends.') : t`Slideshow: every ${prefs.slideSeconds} seconds.`); if (!(media instanceof HTMLVideoElement)) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000); }
   };
-  const blur = () => { setPrefs({ blur: !prefs.blur }); blurButton.setAttribute('aria-pressed', String(prefs.blur)); };
+  const blur = () => { setPrefs({ blur: !prefs.blur }); };
+  const showBlur = () => blurButton.setAttribute('aria-pressed', String(prefs.blur)); // A gamepad and other pages can change it, too.
+  document.addEventListener('veil:prefs', showBlur);
   const toggleFullScreen = async () => {
     try { if (document.fullscreenElement) await document.exitFullscreen(); else await stage.requestFullscreen(); } catch { /* Refused by the browser. */ }
   };
@@ -368,6 +370,7 @@ export async function openViewer(list, start) {
   /** The name or something else in the details has changed. */
   const redraw = () => { title.textContent = list.item(index).name; drawPanel(); };
   const slideChoice = () => {
+    if (media instanceof HTMLVideoElement) return h('div', { class: 'field' }, h('span', { class: 'label' }, t('Slideshow')), h('span', { class: 'soft small' }, t('The next one comes when this video ends.')));
     const range = h('input', { type: 'range', class: 'range', min: 2, max: 30, value: prefs.slideSeconds, on: { input: () => { setPrefs({ slideSeconds: Number(range.value) }); label.textContent = text(); } } });
     const text = () => t`Slideshow: ${prefs.slideSeconds} seconds for each picture`;
     const label = h('span', { class: 'label' }, text());
@@ -475,6 +478,7 @@ export async function openViewer(list, start) {
   const closed = showModal(dialog);
   show(start);
   await closed;
+  document.removeEventListener('veil:prefs', showBlur);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   drop();
   turned.disconnect();

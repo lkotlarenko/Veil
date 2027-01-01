@@ -1,6 +1,6 @@
 # Measurements
 
-*This describes Veil 2.2.1.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
+*This describes Veil 2.3.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
 document claims any without pointing here.
 
 ## Measure it yourself
@@ -14,11 +14,11 @@ python -m tests.benchmark --page --gallery 50000
 It works in a temporary folder and prints the conditions together with the numbers. `--program /usr/lib/veil/veil` measures an installed Veil instead, `--starts` and `--idle` choose how often and how long.
 Close other programs first.
 
-## 2.2.0
+## 2.3.0
 
 | Condition | |
 |---|---|
-| Veil | 2.2.0, source code |
+| Veil | 2.3.0, source code |
 | System | Linux 6.18, x86_64 |
 | Processor | AMD Ryzen 5 4600G with Radeon Graphics, 12 threads |
 | Memory of the computer | 16 GB |
@@ -29,19 +29,21 @@ Close other programs first.
 
 | Measured | |
 |---|---|
-| Start until the first answer, median of 21 | 284 ms |
-| Memory (RSS) 20 seconds after the start | 49.3 MB, of that 33.3 MB only for Veil |
+| Start until the first answer, median of 21 | 268 ms |
+| Memory (RSS) 20 seconds after the start | 49.2 MB, of that 33.5 MB only for Veil |
 | Idle for 60 seconds, no page open | 0 ms of processor time, 0 wake-ups |
-| JavaScript of the homepage | 32 files, 219 KB |
-| Styles of the homepage | 6 files, 82 KB |
-| Homepage ready in the browser | 130 ms |
-| Memory after 10 tools were open | 69.2 MB, of that 51.1 MB only for Veil |
+| JavaScript of the homepage | 33 files, 222 KB |
+| Styles of the homepage | 6 files, 83 KB |
+| Homepage ready in the browser | 169 ms |
+| Memory after 10 tools were open | 69.0 MB, of that 51.1 MB only for Veil |
 | Idle for 60 seconds after use | 0 ms of processor time, 0 wake-ups |
-| Gallery: first look at 50,000 files | 5796 ms |
-| Gallery: complete look again | 861 ms |
-| Gallery: look when it opens, nothing changed | 149 ms |
+| Gallery: first look at 50,000 files | 10537 ms, see below |
+| Gallery: complete look again | 877 ms |
+| Gallery: look when it opens, nothing changed | 241 ms |
 | Gallery: list of all files | 44 ms |
-| Gallery: search for a name | 17 ms |
+| Gallery: search for a name | 18 ms |
+
+The first look at 50,000 files depends mostly on what else the disk has to do. 2.3.0 needed 4.4, 5.4 and 10.5 seconds in three runs, and 2.2.1 4.5 and 5.7 seconds in turns with two of them. Opening took 184 to 244 ms, and 162 to 195 ms with 2.2.1.
 
 These numbers are from a computer in use, with a browser, a chat program and a screen recorder open. The comparison below was made with 2.0.0 on a quieter day.
 
@@ -115,6 +117,8 @@ The same checks, before and after 2.2.0, from the push until the last check has 
 | Tests on macOS, longest part | 47 min | 10 min |
 | Tests on Linux, longest part | 41 min | 6 min |
 | Tests in a browser, longest part | 30 min | 7 min |
+
+Since 2.3.0, the installers are built once and by hand, at the same time as these checks. The tag takes the finished files instead of building them a second time.
 
 No test was taken away. They run in several processes and parts, hash passwords with less work where the password does not matter, and wait for what happens instead of a fixed time.
 

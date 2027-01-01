@@ -1,6 +1,6 @@
 # For maintainers
 
-*This describes Veil 2.2.1.* Everything that you need to look after Veil, in one place.
+*This describes Veil 2.3.0.* Everything that you need to look after Veil, in one place.
 
 ## How Veil is built
 
@@ -48,7 +48,7 @@ What only GitHub can tell: Windows and macOS (workflow **CI**), and finished ins
 | All tests without a browser | Every push | Linux with every version of Python. Windows and macOS, in a few parts, only with the version that the installers contain |
 | All tests in a browser | Every push | Linux, in four parts |
 | Installers for Linux and Windows | A push that changes how they are made | Linux, Windows |
-| All four installers, built and tried once | A tag, or **Run workflow** | Linux, Windows, two kinds of Mac |
+| All four installers, built and tried once | **Run workflow** of **Release** on `main`. The tag takes the same files | Linux, Windows, two kinds of Mac |
 
 - `python -m tests.run rest 1/2` takes one test after another in turns, so all parts take about equally long.
 - A newer push ends the run of an older one. Nothing ends a release.
@@ -92,7 +92,7 @@ Each part of Veil has a list of migrations, for example in `src/veil/addons/gall
 
 1. Raise the version in `src/veil/__init__.py`. The line at the top of the main documents has to name it, too, and `tests/test_docs.py` reminds you. Before you change that line, read whether the document is still right.
 2. Finish the notes in `CHANGELOG.md` and `src/veil/whats_new.json`.
-3. Push, and wait until **CI** is green for exactly this commit. Do not push anything else meanwhile, because that ends the running checks. The tag then builds and tries the installers.
+3. Push, start **Release** by hand on `main`, and wait until this and **CI** are green for exactly this commit. Do not push anything else meanwhile, because that ends the running checks.
 4. Tag this commit with `v` and the version. A tag can never be moved.
-5. The workflow builds everything again and stops at the environment `release-signing`. Compare the version, the sizes and the checksums in **Describe the updates**, and only then approve it. Nobody but the owner can.
+5. The workflow takes the files that are finished already and stops at the environment `release-signing`. Compare the version, the sizes and the checksums in **Describe the updates**, and only then approve it. Nobody but the owner can.
 6. Look at the release and at the website afterwards. If something failed, fix it and use the next number.

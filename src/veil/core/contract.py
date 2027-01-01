@@ -21,7 +21,7 @@ from veil.core.figures import Details, Figures
 from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.household.common import Common, Seat
-from veil.core.inputs import FilePage, InputFiles, OfferedFile
+from veil.core.inputs import FilePage, InputFiles, OfferedFile, OfferedFolder, Seen
 from veil.core.job import SUCCEEDED, Job, JobHandler
 from veil.core.jobs import JobEngine
 from veil.core.learning import KeptCards, Learning, StudyCard
@@ -71,6 +71,7 @@ class AddonContext:
         self._events = events
         self._storage = storage / addon.id
         self._shared = shared
+        self._picker = picker
         self._inputs = inputs
         self._learning = learning
         self._binaries = binaries
@@ -187,6 +188,14 @@ class AddonContext:
     def folders_to_fill(self, name: str) -> list[Path]:
         """Those of ``folders`` in which this person may also put something."""
         return [folder for folder in self.folders(name) if self.rights.may_change(folder)]
+
+    def folder_name(self, folder: Path) -> str:
+        """What this person calls one of the folders in the settings of the addon."""
+        return self._picker.name_of(folder)
+
+    def is_main_folder(self, folder: Path) -> bool:
+        """Whether new files go there if somebody chose nothing else."""
+        return self._shared.is_main(folder)
 
     @property
     def shared(self) -> SharedFolders:
@@ -413,6 +422,23 @@ class Addon(Described):
     def add_beside(self, item_id: str, ending: str, data: bytes) -> str:
         """Put a new file next to an offered one, such as its subtitles, and return its name. Nothing is ever replaced."""
         raise Problem("Nothing can be saved next to this file.")
+
+    def offered_folders(self) -> Sequence[OfferedFolder]:
+        """The outermost folders whose files others can use as a whole. Usually none."""
+        return []
+
+    def offered_folder(self, folder_id: str) -> OfferedFolder | None:
+        """One of them, or a folder inside, if it is there now."""
+        return None
+
+    def files_below(self, folder_id: str, kinds: Sequence[str], deep: bool, limit: int) -> FilePage:
+        """The files in such a folder, with ``deep`` also those in the folders inside. An item also has ``inside``."""
+        return FilePage([], 0)
+
+    def swap_file(self, item_id: str, made: Path, ending: str, seen: Seen) -> str:
+        """Put a copy of ``made`` in the place of an offered file, whose original stays in a recycle bin. Refuse if
+        the file is not as it was ``seen``, or if this person may not change it. Return the name of the new file."""
+        raise Problem("This file cannot be replaced.")
 
     def keep_file(self, name: str, path: Path) -> str:
         """Take a copy of a finished file from another addon. Return the name for people."""

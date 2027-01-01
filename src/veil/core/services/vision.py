@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from veil.core.i18n import N, t
 from veil.core.services.base import (
     BUSY,
+    HERE,
     HOME,
     PLAIN,
     SHORT,
@@ -41,16 +42,21 @@ class VisionService(Service):
               help=N("It usually ends with /v1.")),
         Field("model", "text", N("Model"), help=N("The name of a model that can see pictures, exactly as the service writes it.")),
         Field("key", "secret", N("API key"), required=False, help=N("Leave it empty if the service needs none.")),
-        HOME, PLAIN,
+        HERE, HOME, PLAIN,
     )  # fmt: skip
     presets = (
         Preset(
-            "vision-home", N("Program on a computer at home"),
+            "vision-here", N("Program on this computer"),
+            N("For programs such as Ollama, LM Studio or llama-server that run next to Veil."),
+            {"here": True, "url": "http://localhost:11434/v1"},
+            helps={"url": N("The number is that of the program: often 11434 for Ollama, 1234 for LM Studio and 8080 for llama-server.")},
+        ),
+        Preset(
+            "vision-home", N("Program on another computer at home"),
             N("For programs such as Ollama or LM Studio. Allow access from the network in that program first."),
             {"home": True, "plain": True},
             helps={"url": N(
-                "Use the address of that computer in your network, for example http://192.168.1.20:11434/v1. The name “localhost” does"
-                " not work, even if that is the computer on which Veil runs."
+                "Use the address of that computer in your network, for example http://192.168.1.20:11434/v1."
             )},
         ),
         Preset("vision-cloud", N("Cloud that describes pictures"), N("Every picture that you let it describe is sent there.")),

@@ -316,9 +316,9 @@ class Application:
     def is_veil(self, address: str, port: int) -> bool:
         """Whether this is Veil itself. A service must never be a way to talk to it."""
         server = getattr(self, "server", None)
-        return (
-            server is not None and port in {server.port, server.old_port} and address in network_addresses()
-        )
+        if server is None or port not in {server.port, server.old_port}:
+            return False
+        return is_loopback(address) or address in network_addresses()
 
     def _is_own_name(self, name: str) -> bool:
         """Names that only count together with a valid certificate."""

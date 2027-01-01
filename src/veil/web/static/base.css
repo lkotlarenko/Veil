@@ -7,13 +7,18 @@
   html { background: var(--surface); scroll-padding: var(--space-6) 0 calc(var(--bar) + var(--space-6)); -webkit-text-size-adjust: 100%; }
   body { overflow-wrap: break-word; margin: 0; color: var(--text); font: var(--text-body)/1.5 var(--font); -webkit-tap-highlight-color: transparent; }
   h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
-  h1 { min-height: var(--tap); align-content: center; font-size: var(--text-display); font-weight: var(--weight-strong); letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+  h1 { min-height: var(--tap); align-content: center; font-size: var(--text-display); font-weight: var(--weight-strong); line-height: 1.15; text-wrap: balance; }
   h2 { font-size: min(var(--text-large), 8vw); font-weight: var(--weight-strong); line-height: 1.3; }
   h3 { font-size: var(--text-body); font-weight: var(--weight-strong); }
   ul, ol { list-style: none; }
   a { color: var(--accent); text-underline-offset: 0.2em; }
   button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
   button { cursor: pointer; }
+  /* Names and texts of people can run in both directions, also inside of a line. Each one is set by its first letter, and keeps to itself.
+     So nothing here has a letter spacing either: it would pull the joined letters of Arabic apart. */
+  :is(h1, h2, h3, h4, h5, h6, p, li, dt, dd, td, th, caption, figcaption, blockquote, pre, summary, legend, option, input, textarea, button, a, span, strong, b, em, small, output, time, mark, label) { unicode-bidi: plaintext; }
+  bdo { unicode-bidi: bidi-override; }
+  :is(code, kbd, .icon) { unicode-bidi: isolate; }
   button:disabled { cursor: default; opacity: 0.55; }
   img, video, svg { display: block; }
   summary { min-height: var(--tap); padding-block: var(--space-2); cursor: pointer; font-weight: var(--weight-medium); }

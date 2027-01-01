@@ -83,7 +83,7 @@ const weakest = (hex, grounds) => Math.min(...grounds.map(ground => contrast(hex
  * Keep a colour if it can be read on all grounds. Otherwise change its lightness as little as possible.
  * @param {string} hex @param {string[]} grounds @param {number} ratio @param {boolean} dark whether the grounds are dark
  */
-function readable(hex, grounds, ratio, dark) {
+export function readable(hex, grounds, ratio, dark) {
   if (weakest(hex, grounds) >= ratio) return hex;
   const [lightness, a, b] = toLab(hex);
   let [bad, good] = [lightness, dark ? 1 : 0];

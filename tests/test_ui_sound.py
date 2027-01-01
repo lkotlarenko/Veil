@@ -18,6 +18,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     Pad,
     playwright,
 )
+from tests.helpers import wait_for
 from tests.test_sounds import Heard, tone
 from tests.test_ui_editor import unfold
 from tests.test_ui_film import handle
@@ -220,9 +221,7 @@ def test_the_picture_of_a_sound_follows_zoom_and_theme(open_page: OpenPage, talk
     )  # It is drawn once the sound was read.
     light = page.evaluate(colours)
     page.emulate_media(color_scheme="dark")
-    page.wait_for_timeout(500)
-    dark = page.evaluate(colours)
-    assert light and dark and not set(light) & set(dark)
+    wait_for(lambda: page.wait_for_timeout(20) or ((found := page.evaluate(colours)) and not set(light) & set(found)))  # fmt: skip
     track = page.locator(".ed-wave .ed-track")
     width = track.bounding_box()["width"]
     for _ in range(2):

@@ -1,6 +1,6 @@
 # Write an addon for Veil
 
-*This describes Veil 2.2.1.*
+*This describes Veil 2.3.0.*
 
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.

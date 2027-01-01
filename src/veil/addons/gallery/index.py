@@ -4,16 +4,18 @@
 
 from __future__ import annotations
 
+import os
 import random
 import re
 import time
 from array import array
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from veil.addons.gallery.choice import SHAPES, SORTS, Choice, type_here
-from veil.addons.gallery.disk import INSERT, MAX_FILES, Disk, row_of
+from veil.addons.gallery.disk import INSERT, MAX_FILES, RENEW, Disk, row_of
 from veil.addons.gallery.places import MOVING, Places, below
 from veil.addons.gallery.tables import WEB
 from veil.core.database import Database
@@ -29,7 +31,30 @@ _FROM = (
     "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder AND s.relative = m.relative"
     " LEFT JOIN gallery_stars r ON r.folder = m.folder AND r.relative = m.relative"
 )
+# Whether there are subtitles beside a video: "film.srt" and "film.en.srt" for "film.mp4".
+_NAME = "rtrim(m.relative, replace(m.relative, '.', ''))"
+_BESIDE = (
+    "(m.mime LIKE 'video/%' AND EXISTS (SELECT 1 FROM gallery_media b WHERE b.folder = m.folder AND b.directory = m.directory"
+    " AND b.mime >= 'subtitle/' AND b.mime < 'subtitle0' AND substr(b.relative, 1, length(NAME)) = NAME))"
+).replace("NAME", _NAME)
+# What nobody has read from a file yet, and which kinds of files have it.
+_UNREAD = {
+    "sizes": ("looked = 0", ("image", "video")),
+    "taken": ("taken IS NULL", ("image", "video")),
+    "lengths": ("seconds IS NULL", ("video", "audio")),
+}
 EVERYTHING = Choice()
+
+
+@dataclass(frozen=True)
+class Facts:
+    """What a file says about itself. Everything is 0 if it does not say it."""
+
+    media_id: int
+    width: int = 0
+    height: int = 0
+    taken: float = 0
+    seconds: float | None = 0
 
 
 def _text(value: str) -> str:
@@ -49,18 +74,21 @@ class MediaIndex:
         folders: Callable[[], list[Path]],
         film_pictures: Callable[[], bool],
         may_change: Callable[[Path], bool] = lambda folder: True,
+        called: Callable[[Path], str] = lambda folder: folder.name or str(folder),
     ) -> None:
         """``film_pictures`` tells whether there can be a small picture of a video.
 
-        ``may_change`` tells whether this person may do more than look in a folder.
+        ``may_change`` tells whether this person may do more than look in a folder, and ``called`` is its name for them.
         """
         self._may_change = may_change
+        self._called = called
         self._database = database
         self._folders = folders
         self._film_pictures = film_pictures
         self.places = Places(database)
         # The files with a word in what is written about them.
         self.described: Callable[[str], Sequence[str]] = lambda word: ()
+        self.worded: Callable[[str], Sequence[str]] = lambda kind: ()  # Files with "captions" or "subtitles".
 
     # --- Folders ---
 
@@ -184,6 +212,13 @@ class MediaIndex:
             only(SHAPES[choice.shape])
         if choice.edge:
             only("MAX(m.width, m.height) >= ?", choice.edge)
+        if choice.captions:
+            only("m.id IN (SELECT value FROM json_each(?))", _numbers(self.worded("captions")))
+        if choice.subtitles:
+            only(
+                f"(m.id IN (SELECT value FROM json_each(?)) OR {_BESIDE})",  # noqa: S608 - a constant
+                _numbers(self.worded("subtitles")),
+            )
         usual = "s.created DESC" if choice.saved else SORTS["newest"]
         order = usual if choice.sort == "newest" else SORTS.get(choice.sort, SORTS["newest"])
         rows = self._database.read(
@@ -256,8 +291,9 @@ class MediaIndex:
         found = {row["id"]: row for row in rows}
         pictured = ("image/", "video/") if self._film_pictures() else ("image/",)
         free = {path: self._may_change(Path(path)) for path in {row["path"] for row in rows if row["path"]}}
+        names = {path: self._called(Path(path)) for path in free}
         return [
-            {**_public(found[number], pictured), "change": free.get(found[number]["path"], True)}
+            {**_public(found[number], pictured, names), "change": free.get(found[number]["path"], True)}
             if number in found
             else None
             for number in ids
@@ -322,28 +358,38 @@ class MediaIndex:
             " drawn = 0 WHERE id = ?", *row[:6], media_id,
         )  # fmt: skip
 
+    def renewed(self, media_id: int, info: os.stat_result) -> None:
+        """The file has another content now, so everything that was read from it is read again."""
+        self._database.write(RENEW, info.st_size, info.st_mtime, media_id)
+
     def forget(self, media_id: int) -> None:
         self._database.write("DELETE FROM gallery_media WHERE id = ?", media_id)
 
     # --- Sizes ---
 
-    def without_size(self, kinds: Sequence[str]) -> list[int]:
-        """Return files whose width and height nobody has read yet, newest first."""
+    def unread(self, what: str, *, films: bool) -> list[int]:
+        """Return files of which nobody has read this yet, newest first: their ``sizes``, ``lengths`` or when they were ``taken``."""
+        if what not in _UNREAD:
+            return []
+        missing, all_kinds = _UNREAD[what]
+        kinds = [kind for kind in all_kinds if films or kind == "image"]
         folders = list(self.folders())
         marks, kind_marks = (",".join("?" * len(items)) for items in (folders, kinds))
         rows = self._database.read(
-            f"SELECT id FROM gallery_media WHERE looked = 0 AND folder IN ({marks})"  # noqa: S608 - question marks
+            f"SELECT id FROM gallery_media WHERE {missing} AND folder IN ({marks})"  # noqa: S608 - question marks and constants
             f" AND substr(mime, 1, instr(mime, '/') - 1) IN ({kind_marks}) ORDER BY modified DESC",
             *folders, *kinds,
         )  # fmt: skip
         return [row["id"] for row in rows]
 
-    def set_sizes(self, sizes: Iterable[tuple[int, int, int]]) -> None:
-        """Remember width and height. 0 means that a file has none that can be read."""
+    def learn(self, facts: Iterable[Facts]) -> None:
+        """Remember what was read from files. 0 means that a file does not have it."""
         with self._database.transaction():
-            for media_id, width, height in sizes:
-                self._database.write("UPDATE gallery_media SET looked = 1, width = ?, height = ? WHERE id = ?",
-                                     width, height, media_id)  # fmt: skip
+            for one in facts:
+                self._database.write(
+                    "UPDATE gallery_media SET looked = 1, width = ?, height = ?, taken = ?, seconds = ? WHERE id = ?",
+                    one.width, one.height, one.taken, one.seconds, one.media_id,
+                )  # fmt: skip
 
     def resolve(self, folder: int, relative: str) -> Path | None:
         """Find a file again for a job that may run later."""
@@ -400,13 +446,12 @@ class MediaIndex:
         self._database.write(f"UPDATE gallery_media SET drawn = 1 WHERE {where}", *values)  # noqa: S608 - the same
 
 
-def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
+def _public(row: Any, pictured: tuple[str, ...], names: Mapping[str, str]) -> dict[str, Any]:
     media_id, version = row["id"], int(row["modified"])
     base = "/api/addons/gallery/"
     web = row["folder"] == WEB
     pictured = pictured[:1] if web else pictured
-    root = Path(row["path"] or "")
-    place = (t("On the web"), row["directory"]) if web else (root.name or str(root), row["directory"])
+    place = (t("On the web"), row["directory"]) if web else (names.get(row["path"], ""), row["directory"])
     # Only Safari can show HEIC itself.
     way = "link" if web else "view" if row["mime"] == "image/heic" else "media"
     # The page asks for motion that is None, see motion.py.

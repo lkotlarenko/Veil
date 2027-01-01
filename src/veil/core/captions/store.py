@@ -86,6 +86,25 @@ class CaptionStore:
             source, item, print_, stamp,
         )  # fmt: skip
 
+    def carry_over(self, source: str, item: str, path: Path) -> None:
+        """A file got a smaller version of itself as its new content. Its words belong to that one, too."""
+        rows = self._database.read(
+            "SELECT print FROM caption_files WHERE source = ? AND item = ?", source, item
+        )
+        if not rows or not self.has_any(old := str(rows[0]["print"])):
+            return
+        info, new = path.stat(), fingerprint(path)
+        with self._database.transaction():
+            self._database.write(
+                "INSERT OR IGNORE INTO captions (print, style, language, text, search, model, locked, changed)"
+                " SELECT ?, style, language, text, search, model, locked, changed FROM captions WHERE print = ?", new, old,
+            )  # fmt: skip
+            self._database.write(
+                "INSERT OR IGNORE INTO caption_speech (print, track, language, lines, search, model, locked, changed)"
+                " SELECT ?, track, language, lines, search, model, locked, changed FROM caption_speech WHERE print = ?", new, old,
+            )  # fmt: skip
+            self.remember(source, item, new, stamp_of(info.st_size, info.st_mtime))
+
     def recognise(self, source: str, files: Iterable[tuple[str, str]], find: Callable[[str], Path | None]) -> int:  # fmt: skip
         """Find out which of these new files are old ones with another name: ``files`` has their ids and stamps.
 
@@ -199,6 +218,14 @@ class CaptionStore:
             "SELECT item FROM caption_files WHERE source = ? AND print IN (SELECT print FROM captions WHERE instr(search, ?) > 0"
             " UNION SELECT print FROM caption_speech WHERE instr(search, ?) > 0)",
             source, _plain(word), _plain(word),
+        )  # fmt: skip
+        return [str(row["item"]) for row in rows]
+
+    def items_having(self, source: str, *, spoken: bool) -> list[str]:
+        """Return the files of an addon that have a description, or subtitles."""
+        rows = self._database.read(
+            f"SELECT item FROM caption_files WHERE source = ? AND print IN (SELECT print FROM {'caption_speech' if spoken else 'captions'})",  # noqa: S608 - two constants
+            source,
         )  # fmt: skip
         return [str(row["item"]) for row in rows]
 

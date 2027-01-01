@@ -11,7 +11,7 @@ import { many, t } from '../../kit/i18n.js';
 /** @typedef {{ id: number, name: string, count: number, cover: string }} Album */
 /** @typedef {{ id: number, name: string, inside: boolean, count?: number, covers?: string[] }} Folder ``inside`` tells whether there are folders in it. */
 /** Where ``change`` is false, somebody may only look. The owner of Veil decides about that. */
-/** @typedef {{ folders: { id: number, name: string, place: number, change: boolean }[], albums: Album[], tags: { tag: string, count: number }[], films: boolean, links: boolean, deleted: number }} Library */
+/** @typedef {{ folders: { id: number, name: string, place: number, change: boolean, main?: boolean }[], albums: Album[], tags: { tag: string, count: number }[], films: boolean, links: boolean, deleted: number }} Library */
 
 /** As many files as can be changed at once. */
 export const MAX_CHANGED = 1000;

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,8 +17,11 @@ from tests.test_inputs import upload
 from veil.addons.calendar import book as book_module
 from veil.addons.calendar.addon import CalendarAddon
 from veil.addons.calendar.book import Book
+from veil.addons.calendar.countdowns import Countdown, Countdowns
+from veil.addons.calendar.schema import MAX_COUNTDOWNS, MIGRATIONS
 from veil.addons.meds.addon import MedsAddon
 from veil.app import Application
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.notifications.notes import Reminder
@@ -381,3 +385,47 @@ def test_every_page_hears_of_changes(app: Application, serve: Serve) -> None:
     assert browser.get(f"{API}/event/{saved['id']}?at=").json["event"]["title"] == "x"
     assert browser.post(f"{API}/remove", {"id": saved["id"]}).status == 200 and len(told) == 2
     assert browser.get(f"{API}/event/{saved['id']}?at=").status == 404
+
+
+# --- Countdowns ---
+
+
+@pytest.mark.parametrize(
+    ("day", "yearly", "today", "goal"),
+    [
+        ("2026-12-24", False, "2026-03-09", "2026-12-24"),
+        ("2020-01-05", False, "2026-03-09", "2020-01-05"),
+        ("1990-03-09", True, "2026-03-09", "2026-03-09"),
+        ("1990-03-08", True, "2026-03-09", "2027-03-08"),
+        ("2000-02-29", True, "2026-01-01", "2026-02-28"),
+        ("2000-02-29", True, "2027-12-01", "2028-02-29"),
+        ("2030-05-01", True, "2026-03-09", "2030-05-01"),
+    ],
+)
+def test_when_a_countdown_ends(day: str, yearly: bool, today: str, goal: str) -> None:
+    assert Countdown(1, "x", day, yearly).goal(date.fromisoformat(today)).isoformat() == goal
+
+
+def test_countdowns_are_kept_and_limited(tmp_path: Path) -> None:
+    database = Database(tmp_path / "x.db")
+    database.migrate({"tool/calendar": MIGRATIONS})
+    kept = Countdowns(database)
+    kept.save(0, {"name": "  Summer \n holidays ", "day": "2026-07-20"})
+    kept.save(0, {"name": "Birthday", "day": "1990-03-11", "yearly": True})
+    kept.save(0, {"name": "Over", "day": "2026-03-01"})
+    found = kept.next(date(2026, 3, 9))
+    assert found is not None and (found[0].name, found[1]) == ("Birthday", 2)
+    assert kept.all()[0].name == "Summer holidays"
+    kept.save(1, {"name": "Sea", "day": "2026-03-10"})
+    kept.remove(2)
+    assert [one.name for one in kept.all()] == ["Sea", "Over"]
+    for wrong in ({"name": "", "day": "2026-07-20"}, {"name": "x", "day": "soon"}, {"name": "x"}, {"name": "x", "day": "0001-01-01"}):  # fmt: skip
+        with pytest.raises(Problem):
+            kept.save(0, wrong)
+    with pytest.raises(Problem, match="no longer there"):
+        kept.save(99, {"name": "x", "day": "2026-07-20"})
+    for _ in range(MAX_COUNTDOWNS - 2):
+        kept.save(0, {"name": "x", "day": "2026-07-20"})
+    with pytest.raises(Problem, match="up to"):
+        kept.save(0, {"name": "x", "day": "2026-07-20"})
+    database.close()

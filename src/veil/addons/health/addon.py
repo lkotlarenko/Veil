@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Health: what somebody writes down about their body and their days. It never judges, and never gives advice."""
+"""Health: what somebody writes down about their body and their days. It never judges, and only gives tips if asked."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from veil.addons.health.about import CHECK_IN, DRINK, MILESTONE
+from veil.addons.health.advice import Advice, known
 from veil.addons.health.checked import (
     COLOURS,
     ENERGY,
@@ -79,6 +80,8 @@ class HealthAddon(SharedHabits):
             Route("GET", "body", lambda call: {**self._basics(), "newest": diary.newest(), "goals": self._goals()}),
             Route("GET", "values", lambda call: diary.listed(call.text("what", 20), call.text("before", 40))),
             Route("GET", "trends", self._trends),
+            Route("GET", "tips", self._tips),
+            Route("POST", "tips", changing(self._switch_tips)),
             Route("GET", "habits", lambda call: {**self._basics(), "habits": habits.all()}),
             Route("GET", "habit/{id}", lambda call: {**self._basics(), **habits.one(call.params["id"])}),
             Route("POST", "add", changing(lambda call: {"id": diary.add(call.data)})),
@@ -133,6 +136,23 @@ class HealthAddon(SharedHabits):
         today = self.diary.today()
         found = {what: list(self.diary.goal(what, today)) for what in METRICS}
         return {what: goal for what, goal in found.items() if goal != [None, None]} | {WATER: [self.diary.water_goal(today), None]}  # fmt: skip
+
+    def _tips(self, call: Call) -> Reply:
+        """Suggestions, only for somebody who asked for them."""
+        basics = self._basics()
+        if not self.context.settings.get("tips"):
+            return {**basics, "on": False, "tips": [], "goals": {}}
+        advice = Advice(
+            known(self.diary, self.habits.all()), pounds=basics["pounds"], ounces=basics["ounces"]
+        )
+        return {**basics, "on": True, "tips": [vars(tip) for tip in advice.all()], "goals": self._goals()}
+
+    def _switch_tips(self, call: Call) -> Reply:
+        on = call.data.get("on") is True
+        if on and call.data.get("understood") is not True:
+            raise Problem("Please confirm first that you read what the tips are.")
+        self.context.settings.set("tips", on)
+        return {}
 
     def _day(self, call: Call) -> Reply:
         """Everything for the first page: one day, and how the habits go."""

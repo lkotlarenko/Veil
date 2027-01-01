@@ -118,8 +118,48 @@ def test_the_jobs_that_renew_the_website_run_no_code_of_the_repository() -> None
 
 
 def test_releases_only_come_from_tags() -> None:
-    for name in ("manifest", "sign", "verify", "publish", "website"):
-        assert "    if: github.ref_type == 'tag'\n" in job("release.yml", name)
+    """A skipped job would skip all jobs after it, so each one names the job before it, which has to be good."""
+    before = {"sign": "manifest", "verify": "sign", "publish": "verify", "website": "publish"}
+    for name, needed in before.items():
+        text = job("release.yml", name)
+        assert (
+            f"    if: github.ref_type == 'tag' && !cancelled() && needs.{needed}.result == 'success'\n"
+            in text
+        )
+        assert re.search(rf"    needs: \[.*\b{needed}\]\n", text), name
+
+
+def test_a_release_only_takes_files_of_exactly_its_commit() -> None:
+    """They come from a complete run of the same file for the same commit, and never from a branch of somebody else."""
+    look = job("release.yml", "find")
+    for rule in (
+        "head_sha=$GITHUB_SHA&event=workflow_dispatch&status=success",
+        ".head_sha == env.GITHUB_SHA",
+        ".head_branch == env.BRANCH",
+        ".head_repository.full_name == env.GITHUB_REPOSITORY",
+        '.path == ".github/workflows/release.yml"',
+        "BRANCH: ${{ github.ref_type == 'tag' && 'main' || github.ref_name }}",
+    ):
+        assert rule in look, rule
+    assert "actions/checkout@" not in look and ": write" not in look
+    # Every kind of file that is built has to be there.
+    made = {
+        name.replace("${{ matrix.name }}", computer)
+        for text in (job("release.yml", "source"), *jobs_of(next(p for p in WORKFLOWS if p.name == "installers.yml")).values())
+        for name in re.findall(r"^          name: (release-.*)$", text, re.MULTILINE)
+        for computer in ("arm64", "x64")
+    }  # fmt: skip
+    assert f'"$files" = "{" ".join(sorted(made))}"' in look and len(made) == 5
+    for name in ("source", "installers"):
+        assert "    needs: [find]\n    if: needs.find.outputs.run == ''\n" in job("release.yml", name)
+    for name in ("manifest", "publish"):
+        assert job("release.yml", name).count("run-id: ${{ needs.find.outputs.run || github.run_id }}") == 1
+
+
+def test_the_finished_archive_is_tested_before_the_tag() -> None:
+    text = job("ci.yml", "tests")
+    step = text.split("name: Test the finished archive", 1)[1].split("      - name:", 1)[0]
+    assert "scripts/release_pack.py" in step and "tests.run rest" in step and "VEIL_TEST_TOOLS" not in step
 
 
 @pytest.mark.parametrize("file", PUBLISHING)

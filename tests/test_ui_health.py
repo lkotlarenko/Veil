@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -269,3 +270,33 @@ def test_the_export_of_a_phone_comes_through_drop(
     page.get_by_role("dialog").get_by_role("button", name="Use").click()
     page.get_by_role("button", name="Continue").click()
     expect(page.get_by_text("New in “export.xml”")).to_be_visible()
+
+
+@pytest.mark.parametrize("size", [PHONE, DESKTOP])
+def test_tips_are_asked_for_and_become_goals(open_page: OpenPage, health: HealthAddon, size: dict[str, Any]) -> None:  # fmt: skip
+    fill(health)
+    page = open_page("#/health/today", **size)
+    page.get_by_role("link", name="Tips for you").click()
+    go = page.get_by_role("button", name="Show tips")
+    expect(go).to_be_disabled()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("switch", name="I have read this").check()
+    go.click()
+    page.get_by_role("button", name="Write down my height").click()
+    page.get_by_label("Height (cm)").fill("180")
+    page.get_by_role("dialog").get_by_role("button", name="Save").click()
+    expect(page.get_by_text("the usual reference range is 59.9 kg to 80.7 kg")).to_be_visible()
+    page.get_by_role("button", name="Use as my goal: 59.9 kg to 80.7 kg").click()
+    page.get_by_label("Up to (kg)").fill("78")
+    page.get_by_role("dialog").get_by_role("button", name="Save").click()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    assert health.diary.goal("weight", NOW.date()) == (59.9, 78)
+    page.get_by_role("button", name="Use as my goal: 2.4 l").click()
+    page.get_by_role("dialog").get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Your goal: 2.4 l")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if folder := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{folder}/health-tips-{size['viewport']['width']}.png", full_page=True)
+    page.get_by_role("button", name="Turn tips off").click()
+    expect(go).to_be_visible()

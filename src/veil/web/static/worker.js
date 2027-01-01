@@ -7,7 +7,7 @@ const helper = /** @type {any} */ (globalThis);
 const version = new URLSearchParams(helper.location.search).get('v') || '';
 const NAME = `veil-offline-${version}`;
 const PAGE = '/offline.html';
-const KEPT = [PAGE, '/tokens.css', '/base.css', '/offline.js', '/favicon.svg'];
+const KEPT = [PAGE, '/tokens.css', '/base.css', '/offline.js', '/favicon.svg', '/tab.svg'];
 
 helper.addEventListener('install', (/** @type {any} */ event) => {
   // Newer browsers then do not even ask this helper about what Veil answers.

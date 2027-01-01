@@ -1,6 +1,12 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 @layer addon {
+  .grid[data-size="small"] { --tile: 6.5rem; }
+  .grid[data-size="large"] { --tile: 16rem; }
+  @media (max-width: 48rem) {
+    .grid[data-size="small"] { --tile: 4.5rem; }
+    .grid[data-size="large"] { --tile: 11rem; --columns-least: 1; }
+  }
   .gallery-stars { display: flex; }
   .gallery-stars > [aria-pressed] { color: var(--accent); background: transparent; border-color: transparent; }
   .gallery-tag-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); }
@@ -49,6 +55,9 @@
     .gallery-place > nav.grow { flex: 1 0 100%; }
     .gallery-place > .choice { margin-inline-end: auto; }
     .gallery-new { order: 1; }
+    /* One row that moves sideways, so that the pictures begin higher. */
+    .gallery-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: var(--focus-width); margin: calc(var(--focus-width) * -1); }
+    .gallery-quick > .chip { flex: none; }
     /* Only the sign, so that all of them stay in one row. */
     .gallery-slim { padding: 0; width: var(--tap); }
     .gallery-slim > span { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

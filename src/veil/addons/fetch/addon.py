@@ -4,25 +4,26 @@
 
 from __future__ import annotations
 
-import stat
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from veil.addons.fetch.about import AboutFetch
+from veil.addons.fetch.accounts import PATIENCE, Accounts
+from veil.addons.fetch.known import Known
 from veil.addons.fetch.links import (
+    MAX_LINK,
     MAX_LINKS,
     MAX_TEXT,
     checked_link,
     checked_name,
     checked_sum,
     find_links,
-    look_at,
 )
 from veil.addons.fetch.runner import Runner, checksum
+from veil.addons.fetch.services import Finder
 from veil.addons.fetch.store import (
     DONE,
     FAILED,
@@ -57,39 +58,13 @@ MAX_CONNECTIONS = 8  # The same as in the settings.
 SKIP = "skip"  # Leave out what is there already. Otherwise it gets a number. Veil never replaces a file.
 
 
-@dataclass
-class Known:
-    """Tells which files somebody has already. The same link, or the same name with the same size, is the same file."""
-
-    links: set[str]
-    folder: Path | None
-    names: set[tuple[str, int]]
-
-    def take(self, item: NewItem) -> bool:
-        """Whether the file is new. From then on, it is known, too."""
-        key = (item.name.casefold(), item.size)
-        if item.url in self.links or (item.size >= 0 and key in self.names) or self._there(item):
-            return False
-        self.links.add(item.url)
-        self.names.add(key)
-        return True
-
-    def _there(self, item: NewItem) -> bool:
-        if self.folder is None:
-            return False
-        try:
-            found = (self.folder / item.name).lstat()
-        except (OSError, ValueError):
-            return False
-        return stat.S_ISREG(found.st_mode) and item.size in {-1, found.st_size}
-
-
 class FetchAddon(AboutFetch, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._files = private_folder(context.storage / "files")
         self.store = Store(context.database, context.tell_pages, self._count)
-        self.runner = Runner(context, self.store, self._files)
+        self.accounts = Accounts(context)
+        self.runner = Runner(context, self.store, self._files, self.accounts.headers)
         context.settings.on_change.append(self._setting_changed)
         self._tidy()
 
@@ -114,6 +89,11 @@ class FetchAddon(AboutFetch, Addon):
             Route("POST", "limit", self.limit),
             Route("POST", "remove", self.remove),
             Route("GET", "file/{id}", self.file),
+            Route("GET", "sites", lambda call: self.accounts.public(here=call.here)),
+            Route("POST", "sites/window", self.sign_in),
+            Route("POST", "sites/done", self.signed_in),
+            Route("POST", "sites/cookies", self.enter),
+            Route("POST", "sites/forget", self.forget),
         )
 
     @property
@@ -122,6 +102,7 @@ class FetchAddon(AboutFetch, Addon):
             # Pausing and closing Veil end it. The list knows how far every file is.
             "run": JobHandler(run=self.runner.run, timeout=30 * 86400.0, keep=600.0, resume=True),
             "look": JobHandler(run=self._look, parallel=2, timeout=900.0, keep=1800.0),
+            "sign-in": JobHandler(run=self.accounts.run, parallel=1, timeout=PATIENCE + 60.0, keep=600.0),
             "check": JobHandler(run=self._check, parallel=1, timeout=6 * 3600.0, keep=600.0),
         }
 
@@ -174,7 +155,9 @@ class FetchAddon(AboutFetch, Addon):
             )
         if not row["root"]:
             return ""
-        return " / ".join([Path(row["root"]).name, *([row["inside"]] if row["inside"] else [])])
+        return " / ".join(
+            [self.context.folder_name(Path(row["root"])), *([row["inside"]] if row["inside"] else [])]
+        )
 
     @staticmethod
     def _public(item: Item) -> dict[str, Any]:
@@ -192,7 +175,11 @@ class FetchAddon(AboutFetch, Addon):
         own = self.context.folders("folders")
         return {
             "folders": [
-                {"id": folder.id, "name": folder.name if folder.path in own else f"{folder.name} / {INSIDE}"}
+                {
+                    "id": folder.id,
+                    "name": folder.name if folder.path in own else f"{folder.name} / {INSIDE}",
+                    "main": self.context.is_main_folder(folder.path),
+                }
                 for folder in self.context.shared.all()
             ],
             "keepers": self.context.inputs.keepers(),
@@ -219,21 +206,29 @@ class FetchAddon(AboutFetch, Addon):
 
     def _look(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         links = params["links"]
-        found: list[dict[str, Any]] = [{} for _ in links]
+        found: list[list[dict[str, Any]]] = [[] for _ in links]
         pool = ThreadPoolExecutor(min(LOOKING, len(links)), "fetch-look")
         try:
             waiting = {
-                pool.submit(in_this_language(look_at), self.context.outbound, url): number
+                pool.submit(
+                    in_this_language(Finder(self.context.outbound, self.accounts.headers).look), url
+                ): number
                 for number, (url, _sum) in enumerate(links)
             }
             for done, future in enumerate(as_completed(waiting), 1):
                 job.check()
                 number = waiting[future]
-                found[number] = {**future.result(), "checksum": links[number][1]}
-                job.progress(done, current=str(found[number]["name"]))
+                checksum = links[number][1]
+                files = future.result()
+                # A checksum belongs to one file.
+                found[number] = [{**file, "checksum": checksum if len(files) == 1 else ""} for file in files]
+                job.progress(done, current=str(files[0]["name"]))
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
-        return {"links": found}
+        every: dict[str, dict[str, Any]] = {}
+        for item in (item for files in found for item in files):
+            every.setdefault(item["url"], item)  # Several pages can have the same file.
+        return {"links": list(every.values())[:MAX_LINKS], "more": max(0, len(every) - MAX_LINKS)}
 
     def add(self, call: Call) -> Reply:
         links = call.data.get("links")
@@ -253,7 +248,7 @@ class FetchAddon(AboutFetch, Addon):
             try:
                 item = NewItem(
                     checked_link(link.get("url")), checked_name(link.get("name")), size if known else -1,
-                    checked_sum(link.get("checksum") or ""),
+                    checked_sum(link.get("checksum") or ""), checked_link(link["from"]) if link.get("from") else "",
                 )  # fmt: skip
             except Problem as exc:  # One wrong link says nothing about the others.
                 if len(links) == 1:
@@ -311,6 +306,30 @@ class FetchAddon(AboutFetch, Addon):
         goal = Goal(str(folder.path), "" if folder.path in self.context.folders("folders") else INSIDE)
         self.runner.target(goal)
         return goal
+
+    # --- Sites with a login ---
+
+    def _site(self, call: Call) -> str:
+        """The address of the site: typed in, or that of a download."""
+        if call.data.get("id") is None:
+            return call.text("url", MAX_LINK)
+        item = self.store.get(call.data["id"])
+        return item.page or f"https://{urlsplit(item.url).netloc}/"
+
+    def sign_in(self, call: Call) -> Reply:
+        return {"job": self.accounts.start(self._site(call), here=call.here).snapshot()}
+
+    def signed_in(self, call: Call) -> Reply:
+        self.accounts.done(call.text("job", 64))
+        return {}
+
+    def enter(self, call: Call) -> Reply:
+        site = self.accounts.enter(self._site(call), call.text("agent", 1000), call.text("cookies", 20_000))
+        return {"site": site}
+
+    def forget(self, call: Call) -> Reply:
+        self.accounts.forget(call.text("site", 300))
+        return {}
 
     # --- Changing the list ---
 
@@ -474,10 +493,7 @@ class FetchAddon(AboutFetch, Addon):
         return FilePage(found[start : start + limit], len(found))
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
-        item = (
-            self.store.find(int(item_id))
-            if item_id.isascii() and item_id.isdigit() and len(item_id) < 16
-            else None
-        )
+        known = item_id.isascii() and item_id.isdigit() and len(item_id) < 16
+        item = self.store.find(int(item_id)) if known else None
         path = self._path(item) if item else None
         return OfferedFile(path, self._public(item)["saved"]) if item and path else None

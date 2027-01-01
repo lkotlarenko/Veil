@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
@@ -62,7 +62,7 @@ class _Again(Exception):
         self.wait = wait
 
 
-class _Refused(Problem):
+class NotGiven(Problem):
     """The server does not give out the file, or not to one more connection."""
 
 
@@ -88,7 +88,8 @@ class Download:
     """Runs in the thread of the caller and starts one more for each connection."""
 
     def __init__(self, outbound: OutboundClient, path: Path, state: State, *, connections: Callable[[], int],
-                 limits: list[Limiter], save: Callable[[State], None], room: Callable[[int], bool], private: bool) -> None:  # fmt: skip
+                 limits: list[Limiter], save: Callable[[State], None], room: Callable[[int], bool], private: bool,
+                 headers: Callable[[str], Mapping[str, str]] = lambda url: {}) -> None:  # fmt: skip
         self._outbound = outbound
         self._path = path
         self.state = state
@@ -96,6 +97,7 @@ class Download:
         self._limits = limits
         self._save = save
         self._room = room
+        self._headers = headers  # What each address on the way gets in addition, such as a login.
         self._mode = 0o600 if private else 0o666
         self._lock = threading.RLock()
         self._woken = threading.Condition(self._lock)
@@ -287,7 +289,7 @@ class Download:
             self._owned = [owned for owned in self._owned if owned is not part]
             if problem is not None:
                 # As long as others go on, this only means that the server wants fewer connections.
-                if self._workers and isinstance(problem, (_Again, _Refused)):
+                if self._workers and isinstance(problem, (_Again, NotGiven)):
                     self._alone = True
                 elif self._problem is None or not isinstance(problem, _Again):
                     self._problem = problem
@@ -299,7 +301,7 @@ class Download:
             headers = {**HEADERS, "Range": f"bytes={at}-{end - 1 if end > 0 else ''}"}
             if at and self.state.tag:
                 headers["If-Range"] = self.state.tag
-        answer = self._outbound.open(self.state.url, headers=headers, allow=lambda target: True, max_bytes=MAX_SIZE,
+        answer = self._outbound.open(self.state.url, headers=lambda target: {**headers, **self._headers(target)}, allow=lambda target: True, max_bytes=MAX_SIZE,
                                      idle_timeout=PATIENCE, connect_deadline=30.0, total_timeout=30 * 86400.0,
                                      plain=True)  # fmt: skip
         with answer:
@@ -324,7 +326,7 @@ class Download:
             if answer.status in LATER:
                 wait = answer.headers.get("Retry-After") or ""
                 raise _Again(text, float(wait) if wait.isdigit() and len(wait) < 6 else 0.0)
-            raise _Changed if answer.status == 416 else _Refused(text)
+            raise _Changed if answer.status == 416 else NotGiven(text)
         elif answer.status == 206:
             place = content_range(answer.headers)
             if place is None or place[0] != at:

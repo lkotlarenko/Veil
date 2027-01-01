@@ -158,7 +158,14 @@ def test_without_veil_the_app_shows_a_calm_page_and_nothing_private(
     kept = page.evaluate(
         "caches.keys().then(async names => (await Promise.all(names.map(async name => (await (await caches.open(name)).keys()).map(one => new URL(one.url).pathname)))).flat())"
     )
-    assert sorted(kept) == ["/base.css", "/favicon.svg", "/offline.html", "/offline.js", "/tokens.css"]
+    assert sorted(kept) == [
+        "/base.css",
+        "/favicon.svg",
+        "/offline.html",
+        "/offline.js",
+        "/tab.svg",
+        "/tokens.css",
+    ]
     page.context.set_offline(True)
     page.reload()
     expect(page.get_by_role("heading", name="Veil cannot be reached")).to_be_visible()

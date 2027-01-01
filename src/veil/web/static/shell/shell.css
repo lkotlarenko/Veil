@@ -93,7 +93,7 @@
   .addon-card .mark { display: grid; place-items: center; width: calc(var(--space-7) + var(--space-4)); aspect-ratio: 1; border-radius: var(--radius-2); background: var(--accent-soft); color: var(--accent); }
   .addon-card .icon { width: var(--space-6); height: var(--space-6); stroke-width: 1.75; }
   .addon-text { min-width: 0; overflow-wrap: anywhere; }
-  .addon-card .name { display: block; font-size: var(--text-title); font-weight: var(--weight-strong); letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+  .addon-card .name { display: block; font-size: var(--text-title); font-weight: var(--weight-strong); line-height: 1.2; overflow-wrap: anywhere; }
 
   .login {
     width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--space-4); border: 0; background: var(--surface); color: var(--text); overflow: auto;

@@ -143,7 +143,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const style = getComputedStyle(element);
     const wish = parseFloat(style.getPropertyValue('--tile')) * rem;
-    const nextColumns = Math.max(2, Math.floor((element.clientWidth + GAP) / (wish + GAP)));
+    const nextColumns = Math.max(Number(style.getPropertyValue('--columns-least')) || 2, Math.floor((element.clientWidth + GAP) / (wish + GAP)));
     const nextSize = Math.floor((element.clientWidth - (nextColumns - 1) * GAP) / nextColumns);
     const nextHeight = Math.round(nextSize * ratio) + (titled ? Math.round(parseFloat(style.getPropertyValue('--caption')) * rem) : 0);
     if (nextColumns !== columns || nextSize !== size || nextHeight !== height) {

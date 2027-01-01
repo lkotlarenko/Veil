@@ -226,7 +226,9 @@ def test_first_setup_and_a_forgotten_password(chromium: Any, folders: Folders, s
         # The look comes first, and shows at once.
         page.get_by_role("button", name="Dark", exact=True).click()
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-        page.wait_for_timeout(400)  # The colours fade.
+        page.wait_for_function(
+            "() => document.getAnimations().every(one => one.playState !== 'running')"
+        )  # The colours fade.
         assert page.evaluate(CHECK_DESIGN) == []
         page.get_by_role("button", name="Next").click()
         expect(page.get_by_label("Your name")).to_be_focused()
@@ -365,6 +367,31 @@ def test_videos_play_and_broken_files_are_explained(open_page: OpenPage) -> None
     expect(page.get_by_role("link", name="Download", exact=True)).to_be_visible()
 
 
+def test_a_slideshow_waits_until_a_video_ends(open_page: OpenPage) -> None:
+    page = open_page("#/gallery")
+    page.evaluate("import('/kit/prefs.js').then(({ setPrefs }) => setPrefs({ slideSeconds: 0.3 }))")
+    page.get_by_role("searchbox").fill("beach")
+    page.keyboard.press("Enter")
+    expect(page.locator(".tile")).to_have_count(1)
+    page.get_by_role("searchbox").fill("holiday/")
+    expect(page.locator(".tile")).to_have_count(2)
+    page.get_by_role("button", name="beach.webm").click()
+    video = page.locator(".viewer video")
+    expect(video).to_be_visible()
+    video.evaluate("one => { one.pause(); one.playbackRate = 1; }")
+    page.get_by_role("button", name="Slideshow", exact=True).click()
+    expect(page.get_by_text("Slideshow: the next one comes when this video ends.")).to_be_visible()
+    assert not video.evaluate("one => one.loop")
+    video.evaluate("one => one.pause()")
+    page.wait_for_timeout(900)  # Three pictures would have come and gone.
+    expect(video).to_be_visible()
+    page.get_by_role("button", name="Details", exact=True).click()
+    expect(page.get_by_text("The next one comes when this video ends.", exact=True)).to_be_visible()
+    before = page.locator(".stage-bar").first.inner_text()
+    video.evaluate("one => { one.currentTime = 0; return one.play(); }")
+    page.wait_for_function("before => document.querySelector('.stage-bar').innerText !== before", arg=before)
+
+
 def test_a_video_the_browser_does_not_know_is_explained(
     open_page: OpenPage, filled: Application, tmp_path: Path
 ) -> None:
@@ -415,8 +442,8 @@ def test_order_filter_and_folder(open_page: OpenPage, tmp_path: Path) -> None:
     page = open_page("#/gallery")
     expect(page.locator(".tile").first).to_have_attribute("aria-label", "picture 000.png")
     page.get_by_role("button", name="Sort and filter").click()
-    page.get_by_role("button", name="Oldest first").click()
-    page.get_by_role("button", name="Videos", exact=True).click()
+    page.get_by_role("button", name="Oldest first", exact=True).click()
+    page.get_by_role("dialog").get_by_role("button", name="Videos", exact=True).click()
     page.get_by_role("button", name="Close").click()
     expect(page.locator(".tile")).to_have_count(1)
     page.reload()
@@ -840,6 +867,7 @@ def test_everything_works_with_the_keyboard(open_page: OpenPage) -> None:
     expect(page.get_by_role("searchbox", name="Search in Veil")).to_be_focused()
     page.keyboard.press("/")
     expect(page.get_by_role("searchbox")).to_be_focused()
+    page.keyboard.press("ArrowDown")  # The quick filters come first.
     page.keyboard.press("ArrowDown")
     expect(page.locator(".tile").first).to_be_focused()
     page.keyboard.press("ArrowRight")

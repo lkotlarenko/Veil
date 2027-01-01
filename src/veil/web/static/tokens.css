@@ -71,10 +71,10 @@
     --qr-paper: #ffffff;
     --qr-ink: #000000;
 
-    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", "Geeza Pro", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Leelawadee UI", Thonburi, "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", sans-serif;
     --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif", "DejaVu Serif", serif;
     --font-classic: Georgia, "Times New Roman", "Liberation Serif", "Noto Serif", serif;
-    --font-easy: "Atkinson Hyperlegible", "OpenDyslexic", Verdana, "DejaVu Sans", "Noto Sans", sans-serif;
+    --font-easy: "Atkinson Hyperlegible", "OpenDyslexic", Verdana, "DejaVu Sans", "Noto Sans", "Noto Sans Arabic", "Geeza Pro", "Noto Sans Hebrew", "Arial Hebrew", "Noto Sans Thai", "Leelawadee UI", Thonburi, "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", sans-serif;
     --font-mono: ui-monospace, "SF Mono", Consolas, "Noto Sans Mono", monospace;
     --text-least: 12px;
     --text-small: 0.8125rem;

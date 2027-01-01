@@ -4,6 +4,7 @@
 
 import { addDays, daysBetween, isDay } from '../kit/days.js';
 import { many, number, t } from '../kit/i18n.js';
+import { advice } from './advice.js';
 import { rounded } from './numbers.js';
 import { keep } from './store.js';
 import { gone, line, next, now, one, oneOf, problem, someDay, today, unreadable, without, words } from './typed.js';
@@ -59,6 +60,7 @@ function fresh() {
     { id: 1, name: t('Less sugar'), kind: 'quit', began: `${addDays(day, -12)}T18:00`, reason: t('Better sleep'), helps: t('A walk around the block'), icon: 'candy', colour: 'pink', archived: false },
     { id: 2, name: t('Stretching'), kind: 'build', began: `${addDays(day, -20)}T09:00`, reason: '', helps: '', icon: 'dumbbell', colour: 'blue', archived: false }];
   return {
+    tips: false,
     last: /** @type {Record<string, number>} */ ({ values: values.length, habits: 2, runs: 1, urges: 1 }), values, marks, notes: /** @type {Record<string, string>} */ ({}), trackers: /** @type {Tracker[]} */ ([]), cups: /** @type {{ id: number, name: string, amount: number, icon: string }[]} */ ([]),
     goals: /** @type {{ what: string, since: string, low: number | null, high: number | null }[]} */ ([]), habits, runs: /** @type {Run[]} */ ([{ id: 1, habit: 1, began: `${addDays(day, -20)}T09:00`, ended: `${addDays(day, -12)}T18:00`, note: '' }]),
     urges: /** @type {Urge[]} */ ([{ id: 1, habit: 1, at: `${addDays(day, -3)}T16:20`, strength: 2, trigger: t('Coffee break'), note: '' }]),
@@ -192,6 +194,9 @@ function saveHabit(state, data) {
   return habit.id;
 }
 
+/** Every goal that counts today. @param {State} state */
+const goalsOf = state => ({ ...Object.fromEntries(Object.keys(METRICS).map(what => /** @type {const} */ ([what, goal(state, what, today())])).filter(([, [low, high]]) => low !== null || high !== null)), water: [waterGoal(state, today()), null] });
+
 // --- Answers ---
 
 /** @type {Record<string, (state: State, query: URLSearchParams) => any>} */
@@ -203,7 +208,13 @@ const SHOWN = {
       marks: Object.fromEntries(state.marks.filter(mark => mark.day === day).map(({ what, value }) => [what, value])), note: state.notes[day] || '', goal: waterGoal(state, day),
       cups: state.cups.length ? state.cups : CUPS, streak: waterStreak(state), newest: newest(state), habits: allHabits(state).filter(habit => !habit.archived) };
   },
-  body: state => ({ ...basics(state), newest: newest(state), goals: { ...Object.fromEntries(Object.keys(METRICS).map(what => /** @type {const} */ ([what, goal(state, what, today())])).filter(([, [low, high]]) => low !== null || high !== null)), water: [waterGoal(state, today()), null] } }),
+  tips: state => {
+    if (!state.tips) return { ...basics(state), on: false, tips: [], goals: {} };
+    const first = addDays(today(), -90), { height } = /** @type {Record<string, any>} */ (newest(state));
+    return { ...basics(state), on: true, goals: goalsOf(state), tips: advice({ today: today(), height: height ? height.value : null, weights: daily(state, 'weight', first, today()), sleep: daily(state, 'sleep', '1900-01-01', today()),
+      checked: state.marks.filter(mark => mark.what in MARKS).map(mark => mark.day), drunk: daily(state, 'water', first, today()), waterGoal: waterGoal(state, today()), waterStreak: waterStreak(state).now, weightGoal: goal(state, 'weight', today()), habits: allHabits(state).filter(habit => !habit.archived) }) };
+  },
+  body: state => ({ ...basics(state), newest: newest(state), goals: goalsOf(state) }),
   values: (state, query) => {
     const [what, before] = [query.get('what') || '', query.get('before') || ''];
     if (!(what in METRICS)) throw gone();
@@ -227,6 +238,11 @@ const SHOWN = {
 
 /** @type {Record<string, (state: State, data: any) => any>} */
 const DONE = {
+  tips: (state, { on, understood }) => {
+    if (on === true && understood !== true) throw problem(t('Please confirm first that you read what the tips are.'));
+    state.tips = on === true;
+    return {};
+  },
   add: (state, data) => {
     const what = oneOf(data.what, Object.keys(METRICS));
     const time = data.time || now().slice(11);

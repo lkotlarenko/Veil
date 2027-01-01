@@ -79,3 +79,11 @@ export const minutesOf = time => Number(time.slice(0, 2)) * 60 + Number(time.sli
 
 /** @param {number} minutes */
 export const timeOf = minutes => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** The next time that a day comes round, today included. Somebody born on February 29 celebrates on the 28th in other years. @param {string} day @param {string} today */
+export function nextYearly(day, today) {
+  if (day >= today) return day;
+  const years = Number(today.slice(0, 4)) - Number(day.slice(0, 4));
+  const now = addMonths(day, years * 12);
+  return now >= today ? now : addMonths(day, (years + 1) * 12);
+}

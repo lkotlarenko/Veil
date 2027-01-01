@@ -9,7 +9,7 @@ import { growingList } from './growing.js';
 import { t } from './i18n.js';
 import { MANY, searchField } from './long-list.js';
 
-/** @typedef {{ id: string, name: string, missing?: boolean, shown_in?: { id: string, name: string } | null, made_for?: string[] }} Folder */ // ``shown_in`` is the addon in which new files can be seen.
+/** @typedef {{ id: string, name: string, missing?: boolean, shown_in?: { id: string, name: string } | null, made_for?: string[], main?: boolean }} Folder */ // ``shown_in`` is the addon in which new files can be seen.
 
 /** Ask for an address, until there is a folder. @returns {Promise<string>} its id, or nothing */
 async function askAddress() {

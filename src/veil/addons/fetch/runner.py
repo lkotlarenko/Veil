@@ -18,10 +18,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from veil.addons.fetch.about import TOPIC
 from veil.addons.fetch.links import CHECKSUMS
-from veil.addons.fetch.loader import Download, Limiter
+from veil.addons.fetch.loader import Download, Limiter, NotGiven
+from veil.addons.fetch.services import Finder, Headers, referer
 from veil.addons.fetch.store import DONE, FAILED, RIGHT, WRONG, Goal, Item, Store
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -71,10 +73,11 @@ class Active:
 
 
 class Runner:
-    def __init__(self, context: AddonContext, store: Store, files: Path) -> None:
+    def __init__(self, context: AddonContext, store: Store, files: Path, headers: Headers) -> None:
         self._context = context
         self._store = store
         self._files = files
+        self._headers = headers
         self._changed = threading.Condition(threading.RLock())
         self._active: dict[int, Active] = {}
         self._job = ""
@@ -300,6 +303,28 @@ class Runner:
         return room
 
     def _load(self, active: Active) -> None:
+        try:
+            self._load_from(active)
+        except NotGiven:
+            # Many sites give every visitor an address that only works for some hours. Their page knows the new one.
+            if not self._found_again(active):
+                raise
+            self._load_from(active)
+
+    def _found_again(self, active: Active) -> bool:
+        item = active.item = self._store.get(active.item.id)
+        if not item.page:
+            return False
+        found = [one for one in Finder(self._context.outbound, self._headers).look(item.page) if not one["page"] and not one["error"]]  # fmt: skip
+        path = urlsplit(item.url).path
+        fresh = next((one for one in found if urlsplit(one["url"]).path == path), found[0] if len(found) == 1 else None)  # fmt: skip
+        if fresh is None or fresh["url"] == item.url:
+            return False
+        self._store.set(item.id, url=fresh["url"])
+        active.item = self._store.get(item.id)
+        return True
+
+    def _load_from(self, active: Active) -> None:
         item = active.item
         folder = self.target(item.goal)
         path = folder / f"{_PREFIX}{item.token}{LOADING}"
@@ -307,7 +332,7 @@ class Runner:
             self._context.outbound, path, item.loading_state(),
             connections=lambda: item.connections or int(self._context.settings.get("connections")), limits=[self.limiter, active.limiter],
             save=lambda state: self._store.progress(item.id, state), room=self._room(folder, active),
-            private=not item.goal.root,
+            private=not item.goal.root, headers=lambda url: {**referer(item.page, url), **self._headers(url)},
         )  # fmt: skip
         with self._changed:
             active.download = download

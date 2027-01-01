@@ -17,6 +17,7 @@ import pytest
 
 from tests.cards import NOON, OWN, cards_of, png, wav, write_collection, write_package
 from tests.helpers import finish
+from tests.sources import SingleFiles
 from veil.addons.cards import importing, reader
 from veil.addons.cards.addon import CardsAddon
 from veil.addons.cards.importing import PROBLEMS
@@ -33,21 +34,15 @@ NOTES: list[dict[str, Any]] = [
 MEDIA = {"hello.wav": wav(), "sun picture.png": png()}
 
 
-class Source:
+class Source(SingleFiles):
     """Offers the packages of a test like another addon would."""
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
 
-    def find_files(self, *_: Any) -> Any:
-        raise NotImplementedError
-
     def locate_file(self, item_id: str) -> OfferedFile | None:
         path = self.folder / item_id
         return OfferedFile(path, item_id) if path.is_file() else None
-
-    def add_beside(self, *_: Any) -> str:
-        raise NotImplementedError
 
     def keep_file(self, name: str, path: Path) -> str:
         (self.folder / name).write_bytes(path.read_bytes())

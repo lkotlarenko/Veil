@@ -65,11 +65,19 @@ export function teach(more) {
   for (const [key, value] of Object.entries(more)) words.set(key, value);
 }
 
+/** Letters of scripts that run from right to left. */
+const OTHER_WAY = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+/** A name in a sentence that runs the other way keeps to itself, so that the words, signs and numbers around it stay in their order. @param {string} value */
+const apart = value => (OTHER_WAY.test(value) ? `\u2068${value}\u2069` : value);
+
+/** A text that people keep, such as a title, without those invisible signs. @param {string} text */
+export const bare = text => text.replace(/[\u2068\u2069]/g, '');
+
 /** @param {string} text @param {any[]} values either one object with names, or values in their order @param {boolean} [ordered] */
 function put(text, values, ordered = false) {
   if (!values.length) return text;
   const named = !ordered && values.length === 1 && values[0] !== null && typeof values[0] === 'object' ? values[0] : values;
-  return text.replace(/\{(\w+)\}/g, (whole, name) => (name in named ? String(named[name]) : whole));
+  return text.replace(/\{(\w+)\}/g, (whole, name) => (name in named ? apart(String(named[name])) : whole));
 }
 
 /**

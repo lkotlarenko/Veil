@@ -54,6 +54,13 @@
       "label": "Describe pictures when I open them",
       "default": false,
       "help": "The text appears below the picture, and the search finds it later. Set up descriptions first: open a picture, then its details."
+    },
+    {
+      "name": "blur_button",
+      "kind": "switch",
+      "label": "Show the button that blurs everything",
+      "default": true,
+      "help": "It stands beside the search. The key B does the same, and so does the right stick of a gamepad when you press it."
     }
   ],
   "shortcuts": [
@@ -75,6 +82,7 @@
   "tips": [
     "Choose Select to give many files a tag, stars or an album at once. The files themselves do not change.",
     "What you delete waits under Sort and filter, Recently deleted, for 30 days.",
+    "Press B, or the right stick of a gamepad, to blur all pictures and videos at once when somebody looks at your screen.",
     "Point at a moving picture, or walk to it, and it moves before you open it."
   ]
 }

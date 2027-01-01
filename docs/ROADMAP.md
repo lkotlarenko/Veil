@@ -37,6 +37,9 @@ the [changelog](../CHANGELOG.md).
 | 2.1 In your words | 2.1.0 | Caption: descriptions of pictures on the own computer, together with the Gallery and the search. Lists of sources for Rakuyomi in Folio | Done |
 | 2.1.1 The whole picture | 2.1.1 | Pictures and videos fit the screen, playback speed, Whisper on Windows, files begin with the downloads | Done |
 | 2.2 Said and seen | 2.2.1 | Subtitles that are written and translated on the own computer, a Compressor that checks the quality, richer descriptions, photos in Meds, one search for all sites in Folio, decks to start with in Cards, browser checks that people pass themselves, settings in groups, much faster checks on GitHub | Done |
+| 2.3 Quick and kind to your files | 2.3.0 | Releases that are built once, every kind of source in Boards, subtitles in time, right-to-left writing, a page for folders, more order in the Gallery, whole folders in the Compressor with a safe way to replace originals, more services and logins in Fetch, goals in Health, calculators and Google Calendar in Calendar, encryption in Text | Done |
+| 2.4 Talk about it | 2.4.0 | Chat with models on the own computer, or with a service that somebody connects. An SDK with which every built-in addon could be written, and one page for the permissions of addons by others | Planned |
+| 2.5 Make your own | 2.5.0 | An addon in which people build addons by arranging parts, or by writing code, with a preview, tests, installation and export | Planned |
 
 ## What the principles mean for each milestone
 
@@ -383,3 +386,14 @@ These are decided together, so that no addon needs a special case in the core or
 
 Each addon has its own numbered steps in the database, named after its id. No addon reads the tables
 of another one, and a released step never changes. So 0.19.0 and 0.20.0 only add tables. 0.18.0 needs none.
+
+**2.3.** The four installers are built and tried once, while the other checks run, and the tag takes exactly these files.
+Every test says what it needs, and no test is left out because of the name of its file. Services on this computer, such as a
+model server, can be connected if the owner allows it for this one service. Veil itself can never be reached that way.
+A compressed file only takes the place of its original after the person confirmed it, if it was checked, is smaller, and the
+original did not change meanwhile. The original goes to a trash from which it can come back.
+
+**2.4.** Nothing is part of the installer: models are chosen, checked and removed inside the app, and leave the memory when
+nobody writes. Before a service on the internet is used, Veil says what it gets. The SDK stays compatible with addons that exist.
+
+**2.5.** What the builder makes is an ordinary addon with ordinary limits. Changing between arranging and code never loses work.

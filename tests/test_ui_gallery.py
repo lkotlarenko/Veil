@@ -246,11 +246,11 @@ def test_size_and_date_filters(open_page: OpenPage, media: Path) -> None:
     page.keyboard.press("Tab")
     expect(page.get_by_text("2 files", exact=True)).to_be_visible()
     press(page, "Any time")
-    press(page, "Wide")
+    dialog(page).get_by_role("button", name="Landscape", exact=True).click()
     press(page, "Close")
     # The sizes are read now, and the list follows by itself.
     expect(page.get_by_text(re.compile(r"^\d+ files$"))).to_be_visible(timeout=20_000)
-    press(page, "Remove: Wide")
+    press(page, "Landscape")
     expect(page.get_by_text("65 files", exact=True)).to_be_visible()
 
 

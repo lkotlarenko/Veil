@@ -12,12 +12,11 @@ import json
 from typing import Any
 
 from veil.addons.folio.extensions import Extensions
-from veil.addons.folio.sessions import PASSED, Session, entered, pairs
-from veil.core.browser import has_screen, screen_environment
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.job import Job
+from veil.core.site_session import PASSED, Session, entered, pairs
 from veil.security import window
 from veil.security.files import private_folder
 
@@ -25,14 +24,6 @@ PATIENCE = 5 * 60.0  # How long a window stays open.
 NOT_HERE = N(
     "Open Veil on the computer where it runs to use the verification window, or enter the cookies by hand."
 )
-
-
-def window_browser() -> str:
-    """The browser whose window can appear on this computer, or nothing."""
-    if not has_screen() and not {"DISPLAY", "WAYLAND_DISPLAY"} & screen_environment().keys():
-        return ""
-    found = window.installed_browser()
-    return found.name if found else ""
 
 
 class Checks:
@@ -47,7 +38,7 @@ class Checks:
         session = visitor.session
         return {
             "agent": session.agent, "set": bool(session.cookies or visitor.cookies()), "entered": bool(session.cookies),
-            "hosts": list(self._extensions.hosts(extension)), "url": about["url"], "window": window_browser() if here else "",
+            "hosts": list(self._extensions.hosts(extension)), "url": about["url"], "window": window.offered() if here else "",
         }  # fmt: skip
 
     def enter(self, extension: str, agent: str, cookies: str | None) -> None:
@@ -74,7 +65,7 @@ class Checks:
 
     def start(self, extension: str, *, here: bool) -> dict[str, Any]:
         name = self._extensions.row(extension)["name"]
-        if not here or not window_browser():
+        if not here or not window.offered():
             raise Problem(NOT_HERE, status=409)
         if not self._address(extension):
             raise Problem(

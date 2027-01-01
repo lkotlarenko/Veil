@@ -36,8 +36,15 @@ SPOKEN = Path(
 )  # A voice that says where a loudspeaker stands. Part of many Linux systems.
 
 
+def _need_folder() -> None:
+    """A test that forgets its mark is left out, too. Once, such a test stopped a finished release."""
+    if not FOLDER:
+        pytest.skip("VEIL_TEST_TOOLS does not name a folder with FFmpeg")
+
+
 def use_tools(app: Application) -> None:
     """Let this Veil use the fetched programs, as if its owner had set them up."""
+    _need_folder()
     folder = Path(FOLDER).resolve()
     app.binaries._folder = folder
     if (folder / "candidate.json").is_file():  # See candidate.py.
@@ -47,6 +54,7 @@ def use_tools(app: Application) -> None:
 
 def program(name: str) -> str:
     """The path of one of the fetched programs."""
+    _need_folder()
     return str(Path(FOLDER).resolve() / "ffmpeg" / f"{name}{'.exe' if os.name == 'nt' else ''}")
 
 

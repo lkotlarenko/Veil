@@ -157,17 +157,16 @@ def test_it_scrolls_what_lies_below_it(open_page: OpenPage) -> None:
     page, pad = with_pad(open_page, JOBS, ".pad-picture", viewport={"width": 1000, "height": 500})
     pad.press("SELECT")
     pad.stick(left=(0, 1))
-    page.wait_for_timeout(400)
+    page.wait_for_function("() => scrollY > 100")
     pad.stick()
+    page.wait_for_timeout(100)  # Until the next look at the stick.
     down = page.evaluate("scrollY")
-    assert down > 100
     expect(page.locator(POINTER)).to_have_count(1)
     page.wait_for_timeout(200)
     assert page.evaluate("scrollY") == down, "it stops with the stick"
     pad.stick(left=(0, -1))
-    page.wait_for_timeout(200)
+    page.wait_for_function("down => scrollY < down", arg=down)
     pad.stick()
-    assert page.evaluate("scrollY") < down
 
 
 def test_a_slider_is_dragged(open_page: OpenPage) -> None:
@@ -317,17 +316,17 @@ def test_a_button_gets_another_job(open_page: OpenPage) -> None:
     page.get_by_role("button", name="Change: Search").click()
     dialog = page.get_by_role("dialog")
     expect(dialog).to_contain_text("Press the button")
-    pad.press("R3")
+    pad.press("HOME")
     expect(dialog).to_have_count(0)
     expect(page.get_by_role("button", name="Change: Search")).to_be_focused()
-    assert saved(page)["buttons"]["search"] == 11
+    assert saved(page)["buttons"]["search"] == 16
     page.goto(page.url.split("#")[0] + "#/gallery")
     expect(page.locator(".tile").first).to_be_visible()
     pad.press("Y")
     expect(page.get_by_role("dialog")).to_have_count(0)
-    pad.press("R3")
+    pad.press("HOME")
     expect(page.get_by_role("searchbox", name="Search in Veil")).to_be_visible()
-    expect(page.locator(".prompts")).to_contain_text("RS")
+    expect(page.locator(".prompts")).to_contain_text("Xbox")
 
 
 def test_two_jobs_on_one_button_are_noticed_and_swapped(open_page: OpenPage) -> None:
@@ -411,8 +410,8 @@ def test_everything_here_works_with_the_gamepad_alone(open_page: OpenPage) -> No
     pad.walk_to("Change: Next page")
     pad.press("A")
     expect(page.get_by_role("dialog")).to_be_visible()
-    pad.press("R3")
-    assert saved(page)["buttons"]["nextTab"] == 11
+    pad.press("HOME")
+    assert saved(page)["buttons"]["nextTab"] == 16
     for name, key, value in (
         ("Also with the right stick", "cursor", "stick"),
         ("Invert scrolling", "invert", True),

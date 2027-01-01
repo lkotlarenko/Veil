@@ -275,6 +275,7 @@
   "Show everything as at first": "Mostrar todo como al principio",
   "Pinned tools come first. Hidden tools stay here, so you can show them again. This applies to all your devices.": "Las herramientas fijadas van primero. Las ocultas se quedan aquí, para que puedas mostrarlas de nuevo. Esto vale para todos tus dispositivos.",
   "Between the values of a function, always write “;”, such as max(1; 2).": "Entre los valores de una función, escribe siempre “;”, como max(1; 2).",
+  "More for dates in {0}": "Más para fechas en {0}",
   "This is too long. Use up to {0} characters.": "Esto es demasiado largo. Usa hasta {0} caracteres.",
   "Veil does not know the sign “{0}” here.": "Veil no conoce aquí el signo “{0}”.",
   "Type a calculation.": "Escribe un cálculo.",

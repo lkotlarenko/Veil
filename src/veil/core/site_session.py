@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What somebody takes over from their own browser, so that a site lets an extension in.
+"""What somebody takes over from their own browser, so that a site lets Veil in.
 
 Some sites check a browser before they answer. Veil never does such a check itself. A person who passed it in
-their own browser can enter the name and the cookies of that browser. Only the sites of the extension get them.
+their own browser can enter the name and the cookies of that browser. Only the site that they belong to gets them.
 """
 
 from __future__ import annotations
@@ -72,5 +72,5 @@ def entered(agent: str, cookies: str, hosts: tuple[str, ...]) -> Session:
     if len(cookies) > MAX_COOKIES or not good:
         raise Problem("These are no cookies. They look like name=value, with a semicolon between them.")
     if cookies and not hosts:
-        raise Problem("This extension does not say which site it belongs to, so Veil cannot send cookies.")
+        raise Problem("Veil does not know which site these cookies belong to, so it cannot send them.")
     return Session(agent, cookies, hosts)

@@ -42,6 +42,7 @@ export function sourceDialogs(host, { sources, changed }) {
           stop();
           submit.disabled = false;
           if (job.error) fill(problem, job.error);
+          if (job.result?.results?.some((/** @type {any} */ item) => item.needs_key)) more.open = true;
           if (job.result?.added) {
             void changed();
             if (job.result.added === job.result.results.length) { if (access.value().api_key) { more.open = false; toast(job.result.results[0].message); } else toast(job.result.added === 1 ? t`${job.result.results[0].alias} was added.` : t`${job.result.added} sources were added.`); dialog.close(); }
@@ -58,6 +59,7 @@ export function sourceDialogs(host, { sources, changed }) {
     let saved;
     try { saved = await host.api(`sources/access?id=${encodeURIComponent(source.id)}`); } catch (error) { toast(explain(error), { problem: true }); return; }
     const access = accessFields(saved);
+    const name = host.textField({ label: t('Name'), value: source.alias, autocomplete: 'off' });
     const problem = h('p', { class: 'problem', role: 'alert' });
     const state = h('p', { class: 'soft small', role: 'status' });
     const submit = button({ label: t('Save'), type: 'submit', kind: 'primary' });
@@ -80,8 +82,34 @@ export function sourceDialogs(host, { sources, changed }) {
         });
       } catch (error) { failed(explain(error)); }
     };
-    const dialog = host.openDialog({ title: t`Edit ${source.alias}`, content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void save(access.value(), t('The key is saved.')); } } },
-      h('p', { class: 'soft small any-name' }, source.source_url), access.elements, state, problem, h('div', { class: 'dialog-actions' }, saved.has_key && button({ label: t('Clear the key'), kind: 'danger', onClick: () => { void save({ clear: true }, t('The key is removed.')); } }), submit))] });
+    /** A new name and a new key are saved on their own, so one never waits for the other. */
+    const saveAll = async () => {
+      const wanted = access.value();
+      const named = name.input.value.trim() !== source.alias;
+      if (named) {
+        fill(problem);
+        try { await host.api('sources/rename', { id: source.id, name: name.input.value }); } catch (error) { fill(problem, explain(error)); return; }
+      }
+      if (wanted.api_key || wanted.user_id !== saved.user_id) await save(wanted, t('The key is saved.'));
+      else await done(named ? t('The name is saved.') : t('Nothing was changed.'));
+    };
+    const test = button({ label: t('Test source'), icon: 'activity', onClick: async () => {
+      fill(problem);
+      fill(state, t('Veil asks the site …'));
+      test.disabled = true;
+      const end = () => { stop(); test.disabled = false; };
+      try {
+        const { job } = await host.api('sources/test', { id: source.id });
+        stop();
+        stop = host.watchJob(job, news => {
+          if (['queued', 'running'].includes(news.state)) { if (news.current) fill(state, news.current); return; }
+          end();
+          if (news.state === 'succeeded') fill(state, news.result.message); else { fill(state); fill(problem, news.error || t('Something went wrong. Please try again.')); }
+        });
+      } catch (error) { end(); fill(state); fill(problem, explain(error)); }
+    } });
+    const dialog = host.openDialog({ title: t`Edit ${source.alias}`, content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void saveAll(); } } },
+      h('p', { class: 'soft small any-name' }, source.source_url), name.element, access.elements, state, problem, h('div', { class: 'dialog-actions' }, test, saved.has_key && button({ label: t('Clear the key'), kind: 'danger', onClick: () => { void save({ clear: true }, t('The key is removed.')); } }), submit))] });
     await dialog.closed;
     stop();
   };

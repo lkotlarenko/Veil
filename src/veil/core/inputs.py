@@ -15,7 +15,7 @@ import shutil
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
@@ -39,6 +39,8 @@ MAX_BESIDE = 8 * 1024**2  # Subtitles of many hours.
 KEEP_UPLOADS = 24 * 3600.0
 _UPLOAD_ID = re.compile(r"[0-9a-f]{32}")
 _BESIDE = re.compile(r"(?:\.[a-z]{2,3}(?:-[A-Z][A-Za-z]{1,3})?)?\.(?:srt|vtt)")  # Such as ".pt-BR.srt".
+
+_ENDING = re.compile(r"\.[a-z0-9]{2,5}")
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,37 @@ class FilePage:
     total: int
 
 
+MOVING, STILL = (
+    "moving",
+    "still",
+)  # Kinds for whole folders: only pictures that move, or only those that do not.
+
+
+@dataclass(frozen=True)
+class OfferedFolder:
+    """One folder of an addon that offers files, and what is around it. All ids mean something only to this addon."""
+
+    id: str
+    name: str
+    change: bool  # Whether this person may change something in it.
+    trail: Sequence[tuple[str, str]] = ()  # The ids and names of the folders around it, from the outside.
+    folders: Sequence[tuple[str, str, int]] = ()  # Those directly inside, with the number of files in each.
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What a file was when work on it began. If any of it is different later, somebody else changed the file."""
+
+    path: Path
+    size: int
+    modified: int  # In nanoseconds.
+
+    @classmethod
+    def of(cls, path: Path) -> Seen:
+        info = path.stat()
+        return cls(path, info.st_size, info.st_mtime_ns)
+
+
 class FileSource(Protocol):
     """The part of an addon that offers files."""
 
@@ -83,6 +116,14 @@ class FileSource(Protocol):
     def locate_file(self, item_id: str) -> OfferedFile | None: ...
 
     def add_beside(self, item_id: str, ending: str, data: bytes) -> str: ...
+
+    def offered_folders(self) -> Sequence[OfferedFolder]: ...
+
+    def offered_folder(self, folder_id: str) -> OfferedFolder | None: ...
+
+    def files_below(self, folder_id: str, kinds: Sequence[str], deep: bool, limit: int) -> FilePage: ...
+
+    def swap_file(self, item_id: str, made: Path, ending: str, seen: Seen) -> str: ...
 
 
 class FileKeeper(Protocol):
@@ -121,6 +162,13 @@ class Upload:
     def discard(self) -> None:
         self._file.close()
         shutil.rmtree(self._folder, ignore_errors=True)
+
+
+def _called(source_id: str, folder: OfferedFolder) -> OfferedFolder:
+    return replace(
+        folder, id=f"{source_id}:{folder.id}", trail=[(f"{source_id}:{one}", name) for one, name in folder.trail],
+        folders=[(f"{source_id}:{one}", name, count) for one, name, count in folder.folders],
+    )  # fmt: skip
 
 
 class InputFiles:
@@ -229,6 +277,54 @@ class InputFiles:
         if offered is None or not _BESIDE.fullmatch(ending) or not 0 < len(data) <= MAX_BESIDE:
             raise Problem("Nothing can be saved next to this file.")
         return offered[1].add_beside(item_id, ending, data)
+
+    # --- Whole folders ---
+
+    def folders(self) -> list[OfferedFolder]:
+        """The outermost folders of all addons that offer some, with ids such as ``gallery:3``."""
+        return [
+            _called(source_id, folder)
+            for source_id, (_name, source, _kinds) in self._sources.items()
+            for folder in source.offered_folders()
+        ]
+
+    def owner_of(self, ref: str) -> str:
+        """What the addon is called to which a folder belongs."""
+        self._around(ref)
+        return self._sources[ref.partition(":")[0]][0]
+
+    def look_into(self, ref: str) -> OfferedFolder:
+        source_id, source, folder_id = self._around(ref)
+        found = source.offered_folder(folder_id)
+        if found is None:
+            raise Problem("This folder is not available any more. Please choose it again.")
+        return _called(source_id, found)
+
+    def below(self, ref: str, kinds: Sequence[str], *, deep: bool, limit: int) -> FilePage:
+        """The files in a folder, with ``ref`` and ``inside``: where each one is below it."""
+        source_id, source, folder_id = self._around(ref)
+        page = source.files_below(folder_id, kinds, deep, limit)
+        items = [
+            {"ref": f"{source_id}:{item['id']}", **{name: item[name] for name in ("name", "kind", "size", "thumb", "inside")}}
+            for item in page.items
+        ]  # fmt: skip
+        return FilePage(items, page.total)
+
+    def _around(self, ref: str) -> tuple[str, FileSource, str]:
+        source_id, _, folder_id = ref.partition(":")
+        offered = self._sources.get(source_id)
+        if offered is None:
+            raise Problem("Choose a folder first.")
+        return source_id, offered[1], folder_id
+
+    def swap(self, ref: str, made: Path, ending: str, seen: Seen) -> str:
+        """Put a finished file in the place of an original, and return its name. Its owner keeps the original in its
+        recycle bin, and refuses if anything about it is different from ``seen``. ``made`` itself stays."""
+        source_id, _, item_id = ref.partition(":")
+        offered = self._sources.get(source_id)
+        if offered is None or not _ENDING.fullmatch(ending):
+            raise Problem("This file cannot be replaced.")
+        return offered[1].swap_file(item_id, made, ending, seen)
 
     def open_all(self, refs: object, kinds: Sequence[str]) -> list[InputFile]:
         """Check what a page sent: a list of references to files of the right kinds."""

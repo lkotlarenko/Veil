@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Tools for pictures and videos, money, and dates.
 
-import { many, t } from '../../kit/i18n.js';
+import { LOCALE, many, t } from '../../kit/i18n.js';
 import { add, compare, divide, fraction, HUNDRED, isExact, isNegative, isWhole, isZero, MathProblem, multiply, round, subtract, toNumber, whole, ZERO } from './exact.js';
 import { addDays, addMonths, between, interest, loan, readDay, readTime, writeDay, writeTime } from './figures.js';
 
@@ -97,7 +97,7 @@ const BILL = [{ id: 'one', label: t('Bill'), fields: [{ name: 'amount', label: t
 const DATE_HELP = t('Year, month and day, such as 2026-12-31.');
 const today = () => { const now = new Date(); return writeDay(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())); };
 /** @param {number} time */
-const weekday = time => new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(time);
+const weekday = time => new Intl.DateTimeFormat(LOCALE, { weekday: 'long', timeZone: 'UTC' }).format(time);
 
 /** @type {Mode[]} */
 const DATES = [

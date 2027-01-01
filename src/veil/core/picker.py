@@ -11,6 +11,7 @@ import secrets
 import sys
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -27,13 +28,20 @@ MAX_SHOWN = 200  # At once. The page asks for more while somebody scrolls.
 class FolderPicker:
     """Remembers which folder is behind an id until Veil ends."""
 
-    def __init__(self) -> None:
+    def __init__(self, names: Callable[[Path], str] | None = None) -> None:
+        """``names`` knows what somebody calls their folders."""
+        self._names = names
         self._key = secrets.token_bytes(32)
         self._known: OrderedDict[str, Path] = OrderedDict()
         self._lock = threading.Lock()
 
-    def describe(self, path: Path) -> dict[str, str]:
-        """Return an id and a name that say nothing about the rest of the path."""
+    def name_of(self, path: Path) -> str:
+        """What this person calls a folder, or its name on the disk."""
+        own = self._names(path) if self._names is not None else ""
+        return own or path.name.encode("utf-8", "replace").decode() or str(path)
+
+    def describe(self, path: Path, *, real: bool = False) -> dict[str, str]:
+        """Return an id and a name that say nothing about the rest of the path. ``real`` asks for the one on the disk."""
         text = str(path).encode("utf-8", "surrogatepass")
         folder_id = hmac.new(self._key, text, hashlib.sha256).hexdigest()[:32]
         with self._lock:
@@ -42,7 +50,7 @@ class FolderPicker:
             while len(self._known) > MAX_KNOWN:
                 self._known.popitem(last=False)
         name = path.name.encode("utf-8", "replace").decode() or str(path)
-        return {"id": folder_id, "name": name}
+        return {"id": folder_id, "name": name if real else self.name_of(path)}
 
     def find(self, folder_id: object) -> Path:
         with self._lock:
@@ -57,7 +65,7 @@ class FolderPicker:
         ``search`` is a part of their name. The first part always reaches as far as the folder ``near``.
         """
         if not folder_id:
-            starts = [self.describe(path) for path in places()]
+            starts = [self.describe(path, real=True) for path in places()]
             return {"name": "", "parent": None, "folders": starts, "total": len(starts)}
         return self._list(self.find(folder_id), search, start, near)
 
@@ -87,9 +95,9 @@ class FolderPicker:
             end = max(end, found.index(back) + 1)
         starts = path in places() or path.parent == path
         return {
-            **self.describe(path),
+            **self.describe(path, real=True),
             "parent": "" if starts else self.describe(path.parent)["id"],
-            "folders": [self.describe(item) for item in found[start:end]],
+            "folders": [self.describe(item, real=True) for item in found[start:end]],
             "total": len(found),
         }
 

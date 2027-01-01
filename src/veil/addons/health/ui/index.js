@@ -6,13 +6,14 @@ import { t } from '../../kit/i18n.js';
 import { createBody } from './body.js';
 import { createExchange } from './exchange.js';
 import { createHabit, createHabits } from './habits.js';
+import { createTips } from './tips.js';
 import { createToday } from './today.js';
 import { createTrends } from './trends.js';
 
 /** @type {[string, string][]} */
 const TABS = [['today', t('Today')], ['body', t('Body')], ['habits', t('Habits')], ['trends', t('Trends')]];
 /** Pages behind a tab: their title, and the tab they belong to. @type {Record<string, [string, string]>} */
-const INNER = { habit: [t('Habit'), 'habits'], import: [t('Import or export data'), 'body'] };
+const INNER = { habit: [t('Habit'), 'habits'], import: [t('Import or export data'), 'body'], tips: [t('Tips for you'), 'today'] };
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -26,7 +27,7 @@ export default function start(host) {
   const view = name => {
     const known = views.get(name);
     if (known) return known;
-    const make = { today: createToday, body: createBody, habits: createHabits, trends: createTrends, habit: createHabit, import: createExchange }[name] || createToday;
+    const make = { today: createToday, body: createBody, habits: createHabits, trends: createTrends, habit: createHabit, import: createExchange, tips: createTips }[name] || createToday;
     const made = make(host);
     views.set(name, made);
     return made;

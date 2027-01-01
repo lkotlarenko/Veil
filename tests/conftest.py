@@ -31,7 +31,8 @@ from veil.core.governor import Governor, SystemSenses
 from veil.security import auth
 
 # One browser for all files with tests of the page.
-pytest_plugins = ["tests.browser"] if importlib.util.find_spec("playwright") else []
+pytest_plugins = ["tests.browser"]
+collect_ignore_glob = [] if importlib.util.find_spec("playwright") else ["test_ui*.py"]
 
 
 class _SecondTries(logging.Handler):
@@ -52,11 +53,23 @@ _second_tries = _SecondTries()
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--part", default="1/1", help="2/4 runs the second of four equal parts")
+    parser.addoption(
+        "--kind", default="", choices=("", "page", "rest"), help="only tests with a browser, or without"
+    )
+
+
+def needs_browser(item: pytest.Item) -> bool:
+    """What a test uses decides, and not the name of its file. Nobody sees a test that no computer of GitHub runs."""
+    return "chromium" in getattr(item, "fixturenames", ()) or item.path.name.startswith("test_ui")
 
 
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Every part takes one test after another in turns, so a file with many slow tests is spread over all of them."""
+    if kind := config.getoption("--kind"):
+        other = [item for item in items if needs_browser(item) != (kind == "page")]
+        items[:] = [item for item in items if needs_browser(item) == (kind == "page")]
+        config.hook.pytest_deselected(items=other)
     part, parts = (int(word) for word in config.getoption("--part").split("/"))
     assert 1 <= part <= parts, "--part starts with 1"
     left = [item for at, item in enumerate(items) if at % parts != part - 1]

@@ -1,6 +1,6 @@
 # Architecture
 
-*This describes Veil 2.2.1.* It is the short version: how the parts fit together, and where to read on. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+*This describes Veil 2.3.0.* It is the short version: how the parts fit together, and where to read on. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md), and what protects Veil in [SECURITY.md](SECURITY.md).
 
 **New here?** Read this page and [How to add an addon](docs/architecture/addons.md#how-to-add-an-addon). They are enough for a first change.
@@ -156,7 +156,7 @@ outside. [More](docs/architecture/security.md#other-programs)
 **There is one way to everything dangerous.** Files, archives, the internet, programs and secrets each have one module that checks. A second way is a fault, even if it is safe.
 [More](docs/architecture/security.md)
 
-**New files appear complete or not at all.** Veil writes to a temporary name, checks the result and renames it. Originals are never written over.
+**New files appear complete or not at all.** Veil writes to a temporary name, checks the result and renames it. Originals are never written over. Where a smaller file takes the place of one (`swap_file`, in `gallery/swapping.py`), the original goes into the recycle bin first.
 
 **The page has no build step.** Native modules, checked types, one set of design tokens. Every device ends up as the same actions, so a page that works with a keyboard works with a gamepad.
 [More](docs/architecture/core.md#page)

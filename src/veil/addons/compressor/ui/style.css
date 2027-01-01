@@ -19,4 +19,19 @@
   .check-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .check-pictures { position: relative; width: 100%; max-height: 70vh; aspect-ratio: 16 / 9; border-radius: var(--radius-1); background: var(--stage); overflow: hidden; }
   .check-pictures > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .run-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--space-3); width: 100%; margin: 0; }
+  .run-card { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-inside); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: var(--surface-sunken); }
+  .run-card > dd { display: grid; margin: 0; overflow-wrap: anywhere; }
+  .run-card strong { font-size: var(--text-title); font-variant-numeric: tabular-nums; }
+  .run-card[data-tone="good"] strong { color: var(--good); }
+  .run-card[data-tone="poor"] strong { color: var(--danger); }
+  .run-files > li { flex-wrap: wrap; }
+  .run-files > li > .grow { flex: 1 1 9rem; min-width: 0; }
+  .run-bar { display: block; width: 100%; max-width: 20rem; height: var(--space-2); margin-block: var(--space-1); border-radius: var(--radius-round); background: var(--surface-sunken); box-shadow: inset 0 0 0 var(--hairline) var(--line); overflow: hidden; }
+  .run-bar > span { display: block; height: 100%; background: var(--accent); }
+  .run-saved { color: var(--good); }
+  .run-state { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-round); }
+  .run-state:is([data-state="done"], [data-state="replaced"]) > .icon { color: var(--good); }
+  .run-state[data-state="failed"] > .icon { color: var(--danger); }
+  .run-facts { margin: 0; padding-inline-start: var(--space-5); list-style: disc; }
 }

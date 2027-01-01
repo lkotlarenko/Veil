@@ -5,13 +5,18 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Mapping
 from typing import Any
 from urllib import parse
 
 from veil.addons.booru.adapters.base import Adapter, Page, Post, rating_from
 from veil.addons.booru.definition import SourceDefinition, SourceError, normalize_url, tags_from_title
+from veil.addons.booru.polite import NeedsKey
 from veil.core.media_types import type_for_name
 from veil.core.xml import BadXml, read_xml
+
+_ABOUT_ACCESS = re.compile(r"auth|api.?key|log.?in|credential|access denied", re.IGNORECASE)
 
 
 class DapiAdapter(Adapter):
@@ -24,7 +29,7 @@ class DapiAdapter(Adapter):
                   "pid": max(0, offset) // self.page_size, "tags": " ".join(wanted)}  # fmt: skip
         if self.source.api_requires_key:
             values["json"] = 1
-        if credentials:
+        if credentials and not self.source.key_way:
             user, key = credentials
             values["user_id" if user.isdigit() else "login"] = user
             values["api_key"] = key
@@ -37,6 +42,50 @@ class DapiAdapter(Adapter):
             return Page(empty=True)
         last = (count - 1) // self.page_size * self.page_size if count and count > 0 else None
         return Page([post.as_dict() for post in posts], last, exact=last is not None, step=self.page_size)
+
+
+def records(body: bytes) -> tuple[list[dict[str, str]], int | None]:
+    """Return the posts as the site wrote them, and how many there are. Sites answer in JSON or in XML."""
+
+    def number(value: object) -> int | None:
+        try:
+            return int(str(value))
+        except ValueError:
+            return None
+
+    def plain(record: Mapping[Any, Any]) -> dict[str, str]:
+        return {str(name).lower(): str(value or "") for name, value in record.items()}
+
+    decoded = body.decode("utf-8", "replace")
+    try:
+        raw = json.loads(decoded)
+    except (json.JSONDecodeError, RecursionError):
+        try:
+            root = read_xml(decoded.encode(), "utf-8")
+        except BadXml as exc:
+            raise SourceError("The site sent an answer that Veil cannot read.") from exc
+        if root.tag.lower().split("}")[-1] != "posts":
+            said = " ".join([root.text or "", *map(str, root.attrib.values())])
+            if _ABOUT_ACCESS.search(said):
+                raise NeedsKey("This site asks for a user ID and an API key.") from None
+            raise SourceError("The site sent an unexpected answer.") from None
+        nodes = [node for node in root if node.tag.lower().split("}")[-1] == "post"]
+        return [plain(node.attrib) for node in nodes], number(root.attrib.get("count"))
+    found: Any = raw
+    if isinstance(raw, dict):
+        found = raw.get("posts", raw.get("post"))
+        if found is None and (raw.get("success") in {False, "false"} or "error" in raw or "message" in raw):
+            found = str(raw.get("message") or raw.get("error") or raw.get("reason") or "error")
+    if isinstance(found, str):  # Not posts, but a sentence, and with the status of a good answer.
+        if _ABOUT_ACCESS.search(found):
+            raise NeedsKey("This site asks for a user ID and an API key.")
+        raise SourceError("The site sent an unexpected answer.")
+    if isinstance(found, dict):
+        found = [found]
+    posts = [
+        plain(record) for record in (found if isinstance(found, list) else []) if isinstance(record, dict)
+    ]
+    return posts, number(raw.get("count")) if isinstance(raw, dict) else None
 
 
 class DapiParser:
@@ -104,45 +153,7 @@ class DapiParser:
         )
 
     def parse(self, body: bytes) -> tuple[list[Post], int | None]:
-        # Prefer JSON when the endpoint returns it, but retain XML compatibility
-        # because standard Booru DAPI implementations commonly default to XML.
-        decoded = body.decode("utf-8", "replace")
-        try:
-            raw = json.loads(decoded)
-        except (json.JSONDecodeError, RecursionError):
-            raw = None
-        if raw is not None:
-            if isinstance(raw, list):
-                records: Any = raw
-            elif isinstance(raw, dict):
-                records = raw.get("posts", raw.get("post", []))
-                raw_count = raw.get("count")
-                try:
-                    self.count = int(raw_count) if raw_count is not None else None
-                except (TypeError, ValueError):
-                    self.count = None
-            else:
-                records = []
-            if isinstance(records, dict):
-                records = [records]
-            if isinstance(records, list):
-                for record in records:
-                    if isinstance(record, dict):
-                        self._append_post({str(k).lower(): str(v or "") for k, v in record.items()})
-                return self.items, self.count
-        try:
-            root = read_xml(decoded.encode(), "utf-8")
-        except BadXml as exc:
-            raise SourceError("The site sent an answer that Veil cannot read.") from exc
-        if root.tag.lower().split("}")[-1] != "posts":
-            raise SourceError("The site sent an unexpected answer.")
-        try:
-            raw_count = root.attrib.get("count")
-            if raw_count is not None:
-                self.count = int(raw_count)
-        except (TypeError, ValueError):
-            self.count = None
-        for node in root:
-            if node.tag.lower().split("}")[-1] == "post":
-                self._append_post({str(k).lower(): str(v or "") for k, v in node.attrib.items()})
+        posts, self.count = records(body)
+        for post in posts:
+            self._append_post(post)
         return self.items, self.count

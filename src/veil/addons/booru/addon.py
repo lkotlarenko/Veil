@@ -12,7 +12,7 @@ from typing import Any
 
 from veil.addons.booru.about import AboutBooru
 from veil.addons.booru.adapters.base import RATING_FILTERS
-from veil.addons.booru.adding import Access, add_handler, clean_urls, key_handler
+from veil.addons.booru.adding import Access, add_handler, clean_urls, key_handler, test_handler
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceError, normalize_search_tags
 from veil.addons.booru.discovery import discover_booru_source
@@ -49,6 +49,8 @@ class BooruAddon(AboutBooru, Addon):
             Route("POST", "sources/remove", self.remove_source),
             Route("GET", "sources/access", lambda call: self.sources.access(call.text("id", 64))),
             Route("POST", "sources/key", self.set_key),
+            Route("POST", "sources/rename", self.rename_source),
+            Route("POST", "sources/test", self.test_source),
             Route("GET", "library", self.get_library),
             Route("POST", "library/save", self.save, MAX_LIST_BODY),
             Route("POST", "library/unsave", self.unsave, MAX_LIST_BODY),
@@ -68,10 +70,11 @@ class BooruAddon(AboutBooru, Addon):
         return {
             "add": add_handler(
                 self.sources,
-                lambda url, progress: discover_booru_source(self.context.outbound, url, progress),
+                lambda url, progress: discover_booru_source(self.sources.outbound, url, progress),
                 self._access,
             ),
             "key": key_handler(self.sources, self._access),
+            "test": test_handler(self.sources),
             "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
             "keep": JobHandler(run=self._run_keep, parallel=2, timeout=2 * 3600.0, resume=True, keep=900.0),
         }
@@ -119,6 +122,15 @@ class BooruAddon(AboutBooru, Addon):
             job = self.context.submit("key", params, title="Checking the key")
             return {"job": job.snapshot(), "sources": self.sources.public()}
         return {"sources": self.sources.public()}
+
+    def rename_source(self, call: Call) -> Reply:
+        self.sources.rename(call.text("id", 64), call.text("name", 200))
+        return {"sources": self.sources.public()}
+
+    def test_source(self, call: Call) -> Reply:
+        source = self.sources.client(call.text("id", 64)).definition
+        job = self.context.submit("test", {"id": source.id}, title=t("Testing {alias}", alias=source.alias))
+        return {"job": job.snapshot()}
 
     # --- What the user keeps ---
 

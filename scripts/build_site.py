@@ -55,7 +55,7 @@ REPOSITORY = "https://github.com/lkotlarenko/Veil"
 ADDRESS = "https://lkotlarenko.github.io/Veil/"
 SITE = ROOT / "docs" / "site"
 STATIC = ROOT / "src" / "veil" / "web" / "static"
-SHARED = ("components", "input", "kit", "shell", "studio", "base.css", "tokens.css", "favicon.svg")
+SHARED = ("components", "input", "kit", "shell", "studio", "base.css", "tokens.css", "favicon.svg", "tab.svg")
 LIVE = (
     "notes",
     "scan",

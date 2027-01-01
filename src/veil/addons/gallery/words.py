@@ -30,6 +30,7 @@ class Words(CaptionDesk):
             lambda file, ending, data: beside(file.ref.partition(":")[2], ending, data),
         )  # fmt: skip
         index.described = lambda word: self._texts.items_with("gallery", word)
+        index.worded = lambda kind: self._texts.items_having("gallery", spoken=kind == "subtitles")
 
     @property
     def routes(self) -> Sequence[Route]:

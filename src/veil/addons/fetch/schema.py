@@ -21,4 +21,7 @@ _LIST: Migration = (
 # 0 means as many as the settings say.
 _CONNECTIONS: Migration = ("ALTER TABLE fetch_items ADD COLUMN connections INTEGER NOT NULL DEFAULT 0",)
 
-MIGRATIONS: tuple[Migration, ...] = (_LIST, _CONNECTIONS)
+# The page on which the file was found. Its site may want to know it, and tells the new address of an old file.
+_PAGE: Migration = ("ALTER TABLE fetch_items ADD COLUMN page TEXT NOT NULL DEFAULT ''",)
+
+MIGRATIONS: tuple[Migration, ...] = (_LIST, _CONNECTIONS, _PAGE)

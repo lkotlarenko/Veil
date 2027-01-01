@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.2.1.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.3.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -227,11 +227,15 @@ the folder hears about it at once. A damaged file is reported and the others go 
 | `filming.py` | Writes a video. A certain size takes two passes on the processor, with the bitrate worked out from the length |
 | `checking.py` | The job of the quality check |
 | `judging.py` | Reads the measurements, and turns them into a rating and a suggestion |
+| `whole.py`, `runs.py` | A whole folder: the job, and what became of each file. The smaller files wait in a private folder for a decision |
 | `ui/settings.js`, `ui/check.js` | The settings, and the check with its result |
 
 The quality is always the CRF of H.264, from 14 to 38. `formats.py` translates it for the others, so a change of the format keeps the quality. FFmpeg also lists encoders for cards that are not there. So each one writes a
 small video first, which is compared with what it should show: one driver wrote HEVC that nobody could read, without any error. The answers are kept for a day. Nothing is tried before somebody opens the page or starts a job.
 If a card fails with a real video, the processor writes it, and the card is not offered until the next try.
+
+**Replacing originals.** The Compressor never touches an original. It asks the addon that owns the folder, through `swap_file` in `core/inputs.py`, and says which size and time the original had when it was read. `gallery/swapping.py` copies the smaller file next to the original, reads it once more, moves the
+original into the recycle bin, and only then gives the new one its name. If anything is different from what was said, or the last step fails, the original comes back.
 
 A check gives FFmpeg the compressed part first and the original second, both in the size of the original. All pictures get new times by their number, because containers round times differently, and a comparison with
 the picture before would look terrible. Long videos are checked in three parts of 5 seconds. Of a whole video, at most about 3,000 pictures are compared. The parts are deleted, and up to four small pictures stay for an hour.
@@ -372,6 +376,9 @@ in the memory. The last 12 pictures are kept in the memory and never on the disk
 | Part | Task |
 |---|---|
 | `links.py` | Links and checksums in a text, names, and what the answers of servers mean |
+| `services.py` | Finds the file behind a page: shapes of addresses that many services share, and what pages say about their videos |
+| `accounts.py` | Logins of one person for one site |
+| `known.py` | Which files are there already |
 | `store.py` | The list in the database: groups, files, and which parts of each file are there |
 | `loader.py` | One file over several connections, with pauses, new attempts and limits for the speed |
 | `runner.py` | The one job that works through the list, then checks, moves and unpacks |
@@ -382,6 +389,12 @@ The first connection asks for the whole file as a range. If the server answers w
 2 MB. Every answer must name exactly the wanted bytes, the same size, and the same version by `ETag` or `Last-Modified`. If not, the file starts again. A
 server that refuses more connections keeps one. What arrived is written to an unfinished file with a hidden name in the folder where it will stay, and the database
 only learns about bytes that are safely on the disk. At the end the checksum is compared, and the file gets a name that is still free.
+
+**Pages.** `services.py` first looks at the shape of an address, whatever the site is called, and then reads the page: its described video, its players, links to files, and one frame further down. It never runs a script. The address of the page is kept
+with the file. If the address of the file expires, the runner looks it up again instead of giving up.
+
+**Logins.** A server that answers with 401 or 403, or leads to a page for logging in, makes Fetch offer **Sign in to site**. `security/window.py` opens a browser of this computer with an empty profile, and deletes that at the end. The person signs in there, and Fetch takes the cookies
+of this site only. They lie in `security/secrets.py`, for one person, and go along only with encrypted requests to the same site, never to another one after a redirect. `core/site_session.py` checks cookies and names of browsers for Fetch and Folio.
 
 The job exists only while something is left to do, so an empty or paused list costs nothing. After a restart of Veil, it goes on.
 
@@ -504,6 +517,8 @@ Somebody can choose to be asked once more, which is a second entry in the same l
 | `book.py` | Calendars and events, and what a change of one repeat means |
 | `remote.py`, `dav.py`, `sync.py` | Asking servers, CalDAV, and changes in both directions |
 | `given.py` | Events that people share |
+| `countdowns.py` | Pinned days |
+| `ui/dates.js`, `ui/counting.js` | The date calculators. They only count with calendar days, so no time zone and no summer time changes a result |
 
 **Repeats.** `rules.between` jumps to the first period that matters, so a month costs the same for a rule that began in 1950. A rule with a number of repeats gets its last day once, when it is saved. A repeat that differs from the others is an
 event of its own with the time that it replaces.
@@ -514,8 +529,12 @@ event of its own with the time that it replaces.
 goes through `security/service_client.py`, and is always encrypted. The address and the password lie in `security/secrets.py`, because the address alone often opens a calendar. A failed update is tried again after 15 minutes or later,
 and never after a wrong password.
 
+**Google** is an address in the iCal format with its own explanation, and nothing more. Its interface for both directions needs a registered program with a secret of its own. In a program whose source everybody can read, that is no secret, and asking people to register one
+themselves is too much. So this way is read-only, and files go the other way.
+
 | Limit | Value |
 |---|---|
+| Countdowns | 50 |
 | Calendars | 100 with up to 30,000 events each, 5 reminders for an event, 20 connections |
 | A file or an answer of a server | 20 MB |
 | Shown at once | 5,000 events within 400 days |
@@ -535,6 +554,10 @@ only loaded when somebody opens it.
 `ops.js` names every step that a recipe can have, with its choices. A page never sends a function, only such a name and plain values, and a step that this
 version does not know stops the recipe. The readers for YAML and TOML are written for Veil. They are compared with those of Python in the tests. YAML
 is a large language, so Veil refuses its types, anchors, merging and several documents instead of guessing.
+
+`cipher.js` encrypts in the worker. AES-256-GCM and PBKDF2 come from the browser. ChaCha20-Poly1305 is written after RFC 8439, because browsers do not have it, and the tests compare it with the library `cryptography` in both directions. The text that comes out begins with the version,
+the method, the salt and the nonce, and all of that is protected against changes. A password takes 600,000 rounds. Fewer than 100,000 or more than 5,000,000 are refused when decrypting, so a prepared text can neither weaken a key nor keep the browser busy. `codes.js` has the encodings and old
+ciphers, which are also steps of recipes. `token.js` only reads.
 
 `markup.js` needs the browser's own reader for HTML, so it runs in the page and has smaller limits: 400,000 characters and 200 elements inside each other.
 
@@ -685,6 +708,7 @@ worked out when somebody looks, so nothing runs in the background. A reminder is
 | Module | Task |
 |---|---|
 | `diary.py`, `schema.py`, `checked.py` | What somebody drank, measured and wrote down, trackers of their own, and what may be written |
+| `advice.py` | Tips, only for those who switched them on. Every number has its source at the top of the file, and whatever could be an illness leads to a doctor |
 | `habits.py` | Habits, their milestones, cravings, and the times before a new start |
 | `tables.py`, `export_worker.py`, `exchange.py` | Read tables, exports of phones and own files in two steps (look, write), take an import back, and make exports |
 
@@ -745,7 +769,7 @@ the other, so scripts whose letters change with their neighbours, such as Arabic
 | `downloads.py`, `backup.py`, `backup_reader.py` | Jobs for chapters, and the library as a file |
 | `packages.py`, `repositories.py`, `extensions.py`, `values.py` | Extensions: checking a package, reading lists, installing, settings and logins |
 | `engine.py`, `visits.py`, `drawing.py`, `host/` | Extensions: running them, their requests and their pictures |
-| `sessions.py`, `checks.py`, `ui/session.js` | Cookies of a site for one person, and browser checks that a person passes |
+| `checks.py`, `ui/session.js` | Cookies of a site for one person, and browser checks that a person passes |
 | `sites.py` | Works and pages of an extension as a `Source` |
 
 A work belongs to an origin: `own` or `folder` for files, `feed:<id>` for a catalogue, `ext:<id>` for an extension. The reader and

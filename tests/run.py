@@ -55,19 +55,19 @@ def main(words: list[str]) -> int:
     own, more = (words[: words.index("--")], words[words.index("--") + 1 :]) if "--" in words else (words, [])
     kind = next((word for word in own if word in {"page", "rest"}), "")
     part = next((word for word in own if "/" in word), "1/1")
-    files = {
-        "": ["tests"],
-        "page": [str(path.relative_to(ROOT)) for path in sorted((ROOT / "tests").glob("test_ui*.py"))],
-        "rest": ["tests", "--ignore-glob=*test_ui*.py"],
-    }[kind]
+    # The page and the rest never share a process. A browser keeps its loop running there, which disturbs others.
+    kinds = [kind] if kind else ["rest", "page"]
     if shutil.disk_usage(place() or tempfile.gettempdir()).free < ROOM:
         print("There is not enough free space for the tests. They need 3 GB.")
         return 1
     folder = Path(tempfile.mkdtemp(prefix="veil-", dir=place()))
     try:
-        shared = [*files, f"--part={part}", *more]
         together = ["-n", str(processes()), "--dist", "worksteal", "-m", "not alone"]
-        return max(run(folder, [*shared, *together]), run(folder, [*shared, "-m", "alone"]))
+        return max(
+            run(folder, ["tests", f"--kind={kind}", f"--part={part}", *more, *how])
+            for kind in kinds
+            for how in (together, ["-m", "alone"])
+        )
     finally:
         for _ in range(20):  # A program that just ended may hold a file for a moment, above all on Windows.
             shutil.rmtree(folder, ignore_errors=True)

@@ -5,12 +5,14 @@
 // An action is sent as a "veil:action" event from the focused element upwards.
 // Whatever handles it calls preventDefault(). Otherwise the usual thing happens.
 
-import { currentScope, dismissTop } from '../kit/dialog.js';
+import { currentScope, dismissTop, toast } from '../kit/dialog.js';
+import { t } from '../kit/i18n.js';
+import { prefs, setPrefs } from '../kit/prefs.js';
 import { focusElement, moveFocus } from './focus.js';
 
 /**
  * @typedef {'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'extra' | 'search'
- *   | 'prevTab' | 'nextTab' | 'menu' | 'keyboard' | 'zoomIn' | 'zoomOut' | 'pan'} Action
+ *   | 'prevTab' | 'nextTab' | 'menu' | 'keyboard' | 'zoomIn' | 'zoomOut' | 'pan' | 'blur'} Action
  * @typedef {{ action: Action, x: number, y: number, repeated: boolean }} ActionDetail
  */
 
@@ -150,6 +152,10 @@ function usual(action, target, y) {
       break;
     case 'keyboard':
       keyboardHere();
+      break;
+    case 'blur':
+      setPrefs({ blur: !prefs.blur });
+      toast(prefs.blur ? t('Pictures and videos are blurred.') : t('Pictures and videos are clear again.'));
       break;
     case 'zoomIn':
     case 'zoomOut':

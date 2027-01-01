@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A window of the installed browser, in which a person passes the check of a website.
+"""A window of the installed browser, in which a person passes the check of a website or signs in to it.
 
-Veil passes no check itself: it opens the page, waits, and takes over one cookie when the site has set it. The
+Veil passes no check and types nothing itself: it opens the page, waits, and takes over what the site has set. The
 browser starts with an empty profile, so it knows nothing of the person, and everything it loads goes through
 ``proxy.py``. The profile is deleted as soon as the window closes.
 """
@@ -19,14 +19,14 @@ import sqlite3
 import struct
 import sys
 import time
-from collections.abc import Callable, Mapping
-from contextlib import closing
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Literal
 
-from veil.core.browser import screen_environment
+from veil.core.browser import has_screen, screen_environment
 from veil.core.process import find_binary, window
 from veil.security.outbound import OutboundClient
 from veil.security.proxy import PublicProxy
@@ -62,6 +62,30 @@ class Passed:
     value: str
 
 
+@dataclass(frozen=True)
+class Found:
+    """A cookie as the browser keeps it. A ``domain`` with a dot in front also counts for everything below it."""
+
+    domain: str
+    name: str
+    value: str
+    path: str = "/"
+
+    @property
+    def host(self) -> str:
+        return self.domain.lstrip(".").lower()
+
+    def fits(self, host: str) -> bool:
+        """Whether a browser would send it to this host."""
+        return host == self.host or (self.domain.startswith(".") and host.endswith(f".{self.host}"))
+
+
+@dataclass(frozen=True)
+class SignedIn:
+    agent: str
+    cookies: tuple[Found, ...]
+
+
 def _locked_in(path: Path) -> bool:
     """Whether this is a Snap, which cannot open a profile that it is given."""
     try:
@@ -91,6 +115,14 @@ def installed_browser() -> InstalledBrowser | None:
     return None
 
 
+def offered() -> str:
+    """The name of the browser whose window can appear on this computer, or nothing."""
+    if not has_screen() and not {"DISPLAY", "WAYLAND_DISPLAY"} & screen_environment().keys():
+        return ""
+    found = installed_browser()
+    return found.name if found else ""
+
+
 def pass_check(
     browser: InstalledBrowser, url: str, cookie: str, belongs: Callable[[str], bool], *, outbound: OutboundClient, folder: Path,
     timeout: float, pause: Callable[[float], None], on_open: Callable[[Callable[[], None]], None] = lambda stop: None,
@@ -100,7 +132,66 @@ def pass_check(
 
     ``pause`` waits, and may raise to give up. The answer is nothing if the person closed the window or the time is over.
     """
-    end = time.monotonic() + timeout
+    with _open(browser, url, outbound, folder, on_open, options) as visit:
+        for _ended in visit.looks(timeout, pause):
+            for found in visit.cookies:
+                if found.name == cookie and found.value and belongs(found.host) and visit.agent:
+                    return Passed(visit.agent, found.value)
+    return None
+
+
+def sign_in(
+    browser: InstalledBrowser, url: str, belongs: Callable[[Found], bool], *, outbound: OutboundClient, folder: Path,
+    timeout: float, pause: Callable[[float], None], done: Callable[[], bool],
+    on_open: Callable[[Callable[[], None]], None] = lambda stop: None, options: tuple[str, ...] = (),
+) -> SignedIn | None:  # fmt: skip
+    """Open an address and let a person sign in there. Return the cookies that ``belong`` to the site.
+
+    The person says in Veil that they are ``done``, or closes the window. What the site had set by then counts.
+    """
+    kept: list[Found] = []
+    agent = ""
+    with _open(browser, url, outbound, folder, on_open, options) as visit:
+        for ended in visit.looks(timeout, pause):
+            # A browser that is closing answers nothing any more. Then the last answer counts.
+            if visit.cookies or not ended:
+                kept = [found for found in visit.cookies if found.value and belongs(found)]
+            agent = visit.agent
+            if done():
+                break
+    return SignedIn(agent, tuple(kept)) if kept and agent else None
+
+
+class _Visit:
+    """An open window, and what its browser knows."""
+
+    def __init__(
+        self, look: Callable[[Path], list[Found]], profile: Path, proxy: PublicProxy, opened: Any
+    ) -> None:
+        self._look, self._profile, self._proxy, self._opened = look, profile, proxy, opened
+        self.cookies: list[Found] = []
+
+    @property
+    def agent(self) -> str:
+        return self._proxy.agent
+
+    def looks(self, timeout: float, pause: Callable[[float], None]) -> Iterator[bool]:
+        """Look again and again until the time is over. The last look, after the window closed, gives ``True``."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            ended = self._opened.wait(0) is not None
+            self.cookies = self._look(self._profile)
+            yield ended
+            if ended:
+                return
+            pause(LOOK_EVERY)
+
+
+@contextmanager
+def _open(
+    browser: InstalledBrowser, url: str, outbound: OutboundClient, folder: Path,
+    on_open: Callable[[Callable[[], None]], None], options: tuple[str, ...],
+) -> Iterator[_Visit]:  # fmt: skip
     with (
         TemporaryDirectory(prefix="window-", dir=folder, ignore_cleanup_errors=True) as place,
         # A browser would ask the person for a password of the proxy.
@@ -113,15 +204,7 @@ def pass_check(
         environment.pop("BROWSER", None)
         with window(browser.path, [*command, *options], [url], folder=profile, environment=environment) as opened:  # fmt: skip
             on_open(opened.stop)
-            while time.monotonic() < end:
-                ended = opened.wait(0) is not None
-                for domain, name, value in look(profile):
-                    if name == cookie and value and belongs(domain.lstrip(".").lower()) and proxy.agent:
-                        return Passed(proxy.agent, value)
-                if ended:
-                    return None
-                pause(LOOK_EVERY)
-        return None
+            yield _Visit(look, profile, proxy, opened)
 
 
 # --- Chrome and its relatives ---
@@ -137,14 +220,14 @@ def _chromium(profile: Path, port: int) -> list[str]:
     ]  # fmt: skip
 
 
-def _chromium_cookies(profile: Path) -> list[tuple[str, str, str]]:
+def _chromium_cookies(profile: Path) -> list[Found]:
     """Ask the browser for its cookies. It tells the address for this only in its own profile."""
     try:
         port, path = (profile / "DevToolsActivePort").read_text("ascii").splitlines()[:2]
         with socket.create_connection(("127.0.0.1", int(port)), CONNECT) as connection:
             answer = _ask(connection, int(port), path, {"id": 1, "method": "Storage.getCookies"})
         return [
-            (str(item["domain"]), str(item["name"]), str(item["value"]))
+            Found(str(item["domain"]), str(item["name"]), str(item["value"]), str(item.get("path") or "/"))
             for item in answer["result"]["cookies"]
         ]
     except (OSError, ValueError, KeyError, TypeError):
@@ -214,7 +297,7 @@ def _firefox(profile: Path, port: int) -> list[str]:
     return ["-no-remote", "-new-instance", *waits, "-profile", str(profile)]
 
 
-def _firefox_cookies(profile: Path) -> list[tuple[str, str, str]]:
+def _firefox_cookies(profile: Path) -> list[Found]:
     """Read a copy of the file in which Firefox keeps its cookies."""
     try:
         with TemporaryDirectory(prefix="look-", dir=profile, ignore_cleanup_errors=True) as place:
@@ -224,8 +307,10 @@ def _firefox_cookies(profile: Path) -> list[tuple[str, str, str]]:
                     shutil.copyfile(file, Path(place) / name)
             with closing(sqlite3.connect(Path(place) / "cookies.sqlite")) as database:
                 return [
-                    (str(host), str(name), str(value))
-                    for host, name, value in database.execute("SELECT host, name, value FROM moz_cookies")
+                    Found(str(host), str(name), str(value), str(path))
+                    for host, name, value, path in database.execute(
+                        "SELECT host, name, value, path FROM moz_cookies"
+                    )
                 ]
     except (OSError, sqlite3.Error):
         return []  # It is still starting, or writing.

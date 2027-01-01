@@ -9,7 +9,7 @@ import { TOOLS } from './tools.js';
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
-  const { h, fill, button } = host;
+  const { h, fill, button, icon } = host;
   /** @type {import('./parts.js').Desk | null} */
   let desk = null;
   /** What was typed into a tool stays while the page is open. @type {Map<string, import('./parts.js').Tool>} */
@@ -46,7 +46,8 @@ export default function start(host) {
       fill(title, tool ? tool.name : known ? t('Customize tools') : host.addon.name);
       let view = views.get(known);
       if (view) view.changed?.(); else { view = tool ? tool.start(own) : known ? createCustomize(own) : createHome(own); views.set(known, view); }
-      if (view.element.parentElement !== place) fill(place, view.element);
+      const beside = tool?.beside ? host.pageOf('calendar', tool.beside) : null;
+      if (view.element.parentElement !== place) fill(place, view.element, beside && h('p', { class: 'row' }, h('a', { class: 'button', href: beside.href }, icon(beside.icon), t`More for dates in ${beside.name}`)));
       if (known && known !== before) (/** @type {HTMLElement | null} */ (view.element.querySelector('[data-first]')) || title).focus();
       // Back on the first page, the focus is on the tool that was used.
       if (!known && before) /** @type {HTMLElement | null} */ (view.element.querySelector(before === 'customize' ? 'button' : `a[href$="/${before}"]`))?.focus();

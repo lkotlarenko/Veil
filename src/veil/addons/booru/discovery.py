@@ -12,11 +12,12 @@ from urllib import parse
 
 from veil.addons.booru.client import USER_AGENT
 from veil.addons.booru.definition import dedupe, host_matches_source
+from veil.addons.booru.polite import PoliteClient, refusal
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.markup import tokens
 from veil.core.media_types import safe_media_type
-from veil.security.outbound import CHUNK, OutboundClient, OutboundError
+from veil.security.outbound import CHUNK, OutboundError
 
 BOORU_PROBE_TIMEOUT = 8.0
 BOORU_PROBE_MAX_HTML = 4 * 1024 * 1024
@@ -68,7 +69,7 @@ def normalize_booru_input(raw: str) -> tuple[str, str]:
 
 
 def _probe_request(
-    outbound: OutboundClient,
+    outbound: PoliteClient,
     url: str,
     referer: str,
     accept: str,
@@ -94,9 +95,10 @@ def _probe_request(
             allow=lambda target: _url_host(target) == host,
             max_bytes=max_bytes + CHUNK if first_part_only else max_bytes,
             idle_timeout=BOORU_PROBE_TIMEOUT,
+            spaced=not first_part_only,
         ) as response:
             if not 200 <= response.status < 300:
-                raise Problem(t("The site refused the request (status {status}).", status=response.status))
+                raise refusal(response.status)
             headers = {name.title(): value for name, value in response.headers.items()}
             body = response.read() if first_part_only else response.read_decoded(max_bytes)
             return headers, body, response.url
@@ -224,7 +226,7 @@ def _image_root(image_url: str, source_host: str) -> tuple[str, str] | None:
 
 
 def _probe_thumb_candidate(
-    outbound: OutboundClient, thumb_url: str, source_host: str
+    outbound: PoliteClient, thumb_url: str, source_host: str
 ) -> tuple[str, str] | None:
     """Try the common booru thumbnail -> /images/ convention without requiring post HTML."""
     value = html.unescape(str(thumb_url or "")).replace("\\/", "/").strip()
@@ -274,7 +276,7 @@ def _probe_thumb_candidate(
 
 
 def discover_booru_source(
-    outbound: OutboundClient, raw: str, progress: Callable[[str], None] | None = None
+    outbound: PoliteClient, raw: str, progress: Callable[[str], None] | None = None
 ) -> dict[str, Any]:
     """Validate a generic booru and return a config-ready source definition.
 

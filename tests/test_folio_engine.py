@@ -20,13 +20,13 @@ from tests.tools import Listener, needs_tools, use_tools
 from veil.addons.folio import engine as engines
 from veil.addons.folio.engine import Engine, Refusal
 from veil.addons.folio.fetching import BROWSER_CHECK, EXPIRED
-from veil.addons.folio.sessions import Session, entered
 from veil.addons.folio.visits import AGENT, Trip, Visitor
 from veil.app import Application
 from veil.core import sandbox
 from veil.core.errors import Problem
 from veil.core.process import NotHeard, RunningProcess
 from veil.core.sandbox import pack, unpack
+from veil.core.site_session import Session, entered
 
 WORK = {
     "key": "/work/1", "title": "Moon Garden 1", "cover": None, "artists": None, "authors": None, "about": None,
@@ -397,14 +397,15 @@ def test_scripts_cannot_speak_for_the_extension(runner: Runner, web: FakeWeb) ->
 def test_endless_work_is_ended(
     runner: Runner, monkeypatch: pytest.MonkeyPatch, lines: tuple[str, ...]
 ) -> None:
-    monkeypatch.setattr(engines, "MAX_TURN", 4.0)
-    monkeypatch.setattr(engines, "MAX_SCRIPT_TIME", 2.0)
-    before = time.monotonic()
-    try:
-        assert runner.probe(*lines) == "code -1"
-    except Refusal as exc:
-        assert exc.kind == "crash" and str(exc) == engines.STUCK
-    assert time.monotonic() - before < 15
+    with monkeypatch.context() as patch:
+        patch.setattr(engines, "MAX_TURN", 4.0)
+        patch.setattr(engines, "MAX_SCRIPT_TIME", 2.0)
+        before = time.monotonic()
+        try:
+            assert runner.probe(*lines) == "code -1"
+        except Refusal as exc:
+            assert exc.kind == "crash" and str(exc) == engines.STUCK
+        assert time.monotonic() - before < 15
     assert runner.probe("echo", "still here") == "still here"
 
 

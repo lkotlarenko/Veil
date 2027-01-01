@@ -3,6 +3,7 @@
 // Everything that changes a text by itself, with the choices it needs. A recipe is a list of these.
 
 import { t } from '../../kit/i18n.js';
+import { CODES } from './codes.js';
 import { CONVERSIONS, MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 import { MAX_PATTERN, replaceAll } from './find.js';
 import { clean, OPTIONAL } from './hidden.js';
@@ -24,6 +25,9 @@ export const MAX_OPTION = 1000;
 const plain = (group, all, names) => names.map(([id, name]) => [id, { name, group, run: all[id] }]);
 /** @type {Field} */
 const EMPTY = { name: 'empty', label: t('Empty lines too'), value: false };
+
+/** @type {Field} */
+const WAY = { name: 'way', label: t('Direction'), value: 'there', options: [['there', t('Encode')], ['back', t('Decode')]] };
 
 /** @type {Record<string, Op>} */
 export const OPS = Object.fromEntries(/** @type {[string, Op][]} */ ([
@@ -51,6 +55,11 @@ export const OPS = Object.fromEntries(/** @type {[string, Op][]} */ ([
   ...QUICK.map(({ id, name }) => /** @type {[string, Op]} */ ([`list-${id}`, { name, group: t('Find and list'), run: (text, { once }) => extractQuick(text, id, once), fields: [{ name: 'once', label: t('Remove duplicates'), value: true }] }])),
   ...plain(t('Letters'), ACTIONS, [['lower', t('all small')], ['upper', t('ALL CAPITALS')], ['sentence', t('Like in a sentence')], ['title', t('Every Word Capital')], ['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['slug', 'web-address']]),
   ...plain(t('Convert'), CONVERSIONS, [['base64', t('Text to Base64')], ['from-base64', t('Base64 to text')], ['address', t('Encode for web addresses')], ['from-address', t('Decode web addresses')], ['html', t('Write as HTML signs')], ['from-html', t('Read HTML signs')], ['json', t('Tidy up JSON')], ['json-short', t('Shorten JSON')]]),
+  ...plain(t('Convert'), CODES, [['base32', t('Text to Base32')], ['from-base32', t('Base32 to text')], ['base58', t('Text to Base58')], ['from-base58', t('Base58 to text')], ['hex', t('Text to Hex')], ['from-hex', t('Hex to text')], ['binary', t('Text to binary numbers')], ['from-binary', t('Binary numbers to text')], ['morse', t('Text to Morse code')], ['from-morse', t('Morse code to text')]]),
+  ...plain(t('Old ciphers'), CODES, [['rot13', 'ROT13'], ['atbash', 'Atbash']]),
+  ['caesar', { name: t('Caesar'), group: t('Old ciphers'), run: CODES.caesar, fields: [{ name: 'shift', label: t('Letters further'), value: 3, min: 1, max: 25 }, WAY] }],
+  ['vigenere', { name: 'Vigenère', group: t('Old ciphers'), run: CODES.vigenere, fields: [{ name: 'key', label: t('Word as the key'), value: '' }, WAY] }],
+  ['xor', { name: t('XOR as Hex'), group: t('Old ciphers'), run: CODES.xor, fields: [{ name: 'key', label: t('Key'), value: '' }, WAY] }],
 ]));
 
 /** The choices of a step: what somebody chose, as far as it fits, and the usual ones for the rest. @param {Step} step @returns {Record<string, Option>} */

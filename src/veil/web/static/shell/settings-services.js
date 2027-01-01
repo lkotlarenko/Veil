@@ -32,14 +32,17 @@ function openForm(type, preset, service, saved) {
   });
   const find = (/** @type {string} */ key) => fields.find(item => item.field.name === key);
   const warning = h('p', { class: 'problem small' }, t('Without encryption, others in your network can read what Veil sends, also your password or key.'));
-  /** A connection without encryption only makes sense at home. */
+  /** Whether a switch counts: nothing on this computer is at home, and only what is at home may do without encryption. @param {string} name @returns {boolean} */
+  const counts = name => (name === 'home' ? !find('here')?.read() : name === 'plain' ? counts('home') && !!find('home')?.read() : true);
+  /** Shows only the switches that matter. */
   const draw = () => {
-    const [home, plain] = [find('home'), find('plain')];
+    const [here, home, plain] = [find('here'), find('home'), find('plain')];
     if (!home || !plain) return;
-    plain.element.hidden = !home.read();
-    warning.hidden = !home.read() || !plain.read();
+    home.element.hidden = !!here?.read();
+    plain.element.hidden = !counts('plain');
+    warning.hidden = plain.element.hidden || !plain.read();
   };
-  const values = () => Object.fromEntries(fields.map(({ field, read }) => [field.name, field.name === 'plain' && !find('home')?.read() ? false : read()]));
+  const values = () => Object.fromEntries(fields.map(({ field, read }) => [field.name, counts(field.name) && read()]));
   const result = h('p', { role: 'status' });
   /** @type {HTMLButtonElement[]} */
   let buttons = [];
@@ -76,7 +79,7 @@ function openForm(type, preset, service, saved) {
 function openChoice(types, saved) {
   const dialog = openDialog({ title: t('What would you like to connect?'), content: types.map(type => h('div', { class: 'stack stack-tight fill' }, h('h3', {}, type.name),
     type.presets.map(preset => h('button', { type: 'button', class: 'preset', on: { click: () => { dialog.close(); openForm(type, preset, null, saved); } } },
-      icon(preset.values.home ? 'hard-drive' : 'cloud'), h('span', { class: 'grow' }, h('strong', {}, preset.name), h('br'), h('span', { class: 'soft small' }, preset.note)))))) });
+      icon(preset.values.home || preset.values.here ? 'hard-drive' : 'cloud'), h('span', { class: 'grow' }, h('strong', {}, preset.name), h('br'), h('span', { class: 'soft small' }, preset.note)))))) });
 }
 
 export function servicesPart() {
@@ -87,7 +90,7 @@ export function servicesPart() {
   const show = services => {
     const focused = list.contains(document.activeElement);
     fill(list, services.map(service => h('li', { class: 'card stack fill' },
-      h('div', { class: 'row' }, icon(service.values.home ? 'hard-drive' : 'cloud'), h('div', { class: 'grow' }, h('h3', { class: 'any-name' }, service.name), h('p', { class: 'soft small any-name' }, `${service.type_name} · ${service.values.url}`))),
+      h('div', { class: 'row' }, icon(service.values.home || service.values.here ? 'hard-drive' : 'cloud'), h('div', { class: 'grow' }, h('h3', { class: 'any-name' }, service.name), h('p', { class: 'soft small any-name' }, `${service.type_name} · ${service.values.url}`))),
       h('p', { class: 'soft small' }, service.used_by.length ? t`Used by ${together(service.used_by)}.` : t('Nothing uses it yet.')),
       !service.ready && h('p', { class: 'problem small' }, t('Its password or key is missing. Choose “Change” and enter it again.')),
       service.values.plain && h('p', { class: 'problem small' }, t('The connection is not encrypted.')),

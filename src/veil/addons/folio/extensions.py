@@ -24,7 +24,6 @@ from veil.addons.folio import packages
 from veil.addons.folio.engine import NO_DENO, Ask, Engine, Outcome, Refusal
 from veil.addons.folio.repositories import Repositories
 from veil.addons.folio.schema import MAX_EXTENSIONS
-from veil.addons.folio.sessions import hosts_of, kept_session
 from veil.addons.folio.values import all_values, checked, is_value, own_settings, with_values
 from veil.addons.folio.visits import Visitor
 from veil.core.contract import AddonContext
@@ -33,6 +32,7 @@ from veil.core.filing import has_room
 from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.media.cache import PictureCache
+from veil.core.site_session import hosts_of, kept_session
 from veil.security.files import private_folder
 
 log = logging.getLogger("veil")

@@ -70,11 +70,22 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: src
-      - run: python -m tests.run rest "$PART" -- --durations=15
+      - if: matrix.python != '3.13'
+        run: python -m tests.run rest "$PART" -- --durations=15
         env:
           PART: ${{ matrix.part }}
           VEIL_TEST_TOOLS: ${{ runner.temp }}/tools
-      - run: python scripts/release_pack.py
+      # A release contains this archive. A file that is missing in it, or a test that needs more than it says, shows here.
+      - if: matrix.python == '3.13'
+        name: Test the finished archive, on a computer without any other programs
+        run: |
+          python scripts/release_pack.py
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/unpacked" --strip-components 1
+          cd "$RUNNER_TEMP/unpacked"
+          python -m tests.run rest "$PART" -- --durations=15
+        env:
+          PART: ${{ matrix.part }}
       - name: The first start sets everything up
         run: python scripts/start.py --version
 

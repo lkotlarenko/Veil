@@ -87,5 +87,7 @@ QUICK: Migration = (
 
 # How long a video is. NULL as long as nobody looked, and 0 if nobody can tell.
 LENGTHS: Migration = ("ALTER TABLE gallery_media ADD COLUMN seconds REAL",)
+# When a picture was taken or a film was made, as the camera wrote it. NULL as long as nobody looked, and 0 if it does not say.
+TAKEN: Migration = ("ALTER TABLE gallery_media ADD COLUMN taken REAL",)
 
-MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK, LENGTHS)
+MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK, LENGTHS, TAKEN)

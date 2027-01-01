@@ -20,8 +20,7 @@ export function createOverview(host) {
   const draw = state => {
     learnDigits(state);
     if (!state.accounts.length) {
-      fill(element, host.emptyState({ icon: 'wallet', title: t('Begin with an account'), text: t('Such as your bank account or the cash in your purse, with what is on it today. Everything stays on this computer.'), action: { label: t('Add an account'), icon: 'plus', run: () => { void addAccount(state); } } }),
-        h('p', { class: 'row' }, h('a', { class: 'button', href: '#/finances/import' }, icon('download'), t('Import entries from another program'))));
+      fill(element, host.emptyState({ icon: 'wallet', title: t('Begin with an account'), text: t('Such as your bank account or the cash in your purse, with what is on it today. Everything stays on this computer.'), action: { label: t('Add an account'), icon: 'plus', run: () => { void addAccount(state); } }, also: { label: t('Import entries from another program'), icon: 'download', run: () => host.go('import') } }));
       return;
     }
     const open = state.accounts.filter(one => !one.archived);
@@ -29,7 +28,7 @@ export function createOverview(host) {
     /** @param {import('./parts.js').Account} account */
     const row = account => h('li', {}, h('a', { class: 'fn-link', href: `#/finances/account/${account.id}`, data: { row: `account-${account.id}` } }, accountSign(host, account), h('span', { class: 'grow fn-two' }, h('strong', { class: 'any-name' }, account.name), h('span', { class: 'soft small' }, ACCOUNTS[account.kind][0])), h('span', { class: `fn-amount ${account.balance < 0 ? 'fn-less' : ''}` }, money(account.balance, account.currency))));
     const month = host.days.dayText(state.today, { month: 'long' });
-    fill(element, h('div', { class: 'row' }, h('a', { class: 'button primary', href: '#/finances/new/out', data: { first: '', row: 'out' } }, icon('plus'), t('Expense')), h('a', { class: 'button', href: '#/finances/new/in', data: { row: 'in' } }, icon('plus'), t('Income')), h('a', { class: 'button', href: '#/finances/new/move', data: { row: 'move' } }, icon('arrow-right-left'), t('Transfer'))),
+    fill(element, h('div', { class: 'row' }, h('a', { class: 'button primary', href: '#/finances/new/out', data: { first: '', row: 'out' } }, icon('plus'), t('Expense')), h('a', { class: 'button', href: '#/finances/new/in', data: { row: 'in' } }, icon('plus'), t('Income')), h('a', { class: 'button', href: '#/finances/new/move', data: { row: 'move' } }, icon('arrow-right-left'), t('Transfer')), h('a', { class: 'button', href: '#/finances/import', data: { row: 'import' } }, icon('download'), t('Import'))),
       h('div', { class: 'fn-tiles' }, state.used.map(currency => {
         const sum = open.filter(one => one.currency === currency).reduce((all, one) => all + one.balance, 0);
         const now = state.months[currency].at(-1);

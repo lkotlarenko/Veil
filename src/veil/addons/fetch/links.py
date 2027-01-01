@@ -7,9 +7,11 @@ from __future__ import annotations
 import html
 import mimetypes
 import re
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from email.message import Message
 from pathlib import PurePosixPath
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from veil.core.errors import Problem
@@ -22,6 +24,7 @@ MAX_LINKS = 500
 MAX_LINK = 4000
 # A file is wanted exactly as it is. Without this, servers may send a packed version of it.
 HEADERS = {"User-Agent": "Veil", "Accept": "*/*", "Accept-Encoding": "identity"}
+LOGIN = {401, 403}  # What servers say to strangers.
 CHECKSUMS = {64: "sha256", 32: "md5"}
 _LINK = re.compile(r"https?://[^\s<>\"'`\x00-\x1f\x7f]+", re.IGNORECASE)
 _SUM = re.compile(r"(?<![0-9A-Za-z])(?:[0-9a-fA-F]{64}|[0-9a-fA-F]{32})(?![0-9A-Za-z])")
@@ -143,13 +146,27 @@ def refusal(status: int) -> str:
     return t("The server does not send this file.")
 
 
-def look_at(outbound: OutboundClient, url: str) -> dict[str, object]:
-    """Ask for the first byte of a file. The answer tells its name and size, and whether it can be loaded in parts."""
-    found: dict[str, object] = {"url": url, "name": "", "size": -1, "page": False, "error": ""}
+def look_at(
+    outbound: OutboundClient, url: str, more: Callable[[str], Mapping[str, str]] = lambda url: {}
+) -> dict[str, Any]:
+    """Ask for the first byte of a file. The answer tells its name and size, and whether it can be loaded in parts.
+
+    ``login`` says that the site wants to know who asks, and ``named`` that the server itself gave the file its name.
+    """
+    found: dict[str, Any] = {
+        "url": url,
+        "name": "",
+        "size": -1,
+        "page": False,
+        "error": "",
+        "login": False,
+        "named": False,
+    }
     try:
-        with outbound.open(checked_link(url), headers={**HEADERS, "Range": "bytes=0-0"}, allow=lambda target: True,
+        with outbound.open(checked_link(url), headers=lambda target: {**HEADERS, "Range": "bytes=0-0", **more(target)}, allow=lambda target: True,
                            max_bytes=1024**2, plain=True) as answer:  # fmt: skip
             found["name"] = name_of(answer.url, answer.headers)
+            found["named"] = bool(answer.headers.get("Content-Disposition"))
             place = content_range(answer.headers)
             if answer.status == 206 and place:
                 found["size"] = place[2]
@@ -157,6 +174,7 @@ def look_at(outbound: OutboundClient, url: str) -> dict[str, object]:
                 found["size"] = whole_size(answer.headers)
             elif answer.status != 416:
                 found["error"] = refusal(answer.status)
+                found["login"] = answer.status in LOGIN
             found["page"] = answer.media_type in {"text/html", "application/xhtml+xml"}
     except (OutboundError, Problem) as exc:
         found["error"] = str(exc)

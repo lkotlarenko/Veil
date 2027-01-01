@@ -66,6 +66,8 @@ export function createSubtitles({ changed, made }) {
   /** @type {Track | null} */
   let track = null;
   let offset = 0;
+  /** At which time of the player the video begins. Browsers disagree about files that do not begin at 0, and subtitles always do. */
+  let begins = 0;
   let run = 0;
   let timer = 0;
   let shown = '';
@@ -84,7 +86,7 @@ export function createSubtitles({ changed, made }) {
     clearTimeout(timer);
     const cues = track?.cues;
     if (!video || !cues || !prefs.subtitles) { element.hidden = true; shown = ''; return; }
-    const now = Math.round(video.currentTime * 1000) - offset;
+    const now = Math.round((video.currentTime - begins) * 1000) - offset;
     const current = cues.filter(([start, end]) => start <= now && now < end).slice(0, 4);
     const text = JSON.stringify(current);
     if (text !== shown) {
@@ -102,6 +104,10 @@ export function createSubtitles({ changed, made }) {
     }
     timer = window.setTimeout(draw, Math.max(15, (next - now) / (video.playbackRate || 1)));
   };
+  /** When the first picture arrives, the player stands at the beginning, whatever time that is for it. */
+  let moved = false;
+  const arrive = () => { if (video && !moved && video.readyState >= 2) begins = video.currentTime; moved = true; draw(); };
+  const leave = () => { moved = true; };
   const EVENTS = ['play', 'pause', 'seeking', 'seeked', 'ratechange', 'timeupdate'];
 
   // --- Choosing ---
@@ -189,13 +195,20 @@ export function createSubtitles({ changed, made }) {
       tracks = tracks.filter(item => item.id !== id);
       if (track?.id === id) void use(null); else changed();
     },
+    /** Where the player has to go for a time in the subtitles, in seconds. @param {number} at */
+    place: at => at + begins + offset / 1000,
     /** Whether there is something to show. */
     any: () => tracks.length > 0,
     /** Belong to this video from now on. ``of`` is its reference, if it is one of Veil's files. @param {HTMLVideoElement} next @param {string} [of] */
     open: async (next, of = '') => {
       if (video !== next) {
         EVENTS.forEach(name => { video?.removeEventListener(name, draw); next.addEventListener(name, draw); });
-        video = next;
+        video?.removeEventListener('loadeddata', arrive);
+        video?.removeEventListener('seeking', leave);
+        next.addEventListener('loadeddata', arrive);
+        next.addEventListener('seeking', leave);
+        [video, begins, moved] = [next, 0, false];
+        if (next.readyState >= 2 && next.paused) arrive();
       }
       if (of && of === ref) { draw(); return; }
       run += 1;
@@ -226,6 +239,8 @@ export function createSubtitles({ changed, made }) {
     close: () => {
       run += 1;
       EVENTS.forEach(name => video?.removeEventListener(name, draw));
+      video?.removeEventListener('loadeddata', arrive);
+      video?.removeEventListener('seeking', leave);
       [video, ref, tracks, track, offset] = [null, '', [], null, 0];
       draw();
     },

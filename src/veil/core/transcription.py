@@ -269,6 +269,7 @@ class _Writing:
 
     def _keep(self, found: Sequence[Cue], samples: bytes, begins: int) -> None:
         from veil.core.subtitles import Cue
+        from veil.core.timing import fit
 
         for cue in found:
             text = cue.text
@@ -279,7 +280,7 @@ class _Writing:
             self._size += len(text) + 2
             if len(self._segments) >= MAX_SEGMENTS or self._size > MAX_TEXT:
                 raise Problem("There is too much text in this sound. Cut it into parts first.")
-            self._segments.append(Cue(begins + cue.start, begins + cue.end, text))
+            self._segments += [Cue(begins + one.start, begins + one.end, one.text) for one in fit(cue, samples, RATE)]  # fmt: skip
 
 
 def _checked(answer: Any, length: int) -> list[Cue]:

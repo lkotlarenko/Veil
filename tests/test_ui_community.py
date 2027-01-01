@@ -233,9 +233,9 @@ def test_the_page_follows_the_theme(open_page: OpenPage, busy: str) -> None:
     colours = "() => ['--surface', '--accent'].map(name => getComputedStyle(document.documentElement).getPropertyValue(name).trim())"
     assert inside(page).evaluate(colours) == page.evaluate(colours)
     assert inside(page).evaluate(CHECK_DESIGN) == []
+    before = page.evaluate(colours)
     page.emulate_media(color_scheme="light")
-    page.wait_for_timeout(100)
-    assert inside(page).evaluate(colours) == page.evaluate(colours)
+    wait_for(lambda: page.wait_for_timeout(20) or before != page.evaluate(colours) == inside(page).evaluate(colours))  # fmt: skip
     assert (
         inside(page).evaluate("getComputedStyle(document.querySelector('#status')).color") != "rgb(0, 0, 0)"
     )

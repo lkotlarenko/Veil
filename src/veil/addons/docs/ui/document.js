@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One document: writing, saving, versions, paper and files.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, bare, many, t } from '../../kit/i18n.js';
 import * as model from './model.js';
 import { askFolder, createMaking } from './making.js';
 import { createSaver } from './saver.js';
@@ -69,7 +69,7 @@ export function createDocument(host, text, { leave, folders }) {
       }
       saved = fresh(); // Without an answer, nothing is lost either.
       clean = [];
-      title = t`${name()} (copy)`;
+      title = bare(t`${name()} (copy)`);
       heading.value = title;
       return true;
     },

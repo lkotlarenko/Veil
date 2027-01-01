@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.helpers import Browser
+from tests.tools import needs_tools, program
 from veil.app import Application
 
 expect = playwright.expect
@@ -196,3 +198,37 @@ def test_everything_works_with_a_gamepad(chromium: Any, film: Path, browser: Bro
         expect(page.locator("dialog[open]")).to_have_count(0)
     finally:
         context.close()
+
+
+@needs_tools
+@pytest.mark.parametrize("ending", ["webm", "mp4"])
+def test_a_video_that_does_not_begin_at_zero(
+    open_page: OpenPage, filled: Application, tmp_path: Path, ending: str
+) -> None:
+    """Some browsers count from where the times of the file begin, and subtitles always count from the first picture."""
+    folder = tmp_path / "media" / "holiday"
+    # White from 2 to 4 seconds after the first picture, and the times of the file begin at 5.
+    picture = "color=black:s=160x90:r=25:d=8,drawbox=c=white:t=fill:enable='between(t,2,4)'"
+    first, whole = tmp_path / "first.webm", folder / f"later.{ending}"
+    run = [program("ffmpeg"), "-v", "error"]
+    subprocess.run([*run, "-f", "lavfi", "-i", picture, "-c:v", "libvpx-vp9", "-g", "25", str(first)], check=True, timeout=60)  # fmt: skip
+    subprocess.run([*run, "-i", str(first), "-c", "copy", "-output_ts_offset", "5", str(whole)], check=True, timeout=60)  # fmt: skip
+    (folder / "later.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:02,000\ndark\n\n2\n00:00:02,000 --> 00:00:04,000\nlight\n\n3\n00:00:04,000 --> 00:00:09,000\ndark again\n"
+    )
+    filled.addons.addons["gallery"].index.scan(lambda: None, lambda seen: None)  # type: ignore[attr-defined]
+    page = open_page("#/gallery")
+    page.get_by_label("Search names, folders and tags").fill("later")
+    page.get_by_role("button", name=f"later.{ending}").click()
+    video = page.locator(".stage-media video")
+    expect(video).to_be_visible()
+    video.evaluate("video => { video.muted = true; void video.play(); }")
+    seen = video.evaluate("""video => new Promise(done => {
+        const small = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true }); const seen = [];
+        const look = () => { small.drawImage(video, 0, 0, 8, 8);
+            seen.push([small.getImageData(4, 4, 1, 1).data[0] > 128, document.querySelector('.subtitles').textContent]);
+            if (seen.length < 130 && !video.ended) video.requestVideoFrameCallback(look); else done(seen); };
+        video.requestVideoFrameCallback(look); })""")
+    assert {text for _, text in seen} >= {"dark", "light"}
+    wrong = [entry for entry in seen if entry[0] != (entry[1] == "light")]
+    assert len(wrong) <= 8, wrong  # A few pictures around each change.

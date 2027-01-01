@@ -4,6 +4,7 @@
 
 import { many, t } from '../../kit/i18n.js';
 import { askSum } from './links.js';
+import { createSites } from './sites.js';
 import { speeds } from './speeds.js';
 
 /**
@@ -50,6 +51,7 @@ export function createQueue(host) {
   let state = null;
 
   const { speedText, askSpeed } = speeds(host);
+  const sites = createSites(host);
 
   /** Change something. The answer may be older than what the list shows already, so the newest state is asked for. @param {string} path @param {Record<string, unknown>} data */
   const send = async (path, data) => { await host.api(path, data); await live.reload(); };
@@ -121,6 +123,7 @@ export function createQueue(host) {
     const open = item.state !== 'done';
     const next = await choose(item.name, [
       ...(wrong ? [{ value: 'keep-anyway', label: t('Keep the file anyway'), icon: 'check', note: t('Only if you know why the checksum differs.') }, { value: 'again', label: t('Download it again'), icon: 'rotate-cw' }] : []),
+      ...(item.state === 'failed' && !wrong && !item.plain ? [{ value: 'login', label: t('Sign in to site'), icon: 'key-round', note: item.host }] : []),
       ...(item.ready && item.kind && host.canSend([file]) ? [{ value: 'send', label: t('Use in another tool'), icon: 'wrench' }] : []),
       ...(open ? PLACES.map(([value, label, sign]) => ({ value: `move ${value}`, label, icon: sign })) : []),
       ...(open ? [{ value: 'limit', label: t('Speed limit'), icon: 'gauge', note: speedText(item.limit) }, { value: 'name', label: t('Rename'), icon: 'pencil' }] : []),
@@ -129,7 +132,10 @@ export function createQueue(host) {
     ]);
     if (!next) return;
     if (next === 'keep-anyway' || next === 'again') await change(next, { id: item.id });
-    else if (next === 'send') await host.sendTo([file]);
+    else if (next === 'login') {
+      // One login is enough for every file of this site.
+      if (await sites.signIn({ id: item.id }, item.host)) await change('resume', { ids: items().filter(other => other.state === 'failed' && other.host === item.host).map(other => other.id) });
+    } else if (next === 'send') await host.sendTo([file]);
     else if (next.startsWith('move ')) await change('move', { id: item.id, where: next.slice(5) });
     else if (next === 'limit') { const speed = await askSpeed(t('Speed limit for this file'), item.limit); if (speed !== undefined) await change('limit', { id: item.id, speed }); }
     else if (next === 'name') await askText({ title: t('Rename'), label: t('File name'), value: item.name, confirm: t('Rename'), maxLength: 200 }, name => send('rename', { id: item.id, name }));

@@ -44,7 +44,44 @@ class Made:
 
 
 class NotNeeded(Exception):
-    """The file is better left as it is. The text tells the user why."""
+    """The file is better left as it is. The text tells the user why, and ``fix`` what would change that."""
+
+    def __init__(self, message: str, fix: str = "") -> None:
+        super().__init__(message)
+        self.fix = fix
+
+
+class Failed(Problem):
+    """One file did not work. ``cause`` says why in one word, and ``fix`` what could help, for a button of the page.
+
+    With ``always``, every other file would fail in the same way, so nobody has to wait for them.
+    """
+
+    def __init__(self, message: str, cause: str, fix: str = "", *, always: bool = False) -> None:
+        super().__init__(message)
+        self.cause, self.fix, self.always = cause, fix, always
+
+
+DAMAGED = "damaged"  # The cause that has nothing to do with the settings or the computer.
+ENOUGH = 3
+
+
+@dataclass
+class Guard:
+    """Ends a long task early if something is wrong with the settings or the computer, and not with single files."""
+
+    failures: int = 0
+    worked: bool = False
+
+    def is_broken(self, state: str, problem: Failed | None) -> bool:
+        """Call this after every file."""
+        if state != "failed":
+            self.failures, self.worked = 0, self.worked or state == "done"
+            return False
+        if problem is None or problem.cause == DAMAGED:
+            return False
+        self.failures += 1
+        return problem.always or (self.failures >= ENOUGH and not self.worked)
 
 
 ZIP, EACH = "zip", "each"
@@ -116,6 +153,15 @@ class Delivery:
         self.names.append(name)
         return name
 
+    def add_copy(self, made: Path, name: str) -> str:
+        """Put a copy of a file into the folder of the user, and return the name it got. ``made`` stays."""
+        if self.folder is None:
+            raise Problem("Choose where the results go.")
+        self.check_room(made.stat().st_size)
+        name = self._copy(made, safe_name(name, "file").lstrip(".- ") or "file")
+        self.context.shared.added(self.folder, [self.target / name])
+        return name
+
     def _copy(self, made: Path, name: str) -> str:
         def fill(output: IO[bytes]) -> None:
             with made.open("rb") as file:
@@ -158,9 +204,9 @@ def check_folder(context: AddonContext, folder_id: str, needed: int) -> None:
         raise Problem("There is not enough free disk space.")
 
 
-def new_row(name: str = "") -> dict[str, Any]:
-    """What the page learns about one result."""
-    return {"name": name, "state": "failed", "before": 0, "after": 0, "note": ""}
+def new_row(name: str = "", ref: str = "") -> dict[str, Any]:
+    """What the page learns about one result. With ``ref``, it can try the file again, and ``fix`` says how."""
+    return {"name": name, "state": "failed", "before": 0, "after": 0, "note": "", "ref": ref, "fix": ""}
 
 
 @contextmanager
@@ -171,9 +217,9 @@ def attempt(job: Job, row: dict[str, Any]) -> Iterator[Path]:
     try:
         yield work
     except NotNeeded as exc:
-        row |= {"state": "kept", "after": row["before"], "note": str(exc)}
+        row |= {"state": "kept", "after": row["before"], "note": str(exc), "fix": exc.fix}
     except Problem as exc:
-        row["note"] = str(exc)
+        row |= {"note": str(exc), "fix": exc.fix if isinstance(exc, Failed) else ""}
     except OSError as exc:
         job.check()
         if exc.errno == errno.ENOSPC:
@@ -188,9 +234,11 @@ def attempt(job: Job, row: dict[str, Any]) -> Iterator[Path]:
 def conclude(delivery: Delivery, rows: list[dict[str, Any]], inside: str) -> dict[str, Any]:
     """End a job. It only counts as failed if nothing worked."""
     delivery.job.progress(done=len(rows))
-    if all(row["state"] == "failed" for row in rows):
+    if all(row["state"] in {"failed", "waiting"} for row in rows):
+        delivery.job.result = {"files": rows}  # The page offers to try them again.
+        reasons = {row["note"] for row in rows if row["state"] == "failed"}
         raise Problem(
-            rows[0]["note"] if len(rows) == 1 else "None of the files could be used. They may be damaged."
+            reasons.pop() if len(reasons) == 1 else "None of the files could be used. They may be damaged."
         )
     delivery.finish(f"{inside}.zip")
     zipped = delivery.job.file == f"{inside}.zip" and len(delivery.names) > 1
@@ -231,22 +279,40 @@ class FileTool:
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         delivery = Delivery.open(self.context, job, params["folder"], self.inside, params.get("download", ""))
         rows: list[dict[str, Any]] = []
+        guard = Guard()
         for number, ref in enumerate(params["files"][:MAX_FILES]):
             job.check()
-            rows.append(self._one(job, delivery, number, ref, params["options"]))
+            row, problem = self._one(job, delivery, number, ref, params["options"])
+            rows.append(row)
+            if guard.is_broken(row["state"], problem):
+                rows += [self._left(rest) for rest in params["files"][number + 1 : MAX_FILES]]
+                break
         return conclude(delivery, rows, self.inside)
 
     def _one(
         self, job: Job, delivery: Delivery, number: int, ref: str, options: dict[str, Any]
-    ) -> dict[str, Any]:
-        row = new_row()
+    ) -> tuple[dict[str, Any], Failed | None]:
+        row = new_row(ref=ref)
+        problem = None
         with attempt(job, row) as work:
             file = self.context.inputs.open(ref)
             row |= {"name": file.name, "before": file.size}
             job.progress(done=number, current=file.name)
-            made = self.make(job, file, work, options, lambda part: job.progress(done=number, part=part))
+            try:
+                made = self.make(job, file, work, options, lambda part: job.progress(done=number, part=part))
+            except Failed as exc:
+                problem = exc
+                raise
             job.check()
             size = made.path.stat().st_size
             name = delivery.add(made.path, f"{Path(file.name).stem}{made.ending}")
             row |= {"name": name, "state": "done", "after": size, "note": made.note}
-        return row
+        return row, problem
+
+    def _left(self, ref: str) -> dict[str, Any]:
+        """The row of a file that nobody tried, because the others all failed."""
+        try:
+            file = self.context.inputs.open(ref)
+        except Problem:
+            return new_row(ref=ref)
+        return {**new_row(file.name, ref), "state": "waiting", "before": file.size}

@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One note: reading, ticking off, and writing. What is written is saved by itself.
 
-import { t } from '../../kit/i18n.js';
+import { bare, t } from '../../kit/i18n.js';
 import { createPictures, picturesOf, withoutFiles, written } from './pictures.js';
 import { createSounds, heardAs, soundsOf } from './sounds.js';
 import { continueList, insert, insertBelow, insertHere, prefix, takeAway, wrap } from './writing.js';
@@ -229,7 +229,7 @@ export function createNote(host, place, folders) {
     if (choice === 'mine') { note = other; return true; }
     if (choice === 'other') { take(other); return true; }
     note = fresh(); // Without an answer, nothing is lost either.
-    if (!draft.title.endsWith('(copy)')) draft.title = t`${name()} (copy)`;
+    if (!draft.title.endsWith('(copy)')) draft.title = bare(t`${name()} (copy)`);
     title.input.value = draft.title;
     return true;
   };

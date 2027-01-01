@@ -86,4 +86,18 @@
     .ca-day[aria-pressed="true"] { outline: calc(2 * var(--hairline)) solid Highlight; outline-offset: calc(-2 * var(--hairline)); }
     .ca-day[aria-current="date"] > .ca-number { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   }
+
+  /* Calculators for days. */
+  .ca-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-4); align-items: end; width: 100%; }
+  .ca-answer { margin: 0; font-size: var(--text-large); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+  .ca-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3) var(--space-5); width: 100%; margin: 0; }
+  .ca-facts dd { margin: 0; }
+  .ca-counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .ca-counts > li { display: grid; }
+  .ca-count { display: grid; align-content: start; gap: var(--space-1); min-width: 0; min-height: var(--tap); padding: var(--space-4); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+  .ca-count:hover { border-color: var(--line-strong); }
+  .ca-count-days { color: var(--accent); font-size: var(--text-large); font-weight: var(--weight-strong); }
+  .ca-steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); }
+  ol.ca-steps { list-style: decimal; }
+  ul.ca-steps { padding-block-start: var(--space-3); list-style: disc; }
 }

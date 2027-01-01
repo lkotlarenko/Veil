@@ -398,7 +398,7 @@ def test_the_folder_belongs_to_this_installation(
 def test_real_connections_are_checked_like_all_others() -> None:
     """Without the test server, the usual client with real certificates is used."""
     client = ServiceClient(OutboundClient(lambda host: ["127.0.0.1"]), lambda address, port: False)
-    with pytest.raises(OutboundError, match="neither on the internet"):
+    with pytest.raises(OutboundError, match="computer on which Veil runs"):
         client.open(
             service_address("https://a.example", home=True),
             "GET",

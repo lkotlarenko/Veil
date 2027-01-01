@@ -18,6 +18,7 @@ MAX_CANDIDATES = 12
 FILE_ENDINGS = ("png", "jpg", "jpeg", "webp", "gif", "avif", "webm", "mp4", "m4v", "mov")
 # Hosting services that give every board a name of its own and keep the pictures of all on others.
 SHARED_HOSTS = ("booru.org",)
+KEY_WAYS = ("", "basic", "bearer")  # In the address, or as one of the two usual headers.
 
 
 def normalize_url(value: str, base_scheme: str = "https:") -> str:
@@ -115,6 +116,7 @@ class SourceDefinition:
     api: str = ""
     api_host: str = ""
     api_requires_key: bool = False
+    key_way: str = ""
     _thumb_regex: re.Pattern[str] = field(init=False, repr=False, compare=False)
     _source_parts: parse.SplitResult = field(init=False, repr=False, compare=False)
     _image_parts: parse.SplitResult = field(init=False, repr=False, compare=False)
@@ -136,6 +138,8 @@ class SourceDefinition:
         if not image_parts.path.endswith("/"):
             image_parts = image_parts._replace(path=image_parts.path + "/")
         if self.api not in {"", "dapi"}:
+            raise Problem(t("Veil does not know the kind of access that {alias} uses.", alias=self.alias))
+        if self.key_way not in KEY_WAYS:
             raise Problem(t("Veil does not know the kind of access that {alias} uses.", alias=self.alias))
         object.__setattr__(self, "_source_parts", source_parts)
         object.__setattr__(self, "_image_parts", image_parts)

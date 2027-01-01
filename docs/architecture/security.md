@@ -1,6 +1,6 @@
 # How the protection is built
 
-*This describes Veil 2.2.1.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
+*This describes Veil 2.3.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Encryption](#encryption)

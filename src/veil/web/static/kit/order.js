@@ -47,9 +47,9 @@ export function dragToMove(area, moved) {
 /**
  * ``row`` draws what an item shows, ``name`` is for screen readers. ``changed`` gets the new order.
  * @template T
- * @param {{ label: string, name: (item: T) => string, row: (item: T, index: number) => import('./dom.js').Child[], changed: (items: T[]) => void }} options
+ * @param {{ label: string, name: (item: T) => string, row: (item: T, index: number) => import('./dom.js').Child[], changed: (items: T[]) => void, fixed?: boolean }} options ``fixed`` lists cannot be changed
  */
-export function createOrder({ label, name, row, changed }) {
+export function createOrder({ label, name, row, changed, fixed = false }) {
   /** @type {T[]} */
   let items = [];
   const status = h('p', { class: 'hidden-label', role: 'status' });
@@ -71,7 +71,7 @@ export function createOrder({ label, name, row, changed }) {
         made.dataset.way = way;
         return made;
       };
-      return h('li', { data: { index }, draggable: items.length > 1 }, row(item, index), items.length > 1 && h('div', { class: 'row order-buttons' }, step('up', t('Up'), index - 1), step('down', t('Down'), index + 1)));
+      return h('li', { data: { index }, draggable: !fixed && items.length > 1 }, row(item, index), !fixed && items.length > 1 && h('div', { class: 'row order-buttons' }, step('up', t('Up'), index - 1), step('down', t('Down'), index + 1)));
     }));
   };
   dragToMove(list, (from, to) => move(from, to));

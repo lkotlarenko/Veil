@@ -165,10 +165,9 @@ def test_less_motion_counts_before_the_first_frame_is_there(open_page: OpenPage,
     page.goto(f"http://127.0.0.1:{browser.port}/#/drop")
     page.reload()
     page.get_by_role("button", name="flag.gif").first.click()
-    page.wait_for_timeout(1500)
-    assert held
+    wait_for(lambda: page.wait_for_timeout(20) or bool(held))
     page.emulate_media(reduced_motion="reduce")
-    page.wait_for_timeout(200)
+    page.wait_for_function("() => matchMedia('(prefers-reduced-motion: reduce)').matches")
     for route in held:
         route.continue_()
     expect(page.locator(".counter")).to_be_visible(timeout=20_000)

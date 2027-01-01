@@ -214,6 +214,7 @@ def test_the_library_finds_sorts_and_chooses(open_page: OpenPage, books: BooksAd
     page.get_by_role("searchbox").fill("nothing like this")
     expect(page.get_by_role("heading", name="Nothing found")).to_be_visible()
     page.get_by_role("searchbox").fill("")
+    expect(tiles).to_have_count(5)  # The search answers a moment later, and draws all books again.
     page.get_by_role("button", name="Choose several books").click()
     for title in ("The Lake", TIDE):
         page.locator(".bk-pick").filter(has_text=title).click()

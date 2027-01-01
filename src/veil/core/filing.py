@@ -28,6 +28,11 @@ def _take(path: Path) -> None:
     path.open("xb").close()
 
 
+def new_part(folder: Path) -> Path:
+    """Return a hidden name for a file that is not finished yet. ``clean_up`` finds it if it is ever left behind."""
+    return folder / f"{_PREFIX}{secrets.token_hex(8)}{_SUFFIX}"
+
+
 def save_new(
     folder: Path,
     name: str,
@@ -45,7 +50,7 @@ def save_new(
     final = folder / name
     if os.path.lexists(final):
         return False
-    temporary = folder / f"{_PREFIX}{secrets.token_hex(8)}{_SUFFIX}"
+    temporary = new_part(folder)
     try:
         with temporary.open("x+b") as file:
             fill(file)

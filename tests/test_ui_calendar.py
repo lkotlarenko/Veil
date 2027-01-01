@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Iterator
 from datetime import date, datetime
@@ -68,7 +69,7 @@ def test_every_page_is_easy_to_read(open_page: OpenPage, calendar: CalendarAddon
     page = open_page(f"#/calendar/month/{DAY}", color_scheme=theme, **size)
     for place, seen in (
         (f"month/{DAY}", "Monday, March 9"), (f"week/{DAY}", "Lunch"), (f"day/{DAY}", "Early"), (f"agenda/{DAY}", "Holiday by the sea"), (f"event/{first}/{DAY}T15:00", "Every 2 weeks on Monday and Thursday"),
-        (f"edit/{first}/{DAY}T15:00", "The day before"), ("new", "Repeats"), ("calendars", "Dates from your tools"), ("connect/dav", "Name of your account"), ("connect/ics", "What you call it"),
+        (f"edit/{first}/{DAY}T15:00", "The day before"), ("new", "Repeats"), ("calendars", "Dates from your tools"), ("connect/dav", "Name of your account"), ("connect/ics", "What you call it"), ("dates/until", "Which day?"),
     ):  # fmt: skip
         page.goto(page.url.split("#")[0] + f"#/calendar/{place}")
         text = "1 day before" if place.startswith("edit") else seen
@@ -368,3 +369,107 @@ def test_only_a_gamepad(open_page: OpenPage, calendar: CalendarAddon) -> None:
     expect(page.get_by_role("heading", name="Event", exact=True)).to_be_visible()
     pad.press("B")
     expect(page.locator(".ca-period")).to_have_text("March 2026")
+
+
+def pick(page: Any, label: str, day: str) -> None:
+    """Choose a day far away: first the year, then the month."""
+    page.get_by_role("button", name=re.compile(f"^{re.escape(label)}")).first.click()
+    dialog = page.get_by_role("dialog", name=label)
+    when = date.fromisoformat(day)
+    dialog.locator(".when-month").click()
+    while not dialog.get_by_role("button", name=str(when.year), exact=True).count():
+        dialog.get_by_role("button", name="Earlier years" if when < START.date() else "Later years").click()
+    dialog.get_by_role("button", name=str(when.year), exact=True).click()
+    dialog.get_by_role("button", name=when.strftime("%b"), exact=True).click()
+    dialog.locator(f"[data-day='{day}']").click()
+    expect(dialog).to_have_count(0)
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_the_date_calculators(open_page: OpenPage, calendar: CalendarAddon, size: dict[str, Any]) -> None:
+    page = open_page("#/calendar", **size)
+    main = page.locator("main")
+    page.get_by_role("button", name="Date calculators").click()
+    pick(page, "Which day?", "2027-04-10")
+    expect(main.get_by_text("One year, One month, One day")).to_be_visible()
+    for text in (
+        "397 days",
+        "56 weeks, 5 days",
+        "284 days, public holidays included",
+        "9,516 hours",
+        "Saturday",
+    ):
+        expect(main.get_by_text(text)).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="Pin as countdown").click()
+    page.get_by_role("textbox", name="Name", exact=True).fill("The big trip")
+    page.get_by_role("dialog").get_by_role("button", name="Save").click()
+    expect(main.get_by_role("button", name="The big trip")).to_contain_text("397 days")
+    page.get_by_role("button", name="How old").click()
+    pick(page, "Date of birth", "1960-02-29")
+    expect(main.get_by_text("66 years, 9 days")).to_be_visible()
+    expect(main.get_by_text("It was a")).to_be_visible()
+    expect(main.get_by_text("Monday", exact=True)).to_be_visible()
+    expect(main.get_by_text("Sunday, February 28, 2027, in 356 days")).to_be_visible()
+    page.get_by_role("button", name="Pin the anniversary").click()
+    page.get_by_role("textbox", name="Name", exact=True).fill("Grandma")
+    page.get_by_role("dialog").get_by_role("button", name="Save").click()
+    expect(main.get_by_role("button", name="Grandma")).to_contain_text("356 days")
+    assert page.evaluate(CHECK_DESIGN) == []
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    shot(page, f"dates-{size['viewport']['width']}")
+    page.get_by_role("button", name="Between two days").click()
+    pick(page, "From", "2026-01-31")
+    pick(page, "To", "2026-03-01")
+    expect(main.get_by_text("One month, One day")).to_be_visible()
+    page.get_by_role("button", name="Later or earlier").click()
+    expect(main.get_by_text("Wednesday, April 8, 2026")).to_be_visible()
+    page.get_by_label("How many?").fill("6")
+    page.get_by_role("button", name="Months").click()
+    page.get_by_role("button", name="Earlier", exact=True).click()
+    expect(main.get_by_text("Tuesday, September 9, 2025")).to_be_visible()
+    page.get_by_label("How many?").fill("999999")
+    page.get_by_role("button", name="Years", exact=True).click()
+    expect(main.get_by_text("That is too far away.")).to_be_visible()
+    page.get_by_role("button", name="Grandma").click()
+    page.get_by_role("dialog").get_by_role("button", name="Remove").click()
+    expect(main.get_by_role("button", name="Grandma")).to_have_count(0)
+    glance = calendar.glance("countdown")
+    assert glance is not None and glance.value == "397 days" and glance.text == "The big trip"
+
+
+def test_google_calendar_is_explained_step_by_step(open_page: OpenPage, calendar: CalendarAddon, elsewhere: CalendarServer) -> None:  # fmt: skip
+    page = open_page("#/calendar/calendars", expect="400", **PHONE)
+    page.get_by_role("button", name="Google Calendar").click()
+    main = page.locator("main")
+    expect(main.get_by_text("Integrate calendar")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    shot(page, "google")
+    field = page.get_by_label("Secret address in iCal format")
+    field.fill("https://calendar.google.com/calendar/u/0/r?cid=abc")
+    page.get_by_role("button", name="Connect", exact=True).click()
+    expect(page.get_by_role("alert").filter(has_text="It ends with .ics")).to_be_visible()
+    elsewhere.answers = lambda method, path, body: (
+        200,
+        event("a", "From Google"),
+        {"Content-Type": "text/calendar"},
+    )
+    field.fill("https://calendar.google.com/calendar/ical/me/private-0a1b2c/basic.ics")
+    page.get_by_role("button", name="Connect", exact=True).click()
+    expect(page.get_by_text("Up to date since")).to_be_visible()
+    expect(page.get_by_text("Every hour")).to_be_visible()
+    assert "2026-03-10T09:00 From Google" in titles(calendar)
+    for path in calendar.context.cache.parent.parent.rglob("*"):
+        if path.is_file():
+            assert b"private-0a1b2c" not in path.read_bytes(), path.name
+
+
+def test_math_leads_to_the_date_calculators(open_page: OpenPage, calendar: CalendarAddon) -> None:
+    page = open_page("#/math/dates")
+    page.get_by_role("link", name="More for dates in Calendar").click()
+    expect(page.get_by_role("heading", name="Date calculators")).to_be_visible()
+
+
+def shot(page: Any, name: str) -> None:
+    if folder := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{folder}/{name}.png")

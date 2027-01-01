@@ -23,4 +23,7 @@ _LIBRARY: Migration = (
 # Where a site that also works without a key answers with one. It only counts while there is a key, see sources.py.
 _KEYS: Migration = ("ALTER TABLE booru_sources ADD COLUMN key_host TEXT NOT NULL DEFAULT ''",)
 
-MIGRATIONS: tuple[Migration, ...] = (*_SOURCES, _LIBRARY, _KEYS)
+# How a site wants the key, see KEY_WAYS in definition.py.
+_WAYS: Migration = ("ALTER TABLE booru_sources ADD COLUMN key_way TEXT NOT NULL DEFAULT ''",)
+
+MIGRATIONS: tuple[Migration, ...] = (*_SOURCES, _LIBRARY, _KEYS, _WAYS)

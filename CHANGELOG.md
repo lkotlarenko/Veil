@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.3.0 — Quick and kind to your files
+
+### Added
+- **Compressor: a whole folder.** Veil makes its videos and pictures smaller, one after another, and looks closely at every result. Then you see how much space you would save. **Replace originals** puts the smaller files in their place, after one more question. The originals wait in the recycle bin of the Gallery for 30 days. **Save copies** keeps both.
+- **Compressor: help when something fails.** Every file that failed is listed with the reason and a fix that you can apply with one press, such as converting the sound or leaving the work to the processor. If the first files all fail in the same way, Veil stops early and asks.
+- **Gallery: blur everything** with one press of the new button, the key B or the right stick of a gamepad, in the list and in the viewer. You can hide the button in the settings.
+- **Gallery: more order.** Sort by length, resolution, date taken or date changed, or shuffle. Quick filters for portrait, landscape, pictures, videos, descriptions and subtitles. Small, medium or large previews.
+- **Folders in the settings.** One page shows all folders, where you add, name and arrange them, decide who may use them, and choose a **default folder** in which the tools save.
+- **Fetch: pages of videos.** Paste the address of a page instead of a file, many at once, and Fetch finds the file behind it. This works with more media services than before.
+- **Fetch: sign in to a site.** If a site only gives its files to members, **Sign in to site** opens a browser of your computer with an empty profile. You sign in there yourself, and Fetch goes on with the whole list. Veil keeps the login encrypted and never sees your password.
+- **Calendar: date calculators.** How long until a day, how old somebody is, the days between two dates, and a date later or earlier, also in working days. Pin a day as a countdown, and see it on the homepage.
+- **Calendar: Google Calendar,** explained step by step. Veil shows it and keeps it up to date, without your password.
+- **Text: Encrypt & Decrypt.** Lock a text with a password or a key. The methods are AES-256-GCM and ChaCha20-Poly1305, and everything happens on your device. **Codes and ciphers** has Base32, Base58, Hex, Morse, Caesar, Vigenère and more, clearly marked as not for secrets, and **Token** looks inside a JWT.
+- **Health: tips for you,** if you ask for them. From what you wrote down, Veil works out the usual range for your height, how your weight changes, how much to drink, and how you sleep. You can take a suggestion as your goal and change it. It is general information and no medical advice.
+- **Programs on this computer.** Ollama, LM Studio and similar programs on the same computer can describe pictures, if the owner of Veil allows it for this one service. Veil itself can never be reached that way.
+
+### Better
+- **Boards** works with more kinds of sites that need a key, a name or a header. **Test source** says plainly what is wrong.
+- **Choosing a date that is far away,** such as a birthday: press the month, and choose the year first.
+- **Arabic, Hebrew, Persian, Thai and Hindi** are shown correctly in names, cards, notes, links and lists, also next to English words.
+- **The sign of Veil in the tab of the browser** has the colours of your theme.
+
+### Fixed
+- **Subtitles that Veil writes were early or late** in videos whose sound does not begin together with the picture, or that begin with silence. They fit now. In the player, you can still move them by a tenth of a second.
+- **Compressing some videos never ended** when their sound became AAC.
+- **Slideshow** says for videos that it goes on when the video ends.
+- **Import in Finances** stands in line with the other buttons.
+
+### Good to know
+- Google can take some hours until a new event is in the address that Veil reads. Changes go from Veil to Google as a file.
+- A password that you forget cannot be recovered. Nobody can open an encrypted text without it, not even Veil.
+
 ## 2.2.1 — Said and seen
 
 There is no release 2.2.0. A check of its files failed, so everything that was meant for it is in this version.

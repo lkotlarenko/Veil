@@ -41,7 +41,7 @@ export function padSheet() {
     const row = (keys, text) => h('li', {}, h('span', { class: 'grow' }, text), h('span', { class: 'row pad-keys' }, keys));
     const key = (/** @type {Job} */ job) => padKey(buttons[job], family);
     const word = (/** @type {string} */ text) => h('strong', {}, text);
-    const jobs = /** @type {Job[]} */ (['confirm', 'back', 'extra', 'search', 'prevTab', 'nextTab', 'zoomOut', 'zoomIn', 'menu', 'keyboard']);
+    const jobs = /** @type {Job[]} */ (['confirm', 'back', 'extra', 'search', 'prevTab', 'nextTab', 'zoomOut', 'zoomIn', 'menu', 'keyboard', 'blur']);
     /** @param {string} title @param {HTMLElement[]} rows */
     const part = (title, rows) => h('section', { class: 'card stack fill' }, h('h2', {}, title), h('ul', { class: 'list' }, rows));
     fill(element,

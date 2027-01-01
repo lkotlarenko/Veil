@@ -31,7 +31,7 @@ from tests.helpers import Answer, Browser, FakeWeb, finish, wait_for
 from tests.household import invite
 from tests.test_folio import send
 from tests.tools import needs_tools, use_tools
-from veil.addons.folio import checks, packages, sites
+from veil.addons.folio import packages, sites
 from veil.addons.folio.addon import FolioAddon
 from veil.addons.folio.extensions import _secret
 from veil.addons.folio.online import Page
@@ -417,7 +417,7 @@ class Window:
         self.closed = False
         found = window.InstalledBrowser("Firefox", "firefox", Path("/usr/bin/firefox"))
         monkeypatch.setattr(window, "installed_browser", lambda: found)
-        monkeypatch.setattr(checks, "has_screen", lambda: True)
+        monkeypatch.setattr(window, "has_screen", lambda: True)
         monkeypatch.setattr(window, "pass_check", self.open)
 
     def open(
@@ -504,8 +504,8 @@ def test_no_window_opens_for_another_device(
     with pytest.raises(Problem, match="on the computer where it runs"):
         routes["POST", "window"](elsewhere)
     assert folio.desk.checks.session("en.shelf", here=False)["window"] == ""
-    monkeypatch.setattr(checks, "has_screen", lambda: False)
-    monkeypatch.setattr(checks, "screen_environment", dict)
+    monkeypatch.setattr(window, "has_screen", lambda: False)
+    monkeypatch.setattr(window, "screen_environment", dict)
     assert browser.post(f"{API}window", {"id": "en.shelf"}).status == 409, "no screen"
     assert browser.post(f"{API}window", {"id": "en.other"}).status == 404
     assert opened_window.asked == []

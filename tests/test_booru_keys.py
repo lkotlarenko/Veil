@@ -179,8 +179,13 @@ def test_keys_in_the_page(open_page: OpenPage, filled: Application, site: Site, 
     expect(key).to_have_value("")
     expect(key).to_have_attribute("placeholder", "Key saved (leave blank to keep)")
     assert page.evaluate(CHECK_DESIGN) == [], "edit"
+    dialog.get_by_role("button", name="Test source").click()
+    expect(dialog.get_by_text("Everything works")).to_be_visible()
+    dialog.get_by_label("API key or token").fill(KEY)
+    dialog.get_by_role("textbox", name="Name", exact=True).fill("Site Example!")
     dialog.get_by_role("button", name="Save", exact=True).click()
     expect(page.get_by_text("The key is saved.")).to_be_visible()
+    dialog = page.get_by_role("dialog", name="Edit Site Example!")
     entry.get_by_role("button", name="Edit").click()
     dialog.get_by_role("button", name="Clear the key").click()
     expect(page.get_by_text("The key is removed.")).to_be_visible()

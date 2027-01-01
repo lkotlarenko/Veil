@@ -14,6 +14,7 @@ from veil.addons.compressor.about import AboutCompressor
 from veil.addons.compressor.checking import PART, PLACES, SHORT, Checker
 from veil.addons.compressor.filming import Filmer
 from veil.addons.compressor.formats import Encoders, crf
+from veil.addons.compressor.making import Maker
 from veil.addons.compressor.plan import (
     BEST,
     CODECS,
@@ -27,33 +28,31 @@ from veil.addons.compressor.plan import (
     PRESETS,
     SOUND_BITS,
     SOUNDS,
-    STEPS,
     WORST,
-    Motion,
     Wishes,
+    check_fixes,
     guess,
     motion_of,
     own_wishes,
     plan_target,
+    with_fix,
 )
+from veil.addons.compressor.runs import Runs
+from veil.addons.compressor.whole import Whole
 from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
 from veil.core.job import Job, JobHandler
-from veil.core.media.animated import AnimatedPictures, Moving
-from veil.core.media.animated import Options as MovingOptions
-from veil.core.media.ffmpeg import FFmpeg, TooLarge
-from veil.core.media.frame_plan import Shape, limit_rate
-from veil.core.media.pictures import PictureOptions, picture_workers, write_picture
-from veil.core.media.work import FileTool, Made, NotNeeded, check_folder
+from veil.core.media.animated import AnimatedPictures
+from veil.core.media.ffmpeg import FFmpeg
+from veil.core.media.pictures import picture_workers
+from veil.core.media.work import FileTool, Made, check_folder
 from veil.core.routes import Call, Reply, Route
 from veil.security.files import private_folder
 
 KINDS = ("image", "video", "audio")
 WORTH_IT = 0.97  # A result must save at least three per cent.
-SMALL_ALREADY = N("It is small already, so the original stays.")
-TOO_SMALL = N("This file could not be made that small. Choose a larger size.")
 SAMPLES = 4  # Pictures that are tried out for an estimate.
 
 
@@ -66,6 +65,8 @@ class CompressorAddon(AboutCompressor, Addon):
         self.encoders = Encoders(self.ffmpeg, private_folder(context.cache) / "encoders.json")
         self.filmer = Filmer(self.ffmpeg, self.encoders)
         self.checker = Checker(context, self.ffmpeg, self.filmer)
+        self.maker = Maker(self.ffmpeg, self.encoders, self.filmer, self.pictures, self.animated)
+        self.whole = Whole(context, self.maker, Runs(context.cache / "runs"), self._read)
         self.tool = FileTool(context, "compress", N("Compressing {what}"), "Compressed", KINDS, self._make)
 
     @property
@@ -75,11 +76,12 @@ class CompressorAddon(AboutCompressor, Addon):
             Route("POST", "estimate", self.estimate),
             Route("POST", "start", self.start),
             Route("POST", "check", self.check_quality),
+            *self.whole.routes,
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
-        return {self.tool.kind: self.tool.handler(), "check": self.checker.handler()}
+        return {self.tool.kind: self.tool.handler(), "check": self.checker.handler(), **self.whole.handlers()}
 
     def close(self) -> None:
         self.pictures.close()
@@ -160,7 +162,7 @@ class CompressorAddon(AboutCompressor, Addon):
                 if file.kind == "image":
                     if found := self.animated.moves(file.path, file.name):
                         return min(file.size, target or motion_of(wishes).guess(found))
-                    return min(file.size, len(self._picture(file, wishes)))
+                    return min(file.size, len(self.maker.picture(file, wishes)))
                 info = self.ffmpeg.look_at(file.path)
                 if target:
                     if target < file.size:
@@ -190,15 +192,21 @@ class CompressorAddon(AboutCompressor, Addon):
             after += int(sum(file.size for file in pictures) * share)
         return after, problems
 
-    def start(self, call: Call) -> Reply:
+    def _read(self, call: Call, films: bool) -> Wishes:
+        """The settings for files, some of which are videos or sound if ``films``."""
         wishes = self._wishes(call)
+        if not films:
+            return wishes
+        if not self.ffmpeg.ready:
+            raise Problem("Videos and sound need FFmpeg. Set it up first.")
+        return self._check_format(wishes)
+
+    def start(self, call: Call) -> Reply:
         files = self.context.inputs.open_all(call.data.get("files"), KINDS)
-        if any(file.kind != "image" for file in files):
-            if not self.ffmpeg.ready:
-                raise Problem("Videos and sound need FFmpeg. Set it up first.")
-            wishes = self._check_format(wishes)
+        wishes = self._read(call, any(file.kind != "image" for file in files))
         # No result is ever larger than its original.
-        return {"job": self.tool.submit(call, asdict(wishes), sum(file.size for file in files)).snapshot()}
+        options = {**asdict(wishes), "fixes": check_fixes(call.data.get("fixes"))}
+        return {"job": self.tool.submit(call, options, sum(file.size for file in files)).snapshot()}
 
     def check_quality(self, call: Call) -> Reply:
         """Try the settings with parts of one video, and compare them with the original."""
@@ -226,81 +234,6 @@ class CompressorAddon(AboutCompressor, Addon):
 
     def _make(self, job: Job, file: InputFile, folder: Path, options: dict[str, Any],
               tell: Callable[[float], None]) -> Made:  # fmt: skip
-        wishes = Wishes(**options)
-        target = wishes.target * MEGABYTE
-        limit = int(file.size * WORTH_IT)
-        if target:
-            if file.size <= target:
-                raise NotNeeded(SMALL_ALREADY)
-            limit = min(limit, target)
-        if file.kind == "image":
-            if self.animated.can_move(file.name) and (found := self.animated.look(file.path, job)):
-                return self._make_moving(job, file, found, folder, wishes, limit, tell)
-            data = self._picture(file, wishes, job)
-            if len(data) > limit:
-                raise NotNeeded(SMALL_ALREADY)
-            path = folder / "result"
-            job.check(len(data))
-            path.write_bytes(data)
-            return Made(path, _picture_ending(data))
-        info = self.ffmpeg.look_at(file.path, job)
-        try:
-            film = self.filmer.write(
-                job, file.path, info, folder / "result", wishes, tell, limit=limit, target=min(limit, target)
-            )
-        except TooLarge:
-            if target:
-                raise Problem(TOO_SMALL) from None
-            raise NotNeeded(SMALL_ALREADY) from None
-        self.ffmpeg.check_result(job, film.path, info.duration)
-        return Made(film.path, film.path.suffix, t(film.note) if film.note else "")
-
-    def _picture(self, file: InputFile, wishes: Wishes, job: Job | None = None) -> bytes:
-        """If nothing else was chosen: JPG for photos, WebP for everything that may be see-through."""
-        ending = Path(file.name).suffix.lower()
-        photo = ending in {".jpg", ".jpeg", ".heic", ".heif", ".bmp"}
-        return write_picture(
-            self.pictures, file.path,
-            PictureOptions(
-                ("jpg" if photo else "webp") if wishes.picture == "auto" else wishes.picture,
-                wishes.picture_quality, wishes.edge, keep_details=wishes.details, limit=wishes.target * MEGABYTE,
-            ),
-            job,
-        )  # fmt: skip
-
-    # --- Pictures that move ---
-
-    def _make_moving(self, job: Job, file: InputFile, found: Moving, folder: Path, wishes: Wishes, limit: int,
-                     tell: Callable[[float], None]) -> Made:  # fmt: skip
-        """A GIF stays a GIF, because it is often wanted where nothing else moves. The others become WebP."""
-        if not wishes.target:
-            try:
-                return self._write_moving(job, file, found, folder, motion_of(wishes), limit, tell)
-            except TooLarge:
-                raise NotNeeded(SMALL_ALREADY) from None
-        # What is much too large anyway is not tried out.
-        steps = [step for step in STEPS[:-1] if step.guess(found) < 4 * limit]
-        for step in (*steps, STEPS[-1]):
-            try:
-                return self._write_moving(job, file, found, folder, step, limit, tell)
-            except TooLarge:
-                continue
-        raise Problem(TOO_SMALL)
-
-    def _write_moving(self, job: Job, file: InputFile, found: Moving, folder: Path, motion: Motion, limit: int,
-                      tell: Callable[[float], None]) -> Made:  # fmt: skip
-        plan = limit_rate(found.plan(), motion.shortest)
-        plan = replace(plan, shape=Shape(edge=motion.longer_side(found)))
-        chosen = MovingOptions(
-            "gif" if found.kind == "gif" else "webp", quality=motion.quality, colours=motion.colours,
-            dither=motion.dither, limit=limit,
-        )  # fmt: skip
-        result = self.animated.write(job, [file.path], plan, chosen, folder, tell=tell)
-        job.check(result.stat().st_size)
-        return Made(result, result.suffix)
-
-
-def _picture_ending(data: bytes) -> str:
-    if data[4:8] == b"ftyp":
-        return ".avif"
-    return ".jpg" if data.startswith(b"\xff\xd8") else ".webp"
+        fixes = options.get("fixes") or {}
+        wishes = with_fix(Wishes(**{name: value for name, value in options.items() if name != "fixes"}), fixes.get(file.ref, ""))  # fmt: skip
+        return self.maker.make(job, file, folder, wishes, int(file.size * WORTH_IT), tell)

@@ -33,8 +33,13 @@ MIGRATIONS: tuple[Migration, ...] = (
         " described TEXT NOT NULL, PRIMARY KEY (calendar, name)) WITHOUT ROWID",
         "CREATE TABLE calendar_overlays (source TEXT NOT NULL, feed TEXT NOT NULL, colour TEXT NOT NULL, PRIMARY KEY (source, feed)) WITHOUT ROWID",
     ),
+    # 2.3.0: days that somebody counts down to. One of every year is the day on which it began.
+    (
+        "CREATE TABLE calendar_countdowns (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, day TEXT NOT NULL, yearly INTEGER NOT NULL)",
+    ),
 )
 MAX_CALENDARS, MAX_SOURCES = 100, 20
+MAX_COUNTDOWNS = 50
 MAX_EVENTS = 30_000  # Of one calendar.
 MAX_SHOWN = 5000  # At once.
 MAX_DAYS = 400  # That a page can ask for at once.

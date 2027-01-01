@@ -17,7 +17,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from veil.core import home, jobs, navigation, settings, sharing, stands, statistics, themes
+from veil.core import folder_book, home, jobs, navigation, settings, sharing, stands, statistics, themes
 from veil.core.backup import center as backup
 from veil.core.backup.contents import Contents
 from veil.core.backup.swap import TRYING, Swap
@@ -29,6 +29,7 @@ from veil.core.community.guests import Guests
 from veil.core.database import Database, Migration, fit
 from veil.core.described import Described
 from veil.core.events import EventBus
+from veil.core.folder_book import FolderBook
 from veil.core.folders import Folders
 from veil.core.home import Home
 from veil.core.household import people
@@ -80,6 +81,7 @@ def steps(addons: Sequence[type[Described]]) -> dict[str, Sequence[Migration]]:
         "themes": themes.MIGRATIONS,
         "navigation": navigation.MIGRATIONS,
         "home": home.MIGRATIONS,
+        "folder_book": folder_book.MIGRATIONS,
         "services": services.MIGRATIONS,
         "community": community.MIGRATIONS,
         "backup": backup.MIGRATIONS,
@@ -145,7 +147,8 @@ class Space:
             self.events = EventBus()
             self.jobs = JobEngine(self.database, self.events, folders.cache / "jobs", lanes=lanes)
             self.jobs.voice = self.voice
-            self.picker = FolderPicker()
+            self.folder_book = FolderBook(self.database)
+            self.picker = FolderPicker(self.folder_book.name)
             self.notifications = Notifications(self.database, self.secrets, self.events, messages)
             self.notifications.voice = self.voice
             # A game or a recording is not disturbed by anything that can wait.
@@ -224,6 +227,7 @@ class Space:
             self._classes, self.database, self.secrets, self.jobs, outbound, self.picker, binaries, self.events,
             folders.files, services, self.notifications, self.rights, seat, self.lifecycle,
         )  # fmt: skip
+        self.addons.shared.main = self.folder_book.main
         self.addons.calendar_feeds.take(
             FeedSource(VEIL, "Veil", "house", (backup.FEED,), self.backups.dated_items, page=False, kind="veil")
         )  # fmt: skip

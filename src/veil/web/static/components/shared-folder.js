@@ -17,12 +17,14 @@ const LAST = 'veil.last-folder';
 export async function sharedFolders() { return api('/api/shared-folders'); }
 
 /**
- * The folder that was used last, or the only one. For one ``kind`` of files, such as songs, it is the last one for
- * them, or the one of an addon that is made for them.
+ * The default folder of this person, or else the one that was used last, or the only one. For one ``kind`` of files, such
+ * as songs, it is the last one for them, or the one of an addon that is made for them.
  * @param {Folder[]} folders @param {string} [kind] @returns {Folder | null}
  */
 export function usualFolder(folders, kind = '') {
   if (folders.length === 1) return folders[0];
+  const main = folders.find(folder => folder.main);
+  if (main && (!kind || !folders.some(folder => folder.made_for?.includes(kind)))) return main;
   const known = folders.filter(folder => folder.name === memory.getItem(kind ? `${LAST}.${kind}` : LAST));
   if (known.length === 1) return known[0];
   if (!kind) return null;

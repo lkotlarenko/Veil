@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.2.1.*
+*This describes Veil 2.3.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -58,6 +58,8 @@ Open the Gallery and choose the folders with your pictures and videos. All optio
   once. A search in a folder also looks into the folders inside it. On a wide window, the button on the left opens a tree of all folders.
 - **Up to date:** the Gallery opens at once with what it knows, and reads only the folders that changed. If something is missing, choose **Refresh folder**. It
   reads the open folder again, with everything inside of it.
+- **Order:** sort by name, date taken, date changed, size, length or resolution, or shuffle. The row of quick filters shows only pictures, only videos, portrait or landscape, or those with a description or subtitles. Previews can be small, medium or large.
+- **Blur everything:** if somebody looks over your shoulder, press the button with the crossed-out eye, the key B, or the right stick of a gamepad. Press again to see everything. You can hide the button in the settings of the Gallery.
 - **Small pictures:** the ones on the screen come first. Veil makes the others while the computer has nothing else to do, and waits while you play or record. You can turn
   that off in the settings of the Gallery.
 - **Tidy up:** **New folder** makes a folder in the open one. To move files, choose **Select**, then the files, then **More** and **Move to a folder**. **Undo** in
@@ -68,6 +70,12 @@ Open the Gallery and choose the folders with your pictures and videos. All optio
   Veil never replaces a file. What you delete waits under **Sort and filter**, **Recently deleted** for 30 days.
 - **From the web:** choose **Add** and paste the address of a picture or video. Veil saves it into your folder, or keeps
   only the link. Please add only what you are allowed to use.
+
+### All your folders in one place
+
+Open **Settings**, then **Folders**. There you add a folder, give it a name, change the order, and see how much space is free. The owner decides who else may look at a folder or save in it.
+
+**Default folder** is where the tools save when you choose nothing else. Everyone has their own. Removing a folder from the list never deletes files.
 
 ## Moving pictures
 
@@ -171,7 +179,7 @@ Black and white makes the smallest files. The photo stays in Veil with its page,
 
 ## Fetch: download many files
 
-1. Open **Fetch** and paste links, or any text with links in it. Press **Look up links**. Veil asks the servers for names and sizes.
+1. Open **Fetch** and paste links, or any text with links in it. The address of a page with a video works, too, also many at once. Press **Look up links**. Veil asks the servers for names and sizes.
 2. Choose the files and where they should go: a folder, Drop, or Fetch itself, from where you save them on any device.
 3. Choose the speed and the number of connections for all of them, if you like, and whether files that you have already are left out.
 4. Press **Download**. You can close the page. The downloads go on, also after a restart of Veil.
@@ -180,7 +188,9 @@ Black and white makes the smallest files. The photo stays in Veil with its page,
 - If the website shows a checksum (SHA-256 or MD5), paste it in the same line behind the link, or add it under **More**. Veil then tells whether the file is
   exactly the right one.
 - **Unpack archives** also puts the files of a ZIP or TAR file into a folder next to it.
-- Fetch has no logins. It cannot load what a website only gives to its members, and it does not get around any protection.
+- **Sign in to a site:** if a site only gives a file to its members, choose **Sign in to site**. A browser of this computer opens with an empty profile. Sign in there as usual and close the window, and Fetch goes on. Veil takes the cookies of this site, keeps them encrypted and only
+  for you, and never sees your password. On another device, you can enter the cookies by hand. **Sites with a login** lists them all, and **Sign out** there forgets one.
+- Load only what you may load. Fetch does not get around any protection against copying, and not around checks that ask whether you are human.
 
 ## Meds: keep track of medicines
 
@@ -218,6 +228,22 @@ Everything else is under **Calendars**:
 - Choose how often Veil updates a calendar from elsewhere, or **Update now** when you want.
 - Switch on the dates of your other tools: doses and refills, days and tasks in notes, cards that are due, and automatic backups. Click one to open its place.
 
+### Google Calendar
+
+Choose **Calendars**, then **Google Calendar**. Veil shows every step: open the settings of Google Calendar in a browser, choose your calendar, and copy the **Secret address in iCal format** into Veil. Everybody who knows this address can read the calendar, so Veil keeps
+it encrypted like a password.
+
+Veil then shows the calendar and updates it every hour, or as often as you like. Google itself can take some hours until something new is in this address. To bring events to Google, save a calendar as a file and import it there. Changing a Google calendar
+directly is not possible, because Google only allows that to programs that it has checked and registered.
+
+### Date calculators
+
+**Date calculators** answers four questions: how long until a day, how old somebody is, how many days are between two dates, and which date is some days, weeks, months or years later or earlier. Working days are Monday to Friday, without a look at public holidays.
+
+**Pin as countdown** keeps a day on this page. With **Customize** on the homepage, you can show the next one there. Choose **Every year** for a birthday.
+
+### Good to know
+
 If the same event was changed in Veil and at the server, you find both versions and can delete one of them. Notifications outside of Veil only say that something is coming up, until you switch on **Show titles outside of Veil** in the settings of
 Calendar.
 
@@ -229,13 +255,23 @@ Open **Text** and paste. Veil counts everything that cannot be seen and names ea
 code. **Show them in the text** marks the places, and **Clean the text** removes them. Emoji, accents and
 line breaks stay.
 
-There are 16 more tools behind **All tools**, with a search. Pin the ones you use, and they stay above the text on all your devices. They tidy up and
+There are 19 more tools behind **All tools**, with a search. Pin the ones you use, and they stay above the text on all your devices. They tidy up and
 number lines, find and replace, compare, take links apart, count words, turn JSON, YAML, TOML and tables into each other, show Markdown and HTML, explain
 schedules, and make checksums, IDs and passwords.
 
 - **Recipes** do several steps with one press. Try one of the ready ones, or press **New recipe** and choose the steps.
 - **Patterns** are for people who know regular expressions. You see at once what one finds and what would take its place.
 - **Passwords** are made on your device and shown only there. Longer is better than more complicated, and a passphrase of six words is strong and easy to type.
+
+### Encrypt a text
+
+1. Open **Encrypt & Decrypt** and enter a password twice, or let Veil make one.
+2. Press **Encrypt**. The text becomes a block of letters that you can send or keep anywhere.
+3. To read it, paste the whole block, enter the password and press **Decrypt**. The other person needs Veil, too. The demo on the website is enough.
+
+Send the password separately from the text. If it is lost, nobody can open the text. People who know keys can use one of 32 bytes instead, and choose between AES-256-GCM and ChaCha20-Poly1305.
+
+**Codes and ciphers** has Base64, Base32, Base58, Hex, binary, Morse, ROT13, Caesar, Atbash, Vigenère and XOR. They are not for secrets: anyone can turn them back. **Token** shows what is written in a JWT, and does not check whether it is genuine.
 
 ## Cards: learn anything
 
@@ -280,6 +316,8 @@ rule of three, leave the box empty that you want to know. Number fields also tak
 Under **Customize tools** you pin the tools you use, hide the others and change their order, for all your devices. There
 you also choose between a decimal point and a comma.
 
+For birthdays, countdowns and working days, **Calendar** has larger [date calculators](#date-calculators).
+
 ## Tunes: hear music and podcasts
 
 Open **Tunes** and choose the folder with your music. Tunes only reads it. It plays MP3, FLAC, Ogg, Opus, M4A, AAC and WAV files, and
@@ -317,6 +355,9 @@ Markdown. Files with copy protection cannot be opened, and Veil does not get aro
 
 **Leave something behind, or keep something up:** under **Habits**, choose **Add a habit**. **I have a craving** shows what helps you and keeps what set it off. If you
 begin again, choose **Start again**. The time before stays in the list, and all your days still count. Stopping alcohol or some medicines suddenly can be dangerous, so talk to a doctor first.
+
+**Tips for you** is a page that you can switch on under **Today**. From your height, weight, drinks and sleep, Veil works out the usual range for your height, how your weight changes from week to week, how much to drink, and what may help you to sleep. **Use as my goal** takes a
+suggestion over, and you can change it first. The tips are general information for healthy adults. They do not fit children, a pregnancy, an eating disorder or a serious illness, and never replace a doctor. Everything is worked out on your computer.
 
 **Share a habit:** open it and choose **Share with someone**. The other person sees how many days you managed and which milestone comes next, but not your reasons, cravings or earlier attempts.
 
@@ -404,7 +445,7 @@ one click. You are responsible for following the rules of the sites and the law 
 ## Compressor, Converter and Editor
 
 Choose files from this device, from the Gallery or from Drop, then what should happen, and start. Every tool makes new files. Your
-own files never change. Results wait in the list, and in the Gallery if you chose a folder there.
+own files stay as they are, unless you let the Compressor [replace them](#compressor-a-whole-folder). Results wait in the list, and in the Gallery if you chose a folder there.
 
 - **Compressor:** choose how small, or type a size such as 10 MB. Veil says first about how large the result gets. [More about it](#compressor-check-the-quality-first)
 - **Converter:** choose the format, for example JPG for HEIC photos of a phone, or MP3 for the sound of a video.
@@ -432,6 +473,20 @@ original, and deletes the parts again. **Check the whole video** is more exact a
 - Under **All settings** you choose everything yourself. H.264 plays everywhere. HEVC and AV1 make smaller files, but old devices cannot play them.
 - **Use the graphics card** is only there if yours can write the chosen format. It is much faster, and the files are larger for the same quality.
 - The score comes from VMAF, a measure that was made to agree with people who judge videos. If your FFmpeg does not have it, Veil uses SSIM and PSNR and says so.
+
+### Compressor: a whole folder
+
+1. Choose **A whole folder**, then the folder, which files you mean, and whether folders inside it count, too. **Check quality** works here as well.
+2. Veil makes the files smaller, one after another. You can stop at any time, and what is done stays. Every result is looked at closely. A file that did not get smaller is left out.
+3. Look at the results: how much space you would save, and for each file its old and its new size. Your own files are still as they were.
+4. **Replace originals** puts the smaller files in their place, after one more question in which you can leave files out. **Save copies** keeps both.
+
+The originals wait in the Gallery for 30 days under **Sort and filter**, **Recently deleted**, and you can bring each one back. The space becomes free when they are gone from there. A file that changed
+in the meantime is never replaced. In folders that you may only look at, you can save copies.
+
+The results wait for seven days. Veil takes 5,000 files at once and keeps the results of the last three folders.
+
+If something fails, Veil says why and offers what can help, such as **Convert the sound to AAC** or **Compress more strongly**. If the first files all fail in the same way, Veil stops early instead of trying the rest in vain.
 
 ### Editor: pictures
 
@@ -518,8 +573,8 @@ such as a folder, an album or what a search found. This waits while you play or 
 
 A text belongs to the content of a picture. It is still there after you rename, move or copy the file. If you change the picture itself, it is a new one for Veil.
 
-**A program on another computer:** if you use Ollama or LM Studio, or a cloud with an API key, connect it under **Settings**, **Services & Cloud**. Then choose it under **Language, model and detail**. Every picture that you describe with it is sent there as
-a small copy. Use the address of that computer in your network, such as `http://192.168.1.20:11434/v1`. The name `localhost` does not work, also if the program runs on the same computer as Veil.
+**A program of your own:** if you use Ollama or LM Studio, or a cloud with an API key, connect it under **Settings**, **Services & Cloud**. Then choose it under **Language, model and detail**. Every picture that you describe with it is sent there as
+a small copy. For a program on the same computer as Veil, choose **Program on this computer**; its address begins with `http://localhost`. For one on another computer, use the address of that computer in your network, such as `http://192.168.1.20:11434/v1`.
 
 ## PDF
 

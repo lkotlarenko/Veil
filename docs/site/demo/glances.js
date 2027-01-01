@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The summaries on the homepage of the demo. In the program, each addon has a function ``glance`` for this.
 
-import { addDays, daysBetween, dayText } from '../kit/days.js';
+import { addDays, daysBetween, dayText, nextYearly } from '../kit/days.js';
 import { many, number, t } from '../kit/i18n.js';
 import { books } from './books.js';
 import { calendar } from './calendar.js';
@@ -43,6 +43,11 @@ const WIDGETS = [
     const more = found.filter((/** @type {any} */ item) => item.start.slice(0, 10) === first.start.slice(0, 10)).length - 1;
     const title = first.title || t('Untitled');
     return { value: howSoon(first.start, now, first.all_day), text: more ? t('{title}, and {more} more', { title, more }) : title, path: `day/${first.start.slice(0, 10)}` };
+  }],
+  ['calendar/countdown', t('Your next countdown'), 'calendar-days', async () => {
+    const { today, countdowns } = await ask(calendar, 'countdowns');
+    const [first] = countdowns.map((/** @type {any} */ one) => ({ name: one.name, days: daysBetween(today, one.yearly ? nextYearly(one.day, today) : one.day) })).filter((/** @type {any} */ one) => one.days >= 0).sort((/** @type {any} */ a, /** @type {any} */ b) => a.days - b.days);
+    return first && { value: first.days ? many(first.days, 'One day', '{n} days') : t('Today'), text: first.name, path: 'dates/until' };
   }],
   ['cards/due', t('Cards that are due'), 'layers', async () => {
     const count = (await ask(cards, 'overview')).decks.reduce((/** @type {number} */ sum, /** @type {any} */ deck) => sum + (deck.depth ? 0 : deck.new + deck.learning + deck.review), 0);

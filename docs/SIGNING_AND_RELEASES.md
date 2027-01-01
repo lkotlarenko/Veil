@@ -95,9 +95,15 @@ protection rules**. GitHub offers no command for that.
 
 1. Raise the version in `src/veil/__init__.py`. Finish its notes in `CHANGELOG.md`, and the short ones for the homepage in
    `src/veil/whats_new.json`, in every language.
-2. Wait until **CI** is green for that commit. The tag builds and tries all four installers. If how they are made changed a lot, start **Installers** by hand before.
+2. Push to `main`. **CI** starts by itself. Start **Release** by hand at the same time, on `main`:
+
+   ```bash
+   gh workflow run release.yml --repo lkotlarenko/Veil --ref main
+   ```
+
+   It builds the archive and all four installers once and tries each of them, and never signs or publishes anything. Wait until both are green for this commit.
 3. Tag the commit with `v` and the version, and push the tag. It can never be moved.
-4. The workflow builds and tries every installer again. Then it asks you to approve
+4. The workflow takes the finished files of exactly this commit, and builds them only if there are none. Then it asks you to approve
    `release-signing`. Before you do, open the job **Describe the updates** and compare the version.
 5. The release appears with the installers, `SHA256SUMS.txt`, the signed manifest and a proof of
    where each file was built. Anybody can check that proof:

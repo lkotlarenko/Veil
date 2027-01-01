@@ -31,6 +31,11 @@ INSERT = (
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
+RENEW = (
+    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, drawn = 0, seconds = NULL,"
+    " taken = NULL, width = 0, height = 0 WHERE id = ?"
+)
+
 
 def row_of(folder: int, root: Path, relative: str, size: int, modified: float) -> tuple[Any, ...]:
     directory, _, name = relative.rpartition("/")
@@ -120,11 +125,7 @@ class Disk:
             if old is None:
                 work.append((INSERT, row_of(folder, root, relative, size, modified)))
             elif old[1:] != (size, modified):
-                work.append((
-                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, drawn = 0, seconds = NULL,"
-                    " width = 0, height = 0 WHERE id = ?",
-                    (size, modified, old[0]),
-                ))  # fmt: skip
+                work.append((RENEW, (size, modified, old[0])))
         work += [
             ("DELETE FROM gallery_media WHERE id = ?", (old[0],))
             for relative, old in known.items()

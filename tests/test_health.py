@@ -404,3 +404,122 @@ def test_opening_it_writes_nothing(body: Body) -> None:
         body.get(path)
     assert body.app.database.read("SELECT COUNT(*) AS n FROM health_goals")[0]["n"] == 0
     assert body.app.database.read("SELECT total_changes() AS n")[0]["n"] == before
+
+
+# --- Tips ---
+
+
+def tips(body: Body) -> dict[str, dict[str, Any]]:
+    return {tip["id"]: tip for tip in body.get("tips")["tips"]}
+
+
+def said(tip: dict[str, Any]) -> str:
+    return " ".join(tip["lines"])
+
+
+def weigh(body: Body, *values: float) -> None:
+    """One value a day, the last one today."""
+    for back, value in enumerate(reversed(values)):
+        day = (body.clock.at - timedelta(days=back)).date().isoformat()
+        body.post("add", what="weight", value=value, day=day, time="07:00")
+
+
+@pytest.fixture
+def advised(body: Body) -> Body:
+    body.post("tips", on=True, understood=True)
+    return body
+
+
+def test_nobody_gets_tips_without_asking(body: Body) -> None:
+    body.post("add", what="height", value=180)
+    weigh(body, 95)
+    assert body.get("tips")["on"] is False and body.get("tips")["tips"] == []
+    assert "read" in body.post("tips", 400, on=True)["error"]
+    body.post("tips", on=True, understood=True)
+    assert set(tips(body)) == {"range", "trend", "water", "sleep", "going"}
+    body.post("tips", on=False)
+    assert body.get("tips")["tips"] == []
+
+
+def test_without_numbers_the_tips_say_what_is_missing(advised: Body) -> None:
+    found = tips(advised)
+    assert found["range"]["add"] == "height" and found["water"]["add"] == "weight"
+    assert not any(tip["goal"] or tip["care"] for tip in found.values())
+    advised.post("add", what="height", value=95)
+    assert "range" not in tips(advised), "a child gets no range"
+
+
+@pytest.mark.parametrize(
+    ("weight", "words", "goal", "care"),
+    [
+        (70, "nothing to change", ["weight", 59.9, 80.7], False),
+        (55, "talk to a doctor", ["weight", 59.9, 80.7], True),
+        (100, "around 95 kg", ["weight", 59.9, 95.0], False),
+        (82, "around 80.7 kg", ["weight", 59.9, 80.7], False),
+    ],
+)
+def test_the_range_fits_the_height(advised: Body, weight: float, words: str, goal: list[Any], care: bool) -> None:  # fmt: skip
+    advised.post("add", what="height", value=180)
+    weigh(advised, weight)
+    found = tips(advised)["range"]
+    assert "59.9 kg to 80.7 kg" in said(found) and words in said(found)
+    assert found["goal"] == goal and found["care"] is care
+
+
+def test_no_goal_ever_leads_below_the_range(advised: Body) -> None:
+    advised.post("add", what="height", value=180)
+    weigh(advised, *[62.0] * 7, *[61.0] * 7)
+    advised.post("goal", what="weight", low=None, high=50)
+    assert "reach" not in said(tips(advised)["trend"])
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "words", "care"),
+    [
+        (80.0, 80.1, "steady", False),
+        (80.0, 79.5, "gentle pace", False),
+        (80.0, 78.0, "That is fast", True),
+        (80.0, 82.0, "gained about 2 kg", True),
+        (59.0, 58.5, "already below", True),
+    ],
+)
+def test_the_trend_compares_two_weeks(advised: Body, before: float, now: float, words: str, care: bool) -> None:  # fmt: skip
+    advised.post("add", what="height", value=180)
+    weigh(advised, *[before] * 7, *[now] * 7)
+    found = tips(advised)["trend"]
+    assert words in said(found) and found["care"] is care
+
+
+def test_a_gentle_pace_says_when_the_goal_is_near(advised: Body) -> None:
+    advised.post("goal", what="weight", low=70, high=75)
+    weigh(advised, *[80.5] * 7, *[80.0] * 7)
+    assert "75 kg in about 10 weeks" in said(tips(advised)["trend"])
+
+
+def test_drinks_follow_the_weight_and_a_goal_out_of_reach_gets_smaller(advised: Body) -> None:
+    weigh(advised, 80)
+    found = tips(advised)["water"]
+    assert found["goal"] == ["water", 2400, None] and "2.4 l" in said(found) and "kidneys" in said(found)
+    for back in range(6):
+        advised.drink(800, (advised.clock.at - timedelta(days=back)).date().isoformat(), "08:00")
+    assert "for example 1 l" in said(tips(advised)["water"])
+    weigh(advised, 200)
+    assert tips(advised)["water"]["goal"][1] == 3500, "never without an end"
+
+
+def test_sleep_and_keeping_at_it(advised: Body) -> None:
+    for back, hours in enumerate((5, 6, 9)):
+        advised.post("check-in", day=(advised.clock.at - timedelta(days=back + 1)).date().isoformat(), marks={"sleep": hours})  # fmt: skip
+    advised.habit()
+    found = tips(advised)
+    assert "6.7 hours" in said(found["sleep"]) and "quarter of an hour" in said(found["sleep"]) and "differ a lot" in said(found["sleep"])  # fmt: skip
+    assert "3 days in a row" in said(found["going"]), "today is not over yet"
+
+
+def test_tips_use_the_own_units(advised: Body) -> None:
+    advised.addon.context.settings.set("weight_unit", "Pounds and inches")
+    advised.addon.context.settings.set("drink_unit", "Fluid ounces")
+    advised.post("add", what="height", value=180)
+    weigh(advised, 80)
+    text = " ".join(said(tip) for tip in tips(advised).values())
+    assert "70.9 in" in text and "132.1 lb" in text and "81 fl oz" in text and " kg" not in text

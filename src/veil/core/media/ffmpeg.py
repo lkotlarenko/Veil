@@ -40,6 +40,8 @@ MAX_SIDE = 16384
 NEAR = 0.002  # Seconds. Some containers round their times.
 _OWN_PART = re.compile(r"part-[0-9]{3}\.mkv")
 UNREADABLE = N("This file could not be read. It may be damaged.")
+ONLY_A_PART = N("Only a part of this file could be read. It may be damaged.")
+NOT_COMPLETE = N("The result was not complete, so Veil threw it away.")
 # Films in HDR look grey on normal screens unless their brightness is converted.
 _TONE_MAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv"
 _SETUP = ("codec_name", "width", "height", "pix_fmt", "sample_aspect_ratio", "extradata_hash")
@@ -49,7 +51,7 @@ _TAGS = ("title", "artist", "album")
 _SHOWN = (
     "format=duration,bit_rate,start_time:stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,bit_rate,"
     "sample_aspect_ratio,color_transfer,duration,channels,sample_rate,bits_per_sample,bits_per_raw_sample,extradata_hash"
-    ":stream_disposition=attached_pic:stream_side_data=rotation:format_tags=title,artist,album:stream_tags=title,artist,album"
+    ":stream_disposition=attached_pic:stream_side_data=rotation:format_tags=title,artist,album,creation_time:stream_tags=title,artist,album"
 )
 
 
@@ -82,6 +84,7 @@ class Info:
     channels: int = 0
     deep: bool = False  # More than 16 bits for each sample, without loss.
     tags: Mapping[str, str] = field(default_factory=dict)  # Title, artist and album, if the file has them.
+    made: str = ""  # When a camera made it, in the words of the file.
 
 
 @dataclass(frozen=True)
@@ -157,17 +160,17 @@ def understand(answer: dict[str, Any], size: int) -> Info:
         duration, size, picture, str(sound.get("codec_name", "")), int(sound_bits), begins,
         sound_rate=int(_number(sound.get("sample_rate"))), channels=int(_number(sound.get("channels"))),
         deep=max(_number(sound.get("bits_per_sample")), _number(sound.get("bits_per_raw_sample"))) > 16,
-        tags={**_tags(sound), **_tags(whole)},
+        tags={**_tags(sound), **_tags(whole)}, made=_tags(whole, ("creation_time",)).get("creation_time", ""),
     )  # fmt: skip
 
 
-def _tags(part: Mapping[str, Any]) -> dict[str, str]:
+def _tags(part: Mapping[str, Any], names: Sequence[str] = _TAGS) -> dict[str, str]:
     """Some kinds of files have their tags at the sound, and others at the whole file."""
     found = part.get("tags")
     named = {str(name).lower(): value for name, value in found.items()} if isinstance(found, dict) else {}
     return {
         name: text
-        for name in _TAGS
+        for name in names
         if isinstance(named.get(name), str) and (text := named[name].strip()[:200])
     }
 
@@ -455,4 +458,33 @@ class FFmpeg:
         """Refuse a result that ends much too early, which happens with damaged files."""
         made = self.look_at(target, job)
         if duration > 2 and made.duration < duration * 0.9 - 1:
-            raise Problem("Only a part of this file could be read. It may be damaged.")
+            raise Problem(ONLY_A_PART)
+
+    def check_copy(self, job: Job, target: Path, source: Path, info: Info, *, sound: bool) -> None:
+        """Look closely at a file that may take the place of ``source``: it needs the same parts and the same length,
+        and pictures from its beginning, its middle and its end can be shown."""
+        self.check_result(job, target, info.duration)
+        made = self.look_at(target, job)
+        lost = (info.picture is not None and made.picture is None) or (
+            sound and bool(info.sound) and not made.sound
+        )
+        longer = info.duration > 0 and made.duration > info.duration * 1.1 + 2
+        if lost or longer or target.stat().st_size == 0:
+            raise Problem(NOT_COMPLETE)
+        if made.picture is None:
+            return
+        for share in (0.0, 0.5, 0.9):
+            job.check()
+            at = made.duration * share
+            try:
+                self.frame(target, at, 64)
+            except Problem:
+                # The picture of some films really ends before their sound.
+                if self.has_picture(source, at):
+                    raise Problem(NOT_COMPLETE) from None
+
+    def has_picture(self, path: Path, at: float) -> bool:
+        try:
+            return bool(self.frame(path, at, 64))
+        except Problem:
+            return False

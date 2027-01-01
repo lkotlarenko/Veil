@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.2.1.*
+*This describes Veil 2.3.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
@@ -129,6 +129,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Files in one ZIP | 1000 files, 2 GiB each, 8 GiB together |
 | Saving to a Gallery folder | 1000 posts at once, 2 GiB each, 8 GiB together, 2 hours |
 | Compressor and Converter | 100 files and 12 hours for each task. A certain size can be 1 to 4,000 MB. Downloads are kept for 6 hours |
+| Compressor with a whole folder | 5,000 files and 48 hours. The results of the last 3 folders wait for a week |
 | Editor | 100 pictures, 100 parts of videos or 500 parts of sounds at once. 12 hours for each export. Videos have up to 60 pictures per second. A sound can be a day long |
 | Pictures in the Editor | 20 hidden places for each. Details with 200 characters, and 2,000 for the description. Up to 200 MB for changing details without a loss |
 | Moving pictures | 200 MB, 5,000 frames, 16.8 megapixels, 16,383 pixels for a side, an hour, and 1.5 billion pixels in all frames together. Working on one ends after an hour, with up to 1.5 GB of memory and 4 GB on the disk |
@@ -139,10 +140,10 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Descriptions of pictures | One picture at a time in the whole Veil, up to 15 minutes each and 20,000 in one task. The model sees a copy with up to 768 pixels. Half of the processors, at most 8. Needs about 1.5 or 3 GB of free memory, depending on the model. 500,000 texts with 2,000 characters each, 12 words to search for. 5 failures in a row end a task |
 | Services that describe pictures | 5 minutes for a picture, an answer up to 1 MB |
 | Caption | 2,000 pictures on its page, each kept as a copy with up to 768 pixels |
-| Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB |
+| Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB. Logins for 50 sites. Up to 200 files of one page, found with at most 60 requests |
 | Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |
 | Meds | 200 medicines, 24 times in a day, 500,000 doses. A summary covers up to 5 years |
-| Calendar | 100 calendars with 30,000 events each, 20 connections, 5 reminders for each event. A file with events can have 20 MB |
+| Calendar | 100 calendars with 30,000 events each, 20 connections, 5 reminders for each event, 50 countdowns. A file with events can have 20 MB |
 | Finances | 100 accounts, 500,000 entries, 200 categories, 300 bills, and 100 budgets, goals and debts each |
 | Health | 500,000 values, 200 of one kind on a day, 30 trackers of your own, 50 habits. An export of a phone can have 16 GB and 20 minutes to be read |
 | Tunes | 200,000 songs, 500 playlists with 5,000 songs each, 300 podcasts with 3,000 episodes each. An episode can have 4 GB. 512 MB for covers |
@@ -150,7 +151,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Docs | 5,000 documents with 1,500,000 characters each, and 50 older versions with a name and 12 without one for each. 5,000 pictures, 4 GB together. 500 PDFs with 1,000 pages each, 20 GB together. 20 signatures |
 | Scan | 2,000 documents with 200 pages each |
 | PDF | 3,000 pages and 300 files as the result of one task |
-| Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. With tens of thousands of lines, browsers such as Chrome need some seconds to show the field. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each |
+| Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. With tens of thousands of lines, browsers such as Chrome need some seconds to show the field. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each. An encrypted text may ask for 100,000 to 5,000,000 rounds |
 | Media Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |

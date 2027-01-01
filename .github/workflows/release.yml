@@ -1,10 +1,17 @@
 name: Release
 
+# The installers are built once. Started by hand on main, this builds and tries all files of a version while CI runs.
+# The tag then takes the files of exactly this commit, and only builds them itself if there are none.
 on:
   push:
     tags: ["v*"]
-  # Started by hand on a branch, this only tests the build. On a tag, it repeats a failed release.
+  # On a tag, this repeats a failed release.
   workflow_dispatch:
+    inputs:
+      reuse:
+        description: Only try whether a tag would find the finished files of this commit
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,11 +22,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Every job that makes files uploads them as "release-<name>".
-  source:
-    name: Source archive and notes
+  find:
+    name: Look for the finished files of this commit
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - name: Look for a finished build
+        id: look
+        if: github.ref_type == 'tag' || inputs.reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_type == 'tag' && 'main' || github.ref_name }}
+        # Only a complete run of this file, for the same commit, that somebody with the right to write has started.
+        run: |
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?head_sha=$GITHUB_SHA&event=workflow_dispatch&status=success&per_page=30" \
+            --jq '.workflow_runs[] | select(.head_sha == env.GITHUB_SHA and .head_branch == env.BRANCH and .head_repository.full_name == env.GITHUB_REPOSITORY and .path == ".github/workflows/release.yml") | .id')"
+          for run in $runs; do
+            files="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name | select(startswith("release-"))] | sort | join(" ")')"
+            if [ "$files" = "release-linux release-macos-arm64 release-macos-x64 release-source release-windows" ]; then
+              echo "The files of run $run belong to this commit."
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "There are no finished files, so they are built now."
+
+  # Every job that makes files uploads them as "release-<name>". CI tests what is in the archive.
+  source:
+    name: Source archive
+    needs: [find]
+    if: needs.find.outputs.run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,35 +65,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Check that the tag, the version and the changelog agree
-        if: github.ref_type == 'tag'
-        run: |
-          test "$GITHUB_REF_NAME" = "v$(PYTHONPATH=src python -c 'import veil; print(veil.__version__)')"
-          mkdir notes
-          python scripts/release_notes.py "$GITHUB_REF_NAME" > notes/notes.md
       - run: python scripts/release_pack.py
-      - name: Test the finished archive
+      - name: The finished archive starts
         run: |
           mkdir "$RUNNER_TEMP/unpacked"
           tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/unpacked" --strip-components 1
-          cd "$RUNNER_TEMP/unpacked"
-          python scripts/start.py --version
-          python -m pip install --require-hashes -r requirements-dev.txt
-          python -m tests.run rest
+          cd "$RUNNER_TEMP/unpacked" && python scripts/start.py --version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-source
           path: dist/*.tar.gz
           if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref_type == 'tag'
-        with:
-          name: notes
-          path: notes/notes.md
-          if-no-files-found: error
 
   installers:
     name: Installers
+    needs: [find]
+    if: needs.find.outputs.run == ''
     permissions:
       contents: read
       actions: read
@@ -69,10 +94,13 @@ jobs:
   # Describes the updates. A release without a trusted key stops here.
   manifest:
     name: Describe the updates
-    if: github.ref_type == 'tag'
-    needs: [source, installers]
+    needs: [find, source, installers]
+    if: (github.ref_type == 'tag' || inputs.reuse) && !cancelled() && needs.find.result == 'success' && (needs.find.outputs.run != '' || (needs.source.result == 'success' && needs.installers.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,12 +108,25 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      - name: Check that the tag, the version and the changelog agree
+        run: |
+          version="v$(PYTHONPATH=src python -c 'import veil; print(veil.__version__)')"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "$version"; fi
+          mkdir notes
+          python scripts/release_notes.py "$version" > notes/notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes/notes.md
+          if-no-files-found: error
       - run: python -m pip install --require-hashes -r requirements.txt
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
           path: files
           merge-multiple: true
+          run-id: ${{ needs.find.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - run: mkdir manifest && python scripts/update_manifest.py release files > manifest/veil-release.json && cat manifest/veil-release.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -96,8 +137,8 @@ jobs:
   # The only job that sees the key, after the owner approved it. It runs nothing but OpenSSL.
   sign:
     name: Sign the updates
-    if: github.ref_type == 'tag'
     needs: [manifest]
+    if: github.ref_type == 'tag' && !cancelled() && needs.manifest.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: release-signing
@@ -127,8 +168,8 @@ jobs:
   # Reads the result exactly like Veil will, with the keys that this version trusts.
   verify:
     name: Check the signature
-    if: github.ref_type == 'tag'
     needs: [sign]
+    if: github.ref_type == 'tag' && !cancelled() && needs.sign.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -148,11 +189,12 @@ jobs:
   # The only job that may write. It runs no code of the repository.
   publish:
     name: Publish
-    if: github.ref_type == 'tag'
-    needs: [source, installers, verify]
+    needs: [find, verify]
+    if: github.ref_type == 'tag' && !cancelled() && needs.verify.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -162,6 +204,8 @@ jobs:
           pattern: release-*
           path: files
           merge-multiple: true
+          run-id: ${{ needs.find.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: signed-manifest
@@ -192,8 +236,8 @@ jobs:
   # The website shows what the newest release can do, so it is built again now. See pages.yml.
   website:
     name: Renew the website
-    if: github.ref_type == 'tag'
-    needs: publish
+    needs: [publish]
+    if: github.ref_type == 'tag' && !cancelled() && needs.publish.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

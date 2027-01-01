@@ -80,6 +80,10 @@ PLAIN = Field(
     "plain", "switch", N("Allow a connection without encryption"), required=False, default=False,
     help=N("Everyone in your network could read what Veil sends, also the password or key. Only use it if the device cannot do https."),
 )  # fmt: skip
+HERE = Field(
+    "here", "switch", N("This program runs on this computer"), required=False, default=False,
+    help=N("Here means the computer with Veil. Veil then talks to this one program, and still to nothing else on this computer."),
+)  # fmt: skip
 FOLDER = Field(
     "folder", "text", N("Folder"), required=False, placeholder=N("Optional"),
     help=N("Veil makes its own folders in here. Without a folder, they are at the top."),
@@ -141,7 +145,8 @@ class Service(ABC):
         self.values = values
         try:
             self.place: ServiceAddress = service_address(
-                str(values.get("url", "")).strip(), home=bool(values.get("home")), plain=bool(values.get("plain"))
+                str(values.get("url", "")).strip(), home=bool(values.get("home")), plain=bool(values.get("plain")),
+                here=bool(values.get("here")),
             )  # fmt: skip
         except OutboundError as exc:
             raise ServiceProblem(str(exc), status=400) from None

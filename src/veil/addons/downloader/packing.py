@@ -15,6 +15,7 @@ from veil.addons.downloader.choice import Choice
 from veil.addons.downloader.fetch import Loaded
 from veil.core.errors import Problem
 from veil.core.job import Job
+from veil.core.media.encoding import AAC
 from veil.core.media.ffmpeg import Info
 from veil.core.media.pictures import PictureOptions, write_picture
 from veil.core.subtitles import parse, write
@@ -22,7 +23,7 @@ from veil.core.workers import WorkerPool
 
 CODECS = {"m4a": "aac", "mp3": "mp3", "opus": "opus"}
 MAKES = {
-    "m4a": ["-c:a", "aac", "-b:a", "192k"], "mp3": ["-c:a", "libmp3lame", "-q:a", "2"], "opus": ["-c:a", "libopus", "-b:a", "160k"],
+    "m4a": [*AAC, "-b:a", "192k"], "mp3": ["-c:a", "libmp3lame", "-q:a", "2"], "opus": ["-c:a", "libopus", "-b:a", "160k"],
 }  # fmt: skip
 IN_MP4 = {"h264", "hevc", "av1", "vp9"}
 IN_WEBM = {"vp8", "vp9", "av1"}

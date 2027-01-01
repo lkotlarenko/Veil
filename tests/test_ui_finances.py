@@ -101,6 +101,38 @@ def look_at_all(page: Any, entry: int) -> None:
         expect(page.get_by_role("dialog")).to_have_count(0)
 
 
+WIDE_LETTERS = "* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }"
+IN_LINE = """name => {
+  const button = [...document.querySelectorAll('main :is(a, button)')].find(one => one.textContent.trim() === name).getBoundingClientRect();
+  const main = document.querySelector('main').getBoundingClientRect(); const row = [...document.querySelectorAll('main :is(a, button)')].find(one => one.textContent.trim() === name).parentElement;
+  const others = [...row.children].map(one => one.getBoundingClientRect());
+  return { alone: others.length < 2, inside: button.left >= main.left - 1 && button.right <= main.right + 1, tall: button.height >= 44,
+    odd: others.some(one => Math.abs(one.top - button.top) > 1 && one.top < button.bottom && button.top < one.bottom), sizes: new Set(others.map(one => Math.round(one.height))).size };
+}"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark", "contrast"])
+@pytest.mark.parametrize("letters", ["", WIDE_LETTERS], ids=["usual", "wide"])
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_the_import_button_stands_in_line(open_page: OpenPage, finances: FinancesAddon, theme: str, letters: str, size: dict[str, Any]) -> None:  # fmt: skip
+    colours = {"contrast": "more"} if theme == "contrast" else {"color_scheme": theme}
+    page = open_page("#/finances", **colours, **size)
+    page.evaluate("rules => { const sheet = new CSSStyleSheet(); sheet.replaceSync(rules); document.adoptedStyleSheets = [sheet]; }", letters)  # fmt: skip
+    long, short = "Import entries from another program", "Import"
+    expect(page.get_by_role("button", name=long)).to_be_visible()
+    assert page.evaluate(IN_LINE, long) == {"alone": False, "inside": True, "tall": True, "odd": False, "sizes": page.evaluate(IN_LINE, long)["sizes"]}  # fmt: skip
+    assert page.evaluate(CHECK_DESIGN) == []
+    fill(finances)
+    page.goto(page.url.split("#")[0] + "#/finances/entries")
+    page.goto(page.url.split("#")[0] + "#/finances")
+    link = page.locator("main").get_by_role("link", name=short, exact=True)
+    expect(link).to_be_visible()
+    assert page.evaluate(IN_LINE, short) == {"alone": False, "inside": True, "tall": True, "odd": False, "sizes": 1}  # fmt: skip
+    assert page.evaluate(CHECK_DESIGN) == []
+    link.click()
+    expect(page.get_by_role("heading", name="Choose a file")).to_be_visible()
+
+
 def test_somebody_begins(open_page: OpenPage, finances: FinancesAddon) -> None:
     page = open_page("#/finances", **PHONE)
     page.get_by_role("button", name="Add an account").click()

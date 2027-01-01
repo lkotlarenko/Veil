@@ -4,6 +4,7 @@
 
 import { PRESETS, isTheme, propertiesOf, shapeOf, tintOf } from './theme.js';
 import { memory } from './memory.js';
+import { drawTabSign } from './tab-sign.js';
 
 /** @typedef {import('./theme.js').Theme} Theme */
 
@@ -123,6 +124,7 @@ export function applyPrefs() {
   const colour = read('--surface');
   root.style.setProperty('--tint', tintOf(colour, read('--accent'), [read('--text'), read('--text-soft'), read('--accent'), read('--danger')], high || theme?.contrast === 'high' ? 7 : 4.5));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
+  drawTabSign(read('--accent'), dark.matches);
   document.dispatchEvent(new CustomEvent('veil:prefs'));
 }
 

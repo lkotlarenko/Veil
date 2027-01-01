@@ -20,6 +20,7 @@ import { keep, notHere } from './store.js';
 const COLOURS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'gray'];
 const MAX_CALENDARS = 20; // The browser gives a website little room.
 const MAX_EVENTS = 1000;
+const MAX_COUNTDOWNS = 50;
 const MAX_SHOWN = 3000;
 const MINUTE = 60_000;
 const GONE = t('This event no longer exists.');
@@ -38,7 +39,7 @@ function fresh() {
   const monday = addDays(today(), 1 - (weekday(today()) || 7));
   /** @param {number} id @param {Partial<Event>} more @returns {Event} */
   const event = (id, more) => ({ id, series: id, calendar: 1, moment: '', title: '', place: '', note: '', all_day: false, start: '', finish: '', rule: null, skipped: [], reminders: [], ...more });
-  return { last: 20, overlays: /** @type {Record<string, string>} */ ({ 'meds/doses': 'orange' }),
+  return { last: 20, countdowns: [{ id: 14, name: t('Summer holidays'), day: addDays(today(), 41), yearly: false }], overlays: /** @type {Record<string, string>} */ ({ 'meds/doses': 'orange' }),
     calendars: /** @type {Own[]} */ ([{ id: 1, name: t('My calendar'), colour: 'teal', shown: true, remind: true }, { id: 2, name: t('Family'), colour: 'purple', shown: true, remind: true }]),
     events: [
       event(10, { title: t('Language course'), place: t('Library'), start: `${addDays(monday, 1)}T18:00`, finish: `${addDays(monday, 1)}T19:30`, rule: wholeRule({ freq: 'weekly', days: [[0, 2], [0, 4]] }), reminders: [30] }),
@@ -239,6 +240,19 @@ const ANSWERS = {
     }
     return { events: events.slice(0, MAX_SHOWN), more: events.length > MAX_SHOWN, failed: [], today: today(), now: now(), calendars: state.calendars.map(open) };
   },
+  countdowns: state => ({ today: today(), now: now(), countdowns: state.countdowns || [] }),
+  countdown: (state, _, data) => {
+    const all = state.countdowns ||= []; // Someone may have been here before there were any.
+    const name = data.name.trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (!name) throw problem(t('Give the countdown a name.'));
+    if (!isDay(data.day)) throw problem(t('Choose a day.'));
+    const fields = { name, day: data.day, yearly: data.yearly === true };
+    const old = all.find(item => item.id === data.id);
+    if (data.id && !old) throw problem(t('This countdown is no longer there.'));
+    if (old) Object.assign(old, fields); else if (all.length < MAX_COUNTDOWNS) all.push({ id: state.last += 1, ...fields }); else throw problem(t('There can be up to {most} countdowns.', { most: MAX_COUNTDOWNS }));
+    return {};
+  },
+  'countdown/remove': (state, _, { id }) => { state.countdowns = (state.countdowns || []).filter(item => item.id !== id); return {}; },
   export: (state, query) => {
     if (query.get('calendar')) { const calendar = calendarOf(state, query.get('calendar')); return { name: `${calendar.name}.ics`, text: written(state.events.filter(event => event.calendar === calendar.id), calendar.name) }; }
     const event = one(state, query.get('event'));

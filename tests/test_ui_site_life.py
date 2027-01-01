@@ -315,3 +315,28 @@ def test_what_needs_the_program_says_so(visit: Open) -> None:  # noqa: F811
     page = visit("#/math")
     for path in ("connect", "import", "update"):
         assert "desktop app" in asked(page, "calendar", path, {})
+
+
+def test_days_are_counted_down(visit: Open) -> None:  # noqa: F811
+    page = visit("#/calendar/dates/until")
+    main = page.locator("main")
+    expect(main.get_by_role("button", name="Summer holidays")).to_contain_text("41 days")
+    assert page.evaluate(CHECK_DESIGN) == []
+    assert "name" in asked(page, "calendar", "countdown", {"name": " ", "day": "2030-01-01"})
+    asked(page, "calendar", "countdown", {"name": "Party", "day": "2000-01-01", "yearly": True})
+    page.reload()
+    main.get_by_role("button", name="Party").click()
+    page.get_by_role("dialog").get_by_role("button", name="Remove").click()
+    expect(main.get_by_role("button", name="Party")).to_have_count(0)
+
+
+def test_a_text_is_locked_in_the_demo(visit: Open) -> None:  # noqa: F811
+    page = visit("#/text/encrypt")
+    area = page.get_by_role("textbox", name="Your text")
+    area.fill("a secret")
+    for label in ("Password", "Repeat the password"):
+        page.get_by_label(label, exact=True).fill("words for a test")
+    page.get_by_role("button", name="Encrypt", exact=True).click()
+    expect(area).to_have_value(re.compile("^-----BEGIN VEIL"))
+    page.get_by_role("button", name="Decrypt", exact=True).click()
+    expect(area).to_have_value("a secret")

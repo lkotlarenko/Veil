@@ -20,10 +20,11 @@ import { chooseSharedFolder } from '../components/shared-folder.js';
 import { askSpeech } from '../components/speech-dialog.js';
 import { createSubtitles } from '../components/subtitles.js';
 import { askDay, askTime, colourField, dayField, timeField } from '../components/when-fields.js';
+import { fieldOf } from '../input/actions.js';
 import { definePrompts } from '../input/prompts.js';
 import { api, apiBytes, apiPicture, placeOf, upload } from '../kit/api.js';
 import * as days from '../kit/days.js';
-import { openDialog, toast } from '../kit/dialog.js';
+import { currentScope, openDialog, toast } from '../kit/dialog.js';
 import { explain, loadStyle } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { pickFolder } from '../kit/folders.js';
@@ -34,6 +35,7 @@ import { t } from '../kit/i18n.js';
 import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
 import { memory } from '../kit/memory.js';
+import { prefs, setPrefs } from '../kit/prefs.js';
 
 /**
  * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string, lends?: string, shares?: boolean,
@@ -172,6 +174,23 @@ export function createHost(addon, root, shell) {
       const { all, categories, demo } = shell.list();
       return { demo: demo?.href || '', groups: Object.entries(categories).map(([id, name]) => ({ name, tools: all.filter(item => item.category === id && item.id !== addon.id).map(item => ({ ...item, open: !!shell.addons().find(({ id: own }) => own === item.id)?.has_page })) })).filter(group => group.tools.length) };
     },
+    /** The blur over all pictures and films of this device, for when others can see the screen. */
+    blur: {
+      isOn: () => prefs.blur,
+      toggle: () => { setPrefs({ blur: !prefs.blur }); },
+      /** Hear of it now and after every change, wherever it was made. @param {() => void} handler */
+      follow: handler => { document.addEventListener('veil:prefs', handler, { signal: life.signal }); handler(); },
+    },
+    /** Keys that do something while the page is there, unless somebody writes or a dialog is open. @param {Record<string, () => void>} keys */
+    onKey: keys => {
+      document.addEventListener('keydown', event => {
+        const { target, key } = event;
+        if (event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey || !Object.hasOwn(keys, key.toLowerCase())) return;
+        if (!root.checkVisibility() || currentScope() !== document.body || !(target instanceof HTMLElement) || fieldOf(target) || target.closest('select, [contenteditable]')) return;
+        event.preventDefault();
+        keys[key.toLowerCase()]();
+      }, { signal: life.signal, capture: true }); // Before the keys that mean something on every page.
+    },
     /** What the buttons of the gamepad do now. It follows every change until the page ends. */
     padSheet: () => { const sheet = padSheet(); stops.push(sheet.end); return sheet.element; },
     /** Charts with a table of the same numbers, see kit/chart.js. They are only loaded when a page shows some. */
@@ -182,6 +201,12 @@ export function createHost(addon, root, shell) {
     growingList: options => growingList({ ...options, signal: life.signal }),
     /** What the keys do on every page. */
     keySheets,
+    /** A page of another addon, if that is there and offers it for its search, such as a calculator beside this one. @param {string} id @param {string} path */
+    pageOf: (id, path) => {
+      const other = id !== addon.id ? shell.addons().find(one => one.id === id) : undefined;
+      const page = other?.shortcuts?.find(one => one.path === path);
+      return other && page ? { title: page.title, name: other.name, icon: page.icon || other.icon, href: `#/${id}/${path}` } : null;
+    },
     /** The addons that can do something with the address of a web page now. */
     linkTools: () => shell.addons().flatMap(({ id, icon, links }) => (links && id !== addon.id ? [{ id, icon, action: links.action }] : [])),
     /** Hand an address to another addon. @param {string} id @param {string} url */

@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One document: photos come in, become pages one after another, and leave as a PDF.
 
-import { many, t } from '../../kit/i18n.js';
+import { bare, many, t } from '../../kit/i18n.js';
 import { openPhoto, pack, pixels } from './engine.js';
 import { WHOLE } from './find.js';
 import { blackSheet, jpegSheet, makePdf, paperSize } from './pdf-file.js';
@@ -59,7 +59,7 @@ export function createDocument(host) {
   const pdf = button({ label: t('Make a PDF'), icon: 'file-stack', kind: 'primary', onClick: () => makeFile(false) });
   const pictures = button({ label: t('Use the pictures'), icon: 'send', onClick: async () => {
     const state = live.value();
-    if (state) await host.sendTo(state.pages.map((page, at) => ({ id: page.id, name: t`${state.document.name}, page ${at + 1}.jpg`, kind: 'image', size: page.size, thumb: page.addresses.small })));
+    if (state) await host.sendTo(state.pages.map((page, at) => ({ id: page.id, name: bare(t`${state.document.name}, page ${at + 1}.jpg`), kind: 'image', size: page.size, thumb: page.addresses.small })));
   } });
   const rename = button({ label: t('Rename'), icon: 'pencil', iconOnly: true, onClick: () => host.askText({ title: t('Rename the document'), label: t('Name'), value: live.value()?.document.name || '', confirm: t('Rename'), maxLength: 120 }, async name => { await host.api('rename', { id: open, name }); await live.reload(); }) });
   const remove = button({ label: t('Delete the document'), icon: 'trash', iconOnly: true, kind: 'danger', onClick: async () => {

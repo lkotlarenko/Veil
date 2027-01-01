@@ -38,7 +38,97 @@
   "Usual moment ({0})": "Momento normal ({0})",
   "Moment": "Momento",
   "Move the line to compare. The original is on the left.": "Mueve la línea para comparar. El original está a la izquierda.",
+  "Compress more strongly": "Comprimir más",
+  "Use H.264 instead": "Usar H.264 en su lugar",
+  "Convert the sound to AAC": "Convertir el sonido a AAC",
+  "Choose by quality instead of size": "Elegir por calidad y no por tamaño",
+  "All": "Todo",
+  "Photos": "Fotos",
+  "Moving pictures": "Imágenes animadas",
+  "Saves space": "Ahorra espacio",
+  "Replaced": "Reemplazado",
+  "Skipped": "Omitida",
+  "Not tried": "Sin intentar",
+  "Which files": "Qué archivos",
+  "Include subfolders": "Incluir subcarpetas",
+  "Counting the files…": "Contando los archivos…",
+  "There are no fitting files in this folder.": "No hay archivos adecuados en esta carpeta.",
+  "Veil takes {0} files at once. Choose a folder inside this one for the others.": "Veil toma {0} archivos a la vez. Para los demás, elige una carpeta dentro de esta.",
+  "Use this folder": "Usar esta carpeta",
+  "Choose where to begin.": "Elige por dónde empezar.",
+  "All folders": "Todas las carpetas",
+  "Back to {0}": "Volver a {0}",
+  "There are no folders inside this one.": "No hay carpetas dentro de esta.",
+  "Add a folder in the settings first.": "Agrega primero una carpeta en los ajustes.",
+  "{0} {1} saved.": "{0} Se ahorraron {1}.",
+  "{n} originals were replaced.": {
+   "one": "Se reemplazó {n} original.",
+   "other": "Se reemplazaron {n} originales."
+  },
+  "There are no files here.": "Aquí no hay archivos.",
+  "Space you can save": "Espacio que puedes ahorrar",
+  "Space saved": "Espacio ahorrado",
+  "{0} % of everything": "{0} % del total",
+  "Smaller files": "Archivos más pequeños",
+  "{0} replaced": "{0} reemplazados",
+  "small already": "ya eran pequeños",
+  "This changes the setting for all files that were not tried.": "Esto cambia el ajuste para todos los archivos que no se intentaron.",
+  "{n} files were not tried yet.": {
+   "one": "{n} archivo no se intentó todavía.",
+   "other": "{n} archivos no se intentaron todavía."
+  },
+  "Go on anyway": "Seguir de todos modos",
+  "Go on": "Seguir",
+  "{n} files failed.": {
+   "one": "{n} archivo falló.",
+   "other": "{n} archivos fallaron."
+  },
+  "{n} files did not get smaller.": {
+   "one": "{n} archivo no quedó más pequeño.",
+   "other": "{n} archivos no quedaron más pequeños."
+  },
+  "Replace originals…": "Reemplazar originales…",
+  "Save copies…": "Guardar copias…",
+  "Discard results": "Descartar resultados",
+  "Remove from the list": "Quitar de la lista",
+  "Discard these results?": "¿Descartar estos resultados?",
+  "The smaller files are deleted. Your original files stay as they are.": "Los archivos más pequeños se eliminan. Tus archivos originales quedan como están.",
+  "Nothing was changed yet. The results wait here until {0}.": "Todavía no se cambió nada. Los resultados esperan aquí hasta el {0}.",
+  "You may look at this folder, but not change it. So you can only save copies.": "Puedes ver esta carpeta, pero no cambiarla. Por eso solo puedes guardar copias.",
+  "Results for “{0}”": "Resultados de “{0}”",
+  "−{0} % · {1} saved": "−{0} % · {1} menos",
+  "{n} originals are replaced with their smaller files.": {
+   "one": "Se reemplaza {n} original por su archivo más pequeño.",
+   "other": "Se reemplazan {n} originales por sus archivos más pequeños."
+  },
+  "That is {0} less.": "Son {0} menos.",
+  "Replace {n} originals": {
+   "one": "Reemplazar {n} original",
+   "other": "Reemplazar {n} originales"
+  },
+  "Leave some files out": "Dejar fuera algunos archivos",
+  "Replace the originals?": "¿Reemplazar los originales?",
+  "Every original goes to “Recently deleted” in {0}. You can bring it back from there for 30 days.": "Cada original va a “Eliminados recientemente” en {0}. Desde ahí puedes recuperarlo durante 30 días.",
+  "The space on your drive becomes free when it is removed from there.": "El espacio en tu disco queda libre cuando se elimina de ahí.",
+  "{n} files that were skipped or failed are not touched.": {
+   "one": "{n} archivo omitido o fallido no se toca.",
+   "other": "{n} archivos omitidos o fallidos no se tocan."
+  },
+  "A file that changed since then stays as it is.": "Un archivo que cambió desde entonces queda como está.",
   "Compressed": "Comprimido",
+  "Save copies": "Guardar copias",
+  "{n} smaller files are saved. The originals stay as they are.": {
+   "one": "Se guarda {n} archivo más pequeño. El original queda como está.",
+   "other": "Se guardan {n} archivos más pequeños. Los originales quedan como están."
+  },
+  "Results that wait for you": "Resultados que te esperan",
+  "{0}, {1} less": "{0}, {1} menos",
+  "{n} smaller files": {
+   "one": "{n} archivo más pequeño",
+   "other": "{n} archivos más pequeños"
+  },
+  "Show results": "Ver resultados",
+  "Veil keeps a smaller file only if it really is smaller and complete. Then you decide what happens with it.": "Veil solo conserva un archivo más pequeño si de verdad es más pequeño y está completo. Después decides qué pasa con él.",
   "Make smaller": "Reducir",
   "Videos and sound need FFmpeg, a free program. Pictures work without it.": "Los videos y el sonido necesitan FFmpeg, un programa gratuito. Las imágenes funcionan sin él.",
   "Roughly {0} instead of {1}.": "Unos {0} en vez de {1}.",
@@ -84,8 +174,6 @@
   "Enter a whole number between 120 and 4320.": "Escribe un número entero entre 120 y 4320."
  },
  "program": {
-  "It is small already, so the original stays.": "Ya es pequeño, así que se queda el original.",
-  "This file could not be made that small. Choose a larger size.": "Este archivo no se pudo hacer tan pequeño. Elige un tamaño mayor.",
   "Checking the quality of {what}": "Comprobando la calidad de {what}",
   "Compressing {what}": "Comprimiendo {what}",
   "Choose how small the files should become.": "Elige lo pequeños que deben quedar los archivos.",
@@ -97,12 +185,31 @@
   "The length of this file is unknown, so its quality cannot be checked.": "No se conoce la duración de este archivo, así que no se puede comprobar su calidad.",
   "The quality could not be measured.": "No se pudo medir la calidad.",
   "The graphics card could not write this video, so the processor did it.": "La tarjeta gráfica no pudo escribir este vídeo, así que lo hizo el procesador.",
+  "It is small already, so the original stays.": "Ya es pequeño, así que se queda el original.",
+  "This file could not be made that small. Choose a larger size.": "Este archivo no se pudo hacer tan pequeño. Elige un tamaño mayor.",
+  "This computer cannot write this format at the moment, so every video would fail.": "Este equipo no puede escribir este formato por ahora, así que fallarían todos los videos.",
+  "The sound of this video does not fit into the new file.": "El sonido de este video no cabe en el formato del archivo nuevo.",
   "This file is too long for this size. It needs at least {smallest} MB.": "Este archivo es demasiado largo para este tamaño. Necesita al menos {smallest} MB.",
+  "Choose what should be different this time.": "Elige qué debe ser distinto esta vez.",
   "The length of this file is unknown, so it cannot get a certain size.": "La duración de este archivo es desconocida, así que no puede tener un tamaño concreto.",
+  "These results are not here any more.": "Estos resultados ya no están aquí.",
+  "Choose which files should become smaller.": "Elige qué archivos deben quedar más pequeños.",
+  "Veil still works with these files. Wait until it is done.": "Veil todavía trabaja con estos archivos. Espera a que termine.",
+  "There are no fitting files in this folder.": "No hay archivos adecuados en esta carpeta.",
+  "Replacing {what}": "Reemplazando {what}",
+  "Saving {what}": "Guardando {what}",
+  "You may look at this folder, but not change anything in it.": "Puedes ver esta carpeta, pero no cambiar nada en ella.",
+  "Something changed in the meantime. Look at the results again.": "Algo cambió mientras tanto. Vuelve a mirar los resultados.",
+  "The file changed while Veil worked with it. Try it again.": "El archivo cambió mientras Veil trabajaba con él. Inténtalo de nuevo.",
+  "{n} originals": {
+   "one": "{n} original",
+   "other": "{n} originales"
+  },
+  "The smaller file is not here any more. Compress it again.": "El archivo más pequeño ya no está aquí. Comprímelo de nuevo.",
   "Compressor": "Compresor",
   "Make videos, pictures and sound smaller for sharing.": "Haz videos, imágenes y sonido más pequeños para compartir.",
   "Type a size such as 10 MB, and Veil works out the rest.": "Escribe un tamaño, como 10 MB, y Veil calcula el resto.",
-  "Your own files never change. Every result is a new file.": "Tus propios archivos nunca cambian. Cada resultado es un archivo nuevo.",
+  "Choose a whole folder, look at what it would save, and only then decide what happens with the originals.": "Elige una carpeta entera, mira cuánto se ahorraría y solo entonces decide qué pasa con los originales.",
   "Make smaller": "Reducir"
  }
 }

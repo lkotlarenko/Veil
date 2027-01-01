@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -15,9 +16,12 @@ from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # t
 from tests.helpers import Answer, Browser, FakeWeb
 from tests.looks import CHECK_STRUCTURE
 from tests.test_fetch import DATA, Desk, Site, packed
+from tests.test_fetch_sites import Window, members_only
 from veil.addons.fetch import loader, runner
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
+from veil.security import window
+from veil.security.window import Found
 
 expect = playwright.expect
 START = re.compile("^Download( all with these settings)?$")
@@ -310,3 +314,75 @@ def test_a_late_answer_does_not_bring_back_an_old_state(desk: Desk, open_page: O
     expect(region.get_by_text("1 of 1 file finished")).to_be_visible()
     page.wait_for_timeout(600)
     expect(region.get_by_text("1 of 1 file finished")).to_be_visible()
+
+
+def test_pages_logins_and_batches(desk: Desk, open_page: OpenPage, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Links of pages become files. One login is enough for all files of a site."""
+    monkeypatch.setattr(window, "offered", lambda: "")
+    html = {"Content-Type": "text/html"}
+    desk.web.pages["pages.example/a"] = Answer(
+        200, html, b"<title>Our trip</title><video src='/1.mp4'></video>"
+    )
+    Site(desk.web, DATA[:5000], path="pages.example/1.mp4")
+    for number in "12":
+        Site(desk.web, DATA[:3000], path=f"club.example/{number}.mp4").change = members_only
+    page = open_page("#/fetch", viewport={"width": 360, "height": 740}, expect="400")
+    look_up(page, "https://pages.example/a https://club.example/1.mp4 https://club.example/2.mp4")
+    expect(page.get_by_role("heading", name="1 of 3 files chosen")).to_be_visible()
+    expect(page.get_by_text("Found on pages.example")).to_be_visible()
+    note = page.get_by_text("club.example only gives out 2 of these files to people who are signed in.")
+    expect(note).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    shot(page, "fetch-login")
+    page.get_by_role("button", name="Sign in to site: club.example").click()
+    dialog = page.get_by_role("dialog", name="Sign in to club.example")
+    dialog.get_by_label("Cookies").fill("nothing")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog.get_by_role("alert")).to_contain_text("These are no cookies")
+    assert page.evaluate(CHECK_DESIGN) == []
+    shot(page, "fetch-cookies")
+    dialog.get_by_label("Cookies").fill("member=yes")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("heading", name="3 of 3 files chosen")).to_be_visible()
+    expect(note).to_have_count(0)
+    page.get_by_role("button", name=START).click()
+    expect(page.get_by_text("3 of 3 files finished")).to_be_visible(timeout=20_000)
+    assert "Downloads/Our trip.mp4" in saved(desk)
+    page.get_by_role("button", name="Sites with a login").click()
+    sites = page.get_by_role("dialog", name="Sites with a login")
+    expect(sites.get_by_text("club.example", exact=True)).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    shot(page, "fetch-sites")
+    sites.get_by_role("button", name="Sign out: club.example").click()
+    expect(sites.get_by_text("Fetch is not signed in anywhere.")).to_be_visible()
+
+
+@pytest.mark.parametrize("way", ["done", "closed"])
+def test_signing_in_with_a_window(
+    desk: Desk, open_page: OpenPage, monkeypatch: pytest.MonkeyPatch, way: str
+) -> None:
+    opened = Window(monkeypatch)
+    opened.wait = way == "done"
+    opened.cookies = (Found("club.example", "member", "yes"),) if way == "done" else ()
+    page = open_page("#/fetch")
+    page.get_by_role("button", name="Sites with a login").click()
+    page.get_by_label("Address of the site").fill("club.example")
+    page.get_by_role("dialog").get_by_role("button", name="Sign in to site").click()
+    dialog = page.get_by_role("dialog", name="Sign in to club.example")
+    if way == "done":
+        expect(dialog.get_by_text("A window of Firefox opens on this computer.")).to_be_visible()
+        assert page.evaluate(CHECK_DESIGN) == []
+        shot(page, "fetch-window")
+        dialog.get_by_role("button", name="I am signed in").click()
+        expect(page.get_by_text("Fetch now uses your login for club.example.")).to_be_visible()
+        expect(dialog).to_have_count(0)
+        assert desk.addon.accounts.headers("https://club.example/")["Cookie"] == "member=yes"
+    else:
+        expect(dialog.get_by_text("The site did not set a login. Nothing was changed.")).to_be_visible()
+        dialog.get_by_role("button", name="Enter cookies by hand").click()
+        expect(page.get_by_label("Cookies")).to_be_visible()
+
+
+def shot(page: Any, name: str) -> None:
+    if folder := os.environ.get("SHOTS"):
+        page.screenshot(path=f"{folder}/{name}.png")

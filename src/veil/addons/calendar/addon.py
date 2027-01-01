@@ -13,6 +13,7 @@ from typing import Any
 from veil.addons.calendar import events, ics
 from veil.addons.calendar.about import SOON
 from veil.addons.calendar.book import ALL, Book, Calendar, check_colour
+from veil.addons.calendar.countdowns import Countdowns
 from veil.addons.calendar.events import Event
 from veil.addons.calendar.given import SharedEvents
 from veil.addons.calendar.schema import COLOURS, MAX_DAYS, MAX_EVENTS
@@ -38,6 +39,7 @@ class CalendarAddon(SharedEvents):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock
+        self.countdowns = Countdowns(context.database)
         self.book = Book(context.database, lambda: self._clock())
         self.sync = Sync(context, self.book, self._changed, lambda: self._clock())
         self._lock = threading.Lock()
@@ -69,6 +71,9 @@ class CalendarAddon(SharedEvents):
             Route("GET", "range", self._range),
             Route("GET", "event/{id}", self._event),
             Route("GET", "export", self._export),
+            Route("GET", "countdowns", self._countdowns),
+            Route("POST", "countdown", self._changing(self._countdown)),
+            Route("POST", "countdown/remove", self._changing(self._remove_countdown)),
             Route("POST", "save", self._changing(lambda call: {"event": self.book.save(call.data)}), max_body=MAX_BODY),
             Route("POST", "remove", self._changing(self._remove)),
             Route("POST", "calendar", self._changing(self._calendar)),
@@ -127,6 +132,18 @@ class CalendarAddon(SharedEvents):
             "events": found, "more": more, "failed": failed, "today": self.book.now().date().isoformat(), "now": events.moment(self.book.now(), False),
             "calendars": [calendar.public() for calendar in self.book.calendars()],
         }  # fmt: skip
+
+    def _countdowns(self, call: Call) -> Reply:
+        now = self.book.now()
+        return {"today": now.date().isoformat(), "now": events.moment(now, False), "countdowns": self.countdowns.public()}  # fmt: skip
+
+    def _countdown(self, call: Call) -> Reply:
+        self.countdowns.save(_id(call.data.get("id")), call.data)
+        return {}
+
+    def _remove_countdown(self, call: Call) -> Reply:
+        self.countdowns.remove(_id(call.data.get("id")))
+        return {}
 
     def _event(self, call: Call) -> Reply:
         return {"event": self.book.detail(_id(call.params["id"]), call.text("at", 30))}
@@ -360,6 +377,11 @@ class CalendarAddon(SharedEvents):
         return first, sum(item["start"][:10] == first["start"][:10] for item in found) - 1
 
     def glance(self, name: str) -> Glance | None:
+        if name == "countdown":
+            if (nearest := self.countdowns.next(self.book.now().date())) is None:
+                return None
+            one, days = nearest
+            return Glance(t("Today") if days == 0 else many(days, "One day", "{n} days"), one.name, "dates/until")  # fmt: skip
         found = self._next()
         if found is None:
             return None

@@ -31,6 +31,7 @@ from veil.core.job import CANCELLED, FAILED, SUCCEEDED
 from veil.core.media.pictures import ask_for_picture, picture_workers
 from veil.core.services.base import ServiceProblem
 from veil.core.services.vision import VisionService
+from veil.security.service_client import ServiceClient
 
 BASE = "/api/addons/gallery/"
 needs_eyes = pytest.mark.skipif(
@@ -408,6 +409,56 @@ def test_the_home_network_needs_a_yes(server_: VisionServer) -> None:
     with pytest.raises(ServiceProblem, match="address of Veil itself"):
         VisionService(server_.client(lambda address, port: True), VALUES).test_connection()
     assert not server_.asked
+
+
+HERE_ = {"url": "http://localhost:11434/v1", "home": False, "plain": False, "here": True}
+
+
+@pytest.mark.parametrize("url", ["http://localhost:11434/v1", "http://127.0.0.1:11434/v1", "http://[::1]:1234/v1", "http://LOCALHOST:8080"])  # fmt: skip
+def test_a_program_on_this_computer_needs_a_yes(
+    server_: VisionServer, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    reached: list[str] = []
+    connect = server_.connect
+
+    def note(address: str, timeout: float, port: int = 443) -> Any:
+        reached.append(address)
+        return connect(address, timeout, port)
+
+    monkeypatch.setattr(server_, "connect", note)
+    with pytest.raises(ServiceProblem, match="http://"):
+        service(server_, **{**HERE_, "url": url, "here": False})
+    with pytest.raises(ServiceProblem, match="computer on which Veil runs"):
+        server_.address = ["127.0.0.1"]
+        service(server_, url=url, home=True, plain=True).test_connection()
+    assert not server_.asked and not reached
+    server_.address = ["93.184.216.34"]  # What a name server says about "localhost" does not matter.
+    service(server_, **{**HERE_, "url": url}).test_connection()
+    assert server_.asked and set(reached) <= {"127.0.0.1", "::1"}
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.2:11434/v1", "http://0.0.0.0:11434/v1", "http://localhost.example:11434", "http://192.168.7.20:11434", "http://2130706433:11434", "http://127.1:11434", "http://[::ffff:127.0.0.1]:11434", "http://169.254.169.254", "http://localhost:22", "http://me:word@localhost:11434"])  # fmt: skip
+def test_the_yes_for_this_computer_opens_nothing_else(server_: VisionServer, url: str) -> None:
+    server_.address = ["127.0.0.1"]
+    with pytest.raises(ServiceProblem):
+        service(server_, **{**HERE_, "url": url}).test_connection()
+    assert not server_.asked
+
+
+def test_a_program_on_this_computer_is_never_veil(
+    room: Room, server_: VisionServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    port = room.browser.port
+    for name in ("localhost", "127.0.0.1", "[::1]"):
+        values = {**VALUES, **HERE_, "url": f"http://{name}:{port}/api"}
+        reply = room.browser.post("/api/services/test", {"type": "vision", "id": "", "values": values})
+        assert reply.status >= 400 and "Veil itself" in reply.json["error"], reply.json
+    assert room.veil.is_veil("127.0.0.1", port) and room.veil.is_veil("::1", port)
+    assert not room.veil.is_veil("127.0.0.1", port + 1)
+    # The people of the household have no services, and could not use this one.
+    member = ServiceClient(room.veil.outbound, lambda address, port: False, may_stay_home=False)
+    with pytest.raises(ServiceProblem, match="Only the owner"):
+        VisionService(member, {**VALUES, **HERE_}, patient=False).test_connection()
 
 
 def test_nobody_waits_for_a_slow_service_after_stop(server_: VisionServer) -> None:

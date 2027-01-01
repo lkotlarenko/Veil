@@ -23,6 +23,7 @@ from veil.addons.compressor.plan import (
 from veil.core.errors import Problem
 from veil.core.i18n import N
 from veil.core.job import Job
+from veil.core.media.encoding import AAC
 from veil.core.media.ffmpeg import Cut, FFmpeg, Info, Picture, TooLarge
 
 ATTEMPTS = 3
@@ -103,8 +104,7 @@ class Filmer:
         return [
             "-map",
             "0:a:0",
-            "-c:a",
-            "libopus" if opus else "aac",
+            *(["-c:a", "libopus"] if opus else AAC),
             "-b:a",
             str(min(bits, most)),
             "-ac",
@@ -139,8 +139,7 @@ class Filmer:
             "-map",
             "0:a:0",
             "-vn",
-            "-c:a",
-            "libopus" if ending == ".opus" else "aac",
+            *(["-c:a", "libopus"] if ending == ".opus" else AAC),
             "-b:a",
             str(bits),
             "-ac",

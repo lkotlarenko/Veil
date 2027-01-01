@@ -135,11 +135,11 @@ export function toast(message, { problem = false, action } = {}) {
 
 /**
  * The same friendly message wherever there is nothing to show. With ``page`` it is all there is to see.
- * @param {{ icon: string, title: string, text?: string, page?: boolean, action?: { label: string, icon?: string, run: () => void } }} options
+ * @param {{ icon: string, title: string, text?: string, page?: boolean, action?: { label: string, icon?: string, run: () => void }, also?: { label: string, icon?: string, run: () => void } }} options ``also`` is a second way that is less usual
  */
-export function emptyState({ icon: name, title, text, action, page = false }) {
+export function emptyState({ icon: name, title, text, action, also, page = false }) {
   return h('div', { class: 'empty' }, icon(name), page ? h('h1', { tabIndex: -1 }, title) : h('h2', {}, title), text && h('p', { class: 'soft' }, text),
-    action && button({ label: action.label, icon: action.icon, kind: 'primary', first: true, onClick: action.run }));
+    action && h('div', { class: 'row' }, button({ label: action.label, icon: action.icon, kind: 'primary', first: true, onClick: action.run }), also && button({ label: also.label, icon: also.icon, onClick: also.run })));
 }
 
 /** @param {Element} element */

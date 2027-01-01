@@ -92,10 +92,15 @@ def post_settings(exchange: Exchange) -> dict[str, Any]:
 
 def get_shared_folders(exchange: Exchange) -> dict[str, Any]:
     """List the folders in which addons may put new files."""
-    shared = exchange.app.addons.shared
+    shared, main = exchange.app.addons.shared, exchange.app.addons.shared.main()
     return {
         "folders": [
-            {**folder.public(), "shown_in": shared.shown_in(folder), "made_for": shared.made_for(folder)}
+            {
+                **folder.public(),
+                "shown_in": shared.shown_in(folder),
+                "made_for": shared.made_for(folder),
+                "main": folder.path == main,
+            }
             for folder in shared.all()
         ],
         "owners": shared.owners,

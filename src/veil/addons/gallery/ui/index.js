@@ -14,6 +14,12 @@ import { MAX_SENT, createSelection } from './selection.js';
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
 
 const REFRESH = 1500;
+/** @type {Record<string, string>} */
+const WAITING = {
+  sizes: t('Reading the size of your pictures. Until then some are missing here.'),
+  taken: t('Reading when your pictures were taken. Until then the order is not right yet.'),
+  lengths: t('Reading how long your videos are. Until then the order is not right yet.'),
+};
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -35,6 +41,7 @@ export default function start(host) {
   let state = { chosen: true, available: true, total: 0, version: 0, deep: true, at: -1 };
   let scanning = false;
   /** What is read from all files, because somebody uses a filter that needs it. @type {'' | 'measure' | 'motion/all'} */
+  /** @type {'' | 'sizes' | 'taken' | 'lengths' | 'motion'} */
   let measuring = '';
   let found = 0;
   /** Nobody waits for this search, because the list is already there. */
@@ -69,11 +76,18 @@ export default function start(host) {
   const selection = createSelection(host, { files, grid: () => grid, list: () => list, album: () => (view === 'album' ? album : 0), library: () => library, changes: () => changes, done: () => { void find(true); } });
   /** Shows its name only where there is room. @param {string} label @param {string} sign @param {() => void} run */
   const slim = (label, sign, run) => h('button', { type: 'button', class: 'button gallery-slim', title: label, 'aria-label': label, on: { click: run } }, host.icon(sign), h('span', {}, label));
+  const blurButton = slim(t('Blur'), 'eye-off', () => host.blur.toggle());
+  const showBlur = () => {
+    blurButton.setAttribute('aria-pressed', String(host.blur.isOn()));
+    blurButton.hidden = host.addon.values.blur_button === false;
+  };
+  host.blur.follow(showBlur);
   const form = h('form', { class: 'addon-tools', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); clearTimeout(typing); void find(); } } },
     h('label', { class: 'search' }, host.icon('search'), search),
     selection.button,
     slim(t('Sort and filter'), 'funnel', () => { void latest().then(() => filters.open()); }),
     slim(t('Add'), 'plus', () => { void openAdd(); }),
+    blurButton,
     button({ label: t('Random'), icon: 'shuffle', iconOnly: true, onClick: () => { if (files.count()) void open(Math.floor(Math.random() * files.count())); } }));
 
   const albumName = h('h2', { class: 'any-name' });
@@ -98,7 +112,7 @@ export default function start(host) {
     ...(host.isOwner ? [{ label: t('Change folders'), icon: 'folder', run: () => { void changeFolders(); } }] : []),
     { label: t('Prepare all previews'), icon: 'images', run: () => { void prepare(); } },
     { label: t('Recently deleted'), icon: 'trash', run: () => { void changes.openDeleted(); } },
-  ] });
+  ], resized: () => { grid.element.dataset.size = filters.size(); grid.setCount(files.count(), false, true); } });
 
   const motion = createMotion(host, { item: index => files.item(index), changed: index => grid.refresh(index) });
   const grid = host.createGrid({
@@ -113,6 +127,8 @@ export default function start(host) {
     need: (last, first) => files.need(first, last),
   });
 
+  grid.element.dataset.size = filters.size();
+
   const albums = host.createGrid({
     label: t('Albums'), titled: true,
     tile: index => {
@@ -123,7 +139,7 @@ export default function start(host) {
   });
 
   const content = h('div', { class: 'gallery-content' }, message, places.cards.element, grid.element, albums.element);
-  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, sendButton, zipButton)), albumHead, places.element, form, chips, note), selection.element, h('div', { class: 'gallery-body' }, places.side, content));
+  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, sendButton, zipButton)), albumHead, places.element, form, filters.quick, chips, note), selection.element, h('div', { class: 'gallery-body' }, places.side, content));
 
   const describe = () => {
     if (view === 'albums') {
@@ -131,7 +147,7 @@ export default function start(host) {
       note.textContent = length ? many(length, '{n} album', '{n} albums') : '';
       fill(chips, length > 0 && button({ label: t('New album'), icon: 'plus', onClick: () => { void makeAlbum(); } }));
       chips.hidden = !length;
-      zipButton.hidden = sendButton.hidden = true;
+      zipButton.hidden = sendButton.hidden = filters.quick.hidden = true;
       fill(message, !length && host.emptyState({ icon: 'images', title: t('No albums yet'), text: t('An album collects pictures and videos from all your folders. The files stay where they are.'), action: { label: t('New album'), icon: 'plus', run: () => { void makeAlbum(); } } }));
       return;
     }
@@ -140,14 +156,15 @@ export default function start(host) {
     const limits = filters.limits();
     const open = place > TOP && !view ? places.trail().at(-1)?.name : '';
     const everything = state.deep && open ? t`in “${open}” and the folders inside it` : '';
-    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything && ` ${everything}`}` : '', scanning && !quiet ? sentences(t('Looking for files…'), found > 0 && t`${found.toLocaleString(LOCALE)} found`) : '', measuring ? measuring === 'measure' ? t('Reading the size of your pictures. Until then some are missing here.') : t('Looking for moving pictures. Until then some are missing here.') : ''].filter(Boolean).join(' · ');
+    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything && ` ${everything}`}` : '', scanning && !quiet ? sentences(t('Looking for files…'), found > 0 && t`${found.toLocaleString(LOCALE)} found`) : '', measuring ? WAITING[measuring] || t('Looking for moving pictures. Until then some are missing here.') : ''].filter(Boolean).join(' · ');
     fill(chips, limits.map(([label, change]) => h('button', { type: 'button', class: 'chip', 'aria-label': t`Remove: ${label}`, on: { click: () => { filters.set(change); focusSoon(); } } }, label, host.icon('x'))),
       limits.length > 1 && button({ label: t('Remove all filters'), kind: 'quiet', onClick: () => { filters.clear(); focusSoon(); } }));
     chips.hidden = !limits.length;
     selection.button.hidden = !count && !selection.isOn();
     zipButton.hidden = view !== 'saved' || !count;
     sendButton.hidden = zipButton.hidden || !(host.canSend(['image']) || host.canSend(['video']));
-    const filtered = !!(search.value || limits.length);
+    filters.quick.hidden = !state.total && !filters.isOn();
+    const filtered = !!(search.value || filters.isOn());
     if (count || inside) fill(message);
     else if (problem) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: t('That did not work'), text: problem, action: { label: t('Try again'), icon: 'refresh-cw', run: () => { void find(); } } }));
     else if (measuring) host.showLoading(message);
@@ -187,7 +204,7 @@ export default function start(host) {
       places.element.hidden = !!view || !(reply.chosen || reply.total);
       grid.setCount(reply.count, true, stay);
       if (reply.scan && !scanning) follow(reply.scan, reply.known);
-      if (reply.unread || reply.unlooked) void measure(reply.unread ? 'measure' : 'motion/all');
+      if (reply.unread || reply.unlooked) void measure(reply.unread ? reply.needs : 'motion');
     } catch (error) {
       if (mine !== run) return;
       if (viewing && !anyway) { late = true; return; }
@@ -199,13 +216,13 @@ export default function start(host) {
     describe();
   };
 
-  /** Some filters need to know something of all pictures. It is only read when somebody uses them. @param {'measure' | 'motion/all'} what */
+  /** Some filters need to know something of all pictures. It is only read when somebody uses them. @param {'sizes' | 'taken' | 'lengths' | 'motion'} what */
   const measure = async what => {
     if (measuring) return;
     measuring = what;
     describe();
     let good = false;
-    try { good = (await finished(host, (await host.api(what, {})).job)).state === 'succeeded'; } catch (error) { toast(explain(error), { problem: true }); }
+    try { good = (await finished(host, (await (what === 'motion' ? host.api('motion/all', {}) : host.api('measure', { what }))).job)).state === 'succeeded'; } catch (error) { toast(explain(error), { problem: true }); }
     measuring = '';
     if (good) void find(true); else describe();
   };
@@ -273,6 +290,7 @@ export default function start(host) {
   };
   search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(find, 300); });
 
+  host.onKey({ b: () => host.blur.toggle(), '+': () => filters.zoom(1), '-': () => filters.zoom(-1) });
   host.onAction(host.root, ({ action }) => {
     if (action !== 'back') return false;
     if (selection.isOn()) { selection.set(false); return true; }

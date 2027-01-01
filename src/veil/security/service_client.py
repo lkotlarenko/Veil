@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Requests to the services that the owner set up, such as a cloud, a calendar or a box in the home network.
 
-They follow the same rules as all others, with two exceptions that the owner can allow for one service at a time:
-an address in the home network, and there also a connection without encryption. What stays forbidden in any case is
-this computer itself, link-local addresses (where clouds hand out keys), and everything else that is neither public nor
-part of a home network. Redirects are never followed, because they could lead anywhere, and take the password along.
+They follow the same rules as all others, with three exceptions that the owner can allow for one service at a time:
+an address in the home network, there also a connection without encryption, and a program on this computer. The last one
+means exactly 127.0.0.1 and ::1, never a name that somebody else could point there, and never Veil itself. What stays
+forbidden in any case are link-local addresses (where clouds hand out keys), and everything else that is neither public
+nor part of a home network. Redirects are never followed, because they could lead anywhere, and take the password along.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ _HOME = [
 ]  # fmt: skip
 # Some clouds tell the secrets of a computer to every program that asks this address.
 _NEVER = [ipaddress.ip_network("fd00:ec2::/32")]
+# What the owner may type for a program on this computer, and where Veil then goes. No name server is asked.
+_HERE = {"localhost": ["127.0.0.1", "::1"], "127.0.0.1": ["127.0.0.1"], "::1": ["::1"]}
 # Other programs than web servers listen here. Some of them can be tricked by a web request.
 _USUAL_PORTS = {80, 443}
 _LOWEST_PORT, _HIGHEST_PORT = 1024, 65535
@@ -50,6 +53,7 @@ class ServiceAddress:
     port: int
     secure: bool
     home: bool  # Whether addresses of the home network are allowed.
+    here: bool = False  # Whether it is a program on this computer, and nothing else.
 
     @property
     def name(self) -> str:
@@ -58,8 +62,11 @@ class ServiceAddress:
         return host if self.port == (443 if self.secure else 80) else f"{host}:{self.port}"
 
 
-def service_address(url: str, *, home: bool = False, plain: bool = False) -> ServiceAddress:
-    """Check what the owner typed. ``plain`` allows http://, but only together with ``home``."""
+def service_address(
+    url: str, *, home: bool = False, plain: bool = False, here: bool = False
+) -> ServiceAddress:
+    """Check what the owner typed. ``plain`` allows http://, but only together with ``home``. What goes to this
+    computer (``here``) leaves it on no way, so it needs no encryption."""
     if not url.isprintable() or any(character.isspace() or character == "\\" for character in url):
         raise OutboundError("The address is not valid.")
     try:
@@ -70,7 +77,12 @@ def service_address(url: str, *, home: bool = False, plain: bool = False) -> Ser
         raise OutboundError("The address is not valid.") from exc
     if not host or "%" in host or parts.username is not None or parts.password is not None or parts.query or parts.fragment:  # fmt: skip
         raise OutboundError("The address is not valid. Enter it without a name, password or question mark.")
-    if parts.scheme == "http" and not (plain and home):
+    host = host.casefold()
+    if here and host not in _HERE:
+        raise OutboundError(
+            "This is not the address of a program on this computer. It begins with http://localhost or http://127.0.0.1."
+        )
+    if parts.scheme == "http" and not here and not (plain and home):
         raise OutboundError(
             "The address begins with http://, so everyone in the network could read along. Use https://, or"
             " allow it for a device in your home network."
@@ -83,7 +95,7 @@ def service_address(url: str, *, home: bool = False, plain: bool = False) -> Ser
         raise OutboundError("The number behind the name of the server cannot be used.")
     shown = f"[{host}]" if ":" in host else host
     path = parts.path.rstrip("/")
-    return ServiceAddress(f"{parts.scheme}://{shown}:{port}{path}", host, port, secure, home)
+    return ServiceAddress(f"{parts.scheme}://{shown}:{port}{path}", host, port, secure, home, here)
 
 
 class _Body:
@@ -114,6 +126,12 @@ class ServiceClient:
 
     def _addresses(self, place: ServiceAddress) -> list[str]:
         """Resolve the name and refuse it if a single one of its addresses is not allowed."""
+        if place.here:
+            if not self._may_stay_home:
+                raise OutboundError("Only the owner of this Veil can use a program on this computer.")
+            if any(self._own(address, place.port) for address in _HERE["localhost"]):
+                raise OutboundError("This is the address of Veil itself.")
+            return _HERE[place.host]
         try:
             addresses = list(dict.fromkeys(self._outbound.resolve(place.host)))
         except (OSError, UnicodeError) as exc:
@@ -126,6 +144,10 @@ class ServiceClient:
             if is_public_address(address):
                 if not place.secure:
                     raise OutboundError("Without encryption, only devices in your home network are allowed.")
+            elif address in _HERE["localhost"]:
+                raise OutboundError(
+                    "This address is the computer on which Veil runs. Veil only goes there if the service has a switch for that, and it is on."
+                )
             elif not is_home_address(address):
                 raise OutboundError("This address is neither on the internet nor in your home network.")
             elif not self._may_stay_home:

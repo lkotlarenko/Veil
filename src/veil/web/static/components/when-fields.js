@@ -11,6 +11,9 @@ import { button, fill, h, icon } from '../kit/dom.js';
 import { LOCALE, t } from '../kit/i18n.js';
 import { TAG_NAMES } from '../kit/theme.js';
 
+const YEARS = 20; // At once.
+/** @param {number} year */
+const firstYear = year => Math.floor(year / YEARS) * YEARS;
 const SHORT = /** @type {Intl.DateTimeFormatOptions} */ ({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
@@ -22,14 +25,30 @@ export async function askDay({ title, value, today, clear }) {
   /** @type {string | undefined} */
   let chosen;
   let shown = isDay(value) ? value : today;
-  const name = h('h3', { class: 'when-month', 'aria-live': 'polite' });
+  /** What there is to choose from. Somebody's birthday is hundreds of months away, so a year comes first then. @type {'days' | 'months' | 'years'} */
+  let part = 'days';
+  const words = h('span', { 'aria-live': 'polite' });
+  const name = h('button', { type: 'button', class: 'button quiet when-month', on: { click: () => { part = part === 'years' ? 'days' : 'years'; draw(); focusChosen(); } } }, words, icon('chevron-down'));
   const grid = h('div', { class: 'when-days', role: 'group' });
   /** @param {string} day */
   const take = day => { chosen = day; dialog.close(); };
   /** @param {string} [focus] */
   const draw = focus => {
+    grid.classList.toggle('when-wide', part !== 'days');
+    name.title = part === 'years' ? t('Back to the days') : t('Choose a year');
+    before.setAttribute('aria-label', { days: t('Month before'), months: t('Year before'), years: t('Earlier years') }[part]);
+    after.setAttribute('aria-label', { days: t('Next month'), months: t('Next year'), years: t('Later years') }[part]);
+    if (part !== 'days') {
+      const year = Number(shown.slice(0, 4)), from = firstYear(year);
+      fill(words, part === 'months' ? String(year) : `${from} – ${from + YEARS - 1}`);
+      fill(grid, part === 'months' ? Array.from({ length: 12 }, (_, index) => {
+        const month = `${shown.slice(0, 4)}-${String(index + 1).padStart(2, '0')}-01`;
+        return h('button', { type: 'button', class: 'when-day', 'aria-pressed': month.slice(0, 7) === shown.slice(0, 7), on: { click: () => { shown = month; part = 'days'; draw(month); } } }, dayText(month, { month: 'short' }));
+      }) : Array.from({ length: YEARS }, (_, index) => h('button', { type: 'button', class: 'when-day', 'aria-pressed': from + index === year, on: { click: () => { shown = addMonths(shown, (from + index - year) * 12); part = 'months'; draw(); focusChosen(); } } }, String(from + index))));
+      return;
+    }
     const days = monthDays(shown);
-    fill(name, dayText(shown, { month: 'long', year: 'numeric' }));
+    fill(words, dayText(shown, { month: 'long', year: 'numeric' }));
     fill(grid, days.slice(0, 7).map(day => h('span', { class: 'small soft', 'aria-hidden': 'true' }, dayText(day, { weekday: 'narrow' }))), days.map(day => h('button', {
       type: 'button', class: `when-day ${day.slice(0, 7) === shown.slice(0, 7) ? '' : 'soft'}`, 'aria-label': dayText(day), 'aria-pressed': day === value, 'aria-current': day === today ? 'date' : null,
       data: { day }, on: { click: () => take(day) },
@@ -37,7 +56,10 @@ export async function askDay({ title, value, today, clear }) {
     if (focus) focusElement(/** @type {HTMLElement} */ (grid.querySelector(`[data-day="${focus}"]`)));
   };
   /** @param {number} count */
-  const turn = count => { shown = addMonths(shown, count); draw(); };
+  const turn = count => { const next = addMonths(shown, count * { days: 1, months: 12, years: 12 * YEARS }[part]); if (isDay(next) && next >= '1000') shown = next; draw(); };
+  const focusChosen = () => { focusElement(/** @type {HTMLElement} */ (grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button'))); };
+  const before = button({ label: t('Month before'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) });
+  const after = button({ label: t('Next month'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) });
   draw();
   onAction(grid, ({ action }) => {
     const step = { left: -1, right: 1, up: -7, down: 7 }[/** @type {string} */ (action)];
@@ -48,7 +70,7 @@ export async function askDay({ title, value, today, clear }) {
     return false; // Beyond the month are the buttons.
   });
   const dialog = openDialog({ title, content: [
-    h('div', { class: 'row row-apart when-turn' }, button({ label: t('Month before'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: t('Next month'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })),
+    h('div', { class: 'row row-apart when-turn' }, before, name, after),
     grid,
     h('div', { class: 'dialog-actions' }, clear && button({ label: clear, onClick: () => take('') }), button({ label: t('Today'), onClick: () => take(today) })),
   ] });

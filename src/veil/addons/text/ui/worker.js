@@ -5,6 +5,7 @@
 
 import { t } from '../../kit/i18n.js';
 import { CONVERSIONS, MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
+import { decrypt, encrypt } from './cipher.js';
 import { characters, count } from './count.js';
 import { convertData, previewData } from './data.js';
 import { compare } from './diff.js';
@@ -14,6 +15,7 @@ import { clean, scan, sum } from './hidden.js';
 import { apply } from './ops.js';
 import { extract, test } from './patterns.js';
 import { ACTIONS } from './tidy.js';
+import { inspect } from './token.js';
 import { statistics } from './writing.js';
 
 const MAX_FINDS = 300;
@@ -32,6 +34,9 @@ const TASKS = {
   convert: (text, name) => fitting(CONVERSIONS[name](text)),
   characters: (/** @type {string} */ text, /** @type {number} */ most) => ({ list: characters(text, most) }),
   find: look, replace: replaceAll, compare, apply, test, extract, statistics, checksums, data: convertData, table: previewData,
+  token: inspect, decrypt,
+  /** @param {Parameters<typeof encrypt>} args */
+  encrypt: async (...args) => fitting(await encrypt(...args)).text,
 };
 /** @typedef {typeof TASKS} Tasks */
 

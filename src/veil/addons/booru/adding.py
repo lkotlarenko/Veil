@@ -12,6 +12,9 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from veil.addons.booru.definition import SourceError
+from veil.addons.booru.keyed import asks_for_key
+from veil.addons.booru.polite import Busy, NeedsKey
 from veil.addons.booru.sources import SourceStore
 from veil.core.errors import Problem
 from veil.core.i18n import N, in_this_language, t
@@ -23,6 +26,9 @@ MAX_URLS = 32
 WORKERS = 3
 MAX_WAITING = 8
 SITE_TIMEOUT = 120.0
+NO_KEY = N(
+    "This site only answers to somebody with an account. Enter your user ID and API key below, then try again."
+)
 
 Discover = Callable[[str, Callable[[str], None]], dict[str, Any]]
 
@@ -69,6 +75,18 @@ def key_handler(store: SourceStore, access: Access) -> JobHandler:
     return JobHandler(run=run, parallel=2, timeout=60.0, keep=300.0)
 
 
+def test_handler(store: SourceStore) -> JobHandler:
+    def run(job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        job.told = True
+
+        def progress(message: str) -> None:
+            job.progress(current=message)
+
+        return {"message": store.test(params["id"], progress)}
+
+    return JobHandler(run=run, parallel=2, timeout=90.0, keep=300.0)
+
+
 def add_handler(store: SourceStore, discover: Discover, access: Access) -> JobHandler:
     def run(job: Job, params: dict[str, Any]) -> dict[str, Any]:
         urls = [str(url) for url in params["urls"]]
@@ -98,12 +116,25 @@ def add_handler(store: SourceStore, discover: Discover, access: Access) -> JobHa
 
             try:
                 progress(N("Checking the site…"))
-                source = store.add_found(discover(urls[index], progress))
+                key = access.take(params["ticket"]) if params.get("ticket") else None
+                try:
+                    found = discover(urls[index], progress)
+                except (Stopped, Busy):
+                    raise
+                except Problem as exc:
+                    # Many sites with keys show nothing at all to a program without one.
+                    if key is None:
+                        if isinstance(exc, SourceError) and asks_for_key(store.outbound, urls[index]):
+                            raise NeedsKey(NO_KEY) from exc
+                        raise
+                    source, key = store.add_with_key(urls[index], *key, progress), None
+                else:
+                    source = store.add_found(found)
                 message = t("Added {alias}", alias=source.alias)
-                if ticket := params.get("ticket"):
+                if key is not None:
                     progress(N("Checking the key…"))
                     try:
-                        store.try_key(source.id, *access.take(ticket))
+                        store.try_key(source.id, *key)
                     except Problem as exc:
                         message = t(
                             "Added {alias}, but without the key. {why}", alias=source.alias, why=str(exc)
@@ -111,7 +142,7 @@ def add_handler(store: SourceStore, discover: Discover, access: Access) -> JobHa
             except Stopped:
                 raise
             except Problem as exc:
-                update(index, status="failed", message=str(exc))
+                update(index, status="failed", message=str(exc), needs_key=isinstance(exc, NeedsKey))
             except Exception:
                 log.exception("Adding a source failed")
                 update(index, status="failed", message="Something went wrong. Please try again.")

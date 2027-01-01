@@ -4,11 +4,14 @@
 
 from __future__ import annotations
 
+import re
+import time
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 from veil.addons.gallery.choice import Choice
-from veil.addons.gallery.index import MediaIndex
+from veil.addons.gallery.index import Facts, MediaIndex
 from veil.addons.gallery.links import Links
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
 from veil.addons.gallery.motion import Motion
@@ -16,11 +19,19 @@ from veil.addons.gallery.previews import Previews
 from veil.addons.gallery.tables import WEB
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.job import Job
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.routes import MAX_LIST_BODY, Call, Reply, Route
 
 MEASURED_AT_ONCE = 200
+READING = {
+    "sizes": N("Reading the size of your pictures"),
+    "taken": N("Reading when your pictures were taken"),
+    "lengths": N("Reading how long your videos are"),
+}
+A_YEAR = 365 * 24 * 3600.0
+_MOMENT = re.compile(r"(\d{4})[:-](\d\d)[:-](\d\d)[ T](\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z)?")
 
 
 class Library:
@@ -56,7 +67,8 @@ class Library:
         folders = [
             {
                 "id": number,
-                "name": path.name or str(path),
+                "name": self._context.folder_name(path),
+                "main": self._context.is_main_folder(path),
                 "place": self._index.places.add(number, ""),
                 "change": self._context.rights.may_change(path),
             }
@@ -124,39 +136,58 @@ class Library:
 
     # --- Width and height, read when somebody sorts by them ---
 
-    def unread(self) -> list[int]:
-        return self._index.without_size(("image", "video") if self._films.ready else ("image",))
+    def unread(self, what: str) -> list[int]:
+        return self._index.unread(what, films=self._films.ready)
 
     def measure(self, call: Call) -> Reply:
-        total = len(self.unread())
+        what = call.text("what", 10) or "sizes"
+        if what not in READING:
+            raise Problem("Choose what to read.")
+        total = len(self.unread(what))
         return {
             "job": self._context.submit(
-                "measure", {}, title="Reading the size of your pictures", total=total
+                "measure", {"what": what}, title=READING[what], total=total
             ).snapshot()
         }
 
     def run_measure(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        sizes: list[tuple[int, int, int]] = []
-        for number, media_id in enumerate(self.unread(), start=1):
+        facts: list[Facts] = []
+        for number, media_id in enumerate(self.unread(str(params.get("what", "sizes"))), start=1):
             job.check()
-            sizes.append((media_id, *self._size_of(media_id)))
-            if len(sizes) >= MEASURED_AT_ONCE:
-                self._index.set_sizes(sizes)
-                sizes.clear()
+            facts.append(self._facts_of(media_id))
+            if len(facts) >= MEASURED_AT_ONCE:
+                self._index.learn(facts)
+                facts.clear()
                 job.progress(done=number)
-        self._index.set_sizes(sizes)
+        self._index.learn(facts)
         self._changed()
         return {}
 
-    def _size_of(self, media_id: int) -> tuple[int, int]:
+    def _facts_of(self, media_id: int) -> Facts:
+        """Read everything at once that the order or a filter may need, so that each file is only opened once."""
         found = self._index.locate(media_id)
         if found is None:
-            return 0, 0
+            return Facts(media_id)
         if found[2].startswith("image/"):
             facts = self._previews.measure(found[0])
-            return int(facts.get("width", 0)), int(facts.get("height", 0))
+            return Facts(media_id, int(facts.get("width", 0)), int(facts.get("height", 0)),
+                         moment(facts.get("taken")))  # fmt: skip
         try:
-            picture = self._films.look_at(found[0]).picture
+            info = self._films.look_at(found[0])
         except Problem:
-            picture = None
-        return (picture.width, picture.height) if picture is not None else (0, 0)
+            return Facts(media_id)
+        width, height = (info.picture.width, info.picture.height) if info.picture is not None else (0, 0)
+        return Facts(media_id, width, height, moment(info.made), info.duration)
+
+
+def moment(text: object) -> float:
+    """Understand when something was taken: "2024:07:31 18:05:00" from a camera, which means its local time, or
+    "2024-07-31T18:05:00.000000Z" from a film. Return 0 if it says nothing useful, such as cameras without a set clock."""
+    if not isinstance(text, str) or (match := _MOMENT.match(text.strip())) is None:
+        return 0
+    try:
+        when = datetime.strptime(" ".join(match.groups()[:6]), "%Y %m %d %H %M %S")
+        seconds = (when.replace(tzinfo=UTC) if match[7] else when).timestamp()
+    except (ValueError, OverflowError, OSError):
+        return 0
+    return seconds if A_YEAR < seconds < time.time() + A_YEAR else 0

@@ -176,7 +176,7 @@ def test_members_only_see_settings_that_are_theirs(open_page: OpenPage, anna: Pe
     login_here(page, anna)
     page.locator(".settings-rail").wait_for()
     names = page.locator(".rail-part .name").all_text_contents()
-    assert names == ["General", "Appearance", "Home & Navigation", "Notifications", "Gamepad & Input", "Addons", "Backup & Restore", "Statistics", "Users", "Privacy & Security", "Credits & About"]  # fmt: skip
+    assert names == ["General", "Appearance", "Home & Navigation", "Notifications", "Gamepad & Input", "Addons", "Folders", "Backup & Restore", "Statistics", "Users", "Privacy & Security", "Credits & About"]  # fmt: skip
     for name in names:
         page.get_by_role("link", name=name, exact=True).click()
         page.locator(".settings-place .card").first.wait_for()
@@ -196,7 +196,7 @@ def test_the_owner_opens_folders_and_switches_somebody_off(open_page: OpenPage, 
     page = open_page("#/settings/users")
     manage = page.get_by_role("button", name="Manage Anna")
     manage.click()
-    page.get_by_role("button", name="Folders").click()
+    page.get_by_role("button", name="Folders", exact=True).click()
     page.get_by_role("button", name="Only look").click()
     check(page)
     page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()

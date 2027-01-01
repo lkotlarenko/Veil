@@ -25,7 +25,6 @@ from tests.helpers import Answer, Browser, FakeWeb, wait_for
 from tests.test_folio_extensions import added, opened
 from tests.test_ui_folio import DARK, PHONE
 from tests.tools import needs_tools, use_tools
-from veil.addons.folio import checks
 from veil.addons.folio.addon import FolioAddon
 from veil.app import Application
 from veil.security import window
@@ -335,7 +334,7 @@ def test_a_check_is_passed_in_a_window_and_the_page_goes_on(
 
     monkeypatch.setattr(window, "installed_browser", lambda: found)
     monkeypatch.setattr(window, "pass_check", pass_check)
-    monkeypatch.setattr(checks, "has_screen", lambda: True)
+    monkeypatch.setattr(window, "has_screen", lambda: True)
     site.guarded, site.token = True, "cf_clearance=good"
     page = open_page("#/folio/site/en.shelf", expect="502 (Bad Gateway)")
     page.get_by_role("button", name="Pass the check").click()

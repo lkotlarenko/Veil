@@ -34,7 +34,7 @@ MAX_SERVICES = 20
 MAX_NAME = 60
 MAX_VALUE = 1000
 # Whoever changes one of these decides who gets the password. So it has to be entered again.
-WHERE = ("url", "home", "plain")
+WHERE = ("url", "home", "plain", "here")
 _FOLDER = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}")
 
 
@@ -144,7 +144,7 @@ class Services:
             item.name: self._clean(item, given.get(item.name, item.default)) for item in kind.config_schema
         }
         before = json.loads(self._row(service_id)["config"]) if service_id else {}
-        moved = any(values.get(name) != before.get(name) for name in WHERE)
+        moved = any((values.get(name) or "") != (before.get(name) or "") for name in WHERE)
         for item in kind.config_schema:
             if item.kind == "secret" and not values[item.name]:
                 saved = self._secrets.get(_secret(service_id, item.name)) if service_id and not moved else ""

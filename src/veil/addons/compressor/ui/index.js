@@ -4,6 +4,7 @@
 
 import { t, woven } from '../../kit/i18n.js';
 import { createCheck } from './check.js';
+import { createFolder, FIXES } from './folder.js';
 import { createSettings } from './settings.js';
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
@@ -14,6 +15,8 @@ export default function start(host) {
   return host.fileTool({
     kinds: ['image', 'video', 'audio'],
     job: 'compress',
+    fixes: FIXES,
+    whole: tool => createFolder(host, tool),
     inside: t('Compressed'),
     action: t('Make smaller'),
     reason: t('Videos and sound need FFmpeg, a free program. Pictures work without it.'),

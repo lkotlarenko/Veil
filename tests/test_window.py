@@ -17,7 +17,7 @@ import pytest
 from tests.helpers import Answer, FakeWeb, Seen
 from veil.core import process
 from veil.security import window
-from veil.security.window import InstalledBrowser, Passed, installed_browser, pass_check
+from veil.security.window import Found, InstalledBrowser, Passed, installed_browser, pass_check, sign_in
 
 HEADLESS = {"chromium": ("--headless", "--no-sandbox"), "firefox": ("-headless",)}
 YEAR = "Max-Age=31536000; Path=/"
@@ -163,3 +163,32 @@ def test_strange_answers_are_no_cookies(answer: bytes, tmp_path: Path) -> None:
         thread.start()
         assert window._chromium_cookies(tmp_path) == []
         thread.join(5)
+
+
+def test_a_person_signs_in(program: InstalledBrowser, web: FakeWeb, tmp_path: Path) -> None:
+    """The cookies of the site are taken over when the person says that they are done."""
+    html = {"Content-Type": "text/html"}
+    script = (
+        b"<script>setTimeout(() => { location = '/home'; }, 500)</script><img src='http://other.example/x'>"
+    )
+    web.pages["club.example/"] = Answer(200, html, script)
+    web.pages["club.example/home"] = Answer(200, {**html, "Set-Cookie": f"member=yes; {YEAR}"}, b"Hello")
+    web.pages["other.example/x"] = Answer(200, {"Set-Cookie": f"strange=1; {YEAR}"})
+    begun = time.monotonic()
+
+    def done() -> bool:
+        seen = any(item.path == "/home" for item in web.requests)
+        return seen and time.monotonic() - begun > 6
+
+    signed = sign_in(
+        program, "http://club.example/", lambda found: found.fits("club.example"), outbound=web.client(), folder=tmp_path,
+        timeout=40.0, pause=time.sleep, done=done, options=HEADLESS[program.kind],
+    )  # fmt: skip
+    assert signed is not None and [(one.name, one.value) for one in signed.cookies] == [("member", "yes")]
+    assert "Mozilla/5.0" in signed.agent and list(tmp_path.iterdir()) == []
+
+
+def test_which_hosts_get_a_cookie() -> None:
+    wide, narrow = Found(".club.example", "a", "1"), Found("club.example", "a", "1")
+    assert wide.fits("club.example") and wide.fits("www.club.example") and narrow.fits("club.example")
+    assert not narrow.fits("www.club.example") and not wide.fits("notclub.example")

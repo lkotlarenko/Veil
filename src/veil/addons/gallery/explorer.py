@@ -53,9 +53,14 @@ class Explorer:
         """Return folders with a fitting name, for the search over everything."""
         roots = self._index.folders()
         chosen = [
-            Found(root.name, f"folder/{self._places.add(folder, '')}", t("Folder"), "folder")
+            Found(
+                self._context.folder_name(root),
+                f"folder/{self._places.add(folder, '')}",
+                t("Folder"),
+                "folder",
+            )
             for folder, root in roots.items()
-            if query.fits(root.name)
+            if query.fits(f"{root.name} {self._context.folder_name(root)}")
         ]
         inner = [
             Found(
@@ -77,7 +82,7 @@ class Explorer:
             rows += [row for row in self._index.told(query.words, query.limit) if row["id"] not in named][: query.limit - len(rows)]  # fmt: skip
         return [
             Found(row["relative"].rpartition("/")[2], f"file/{row['place']}/{row['id']}",
-                  row["directory"] or roots[row["folder"]].name, _ICONS.get(row["mime"].partition("/")[0], "image"))
+                  row["directory"] or self._context.folder_name(roots[row["folder"]]), _ICONS.get(row["mime"].partition("/")[0], "image"))
             for row in rows
         ]  # fmt: skip
 
@@ -118,7 +123,7 @@ class Explorer:
             found = self._places.describe(place, kinds)
             if not directory:
                 root = self._index.folders().get(folder)
-                found["name"] = (root.name or str(root)) if root is not None else ""
+                found["name"] = self._context.folder_name(root) if root is not None else ""
             root = self._index.folders().get(folder)
             found["change"] = root is not None and self._context.rights.may_change(root)
         if covers:
@@ -146,7 +151,7 @@ class Explorer:
             return first if place == TOP else [*first, {"id": FROM_WEB, "name": t("From the web")}]
         folder, directory = self._places.find(place)
         root = self._index.folders()[folder]
-        names = [root.name or str(root), *(directory.split("/") if directory else [])]
+        names = [self._context.folder_name(root), *(directory.split("/") if directory else [])]
         return [*first, *({"id": number, "name": name}
                           for number, name in zip(self._places.trail(folder, directory), names, strict=True))]  # fmt: skip
 

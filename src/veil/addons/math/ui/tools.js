@@ -15,7 +15,7 @@ import { createUnits } from './converter.js';
 /**
  * @typedef {import('./parts.js').Desk} Desk
  * @typedef {import('./exact.js').Num} Num
- * @typedef {{ id: string, name: string, icon: string, text: string, start: (desk: Desk) => import('./parts.js').Tool }} ToolInfo
+ * @typedef {{ id: string, name: string, icon: string, text: string, start: (desk: Desk) => import('./parts.js').Tool, beside?: string }} ToolInfo ``beside`` is a page of Calendar that goes further
  */
 
 /** @param {Num} value @param {string} name @param {number} [most] */
@@ -174,5 +174,5 @@ export const TOOLS = [
   { id: 'statistics', name: t('Statistics'), icon: 'chart-column', text: t('Average, median, spread and more of a list of numbers.'), start: form(STATISTICS) },
   { id: 'chances', name: t('Combinations and chances'), icon: 'shuffle', text: t('In how many ways, and how likely?'), start: form(CHANCES) },
   { id: 'bases', name: t('Binary and hexadecimal'), icon: 'binary', text: t('Convert numbers for computers, and work bit by bit.'), start: form(NUMBER_BASES) },
-  ...EVERYDAY.map(({ modes, ...info }) => ({ ...info, start: form(modes) })),
+  ...EVERYDAY.map(({ modes, ...info }) => ({ ...info, start: form(modes), ...(info.id === 'dates' ? { beside: 'dates/until' } : {}) })),
 ];

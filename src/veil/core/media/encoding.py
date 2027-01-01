@@ -4,13 +4,15 @@
 
 from __future__ import annotations
 
+# The usual way of this encoder to share out its bits never ends for some recordings with silence, so it takes the other one.
+AAC = ["-c:a", "aac", "-aac_coder", "fast"]
 # The picture of a video, by the ending of the file.
 FILM = {
     "mp4": ["-c:v", "libx264", "-preset", "medium", "-crf", "20"],
     "webm": ["-c:v", "libvpx-vp9", "-crf", "31", "-b:v", "0", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4"],
 }  # fmt: skip
 FILM_SOUND = {
-    "mp4": ["-c:a", "aac", "-b:a", "192k", "-ac", "2"],
+    "mp4": [*AAC, "-b:a", "192k", "-ac", "2"],
     "webm": ["-c:a", "libopus", "-b:a", "128k", "-ac", "2"],
 }
 # Files with nothing but sound.

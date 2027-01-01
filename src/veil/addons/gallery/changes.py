@@ -47,6 +47,7 @@ MAX_LISTED = 1000
 _ID = re.compile(r"[0-9a-f]{32}")
 GONE = N("The file no longer exists.")
 REFUSED = N("Veil cannot change files in this folder.")
+CHANGED = N("The file changed in the meantime, so Veil left it where it was.")
 TOO_MANY = N("There are too many files with this name in the folder.")
 MAX_UNDO = 10  # Moves that can be taken back, with up to 1,000 files each.
 
@@ -107,7 +108,7 @@ class Changes:
         self._undo: OrderedDict[str, list[Moved]] = OrderedDict()
         self._lock = threading.Lock()
 
-    def _find(self, media_id: int) -> tuple[Path, Path, int, str]:
+    def find(self, media_id: int) -> tuple[Path, Path, int, str]:
         """Return a file, its folder, and how the index calls both."""
         folder, relative = self._index.place_of(media_id)
         root = self._index.folders().get(folder)
@@ -118,7 +119,7 @@ class Changes:
             raise Problem(GONE, status=404)
         return found[0], root.resolve(strict=True), folder, relative
 
-    def _write_down(
+    def write_down(
         self, media_id: int, folder: int, relative: str, new_folder: int, new: Path, root: Path
     ) -> None:
         place = new.relative_to(root).as_posix()
@@ -130,7 +131,7 @@ class Changes:
 
     def add_beside(self, media_id: int, ending: str, data: bytes) -> str:
         """Write subtitles next to a video: clip.srt, or clip.2.srt if that is there already."""
-        path, root, folder, _relative = self._find(media_id)
+        path, root, folder, _relative = self.find(media_id)
         self._context.rights.check_change(path)
         if not has_room(path.parent, len(data)):
             raise Problem("There is not enough free disk space.", status=507)
@@ -151,7 +152,7 @@ class Changes:
 
     def rename(self, media_id: int, text: str) -> str:
         """Give a file another name. Its ending stays, and its subtitles follow."""
-        path, root, folder, relative = self._find(media_id)
+        path, root, folder, relative = self.find(media_id)
         self._context.rights.check_change(path)
         name = safe_name(text, "").lstrip(".- ")
         if not name:
@@ -165,7 +166,7 @@ class Changes:
                 raise Problem("There is a file with this name already.")
         except OSError as exc:
             raise Problem(REFUSED) from exc
-        self._write_down(media_id, folder, relative, folder, final, root)
+        self.write_down(media_id, folder, relative, folder, final, root)
         for companion, _label in companions.values():
             try:
                 move_new(companion, final.with_name(final.stem + companion.name[len(path.stem) :]))
@@ -211,7 +212,7 @@ class Changes:
         def one(media_id: int) -> None:
             if params["copy"]:
                 target.check()
-                added.append(self._copy(batch, self._find(media_id)[0], target))
+                added.append(self._copy(batch, self.find(media_id)[0], target))
             elif (record := self._bring(batch, media_id, target)) is not None:
                 moved.append(record)
 
@@ -228,13 +229,13 @@ class Changes:
 
     def _bring(self, batch: Batch, media_id: int, target: Target, name: str = "") -> Moved | None:
         """Move one file with everything that belongs to it, or return None if it is there already."""
-        path, old_root, folder, relative = self._find(media_id)
+        path, old_root, folder, relative = self.find(media_id)
         if path.parent == target.path:
             return None
         self._context.rights.check_change(path, target.path)
         companions = neighbours(path, old_root)
         new = self._move(batch, path, target, name)
-        self._write_down(media_id, folder, relative, target.folder, new, target.root)
+        self.write_down(media_id, folder, relative, target.folder, new, target.root)
         for companion, _label in companions.values():
             beside = new.stem + companion.name[len(path.stem) :]
             if folded(beside) not in target.taken:
@@ -258,7 +259,7 @@ class Changes:
             after.st_size,
             after.st_mtime_ns,
         ) or final.stat().st_size != after.st_size:
-            raise Problem("The file changed in the meantime, so Veil left it where it was.")
+            raise Problem(CHANGED)
         path.unlink()
         return final
 
@@ -275,7 +276,7 @@ class Changes:
                     batch.job.check()
                     output.write(chunk)
                 if output.tell() != info.st_size:
-                    raise Problem("The file changed in the meantime, so Veil left it where it was.")
+                    raise Problem(CHANGED)
 
             for final in target.names(name or path.name):
                 if save_new(target.path, final.name, fill, refusal=t("The file is empty.")):
@@ -348,7 +349,7 @@ class Changes:
 
     # --- Delete ---
 
-    def _bin(self, root: Path, item_id: str, *, make: bool = False) -> Path | None:
+    def bin(self, root: Path, item_id: str, *, make: bool = False) -> Path | None:
         """Return the hidden place of one deleted file. Nothing that leads elsewhere is ever used."""
         place = root / BIN / item_id
         try:
@@ -382,10 +383,10 @@ class Changes:
                 self._marks.forget(folder, relative)
                 self._index.forget(media_id)
             return ""
-        path, root, folder, relative = self._find(media_id)
+        path, root, folder, relative = self.find(media_id)
         self._context.rights.check_change(path)
         item_id, size = secrets.token_hex(16), path.stat().st_size
-        place = self._bin(root, item_id, make=True)
+        place = self.bin(root, item_id, make=True)
         if place is None:
             raise Problem(REFUSED)
         with self._database.transaction():
@@ -411,7 +412,7 @@ class Changes:
         if root is None:
             return None
         root = root.resolve(strict=True)
-        place = self._bin(root, rows[0]["id"])
+        place = self.bin(root, rows[0]["id"])
         name = PurePosixPath(rows[0]["relative"]).name
         path = resolve_inside(root, f"{BIN}/{rows[0]['id']}/{name}") if place is not None else None
         if path is None:

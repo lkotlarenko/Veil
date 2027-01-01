@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import logging
 import os
@@ -19,6 +20,7 @@ from urllib import parse
 from veil.addons.booru.adapters import adapter_for
 from veil.addons.booru.adapters.base import Page
 from veil.addons.booru.definition import NoSuchFile, SourceDefinition, SourceError, normalize_search_tags
+from veil.addons.booru.polite import NeedsKey, PoliteClient, refusal
 from veil.core.i18n import t
 from veil.core.media_types import safe_media_type
 from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse
@@ -78,7 +80,7 @@ class SourceClient:
         self,
         source: SourceDefinition,
         min_interval: float = 0.65,
-        outbound: OutboundClient | None = None,
+        outbound: PoliteClient | None = None,
         credentials: Credentials = lambda: ("", ""),
         environment: bool = False,
     ) -> None:
@@ -87,7 +89,7 @@ class SourceClient:
         self.adapter = adapter_for(source)
         self._credentials = credentials
         self._environment = environment
-        self.outbound = outbound or OutboundClient()
+        self.outbound = outbound or PoliteClient(OutboundClient(), min_interval)
         requested_interval = max(0.0, float(min_interval))
         self.min_interval = max(
             requested_interval, KEYED_API_MIN_INTERVAL if self.definition.api_requires_key else 0.0
@@ -259,7 +261,8 @@ class SourceClient:
         host = (parse.urlsplit(url).hostname or "").casefold().rstrip(".")
         return bool(host) and (host == self.definition.api_host or self.definition.trusts_host(host))
 
-    def _get(self, url: str, timeout: float, accept: str = "*/*") -> bytes:
+    def _get(self, url: str, timeout: float, accept: str = "*/*", secret: str = "") -> bytes:
+        """``secret`` is a header with the key. It only goes to the one host that asked for it."""
         with self._request_lock:
             wait = self.min_interval - (time.monotonic() - self._last_request)
             if wait > 0:
@@ -273,18 +276,18 @@ class SourceClient:
             "Accept-Language": "en-US,en;q=0.8",
             "Referer": self.definition.referer_url,
         }
+
+        def words(address: str) -> dict[str, str]:
+            own = secret and parse.urlsplit(address).hostname == self.definition.api_host
+            return {**headers, "Authorization": secret} if own else headers
+
         self._active_outbound.set()
         try:
             with self.outbound.open(
-                url, headers=headers, allow=self._trusts_page, max_bytes=MAX_PAGE_BYTES, idle_timeout=timeout
+                url, headers=words, allow=self._trusts_page, max_bytes=MAX_PAGE_BYTES, idle_timeout=timeout
             ) as response:
                 if not 200 <= response.status < 300:
-                    raise SourceError(
-                        t(
-                            "The site refused the request (status {status}). Try again later.",
-                            status=response.status,
-                        )
-                    )
+                    raise refusal(response.status, keyed=self.definition.api_requires_key)
                 body = response.read_decoded(MAX_PAGE_BYTES)
         except OutboundError as exc:
             raise SourceError(str(exc)) from exc
@@ -305,19 +308,33 @@ class SourceClient:
             return user_id, api_key
         return None
 
+    def _ask(self, tags: list[str], offset: int, credentials: tuple[str, str] | None) -> bytes:
+        address = self.adapter.address(tags, offset, credentials)
+        way, secret = self.definition.key_way, ""
+        if credentials and way == "basic":
+            secret = "Basic " + base64.b64encode(":".join(credentials).encode()).decode("ascii")
+        elif credentials and way == "bearer":
+            secret = f"Bearer {credentials[1]}"
+        if secret:
+            return self._get(address, LISTING_TIMEOUT, self.adapter.accept, secret)
+        return self._get(address, LISTING_TIMEOUT, self.adapter.accept)
+
+    def newest(self) -> bytes:
+        """The newest posts as the site sends them, to get to know a site."""
+        return self._ask([], 0, self._api_credentials())
+
     def _load(self, tags: list[str], offset: int) -> Page:
         credentials = None
         if self.definition.api_requires_key:
             credentials = self._api_credentials()
             if credentials is None:
-                raise SourceError(
+                raise NeedsKey(
                     t(
                         "{alias} needs a user ID and an API key. Add them under Settings.",
                         alias=self.definition.alias,
                     )
                 )
-        address = self.adapter.address(tags, offset, credentials)
-        page = self.adapter.read(self._get(address, LISTING_TIMEOUT, self.adapter.accept))
+        page = self.adapter.read(self._ask(tags, offset, credentials))
         log.debug("[%s] %d posts, last %s", self.source_id, len(page.posts), page.last)
         if not self._is_valid(page):
             raise SourceError("The site sent an answer that Veil cannot read.")
@@ -388,6 +405,7 @@ class SourceClient:
                 url,
                 headers=headers,
                 allow=allowed,
+                spaced=False,
                 max_bytes=MAX_MEDIA_BYTES,
                 idle_timeout=20.0,
                 total_timeout=3600.0,

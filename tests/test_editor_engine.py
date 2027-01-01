@@ -20,11 +20,12 @@ from typing import Any, cast
 import pytest
 from PIL import ExifTags, Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
+from tests.sources import SingleFiles
 from veil.addons.editor import draw, shape
 from veil.addons.editor.engine import EDGES, Engine
 from veil.addons.editor.recipe import HIDES, MAX_TEXT, PLAIN, SLIDERS, clean, look_of
 from veil.core.errors import Problem
-from veil.core.inputs import FilePage, InputFiles, OfferedFile
+from veil.core.inputs import InputFiles, OfferedFile
 from veil.core.job import Job, JobHandler, Stopped
 from veil.core.jobs import JobEngine
 from veil.core.media.fonts import MissingLetters, font_for
@@ -41,21 +42,15 @@ TEXT = {
 RED, GREEN, BLUE, YELLOW = (200, 30, 30), (30, 160, 30), (30, 30, 200), (210, 200, 40)
 
 
-class Shelf:
+class Shelf(SingleFiles):
     """Offers the files of one folder like the Gallery does."""
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
 
-    def find_files(self, search: str, kinds: Any, start: int, limit: int) -> FilePage:
-        return FilePage([], 0)
-
     def locate_file(self, item_id: str) -> OfferedFile | None:
         path = self.folder / f"{item_id}.png"
         return OfferedFile(path, path.name) if item_id.isalnum() and path.is_file() else None
-
-    def add_beside(self, *_: Any) -> str:
-        raise NotImplementedError
 
 
 @pytest.fixture

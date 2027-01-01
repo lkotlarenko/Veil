@@ -39,8 +39,10 @@ class _Offer:
 
 
 class SharedFolders:
-    def __init__(self, picker: FolderPicker) -> None:
+    def __init__(self, picker: FolderPicker, main: Callable[[], Path | None] = lambda: None) -> None:
+        """``main`` is where new files go if somebody chose nothing else."""
         self._picker = picker
+        self.main = main
         self._offers: list[_Offer] = []
 
     def offer(
@@ -66,6 +68,9 @@ class SharedFolders:
     def all(self) -> list[SharedFolder]:
         paths = dict.fromkeys(path for offer in self._offers for path in offer.folders())
         return [SharedFolder(**self._picker.describe(path), path=path) for path in paths]
+
+    def is_main(self, path: Path) -> bool:
+        return path == self.main()
 
     def shown_in(self, folder: SharedFolder) -> dict[str, str] | None:
         """The addon in which new files of this folder can be seen."""

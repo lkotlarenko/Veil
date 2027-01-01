@@ -26,7 +26,7 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutCalendar(Described):
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
     notifies = (Topic(SOON, N("Something is coming up"), N("At the time that you chose for an event."), settings=("titles",)),)  # fmt: skip
     own_times = True
     can_search = True

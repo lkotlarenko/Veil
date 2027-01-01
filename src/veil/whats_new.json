@@ -1,23 +1,26 @@
 {
-  "version": "2.2.1",
+  "version": "2.3.0",
   "notes": {
     "en": [
-      "Subtitles for your videos, written and translated on your computer.",
-      "Compressor: check the quality before you start, new formats, and help from the graphics card.",
-      "Descriptions of pictures with much more detail.",
-      "Settings in clear groups, more ways to make Veil look like yours, and browser checks that you pass yourself in Folio."
+      "Compressor: a whole folder at once, with a safe way to put the smaller files in place of the originals.",
+      "Gallery: blur everything with one press, more ways to sort, and quick filters. All your folders have a page in the settings.",
+      "Fetch: paste the page of a video, many at once, and sign in to sites that ask for it.",
+      "Text encrypts and decrypts. Calendar counts days and shows your Google Calendar. Health gives tips if you want them.",
+      "Subtitles that Veil writes now fit the picture exactly."
     ],
     "es": [
-      "Subtítulos para tus vídeos, escritos y traducidos en tu equipo.",
-      "Compresor: comprueba la calidad antes de empezar, formatos nuevos y ayuda de la tarjeta gráfica.",
-      "Descripciones de imágenes con mucho más detalle.",
-      "Ajustes en grupos claros, más formas de personalizar Veil y comprobaciones del navegador que superas tú mismo en Folio."
+      "Compresor: una carpeta entera de una vez, con una forma segura de poner los archivos más pequeños en lugar de los originales.",
+      "Galería: difumina todo con una pulsación, más formas de ordenar y filtros rápidos. Todas tus carpetas tienen una página en los ajustes.",
+      "Fetch: pega la página de un vídeo, o muchas a la vez, e inicia sesión en los sitios que lo piden.",
+      "Texto cifra y descifra. Calendario cuenta días y muestra tu Google Calendar. Salud da consejos si los quieres.",
+      "Los subtítulos que escribe Veil ahora encajan exactamente con la imagen."
     ],
     "pt-BR": [
-      "Legendas para os seus vídeos, escritas e traduzidas no seu computador.",
-      "Compressor: verifique a qualidade antes de começar, novos formatos e ajuda da placa de vídeo.",
-      "Descrições de imagens com muito mais detalhes.",
-      "Configurações em grupos claros, mais formas de personalizar o Veil e verificações do navegador que você mesmo faz no Folio."
+      "Compressor: uma pasta inteira de uma vez, com um jeito seguro de colocar os arquivos menores no lugar dos originais.",
+      "Galeria: desfoque tudo com um toque, mais formas de ordenar e filtros rápidos. Todas as suas pastas têm uma página nas configurações.",
+      "Fetch: cole a página de um vídeo, ou várias de uma vez, e entre nos sites que pedem login.",
+      "Texto criptografa e descriptografa. Calendário conta dias e mostra seu Google Agenda. Saúde dá dicas se você quiser.",
+      "As legendas que o Veil escreve agora combinam exatamente com a imagem."
     ]
   }
 }

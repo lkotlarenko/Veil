@@ -58,28 +58,28 @@ function openAbout({ title, submit, name = '', colour, save }) {
   } } }, field.element, colours.element, problem, h('div', { class: 'dialog-actions' }, button({ label: t('Cancel'), onClick: () => dialog.close() }), button({ label: submit, type: 'submit', kind: 'primary' })))] });
 }
 
-/** @type {[string, string][]} */
-const RIGHTS = [['none', t('Closed')], ['read', t('Only look')], ['change', t('Look and change')]];
+/** What somebody may do in a folder. @returns {[string, string][]} */
+export const rights = () => [['none', t('Closed')], ['read', t('Only look')], ['change', t('Look and change')]];
 /** @param {Folder} folder */
-const rightOf = folder => (!folder.open ? 'none' : folder.change ? 'change' : 'read');
+export const rightOf = folder => (!folder.open ? 'none' : folder.change ? 'change' : 'read');
 
 /** Which folders of this computer somebody may open. @param {Profile} profile @param {(path: string, data: Record<string, unknown>) => Promise<unknown>} change */
 function openFolders(profile, change) {
-  const rights = new Map(profile.folders.map(folder => [folder.id, rightOf(folder)]));
+  const given = new Map(profile.folders.map(folder => [folder.id, rightOf(folder)]));
   const problem = h('p', { class: 'problem', role: 'alert' });
   const save = async () => {
     try {
-      await change('folders', { id: profile.id, folders: profile.folders.filter(({ id }) => rights.get(id) !== 'none').map(({ id, addon }) => ({ addon, folder: id, change: rights.get(id) === 'change' })) });
+      await change('folders', { id: profile.id, folders: profile.folders.filter(({ id }) => given.get(id) !== 'none').map(({ id, addon }) => ({ addon, folder: id, change: given.get(id) === 'change' })) });
       toast(t('Saved.'));
       dialog.close();
     } catch (error) { fill(problem, explain(error)); }
   };
   if (!profile.folders.length) {
-    openDialog({ title: t`Folders for ${profile.name}`, content: [h('p', {}, t('You have not chosen any folders yet. Add them in the settings of the Gallery first. Then you can open them for other people here.'))] });
+    openDialog({ title: t`Folders for ${profile.name}`, content: [h('p', {}, t('You have not chosen any folders yet. Add them under “Folders” in the settings first. Then you can open them for other people here.'))] });
     return;
   }
   const rows = longList({ items: profile.folders, text: folder => `${folder.name} ${folder.addon_name}`, row: folder => h('section', { class: 'stack stack-tight fill' }, h('p', { class: 'row' }, icon('folder'), h('span', { class: 'grow cut' }, folder.name), h('span', { class: 'badge' }, folder.addon_name)),
-      choiceField({ label: t`${profile.name} may`, options: RIGHTS, value: /** @type {string} */ (rights.get(folder.id)), onChange: right => { rights.set(folder.id, right); } })) });
+      choiceField({ label: t`${profile.name} may`, options: rights(), value: /** @type {string} */ (given.get(folder.id)), onChange: right => { given.set(folder.id, right); } })) });
   const dialog = openDialog({ title: t`Folders for ${profile.name}`, top: rows.search ? [rows.search] : undefined,
     content: [h('p', { class: 'soft' }, t`${profile.name} only sees what you open here. “Look and change” also allows adding, editing, moving and deleting files.`), rows.element],
     foot: [problem, button({ label: t('Cancel'), onClick: () => dialog.close() }), button({ label: t('Save'), kind: 'primary', onClick: () => { void save(); } })] });

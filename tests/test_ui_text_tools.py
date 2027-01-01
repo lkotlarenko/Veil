@@ -27,7 +27,7 @@ ZOOMED = {"viewport": {"width": 640, "height": 400}, "device_scale_factor": 2}
 CLIPBOARD = {"permissions": ["clipboard-read", "clipboard-write"]}
 API = "/api/addons/text"
 TOOLS = ["hidden", "format", "lines", "recipes", "letters", "find", "pattern", "convert", "data", "markup", "address",
-         "compare", "statistics", "checksums", "schedule", "password", "ids"]  # fmt: skip
+         "encrypt", "codes", "token", "compare", "statistics", "checksums", "schedule", "password", "ids"]  # fmt: skip
 
 
 @pytest.fixture
@@ -63,7 +63,7 @@ def test_tools_are_found_with_ordinary_words(page: Any) -> None:
     )
     field = page.get_by_role("searchbox", name="Find a tool")
     for words, first in {"sha256": "checksums", "cron": "schedule", "regex": "pattern", "yaml": "data", "uuid": "ids",
-                         "tracking": "address", "word count": "statistics", "invisible": "hidden"}.items():  # fmt: skip
+                         "tracking": "address", "word count": "statistics", "aes": "encrypt", "morse": "codes", "jwt": "token", "invisible": "hidden"}.items():  # fmt: skip
         field.fill(words)
         assert page.locator("[data-tool]").first.get_attribute("data-tool") == first, words
     field.fill("nothing like this")

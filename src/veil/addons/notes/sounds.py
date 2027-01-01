@@ -21,6 +21,7 @@ from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.i18n import N, t
 from veil.core.job import Job
+from veil.core.media.encoding import AAC
 from veil.core.media.ffmpeg import Cut, TooLarge
 from veil.core.media.listening import Listening
 from veil.core.media_types import AUDIO, EXTENSIONS
@@ -127,7 +128,7 @@ class SoundStore(AttachedStore):
         elif info.sound in _COPIED:
             how = ["-c:a", "copy"]
         else:
-            how = ["-c:a", "aac", "-b:a", "96k" if info.channels == 1 else "160k", "-ac", str(min(2, max(1, info.channels)))]  # fmt: skip
+            how = [*AAC, "-b:a", "96k" if info.channels == 1 else "160k", "-ac", str(min(2, max(1, info.channels)))]  # fmt: skip
         if ending == ".m4a":
             how += ["-movflags", "+faststart", "-f", "ipod"]
         try:

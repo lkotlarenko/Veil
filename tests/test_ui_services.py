@@ -16,6 +16,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     Pad,
     playwright,
 )
+from tests.captions import VisionServer
 from tests.helpers import wait_for
 from tests.storage_servers import BUCKET, DAV, KEY, PASSWORD, S3, SECRET, USER, Storage
 from tests.test_drop import drop_of
@@ -170,3 +171,32 @@ def test_the_way_from_drop_to_a_new_service(open_page: OpenPage) -> None:
     page.get_by_role("dialog").get_by_role("link", name="Connect a cloud or a device at home").click()
     expect(page.get_by_role("button", name="Connect a service")).to_be_visible()
     expect(page.get_by_role("dialog")).to_have_count(0)
+
+
+@pytest.mark.parametrize("size", [DESKTOP, SMALL_PHONE], ids=["desktop", "small"])
+def test_a_program_on_this_computer(open_page: OpenPage, filled: Application, size: dict[str, Any]) -> None:
+    eyes = VisionServer()
+    filled.services.client = eyes.client()
+    try:
+        page = open_page("#/settings/services", expect=FAULTS, **size)
+        page.get_by_role("button", name="Connect a service").click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_role("button", name="Program on this computer").click()
+        here = dialog.get_by_role("switch", name="This program runs on this computer")
+        home = dialog.get_by_role("switch", name="This device is in my home network")
+        expect(here).to_be_checked()
+        expect(home).to_be_hidden()
+        assert page.evaluate(CHECK_DESIGN) == []
+        field(dialog, "Model").fill("eyes")
+        here.uncheck()
+        expect(home).to_be_visible()
+        dialog.get_by_role("button", name="Test connection").click()
+        expect(dialog.get_by_text("begins with http://")).to_be_visible()
+        assert not eyes.asked
+        here.check()
+        dialog.get_by_role("button", name="Test connection").click()
+        expect(dialog.get_by_text("It works.")).to_be_visible()
+        dialog.get_by_role("button", name="Save").click()
+        expect(page.get_by_text("http://localhost:11434/v1")).to_be_visible()
+    finally:
+        eyes.close()

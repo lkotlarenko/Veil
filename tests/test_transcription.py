@@ -31,6 +31,7 @@ from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.media import speech_worker
+from veil.core.media.encoding import AAC
 from veil.core.media.listening import Listening
 from veil.core.process import RunningProcess
 from veil.core.subtitles import Cue
@@ -280,6 +281,52 @@ def test_the_helper_takes_ten_minutes_at_most(real: Bench) -> None:
     command = [sys.executable, "-I", "-S", str(transcription.SCRIPT), str(transcription.MEMORY)]
     done = subprocess.run(command, input=data, capture_output=True, timeout=100)
     assert done.stdout == b"\x00\x00\x00\x02{}", "only the answer to the start"
+
+
+# What a file can do to the times of its sound: begin later than the picture, have times that do not begin at 0, or a gap.
+FILES = {
+    "plain": ([], 0.0), "late sound": (["-itsoffset", "2.4"], 2.4), "late sound in mp4": (["-itsoffset", "2.4"], 2.4),
+    "late file": ([], 0.0), "both": (["-itsoffset", "1.7"], 1.7), "stream": ([], 0.0), "changing pictures": (["-itsoffset", "0.6"], 0.6),
+}  # fmt: skip
+
+
+def shifted(folder: Path, kind: str, sound: Path) -> tuple[Path, float]:
+    """Return a video of this kind, and by how much its sound begins after the picture."""
+    options, late = FILES[kind]
+    ending = {"late sound in mp4": "mp4", "stream": "ts"}.get(kind, "mkv")
+    whole = folder / f"whole.{ending}"
+    picture = "testsrc2=s=64x48:r=25:d=14" + (
+        ",select='lt(mod(n,17),5)'" if kind == "changing pictures" else ""
+    )
+    subprocess.run([program("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", picture, *options, "-i", str(sound), "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", *AAC, *(["-fps_mode", "vfr"] if kind == "changing pictures" else []),
+                    *(["-output_ts_offset", "5"] if kind in {"late file", "both"} else []), str(whole)], check=True, timeout=60)  # fmt: skip
+    return whole, late
+
+
+@needs_tools
+@pytest.mark.parametrize("kind", FILES)
+def test_times_count_from_the_first_picture(pretend: Any, tmp_path: Path, kind: str) -> None:
+    """The helper says like a real model that everything is one sentence. Whoever speaks begins after three seconds."""
+    bench = pretend("tell({'segments': [[0, count * 1000 // 16000, 'Hello there.']], 'language': 'en'})")
+    voice = tmp_path / "voice.wav"
+    tone = "aevalsrc='between(t,3,5)*0.4*sin(2*PI*300*t)*(0.4+0.6*abs(sin(8*t)))+0.002*random(0)':s=48000:d=9"
+    subprocess.run([program("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", tone, str(voice)], check=True, timeout=60)  # fmt: skip
+    path, late = shifted(tmp_path, kind, voice)
+    (cue,) = bench.hear(path).segments
+    assert cue.start == pytest.approx((3 + late) * 1000 - 100, abs=90), cue
+    assert cue.end == pytest.approx((5 + late) * 1000 + 250, abs=110), cue
+
+
+@needs_whisper
+@pytest.mark.parametrize("kind", ["plain", "both", "late sound in mp4"])
+def test_a_real_voice_after_silence_is_on_time(real: Bench, tmp_path: Path, kind: str) -> None:
+    talk, later = spoken(tmp_path / "talk.wav", "Front_Center"), tmp_path / "later.wav"
+    subprocess.run([program("ffmpeg"), "-v", "error", "-i", str(talk), "-af", "adelay=6000:all=1,apad=pad_dur=3", str(later)], check=True, timeout=60)  # fmt: skip
+    path, late = shifted(tmp_path, kind, later)
+    found = real.hear(path, "en").segments
+    assert found and found[0].start == pytest.approx((6 + late) * 1000, abs=350), found
+    assert found[-1].end < (6 + late) * 1000 + 2400, found
 
 
 # --- With helpers that misbehave ---

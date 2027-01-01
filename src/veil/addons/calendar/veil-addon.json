@@ -33,6 +33,10 @@
     {
       "id": "next",
       "name": "What comes next"
+    },
+    {
+      "id": "countdown",
+      "name": "Your next countdown"
     }
   ],
   "shortcuts": [
@@ -51,10 +55,38 @@
       "icon": "calendar-plus"
     },
     {
+      "title": "How long until a day",
+      "path": "dates/until",
+      "text": "Years, weeks, days and hours until any date, also as a countdown.",
+      "words": "how long until countdown days left date calculator weeks hours christmas holiday",
+      "icon": "timer"
+    },
+    {
+      "title": "How old is somebody",
+      "path": "dates/age",
+      "text": "The exact age, and the next birthday.",
+      "words": "how old is age birthday born anniversary date calculator",
+      "icon": "gift"
+    },
+    {
+      "title": "Days between two dates",
+      "path": "dates/between",
+      "text": "Also in weeks, months and working days.",
+      "words": "days between dates difference duration business working days date calculator",
+      "icon": "arrow-left-right"
+    },
+    {
+      "title": "A date later or earlier",
+      "path": "dates/add",
+      "text": "Add or subtract days, weeks, months or years.",
+      "words": "add subtract days weeks months date calculator from now ago",
+      "icon": "calendar-plus"
+    },
+    {
       "title": "Calendars and connections",
       "path": "calendars",
       "text": "Colours, other calendars, files and dates of your tools.",
-      "words": "caldav ical ics subscribe subscription sync nextcloud import export webcal",
+      "words": "google caldav ical ics subscribe subscription sync nextcloud import export webcal",
       "icon": "refresh-cw"
     }
   ],

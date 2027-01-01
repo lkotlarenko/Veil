@@ -30,7 +30,7 @@ _FLAGS = {"-an", "-vn", "-shortest"}
 _OPTIONS = {
     "-c:v": r"copy|libx264|libx265|libvpx-vp9|libaom-av1|libsvtav1|mjpeg|png|gif",
     "-c:a": r"copy|aac|libmp3lame|libopus|libvorbis|flac|pcm_s16le|pcm_s24le",
-    "-b:v": _RATE, "-b:a": _RATE, "-maxrate": _RATE, "-bufsize": _RATE,
+    "-aac_coder": r"fast|twoloop", "-b:v": _RATE, "-b:a": _RATE, "-maxrate": _RATE, "-bufsize": _RATE,
     "-crf": r"\d{1,2}", "-q:v": r"\d{1,2}", "-q:a": r"\d{1,2}", "-g": r"\d{1,4}", "-compression_level": r"\d{1,2}",
     "-preset": r"[a-z]{4,9}|\d{1,2}", "-tune": r"film|animation|grain|stillimage|fastdecode|zerolatency",
     "-profile:v": r"baseline|main|high|main10", "-pix_fmt": r"yuvj?4(20|22|44)p(10le)?|rgb24|rgba|pal8|gray",

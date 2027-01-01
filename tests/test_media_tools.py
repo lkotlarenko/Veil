@@ -9,6 +9,7 @@ import io
 import os
 import random
 import shutil
+import subprocess
 import time
 import zipfile
 from collections import namedtuple
@@ -21,7 +22,7 @@ from PIL import Image
 
 from tests.files import picture
 from tests.helpers import Browser, finish, wait_for
-from tests.tools import Listener, film, needs_tools, use_tools
+from tests.tools import Listener, film, needs_tools, program, spoken, use_tools
 from veil.addons.compressor.addon import CompressorAddon
 from veil.addons.compressor.plan import MEGABYTE, plan_target, shrink
 from veil.addons.gallery.addon import GalleryAddon
@@ -29,6 +30,7 @@ from veil.app import Application
 from veil.core import contract, process
 from veil.core.errors import Problem
 from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.media.encoding import AAC
 from veil.core.media.ffmpeg import ONLY_FILES, Info, Picture, understand
 
 BIG = ("-c:v", "mpeg4", "-q:v", "1", "-c:a", "pcm_s16le")  # Large on purpose.
@@ -468,3 +470,23 @@ def test_absurd_answers_of_ffprobe_do_no_harm(answer: dict[str, Any]) -> None:
     assert 0 <= info.duration < 10**9
     if info.picture:
         assert min(shrink(info.picture, 720).width, shrink(info.picture, 720).height) >= 2
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    ("rate", "bits"), [(16_000, "69k"), (22_050, "96k"), (44_100, "192k"), (48_000, "160k")]
+)
+def test_silence_around_a_voice_does_not_stop_the_encoder(tmp_path: Path, rate: int, bits: str) -> None:
+    """The usual way of FFmpeg to write AAC never ended for the first three."""
+    voice = spoken(tmp_path / "voice.wav", "Front_Center")
+    command = [
+        program("ffmpeg"),
+        "-v",
+        "error",
+        "-nostdin",
+        "-i",
+        str(voice),
+        "-af",
+        f"aresample={rate},adelay=6000:all=1,apad=pad_dur=3",
+    ]
+    subprocess.run([*command, *AAC, "-b:a", bits, str(tmp_path / "voice.m4a")], check=True, timeout=20)

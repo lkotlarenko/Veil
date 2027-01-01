@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import base64
+import importlib.util
 import os
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -19,11 +21,13 @@ from tests.helpers import Answer, Browser, FakeWeb, Seen, open_api_page, wait_fo
 from veil.app import Application
 
 REQUIRED = bool(os.environ.get("VEIL_REQUIRE_BROWSER"))  # CI must not skip these tests.
-if REQUIRED:
+if REQUIRED or importlib.util.find_spec("playwright"):
     import playwright.sync_api as playwright  # type: ignore[import-not-found,unused-ignore]
+
+    playwright.expect.set_options(timeout=10_000)  # Computers that run many tests at once are slow.
 else:
-    playwright = pytest.importorskip("playwright.sync_api")
-playwright.expect.set_options(timeout=10_000)  # Computers that run many tests at once are slow.
+    # Files with other tests can still be read. The ones without other tests are left out, see conftest.py.
+    playwright = SimpleNamespace(expect=None, Error=Exception)  # type: ignore[assignment,unused-ignore]
 
 PICTURES = 60
 RECORD_VIDEO = """async () => {
@@ -49,6 +53,8 @@ RECORD_VIDEO = """async () => {
 
 @pytest.fixture(scope="session")
 def chromium() -> Iterator[Any]:
+    if playwright.expect is None:
+        pytest.skip("Playwright is not installed.")
     if sys.platform == "linux":  # The same letters on every computer.
         os.environ.setdefault("FONTCONFIG_FILE", str(Path(__file__).with_name("fonts.conf")))
     with playwright.sync_playwright() as engine:
@@ -157,7 +163,7 @@ FAKE_PAD = """(() => {
 })()"""
 PAD = {
     "A": 0, "B": 1, "X": 2, "Y": 3, "LB": 4, "RB": 5, "LT": 6, "RT": 7, "SELECT": 8, "START": 9, "L3": 10, "R3": 11,
-    "UP": 12, "DOWN": 13, "LEFT": 14, "RIGHT": 15,
+    "UP": 12, "DOWN": 13, "LEFT": 14, "RIGHT": 15, "HOME": 16,
 }  # fmt: skip
 TWO_FRAMES = "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))"
 

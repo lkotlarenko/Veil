@@ -6,26 +6,39 @@ import { t } from '../../kit/i18n.js';
 import { WEB } from './parts.js';
 
 /** @typedef {'' | 'image' | 'moving' | 'video' | 'audio'} Kind */
-/** @typedef {'newest' | 'oldest' | 'name' | 'largest' | 'sharpest' | 'best' | 'random'} Sort */
-/** @typedef {{ kind: Kind, sort: Sort, folder: string, tags: string[], stars: string, when: string, from: string, to: string, shape: string, edge: string }} Choice */
+/** @typedef {'newest' | 'oldest' | 'taken' | 'taken-old' | 'name' | 'longest' | 'shortest' | 'largest' | 'smallest' | 'sharpest' | 'coarsest' | 'best' | 'random'} Sort */
+/** @typedef {{ kind: Kind, sort: Sort, folder: string, tags: string[], stars: string, when: string, from: string, to: string, shape: string, edge: string, captions: boolean, subtitles: boolean }} Choice */
+/** @typedef {'small' | 'medium' | 'large'} Size */
 
 const KEY = 'veil.gallery.view';
 /** @type {[Kind, string][]} */
 const KINDS = [['', t('Pictures and videos')], ['image', t('Pictures')], ['moving', t('Moving pictures')], ['video', t('Videos')], ['audio', t('Sound')]];
 /** @type {[Sort, string][]} */
-const SORTS = [['newest', t('Newest first')], ['oldest', t('Oldest first')], ['name', t('Name')], ['largest', t('Largest first')], ['sharpest', t('Most detail first')], ['best', t('Highest rating first')], ['random', t('Shuffled')]];
+const SORTS = [
+  ['newest', t('Newest first')], ['oldest', t('Oldest first')], ['taken', t('Date taken, newest first')], ['taken-old', t('Date taken, oldest first')], ['name', t('Name')],
+  ['longest', t('Longest videos first')], ['shortest', t('Shortest videos first')], ['largest', t('Largest files first')], ['smallest', t('Smallest files first')],
+  ['sharpest', t('Highest resolution first')], ['coarsest', t('Lowest resolution first')], ['best', t('Highest rating first')], ['random', t('Shuffled')],
+];
+/** @type {[Size, string][]} */
+const SIZES = [['small', t('Small')], ['medium', t('Medium')], ['large', t('Large')]];
 /** @type {[string, string][]} */
 const STARS = [['', t('All')], ['1', t('1 or more')], ['2', t('2 or more')], ['3', t('3 or more')], ['4', t('4 or more')], ['5', t('Only 5')]];
 /** @type {[string, string][]} */
 const TIMES = [['', t('Any time')], ['7', t('Last 7 days')], ['30', t('Last 30 days')], ['365', t('Last 12 months')], ['other', t('Other')]];
 /** @type {[string, string][]} */
-const SHAPES = [['', t('All')], ['wide', t('Wide')], ['tall', t('Tall')], ['square', t('Square')]];
+const SHAPES = [['', t('All')], ['wide', t('Landscape')], ['tall', t('Portrait')], ['square', t('Square')]];
 /** @type {[string, string][]} */
 const EDGES = [['', t('All')], ['1280', t('1280 or more')], ['1920', t('1920 or more')], ['3840', t('3840 or more')]];
 const TAGS_SHOWN = 40;
 const DAY = 86400;
 /** @type {Choice} */
-const NOTHING = { kind: '', sort: 'newest', folder: '', tags: [], stars: '', when: '', from: '', to: '', shape: '', edge: '' };
+const NOTHING = { kind: '', sort: 'newest', folder: '', tags: [], stars: '', when: '', from: '', to: '', shape: '', edge: '', captions: false, subtitles: false };
+/** What is only one press away. @type {[string, Partial<Choice>, Partial<Choice>][]} its name, what it sets, and what ends it */
+const QUICK = [
+  [t('Pictures'), { kind: 'image' }, { kind: '' }], [t('Videos'), { kind: 'video' }, { kind: '' }],
+  [t('Portrait'), { shape: 'tall' }, { shape: '' }], [t('Landscape'), { shape: 'wide' }, { shape: '' }],
+  [t('With a description'), { captions: true }, { captions: false }], [t('With subtitles'), { subtitles: true }, { subtitles: false }],
+];
 
 /** Read a year, a month or a day. @param {string} text @returns {[number, number] | null} where it begins and ends, in seconds */
 export function readDate(text) {
@@ -42,29 +55,43 @@ export function readDate(text) {
 
 /**
  * @param {import('./parts.js').Host} host
- * @param {{ library: () => import('./parts.js').Library, changed: () => void, byFolder: () => boolean, tools: () => { label: string, icon: string, run: () => void }[] }} options
+ * @param {{ library: () => import('./parts.js').Library, changed: () => void, byFolder: () => boolean, tools: () => { label: string, icon: string, run: () => void }[], resized: () => void }} options
  *   ``byFolder`` tells whether a folder is open already
  */
-export function createFilters(host, { library, changed, byFolder, tools }) {
+export function createFilters(host, { library, changed, byFolder, tools, resized }) {
   const { h, button, choiceField } = host;
   /** @type {Choice} */
   const choice = { ...NOTHING };
+  /** @type {Size} */
+  let size = 'medium';
   try { // Only the order and the type are kept for the next visit.
-    const { kind, sort } = JSON.parse(host.memory.getItem(KEY) || '{}');
+    const { kind, sort, size: last } = JSON.parse(host.memory.getItem(KEY) || '{}');
     choice.kind = KINDS.find(([key]) => key === kind)?.[0] || '';
     choice.sort = SORTS.find(([key]) => key === sort)?.[0] || 'newest';
+    size = SIZES.find(([key]) => key === last)?.[0] || 'medium';
   } catch { /* Start with the usual order. */ }
 
   let place = '';
   /** What was chosen for all files, while an album is open. @type {Choice | null} */
   let kept = null;
+  // An album has its own filters, but the order and the size of the pictures belong to all files.
+  const remember = () => { const { kind, sort } = place && kept ? kept : choice; host.memory.setItem(KEY, JSON.stringify({ kind, sort, size })); };
 
   /** @param {Partial<Choice>} change */
   const set = change => {
     Object.assign(choice, change);
-    if (!place) host.memory.setItem(KEY, JSON.stringify({ kind: choice.kind, sort: choice.sort }));
+    if (!place) remember();
+    drawQuick();
     changed();
   };
+
+  const quick = h('div', { class: 'chips gallery-quick', role: 'group', 'aria-label': t('Quick filters') }, QUICK.map(([label, on, off]) => h('button', { type: 'button', class: 'chip', on: { click: () => set(isOn(on) ? off : on) } }, label)));
+  /** @param {Partial<Choice>} change */
+  const isOn = change => Object.entries(change).every(([key, value]) => /** @type {any} */ (choice)[key] === value);
+  const drawQuick = () => { [...quick.children].forEach((chip, index) => { const on = isOn(QUICK[index][1]); chip.classList.toggle('chosen', on); chip.setAttribute('aria-pressed', String(on)); }); };
+  drawQuick();
+  /** @param {Size} next */
+  const resize = next => { size = next; remember(); resized(); };
 
   /** What limits the list now, with the change that ends it. @returns {[string, Partial<Choice>][]} */
   const limits = () => {
@@ -72,13 +99,14 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
     const text = (/** @type {[string, string][]} */ list, /** @type {string} */ key) => list.find(entry => entry[0] === key)?.[1] || '';
     /** @type {[string, Partial<Choice>][]} */
     const found = choice.tags.map(tag => [t`Tag “${tag}”`, { tags: choice.tags.filter(other => other !== tag) }]);
-    if (choice.kind) found.push([text(KINDS, choice.kind), { kind: '' }]);
+    // What the quick filters show already needs no second button.
+    if (choice.kind && !['image', 'video'].includes(choice.kind)) found.push([text(KINDS, choice.kind), { kind: '' }]);
     if (choice.folder) found.push([t`In “${folder || t('a folder that is gone')}”`, { folder: '' }]);
     if (choice.stars) found.push([t`Stars: ${text(STARS, choice.stars)}`, { stars: '' }]);
     if (choice.when && (choice.when !== 'other' || readDate(choice.from) || readDate(choice.to))) {
       found.push([choice.when !== 'other' ? text(TIMES, choice.when) : `${readDate(choice.from) ? t`From ${choice.from.trim()}` : ''} ${readDate(choice.to) ? t`until ${choice.to.trim()}` : ''}`.trim(), { when: '', from: '', to: '' }]);
     }
-    if (choice.shape) found.push([text(SHAPES, choice.shape), { shape: '' }]);
+    if (choice.shape === 'square') found.push([text(SHAPES, choice.shape), { shape: '' }]);
     if (choice.edge) found.push([t`${text(EDGES, choice.edge)} pixels`, { edge: '' }]);
     return found;
   };
@@ -115,12 +143,20 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
   };
 
   return {
+    /** The filters above the files. */
+    quick,
+    /** Whether anything is left out of the list now. */
+    isOn: () => limits().length > 0 || QUICK.some(([, on]) => isOn(on)),
+    /** How large the pictures are. */
+    size: () => size,
+    /** The next larger or smaller pictures. @param {1 | -1} step */
+    zoom: step => { const at = SIZES.findIndex(([key]) => key === size) + step; if (SIZES[at]) resize(SIZES[at][0]); },
     /** What the server needs to know. */
     query: () => {
-      const { kind, sort, tags, stars, folder, shape, edge, when } = choice;
+      const { kind, sort, tags, stars, folder, shape, edge, when, captions, subtitles } = choice;
       const from = when === 'other' ? readDate(choice.from)?.[0] : when ? Math.floor(Date.now() / 1000 - Number(when) * DAY) : 0;
       const until = when === 'other' ? readDate(choice.to)?.[1] : 0;
-      return { kind, sort, tags, stars: Number(stars), shape, edge: Number(edge), folder: folder ? Number(folder) : null, since: from || 0, until: until || 0 };
+      return { kind, sort, tags, stars: Number(stars), shape, edge: Number(edge), folder: folder ? Number(folder) : null, since: from || 0, until: until || 0, captions, subtitles };
     },
     set, limits,
     /** Another list is shown. Albums and saved files begin without a filter. @param {string} next */
@@ -129,25 +165,29 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
       if (!place) kept = { ...choice };
       Object.assign(choice, next || !kept ? NOTHING : kept);
       place = next;
+      drawQuick();
     },
     /** Somebody opens a folder, so none has to be chosen here. */
     leaveFolder: () => { choice.folder = ''; },
     /** Show everything again. The order stays. */
     clear: () => { const { sort } = choice; Object.assign(choice, NOTHING, { sort }); set({}); },
     /** The same, for a page that asks for a new list anyway. */
-    forget: () => { const { sort } = choice; Object.assign(choice, NOTHING, { sort }); },
+    forget: () => { const { sort } = choice; Object.assign(choice, NOTHING, { sort }); drawQuick(); },
     open: () => {
       const { folders, links } = library();
       /** @type {[string, string][]} */
       const places = [['', t('All')], ...folders.map(({ id, name }) => /** @type {[string, string]} */ ([String(id), name])), .../** @type {[string, string][]} */ (links ? [[String(WEB), t('From the web')]] : [])];
       const dialog = host.openDialog({ title: t('Sort and filter'), content: [
         choiceField({ label: t('Order'), options: SORTS, value: choice.sort, onChange: sort => set({ sort }) }),
+        choiceField({ label: t('Size of the previews'), options: SIZES, value: size, onChange: next => resize(/** @type {Size} */ (next)) }),
         choiceField({ label: t('Show'), options: KINDS, value: choice.kind, onChange: kind => set({ kind }) }),
         places.length > 2 && !byFolder() && choiceField({ label: t('Folder'), options: places, value: choice.folder, onChange: folder => set({ folder }) }),
         tagButtons(),
         choiceField({ label: t('Stars'), options: STARS, value: choice.stars, onChange: stars => set({ stars }) }),
         dates(),
         choiceField({ label: t('Shape'), options: SHAPES, value: choice.shape, onChange: shape => set({ shape }) }),
+        host.switchField({ label: t('Only with a description'), checked: choice.captions, onChange: (/** @type {boolean} */ captions) => set({ captions }) }).element,
+        host.switchField({ label: t('Only with subtitles'), help: t('Made by Veil, or in a file beside the video.'), checked: choice.subtitles, onChange: (/** @type {boolean} */ subtitles) => set({ subtitles }) }).element,
         choiceField({ label: t('Longer side in pixels'), options: EDGES, value: choice.edge, onChange: edge => set({ edge }) }),
         h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Your files')),
           h('div', { class: 'row' }, tools().map(({ label, icon, run }) => button({ label, icon, onClick: () => { dialog.close(); run(); } }))),

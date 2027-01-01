@@ -61,11 +61,11 @@ class Server:
         self.answers, self.asked = list(answers), list[dict[str, str]]()
         self._lock = threading.Lock()
 
-    def open(self, url: str, *, headers: dict[str, str], **options: Any) -> Any:
+    def open(self, url: str, *, headers: Callable[[str], dict[str, str]], **options: Any) -> Any:
         with self._lock:
-            self.asked.append(headers)
+            self.asked.append(headers(url))
             answer = self.answers.pop(0)
-        return answer(headers) if callable(answer) else answer
+        return answer(headers(url)) if callable(answer) else answer
 
 
 Load = Callable[..., Download]

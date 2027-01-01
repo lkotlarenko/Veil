@@ -55,7 +55,7 @@ from it. The owner password is only used by your own copy of Veil.
 - **Meds** keeps your medicines, their schedules, what you took and when, your reasons and a photo of each box in the database and the data folder of this computer. The place, the time and the camera are removed from photos. Nothing of it goes
   to a doctor, a company or a register. What you print or save as a file is up to you. A notification outside of Veil never names a medicine. If you share a medicine with another person, they see its schedule, its supply, its photo and the doses of today, and nothing else. A backup contains all of this, so choose one with encryption.
 - **Finances** keeps your accounts, entries, plans and photos of receipts in the database and the data folder of this computer. It never talks to a bank. Others only see a budget that you share, and never your accounts or entries.
-- **Health** keeps what you drank, measured and wrote down, your habits and your cravings in the database of this computer. Nothing of it goes anywhere. Another person who uses your Veil only sees a single habit that you share: its days and milestones, never your reasons or cravings. A notification outside of Veil and the calendar never say what a habit is about.
+- **Health** keeps what you drank, measured and wrote down, your habits and your cravings in the database of this computer. Nothing of it goes anywhere, also not for the tips, which are off until you ask for them. Another person who uses your Veil only sees a single habit that you share: its days and milestones, never your reasons or cravings. A notification outside of Veil and the calendar never say what a habit is about.
   A file that you bring from your phone is only read. What you save as a file is up to you. Backups contain Finances and Health, so choose one with encryption.
 - **Calendar** keeps your events in the database, also copies of those from calendars elsewhere. The address and the password of a connection are encrypted, and are never sent back to a browser. A notification outside of Veil only names an event if you switch that
   on. Dates of your other tools are read when you look at them and are not copied.
@@ -124,7 +124,8 @@ sends no cookies and uses none of your accounts. The addresses and titles are ke
 of tasks on your computer, which holds the newest 64.
 
 Fetch contacts the servers of the links that you look up or download, and those to which they redirect. They see your IP address, the name “Veil”
-and which file you want. Veil sends no cookies, no logins and not the page on which you found the link.
+and which file you want. Veil sends no cookies, no logins and not the page on which you found the link, with two exceptions. If you sign in to a site, this site gets its own cookies and the name of the browser in which you signed in. And if you paste the page of a video,
+the server of the video hears from which page it comes, as it would from a browser. You can sign out at any time.
 
 Folio contacts a catalogue, a repository or a site only when you add it, open it, read from it, download from it or choose
 **Check for new chapters**. They see your IP address and what you ask for. An extension decides which addresses it

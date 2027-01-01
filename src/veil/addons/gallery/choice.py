@@ -17,8 +17,16 @@ SORTS = {
     "newest": "m.modified DESC, m.id DESC",
     "oldest": "m.modified, m.id",
     "name": "m.sort_name, m.id",
+    # Files without such a date keep their place by the day of their last change.
+    "taken": "IIF(m.taken > 0, m.taken, m.modified) DESC, m.id DESC",
+    "taken-old": "IIF(m.taken > 0, m.taken, m.modified), m.id",
     "largest": "m.size DESC, m.id DESC",
+    "smallest": "m.size, m.id",
     "sharpest": "m.width * m.height DESC, m.id DESC",
+    "coarsest": "m.width * m.height = 0, m.width * m.height, m.id",
+    # Pictures have no length. They follow after everything that has one.
+    "longest": "IFNULL(m.seconds, 0) <= 0, m.seconds DESC, m.modified DESC, m.id DESC",
+    "shortest": "IFNULL(m.seconds, 0) <= 0, m.seconds, m.modified DESC, m.id DESC",
     "best": "IFNULL(r.stars, 0) DESC, m.modified DESC, m.id DESC",
     "random": "m.id",
 }
@@ -48,17 +56,24 @@ class Choice:
     shape: str = ""
     edge: int = 0  # The longer side has at least so many points.
     web: bool = True  # Also what is only a link.
+    captions: bool = False  # Only what has a description.
+    subtitles: bool = False  # Only videos with subtitles, made by Veil or in a file beside them.
 
     @property
-    def needs_sizes(self) -> bool:
-        return self.shape in SHAPES or self.edge > 0 or self.sort == "sharpest"
+    def needs(self) -> str:
+        """What has to be read from the files first: ``sizes``, ``taken``, ``lengths`` or nothing."""
+        if self.shape in SHAPES or self.edge > 0 or self.sort in {"sharpest", "coarsest"}:
+            return "sizes"
+        return {"taken": "taken", "taken-old": "taken", "longest": "lengths", "shortest": "lengths"}.get(
+            self.sort, ""
+        )
 
     @property
     def is_search(self) -> bool:
         """Whether somebody looks for certain files. Then the folders inside belong to it as well."""
         return bool(
             self.search.strip() or self.tags or self.stars or self.saved or self.album or self.since or self.until
-            or self.edge or self.shape in SHAPES
+            or self.edge or self.shape in SHAPES or self.captions or self.subtitles
         )  # fmt: skip
 
 

@@ -13,6 +13,7 @@ from veil.web import (
     community,
     computer,
     diagnostics,
+    folders,
     me,
     notifications,
     services,
@@ -33,6 +34,7 @@ def core_endpoints() -> list[Endpoint]:
     """The addresses of Veil itself. They are the same for everybody."""
     return [
         *system.ENDPOINTS,
+        *folders.ENDPOINTS,
         *account.ENDPOINTS,
         *me.ENDPOINTS,
         *users.ENDPOINTS,

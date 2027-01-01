@@ -6,6 +6,7 @@ import { t } from '../../kit/i18n.js';
 import { createAgenda } from './agenda.js';
 import { createCalendars } from './calendars.js';
 import { createConnect } from './connect.js';
+import { createDates } from './dates.js';
 import { createEdit } from './edit.js';
 import { createEvent } from './event.js';
 import { createMonth } from './month.js';
@@ -14,7 +15,7 @@ import { createHours } from './week.js';
 /** @type {[string, string][]} */
 const VIEWS = [['month', t('Month')], ['week', t('Week')], ['day', t('Day')], ['agenda', t('Agenda')]];
 /** The pages behind, with their titles. @type {Record<string, string>} */
-const INNER = { event: t('Event'), edit: t('Change event'), new: t('New event'), calendars: t('Calendars'), connect: t('Connect a calendar') };
+const INNER = { event: t('Event'), edit: t('Change event'), new: t('New event'), calendars: t('Calendars'), connect: t('Connect a calendar'), dates: t('Date calculators') };
 const LAST = 'veil.calendar.view';
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
@@ -63,7 +64,7 @@ export default function start(host) {
     const key = name === 'new' ? 'edit' : name;
     const known = pages.get(key);
     if (known) return known;
-    const made = key === 'event' ? createEvent(host, leave) : key === 'edit' ? createEdit(host, leave, day => { shared.day = day; before = ''; leave(); }) : key === 'connect' ? createConnect(host, leave) : createCalendars(host);
+    const made = key === 'event' ? createEvent(host, leave) : key === 'edit' ? createEdit(host, leave, day => { shared.day = day; before = ''; leave(); }) : key === 'connect' ? createConnect(host, leave) : key === 'dates' ? createDates(host) : createCalendars(host);
     pages.set(key, made);
     return made;
   };
@@ -71,6 +72,7 @@ export default function start(host) {
   const title = h('h1', { tabIndex: -1 }, host.addon.name);
   const back = button({ label: t('Back'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave });
   const calendars = button({ label: t('Calendars'), icon: 'sliders-horizontal', onClick: () => host.go('calendars') });
+  const dates = button({ label: t('Date calculators'), icon: 'calculator', onClick: () => host.go('dates') });
   const add = button({ label: t('New event'), icon: 'plus', kind: 'primary', onClick: () => shared.add(shared.day) });
   const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': t('How to show it') }, VIEWS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
   const name = h('h2', { class: 'ca-period', 'aria-live': 'polite' });
@@ -80,7 +82,7 @@ export default function start(host) {
   const bar = h('div', { class: 'ca-bar-row' }, h('div', { class: 'row ca-turn' }, button({ label: t('Earlier'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: t('Later'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })), now, tabs);
   const notice = h('p', { class: 'soft small', role: 'status' });
   const place = h('div');
-  const actions = h('div', { class: 'row' }, calendars, add);
+  const actions = h('div', { class: 'row' }, dates, calendars, add);
   fill(host.root, h('div', { class: 'tool ca-page' }, h('div', { class: 'row row-apart' }, h('div', { class: 'row' }, back, title), actions), bar, place, notice));
 
   const live = host.live(async () => {

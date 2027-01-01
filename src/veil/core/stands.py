@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from veil.core.figures import Details, Figures
     from veil.core.finding import Found, Query
     from veil.core.glances import Glance
-    from veil.core.inputs import FilePage, OfferedFile
+    from veil.core.inputs import FilePage, OfferedFile, OfferedFolder, Seen
     from veil.core.learning import KeptCards, StudyCard
     from veil.core.notifications.notes import Note, Reminder
 
@@ -283,6 +283,22 @@ class Stand:
     def add_beside(self, item_id: str, ending: str, data: bytes) -> str:
         with self.using() as addon:
             return addon.add_beside(item_id, ending, data)
+
+    def offered_folders(self) -> Sequence[OfferedFolder]:
+        with self.using() as addon:
+            return addon.offered_folders()
+
+    def offered_folder(self, folder_id: str) -> OfferedFolder | None:
+        with self.using() as addon:
+            return addon.offered_folder(folder_id)
+
+    def files_below(self, folder_id: str, kinds: Sequence[str], deep: bool, limit: int) -> FilePage:
+        with self.using() as addon:
+            return addon.files_below(folder_id, kinds, deep, limit)
+
+    def swap_file(self, item_id: str, made: Path, ending: str, seen: Seen) -> str:
+        with self.using() as addon:
+            return addon.swap_file(item_id, made, ending, seen)
 
     def keep_file(self, name: str, path: Path) -> str:
         with self.using() as addon:

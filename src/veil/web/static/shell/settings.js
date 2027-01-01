@@ -8,6 +8,7 @@ import { t } from '../kit/i18n.js';
 import { addonsPart } from './settings-addons.js';
 import { appearancePart } from './settings-appearance.js';
 import { backupPart } from './settings-backup.js';
+import { foldersPart } from './settings-folders.js';
 import { gamepadPart } from './settings-gamepad.js';
 import { navigationPart, shapeCard } from './settings-home.js';
 import { languageCard } from './settings-language.js';
@@ -137,7 +138,7 @@ export function settingsPage(list, shell) {
   const all = {
     credits: () => laterPart('', async () => { const { creditsPart } = await import('./credits.js'); return () => creditsPart(list()); }),
     general: generalPart, appearance: () => appearancePart(shapeCard(homeShell)), users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
-    notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
+    notifications: () => notificationsPart(list, shell.changed), services: servicesPart, folders: () => foldersPart({ list, changed: shell.changed }),
     backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
     [STATISTICS]: () => laterPart(charts(), async () => (await import('./statistics.js')).statisticsPart),
     [HEALTH]: () => laterPart(charts(), async () => (await import('./health.js')).healthPage), [STUDIO]: () => studioPart(list()),

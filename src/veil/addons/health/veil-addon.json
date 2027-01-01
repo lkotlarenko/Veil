@@ -36,6 +36,13 @@
       "default": "Milliliters"
     },
     {
+      "name": "tips",
+      "kind": "switch",
+      "label": "Show personal wellness tips and goal suggestions",
+      "default": false,
+      "help": "General information for healthy adults, made from what you write down. It is no medical advice and does not replace a doctor. Everything stays on this computer."
+    },
+    {
       "name": "water_from",
       "kind": "text",
       "label": "First reminder to drink",

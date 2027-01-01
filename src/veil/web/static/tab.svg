@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors; SPDX-License-Identifier: AGPL-3.0-or-later -->
+  <!-- The sign of a tab. As soon as the page knows its theme, kit/tab-sign.js draws it with those colours. -->
+  <style>rect { stroke: none } @media (prefers-color-scheme: dark) { rect { stroke: #8fd9cc; stroke-opacity: .45 } }</style>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="#0c1211" stroke-width="3"/>
+  <path d="M17 18 32 47 47 18" fill="none" stroke="#8fd9cc" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

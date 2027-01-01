@@ -5,7 +5,7 @@
 import { t } from '../kit/i18n.js';
 
 /**
- * @typedef {'confirm' | 'back' | 'extra' | 'search' | 'prevTab' | 'nextTab' | 'zoomOut' | 'zoomIn' | 'cursor' | 'menu' | 'keyboard' | 'click'} Job
+ * @typedef {'confirm' | 'back' | 'extra' | 'search' | 'prevTab' | 'nextTab' | 'zoomOut' | 'zoomIn' | 'cursor' | 'menu' | 'keyboard' | 'blur' | 'click'} Job
  * @typedef {'button' | 'stick' | 'off'} CursorWay
  * @typedef {'auto' | 'xbox' | 'playstation' | 'nintendo' | 'generic'} Glyphs
  * @typedef {{ buttons: Record<Job, number>, cursor: CursorWay, deadZone: number, speed: number, curve: number, scroll: number, invert: boolean, glyphs: Glyphs }} PadSettings
@@ -14,7 +14,7 @@ import { t } from '../kit/i18n.js';
 /** What a button can do, and what people call it. @type {Record<Job, string>} */
 export const JOBS = {
   confirm: t('Select'), back: t('Back'), extra: t('More, or save'), search: t('Search'), prevTab: t('Page before'), nextTab: t('Next page'), menu: t('Settings'),
-  zoomIn: t('Zoom in, or scroll down'), zoomOut: t('Zoom out, or scroll up'), keyboard: t('On-screen keyboard'), cursor: t('Show or hide the pointer'), click: t('Click with the pointer'),
+  zoomIn: t('Zoom in, or scroll down'), zoomOut: t('Zoom out, or scroll up'), keyboard: t('On-screen keyboard'), cursor: t('Show or hide the pointer'), blur: t('Blur pictures and videos'), click: t('Click with the pointer'),
 };
 /** Numbers of the standard layout, which browsers use for every known gamepad. */
 export const PLACES = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'select', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right', 'home'];
@@ -23,11 +23,11 @@ const FIXED = [12, 13, 14, 15];
 const LAST = 31;
 /** @type {Readonly<PadSettings>} */
 export const USUAL = {
-  buttons: { confirm: 0, back: 1, extra: 2, search: 3, prevTab: 4, nextTab: 5, zoomOut: 6, zoomIn: 7, cursor: 8, menu: 9, keyboard: 10, click: 7 },
+  buttons: { confirm: 0, back: 1, extra: 2, search: 3, prevTab: 4, nextTab: 5, zoomOut: 6, zoomIn: 7, cursor: 8, menu: 9, keyboard: 10, blur: 11, click: 7 },
   cursor: 'button', deadZone: 25, speed: 50, curve: 50, scroll: 50, invert: false, glyphs: 'auto',
 };
 /** A click with the pointer may share its button with these, because they rest while the pointer is there. @type {Job[]} */
-const SHARES = ['zoomIn', 'zoomOut', 'prevTab', 'nextTab', 'search', 'keyboard'];
+const SHARES = ['zoomIn', 'zoomOut', 'prevTab', 'nextTab', 'search', 'keyboard', 'blur'];
 const JOB_NAMES = /** @type {Job[]} */ (Object.keys(USUAL.buttons));
 
 /** @param {Job} one @param {Job} other */

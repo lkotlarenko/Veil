@@ -23,6 +23,10 @@ MAX_HOPS = 5
 MAX_ADDRESS = 2000
 MAX_ANSWER = 20 * 1024 * 1024
 TIMEOUT = 60.0
+_GOOGLE = {
+    "calendar.google.com",
+    "www.google.com",
+}  # The addresses of their pages look like calendars, but are none.
 _REDIRECTS = {301, 302, 303, 307, 308}
 _PLAIN = "/:@!$&'()*+,;=~-._%"
 BUSY = {408, 425, 429, 500, 502, 503, 504, 509}
@@ -62,6 +66,8 @@ def clean_address(url: str) -> str:
         raise RemoteProblem("The address is not valid.", status=400) from None
     except OutboundError as exc:
         raise RemoteProblem(str(exc), status=400) from None
+    if (parts.hostname or "").lower() in _GOOGLE and not parts.path.lower().endswith(".ics"):
+        raise RemoteProblem("This address only opens Google Calendar in a browser. Copy the “Secret address in iCal format” from its settings. It ends with .ics.", status=400)  # fmt: skip
     return url.split("#")[0]
 
 

@@ -7,6 +7,9 @@
   .fetch-left { max-height: 20rem; overflow-y: auto; }
   .fetch-more > .stack { padding-top: var(--space-3); }
   .fetch-place .block { display: block; }
+  .fetch-login { width: 100%; padding: var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); }
+  .fetch-login > .grow { flex: 1 1 12rem; }
+  .fetch-steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); list-style: decimal; }
   .fetch-group { position: relative; width: 100%; padding-block: var(--space-3); }
   .fetch-group > .button { position: absolute; inset-block-start: var(--space-3); inset-inline-end: min(var(--space-5), 5vw); }
   .fetch-group summary { margin-inline-end: calc(var(--tap) + var(--space-2)); }

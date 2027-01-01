@@ -27,6 +27,7 @@ from veil.addons.gallery.marks import Marks, check_ids, check_tags
 from veil.addons.gallery.motion import Motion
 from veil.addons.gallery.places import MOVING
 from veil.addons.gallery.previews import TILE, Previews
+from veil.addons.gallery.swapping import Swaps
 from veil.addons.gallery.tables import WEB
 from veil.addons.gallery.words import Words
 from veil.core.contract import AddonContext
@@ -70,6 +71,7 @@ class GalleryAddon(SharedMedia):
             lambda: context.folders("folders"),
             lambda: self.films.ready,
             lambda folder: context.rights.may_change(folder),
+            context.folder_name,
         )
         self.marks = Marks(context.database)
         self.changes = Changes(context, self.index, self.marks)
@@ -83,6 +85,7 @@ class GalleryAddon(SharedMedia):
         self.explorer = Explorer(
             context, self.index, lambda: self.films.ready, self._list_changed, self._forget_scan
         )
+        self.swaps = Swaps(context, self.index, self.explorer, self.changes)
         self.desk = Desk(context, self.index, self.marks, self.changes, self.links, self._list_changed)
         self.captions = Words(context, self.index, self.films, self.add_beside)
         self._scan_lock = threading.Lock()
@@ -169,18 +172,17 @@ class GalleryAddon(SharedMedia):
     # --- Files for other addons ---
 
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
-        if start == 0 and (scan := self._scan_if_old()):
-            # Mostly this ends at once. Otherwise the known files are shown.
-            deadline = time.monotonic() + SHORT_WAIT
-            while (
-                time.monotonic() < deadline
-                and (job := self.context.job(scan["id"]))
-                and job.state in UNFINISHED
-            ):
-                time.sleep(0.02)
+        if start == 0:
+            self._freshen()
         ids = self.index.find(Choice(search=search, kinds=kinds, web=False))
         items = self.index.describe(ids[start : start + limit])
         return FilePage([item for item in items if item is not None], len(ids))
+
+    def _freshen(self) -> None:
+        """Look for new files. Mostly this ends at once. Otherwise the known files are shown."""
+        scan, deadline = self._scan_if_old(), time.monotonic() + SHORT_WAIT
+        while scan and time.monotonic() < deadline and (job := self.context.job(scan["id"])) and job.state in UNFINISHED:  # fmt: skip
+            time.sleep(0.02)
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
         found = self.index.locate(item_id)
@@ -299,7 +301,7 @@ class GalleryAddon(SharedMedia):
             folder, inside = self.explorer.where(place)
         choice = Choice(
             search=call.text("search"), kinds=[kind] if kind in (*KINDS, MOVING) else KINDS if saved else SHOWN,
-            sort=call.text("sort", 10), saved=saved,
+            sort=call.text("sort", 10), captions=call.data.get("captions") is True, subtitles=call.data.get("subtitles") is True, saved=saved,
             folder=folder if type(folder) is int else None, inside=inside, album=max(0, call.number("album", 0)),
             tags=check_tags(call.data.get("tags", [])), stars=max(0, call.number("stars", 0)),
             since=_moment(call.data.get("since")), until=_moment(call.data.get("until")),
@@ -315,7 +317,7 @@ class GalleryAddon(SharedMedia):
             "place": {"id": place, "trail": self.explorer.trail(place), "change": self.explorer.may_change(place)}, "deep": not shallow, "folders": len(folders),
             "at": folders.index(came_from) if came_from in folders else -1, "file": ids.index(wanted) if wanted in ids else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "known": known, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
-            "version": version, "unread": len(self.library.unread()) if choice.needs_sizes else 0,
+            "version": version, "needs": choice.needs, "unread": len(self.library.unread(choice.needs)),
             "unlooked": len(self.motion.unknown()) if kind == MOVING else 0,
         }  # fmt: skip
 

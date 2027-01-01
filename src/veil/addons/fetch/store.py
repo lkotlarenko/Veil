@@ -41,6 +41,7 @@ class NewItem:
     name: str
     size: int = -1
     checksum: str = ""
+    page: str = ""  # Where the link was found.
 
 
 @dataclass
@@ -62,6 +63,7 @@ class Item:
     file: str
     unpacked: str
     connections: int = 0  # 0 means as many as the settings say.
+    page: str = ""
     goal: Goal = field(default_factory=Goal)
     parts: Parts = field(default_factory=list)
 
@@ -74,7 +76,7 @@ def _item(row: Any) -> Item:
         id=row["id"], package=row["package"], token=row["token"], url=row["url"], name=row["name"], size=row["size"],
         loaded=row["loaded"], state=row["state"], note=row["note"], tag=row["tag"], checksum=row["checksum"],
         checked=row["checked"], unpack=bool(row["unpack"]), speed=row["speed"], file=row["file"], unpacked=row["unpacked"],
-        connections=row["connections"],
+        connections=row["connections"], page=row["page"],
         goal=Goal(row["root"], row["inside"], row["keeper"]), parts=json.loads(row["parts"]),
     )  # fmt: skip
 
@@ -157,9 +159,9 @@ class Store:
             for number, item in enumerate(items):
                 self._database.write(
                     "INSERT INTO fetch_items (place, token, package, url, name, size, state, checksum, unpack, speed,"
-                    " connections) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " connections, page) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     number, secrets.token_hex(16), package, item.url, item.name, item.size,
-                    WAITING if start else PAUSED, item.checksum, int(unpack), speed, connections,
+                    WAITING if start else PAUSED, item.checksum, int(unpack), speed, connections, item.page,
                 )  # fmt: skip
         self._tell()
         return package

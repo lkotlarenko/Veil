@@ -19,7 +19,7 @@ expect = playwright.expect
 NOW = datetime(2026, 3, 9, 12, 0)
 PHONE = {"viewport": {"width": 320, "height": 640}, "has_touch": True, "is_mobile": True}
 EMPTY: dict[str, Any] = {"last": {}, "values": [], "marks": [], "notes": {}, "trackers": [], "cups": [], "goals": [], "habits": [], "runs": [], "urges": [], "ticks": []}  # fmt: skip
-PLACES = ["", "body", "habits", "habit/1", "habit/2", "trends/weight", "trends/water", "import"]
+PLACES = ["", "tips", "body", "habits", "habit/1", "habit/2", "trends/weight", "trends/water", "import"]
 
 
 @pytest.mark.parametrize("place", PLACES)
@@ -42,7 +42,7 @@ def twins(visit: Open, body: Body) -> Twins:  # noqa: F811
 
 
 def everything(twins: Twins) -> None:
-    for path in ("day", "day?day=2026-03-08", "body", "habits", "values?what=weight", "values?what=pressure", "trends?what=water&days=30",
+    for path in ("tips", "day", "day?day=2026-03-08", "body", "habits", "values?what=weight", "values?what=pressure", "trends?what=water&days=30",
                  "trends?what=weight&days=90", "trends?what=pressure&days=0", "trends?days=7", "trends?what=t1&days=30"):  # fmt: skip
         twins.ask(path)
 
@@ -131,3 +131,30 @@ def test_the_calendar_shows_the_same_days(visit: Open, body: Body, twins: Twins)
         expected = [vars(item) | {"day": str(item.day)} for item in body.addon.dated_items(feed.id, first, last)]  # fmt: skip
         assert expected
         assert shown == expected, feed.id
+
+
+def test_the_tips_are_the_same(twins: Twins) -> None:
+    assert "error" in twins.ask("tips", {"on": True})
+    twins.ask("tips", {"on": True, "understood": True})
+    twins.ask("tips")
+    twins.ask("add", {"what": "height", "value": 172.5, "day": day(400)})
+    twins.ask("tips")
+    for back in range(12):
+        twins.ask("add", {"what": "weight", "value": 80 + back / 10, "day": day(back)})
+        twins.ask("add", {"what": "water", "value": 900 + back * 50, "day": day(back)})
+        twins.ask("check-in", {"day": day(back), "marks": {"sleep": 5 + back % 5, "mood": 3}})
+        if back in (1, 6, 9, 11):
+            twins.ask("tips")
+    for goal in (78, 70, 50):
+        twins.ask("goal", {"what": "weight", "low": None, "high": goal})
+        twins.ask("tips")
+    twins.ask("goal", {"what": "water", "low": 1000})
+    for height in (230, 250, 160):  # Below the range, without one, and above it.
+        twins.ask("add", {"what": "height", "value": height, "day": day(0)})
+        twins.ask("tips")
+    for value in (90, 70, 79.9):  # Up and down, too fast and hardly at all.
+        for back in (0, 1, 2):
+            twins.ask("add", {"what": "weight", "value": value, "day": day(back), "time": "10:00"})
+        twins.ask("tips")
+    twins.ask("tips", {"on": False})
+    assert twins.ask("tips")["tips"] == []

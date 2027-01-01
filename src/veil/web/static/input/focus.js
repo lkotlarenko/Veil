@@ -58,7 +58,8 @@ function lookAhead(from, element, direction) {
   const forward = direction === 'right' || direction === 'down';
   const ahead = forward ? to[start] + to[end] - from[start] - from[end] : from[start] + from[end] - to[start] - to[end];
   if (ahead <= 2) return null;
-  const aside = Math.max(0, to[otherStart] - from[otherEnd], from[otherStart] - to[otherEnd]);
+  // Boxes that only touch are not in one line.
+  const aside = Math.max(0, to[otherStart] - from[otherEnd] + 1, from[otherStart] - to[otherEnd] + 1);
   const overlaps = forward ? to[start] < from[end] - 1 : to[end] > from[start] + 1;
   if (overlaps && aside > 0) return null; // Beside the current one, not ahead of it.
   return {
@@ -97,7 +98,9 @@ export function moveFocus(direction) {
   const scope = currentScope();
   const current = document.activeElement;
   if (!(current instanceof HTMLElement) || current === document.body || !scope.contains(current) || current.tabIndex < 0 || !isVisible(current)) {
-    focusFirst();
+    // A page can jump to a whole section. Then go on inside of it, and not at the top of the page.
+    const inside = current instanceof HTMLElement && current.matches('section, article') && scope.contains(current) ? focusables(current)[0] : null;
+    if (inside) focusElement(inside); else focusFirst();
     return true;
   }
   const from = current.getBoundingClientRect();

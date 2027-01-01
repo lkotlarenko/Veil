@@ -7,6 +7,7 @@ import pytest
 from tests.helpers import Answer, FakeWeb, finish
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.booru.discovery import BOORU_PROBE_MAX_IMAGE, discover_booru_source, normalize_booru_input
+from veil.addons.booru.polite import PoliteClient
 from veil.app import Application
 from veil.core.job import SUCCEEDED
 from veil.core.routes import Call
@@ -43,7 +44,7 @@ def test_a_compatible_site_is_recognised(web: FakeWeb) -> None:
         body=picture, headers={"Content-Type": "image/jpeg"}
     )
     phases: list[str] = []
-    found = discover_booru_source(web.client(), "https://site.example/", phases.append)
+    found = discover_booru_source(PoliteClient(web.client(), 0.0), "https://site.example/", phases.append)
     assert found["source_img_path"] == "https://thumbs.site.example/images/"
     assert found["validated_post"].endswith("id=123")
     assert phases
@@ -53,7 +54,7 @@ def test_a_compatible_site_is_recognised(web: FakeWeb) -> None:
 def test_a_site_inside_the_home_network_is_refused(web: FakeWeb) -> None:
     web.addresses["router.example"] = [["192.168.1.1"]]
     with pytest.raises(ValueError, match="local network"):
-        discover_booru_source(web.client(), "https://router.example/")
+        discover_booru_source(PoliteClient(web.client(), 0.0), "https://router.example/")
     assert web.connections == []
 
 

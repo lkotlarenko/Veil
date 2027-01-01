@@ -3,13 +3,14 @@
 // Paste links, see what is behind them, choose, and put them on the list.
 
 import { many, number, t } from '../../kit/i18n.js';
+import { createSites } from './sites.js';
 import { speeds } from './speeds.js';
 
 /**
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
- * @typedef {{ url: string, name: string, size: number, page: boolean, error: string, checksum: string }} Link
+ * @typedef {{ url: string, name: string, size: number, page: boolean, error: string, checksum: string, login: boolean, maybe?: boolean, from?: string }} Link ``from`` is the page on which the file was found, ``maybe`` a link that the page only has among others
  * @typedef {{ link: Link, chosen: boolean, name: string, checksum: string, element: HTMLElement, box: HTMLInputElement, draw: () => void }} Row
- * @typedef {{ kind: 'folder' | 'keeper' | 'here', id: string, name: string }} Place
+ * @typedef {{ kind: 'folder' | 'keeper' | 'here', id: string, name: string, main?: boolean }} Place
  */
 
 const FILTER_FROM = 6; // A shorter list needs no filter.
@@ -46,12 +47,13 @@ export function createLinks(host, added) {
     if (saved.duplicates === 'skip') usual.duplicates = 'skip';
   } catch { /* Then everything is as usual. */ }
   const { speedText, askSpeed } = speeds(host);
+  const sites = createSites(host);
 
   // --- Paste ---
 
   /** @param {boolean} [focus] */
   function drawForm(focus = true) {
-    const field = textField({ label: t('Links'), multiline: true, rows: 3, value: text, maxLength: MAX_TEXT, inputMode: 'url', first: true, placeholder: 'https://', help: t('One or many. Any text will do, Fetch finds the links in it.') });
+    const field = textField({ label: t('Links'), multiline: true, rows: 3, value: text, maxLength: MAX_TEXT, inputMode: 'url', first: true, placeholder: 'https://', help: t('One or many, also web pages. Any text will do, Fetch finds the links in it and the files behind them.') });
     const go = button({ label: t('Look up links'), icon: 'search', kind: 'primary', type: 'submit' });
     const file = button({ label: t('Open a text file'), icon: 'file-text', onClick: async () => {
       const chosen = await host.pickOne(['text'], t('Fetch looks for links in it.'));
@@ -66,7 +68,7 @@ export function createLinks(host, added) {
       try { follow((await host.api('look', data)).job); } catch (error) { toast(explain(error), { problem: true }); } finally { go.disabled = false; }
     };
     fill(element, h('form', { class: 'card stack fill', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); text = field.input.value; void look({ text }); } } },
-      h('h2', {}, t('Add links')), field.element, h('div', { class: 'row' }, go, file)));
+      h('h2', {}, t('Add links')), field.element, h('div', { class: 'row' }, go, file, button({ label: t('Sites with a login'), icon: 'key-round', kind: 'quiet', onClick: () => { void sites.open(); } }))));
     if (focus) host.focusElement(field.input);
   }
 
@@ -74,7 +76,7 @@ export function createLinks(host, added) {
   function follow(job) {
     const card = jobCard(job, now => {
       if (now.state !== 'succeeded') return jobProblem(now, { label: t('Back'), run: () => { drawForm(); } });
-      void review(now.result.links);
+      void review(now.result.links, now.result.more || 0);
       return [h('p', { class: 'soft' }, t('One moment…'))];
     });
     fill(element, card.element);
@@ -83,24 +85,40 @@ export function createLinks(host, added) {
 
   // --- Choose ---
 
-  /** @param {Link[]} links */
-  async function review(links) {
+  /** Look again at the same links, now that a site knows who asks. @param {Link[]} links */
+  async function lookAgain(links) {
+    const again = [...new Set(links.map(link => `${link.from || link.url} ${link.checksum}`.trim()))].join('\n');
+    await attempt(async () => { follow((await host.api('look', { text: again })).job); });
+  }
+
+  /** Sites that want to know who asks. One login is enough for all of their files. @param {Link[]} links */
+  function logins(links) {
+    /** @type {Map<string, Link[]>} */
+    const wanted = new Map();
+    for (const link of links) if (link.login) { const site = hostOf(link.from || link.url).replace(/^www\./, ''); wanted.set(site, [...wanted.get(site) || [], link]); }
+    return [...wanted].slice(0, 5).map(([site, of]) => h('div', { class: 'row fetch-login' }, icon('lock'),
+      h('span', { class: 'grow' }, many(of.length, '{0} only gives out this file to people who are signed in.', '{0} only gives out {n} of these files to people who are signed in.', site)),
+      button({ label: t('Sign in to site'), about: site, icon: 'key-round', onClick: async () => { if (await sites.signIn({ url: of[0].from || of[0].url }, site)) await lookAgain(links); } })));
+  }
+
+  /** @param {Link[]} links @param {number} more Files that were too many */
+  async function review(links, more) {
     /** @type {Place[]} */
     let places = [HERE];
     const loadPlaces = async () => {
       const reply = await host.api('places');
-      places = [...reply.folders.map((/** @type {{ id: string, name: string }} */ item) => ({ kind: 'folder', ...item })), ...reply.keepers.filter((/** @type {{ kinds?: string[] }} */ { kinds }) => !kinds || links.every(({ name }) => kinds.includes(host.kindOf(name)))).map((/** @type {{ id: string, name: string }} */ { id, name }) => ({ kind: 'keeper', id, name })), HERE];
+      places = [...reply.folders.map((/** @type {{ id: string, name: string, main?: boolean }} */ item) => ({ kind: 'folder', ...item })), ...reply.keepers.filter((/** @type {{ kinds?: string[] }} */ { kinds }) => !kinds || links.every(({ name }) => kinds.includes(host.kindOf(name)))).map((/** @type {{ id: string, name: string }} */ { id, name }) => ({ kind: 'keeper', id, name })), HERE];
     };
     await attempt(loadPlaces);
     const last = host.memory.getItem(LAST);
-    place = places.find(item => `${item.kind}:${item.name}` === last) || places[0];
+    place = places.find(item => item.main) || places.find(item => `${item.kind}:${item.name}` === last) || places[0];
 
     let filter = '';
     const head = h('h2', { tabIndex: -1 });
     const plain = h('p', { class: 'row small' }, icon('info'), h('span', { class: 'grow' }, t('Some of these links begin with http://. Others in between could see or change such files. If the website shows a checksum, add it.')));
     const list = h('ul', { class: 'list fetch-links' });
     const none = h('p', { class: 'soft', role: 'status' });
-    const rows = links.map(link => createRow(link, () => { count(); }));
+    const rows = links.map(link => createRow(link, () => { count(); }, async () => { if (await sites.signIn({ url: link.from || link.url }, hostOf(link.from || link.url))) await lookAgain(links); }));
     const shown = () => rows.filter(row => !filter || `${row.name} ${hostOf(row.link.url)}`.toLowerCase().includes(filter));
 
     const title = textField({ label: t('Name of this group'), value: '', maxLength: 100, placeholder: t('For example: Holiday pictures'), autocapitalize: 'sentences' });
@@ -136,7 +154,7 @@ export function createLinks(host, added) {
       download.disabled = later.disabled = true;
       try {
         const reply = await host.api('add', {
-          links: chosen.map(({ link, name, checksum }) => ({ url: link.url, name, size: link.size, checksum })), name: title.input.value, start,
+          links: chosen.map(({ link, name, checksum }) => ({ url: link.url, name, size: link.size, checksum, from: link.from || '' })), name: title.input.value, start,
           folder: place.kind === 'folder' ? place.id : '', keeper: place.kind === 'keeper' ? place.id : '', unpack: !unpack.element.hidden && unpack.input.checked,
           connections: Number(usual.connections), speed: usual.speed, duplicates: usual.duplicates,
         });
@@ -168,7 +186,7 @@ export function createLinks(host, added) {
     fill(element, h('section', { class: 'card stack fill' }, head,
       rows.length >= FILTER_FROM && h('div', { class: 'search fill' }, icon('search'), field),
       rows.length > 1 && h('div', { class: 'row' }, button({ label: t('Choose all'), onClick: () => mark(true) }), button({ label: t('Choose none'), onClick: () => mark(false) })),
-      list, none, plain, title.element, h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Where the files go')), where), unpack.element,
+      logins(links), list, none, more > 0 && h('p', { class: 'soft small' }, many(more, '{n} more file was found. Add these first, then look at fewer pages at once.', '{n} more files were found. Add these first, then look at fewer pages at once.')), plain, title.element, h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Where the files go')), where), unpack.element,
       h('details', { class: 'fetch-more' }, h('summary', {}, t('Speed, connections and files that are there')), h('div', { class: 'stack fill' }, connections, speed, same)),
       h('div', { class: 'row' }, download, later, button({ label: t('Back'), kind: 'quiet', onClick: () => { drawForm(); } }))));
     drawPlace();
@@ -185,22 +203,24 @@ export function createLinks(host, added) {
     element.prepend(card);
   }
 
-  /** @param {Link} link @param {() => void} changed @returns {Row} */
-  function createRow(link, changed) {
+  /** @param {Link} link @param {() => void} changed @param {() => Promise<void>} signIn @returns {Row} */
+  function createRow(link, changed, signIn) {
     const name = h('span', { class: 'any-name' });
     const note = h('span', { class: 'soft small any-name' });
     /** @type {Row} */
-    const row = { link, name: link.name, checksum: link.checksum, chosen: !link.error && !link.page, element: h('li', { class: link.page ? 'with-tools' : '' }), box: h('input', { type: 'checkbox', on: { change: () => { row.chosen = row.box.checked; changed(); } } }), draw: () => {
+    const row = { link, name: link.name, checksum: link.checksum, chosen: !link.error && !link.page && !link.maybe, element: h('li', { class: link.page ? 'with-tools' : '' }), box: h('input', { type: 'checkbox', on: { change: () => { row.chosen = row.box.checked; changed(); } } }), draw: () => {
       fill(name, row.name);
       row.box.checked = row.chosen;
       row.box.disabled = !!link.error;
       row.box.setAttribute('aria-label', row.name);
       note.classList.toggle('problem', !!link.error);
-      fill(note, link.error || [link.page ? t('A web page, not a file') : link.size >= 0 ? sizeText(link.size) : t('Unknown size'), hostOf(link.url), row.checksum && t('With checksum')].filter(Boolean).join(' · '));
+      fill(note, link.error || [link.page ? t('A web page, not a file') : link.size >= 0 ? sizeText(link.size) : t('Unknown size'), link.from ? t`Found on ${hostOf(link.from)}` : hostOf(link.url), row.checksum && t('With checksum')].filter(Boolean).join(' · '));
     } };
     const tools = link.page ? host.linkTools() : [];
     const more = !link.error && button({ label: t('More'), about: link.name, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: async () => {
-      const next = await choose(row.name, [{ value: 'name', label: t('Rename'), icon: 'pencil' }, { value: 'sum', label: row.checksum ? t('Change the checksum') : t('Add a checksum'), icon: 'shield-check', note: t('If the website shows one, Fetch makes sure that the file is right.') }]);
+      const next = await choose(row.name, [{ value: 'name', label: t('Rename'), icon: 'pencil' }, { value: 'sum', label: row.checksum ? t('Change the checksum') : t('Add a checksum'), icon: 'shield-check', note: t('If the website shows one, Fetch makes sure that the file is right.') },
+        ...(link.page ? [{ value: 'login', label: t('Sign in to site'), icon: 'key-round', note: t('If the site only shows the file to people who are signed in.') }] : [])]);
+      if (next === 'login') { await signIn(); return; }
       if (next === 'name') await askText({ title: t('Rename'), label: t('File name'), value: row.name, confirm: t('Rename'), maxLength: 200 }, async value => { if (!value.trim()) throw new Error(t('Give the file a name.')); row.name = value.trim(); });
       if (next === 'sum') await askSum(host, row.checksum, async value => { row.checksum = value; });
       row.draw();

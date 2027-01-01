@@ -96,6 +96,8 @@ function act(action, key, repeated) {
     return;
   }
   if (pointer.on && action === 'extra') { gesture({ do: 'context', x: pointer.x, y: pointer.y }); return; }
+  // The right stick moves the pointer now, and pressing it by accident must not show what is hidden.
+  if (pointer.on && action === 'blur') return;
   if (pointer.on && ['up', 'down', 'left', 'right'].includes(action)) showPointer(false);
   perform(action, { repeated });
 }

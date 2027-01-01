@@ -222,3 +222,25 @@ def test_nothing_is_put_next_to_a_file_that_somebody_may_only_look_at(
     assert tree(looks) == before and (works / "works.srt").read_bytes() == b"text"
     with pytest.raises(Problem):
         inputs.add_beside(items[0]["ref"], ".sh", b"text")
+
+
+def test_a_member_names_the_opened_folders_for_the_own_profile_only(
+    browser: Browser, anna: Person, looks: Path
+) -> None:
+    state = anna.browser.get("/api/my-folders").json
+    (group,) = [group for group in state["groups"] if group["folders"]]
+    assert not state["chooses"] and {folder["name"]: folder["change"] for folder in group["folders"]} == {
+        looks.name: False, "works": True,
+    }  # fmt: skip
+    ids = {folder["name"]: folder["id"] for folder in group["folders"]}
+    assert anna.browser.post("/api/my-folders/name", {"id": ids["works"], "name": "Mine"}).status == 200
+    assert "Mine" in str(anna.browser.get(f"{BASE}library").json)
+    assert "Mine" not in str(browser.get("/api/my-folders").json) + str(browser.get("/api/users").json)
+    # New files cannot go where somebody may only look.
+    assert anna.browser.post("/api/my-folders/main", {"id": ids[looks.name]}).status == 403
+    assert anna.browser.post("/api/my-folders/main", {"id": ids["works"]}).json["main"]
+    assert not browser.get("/api/my-folders").json["main"]
+    owned = next(group for group in browser.get("/api/my-folders").json["groups"] if group["folders"])[
+        "folders"
+    ]
+    assert anna.browser.post("/api/my-folders/name", {"id": owned[0]["id"], "name": "x"}).status == 400

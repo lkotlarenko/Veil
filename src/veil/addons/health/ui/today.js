@@ -140,7 +140,8 @@ export function createToday(host) {
         h('div', { class: 'hl-marks' }, sleep(state), scale(state, 'mood', t('Mood'), index => ({ icon: FACES[index], word: MOODS[index] })), scale(state, 'energy', t('Energy'), index => ({ word: t`${index + 1} of 5` })), state.trackers.filter(one => !one.archived || state.marks[one.what] !== undefined).map(one => own(state, one))), noteField),
       h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Body')), button({ label: t('Write down your weight'), icon: 'plus', onClick: async () => { if (await measureDialog(host, state, 'weight', { day: state.day })) await live.reload(); } })),
         today.length ? h('ul', { class: 'list' }, today.map(one => h('li', {}, sign(host, nameOf(state, one.what).icon), h('span', { class: 'grow' }, `${nameOf(state, one.what).label}: ${valueText(state, one.what, one.value, one.second)}`), h('span', { class: 'soft small' }, host.days.timeText(one.time))))) : h('p', { class: 'soft' }, weight ? t`Last weight: ${valueText(state, 'weight', weight.value)}, ${dayText(weight.day, { day: 'numeric', month: 'long' })}` : t('Nothing on this day.'))),
-      now && state.habits.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('Habits')), h('ul', { class: 'list hl-list' }, state.habits.map(habit => habitRow(host, state, habit, () => live.reload())))));
+      now && state.habits.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('Habits')), h('ul', { class: 'list hl-list' }, state.habits.map(habit => habitRow(host, state, habit, () => live.reload())))),
+      now && h('div', { class: 'row' }, h('a', { class: 'button', href: '#/health/tips' }, icon('lightbulb'), t('Tips for you'))));
   };
 
   /** @param {State} state */
