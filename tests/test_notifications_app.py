@@ -267,6 +267,7 @@ def test_fetch_says_once_that_everything_is_there(desk: Loading, screen: Screen)
         "3 downloads finished.",
         "fetch",
     )
+    wait_for(lambda: screen.shown)  # The screen comes after the page, in a thread of its own.
     assert "secret-" in note["private"] and "secret-" not in str(screen.shown) and len(screen.shown) == 1
     desk.add("https://gone.example/private.iso")
     desk.ended(4)

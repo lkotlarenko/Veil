@@ -171,6 +171,13 @@ def known_ids(person: Person) -> list[Any]:
     return [*dict.fromkeys(usual), 1, 2]
 
 
+def own_ids(person: Person, other: Person) -> list[Any]:
+    """Names of things that only this person has. What both know, such as the tools for Chat, belongs to Veil.
+    Trying that, too, would be thousands of requests that prove nothing."""
+    common = {value for value in known_ids(other) if isinstance(value, str)}
+    return [value for value in known_ids(person) if value not in common]
+
+
 # --- Who may use which route ---
 
 
@@ -224,8 +231,8 @@ def test_only_the_session_says_who_somebody_is(veil: Application, anna: Person, 
 
 def test_everything_of_others_does_not_exist(veil: Application, anna: Person, ben: Person) -> None:
     """Ben knows the id of everything that Anna has. In every address, it gives him the same as an invented one."""
-    ids = known_ids(anna)
-    assert len(ids) > 25, ids
+    ids = own_ids(anna, ben)
+    assert len(ids) >= 20, ids
     endpoints = [item for item in all_endpoints(ben.space) if "{" in item.path and item.method == "GET"]
     seen, compared = 0, 0
     with anna.browser.one_line(), ben.browser.one_line():
@@ -263,7 +270,7 @@ def test_lists_and_searches_only_know_the_own_things(veil: Application, browser:
 def test_nobody_changes_anything_of_others(veil: Application, anna: Person, ben: Person) -> None:
     """Ben sends the ids of Anna's things to everything that changes something."""
     # A name with the secret would only come back because Ben has sent it himself.
-    ids = [value for value in known_ids(anna) if isinstance(value, str) and SECRET not in value][:60]
+    ids = [value for value in own_ids(anna, ben) if isinstance(value, str) and SECRET not in value][:60]
     names = ("id", "file", "ref", "job", "note", "deck", "card", "source", "medicine", "event", "calendar", "album", "work", "chapter", "list", "name",
              "key", "picture", "sound", "package", "address", "item")  # fmt: skip
     many = (

@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import signal
 import sys
 import threading
 from collections.abc import Iterator
@@ -661,9 +662,15 @@ def test_a_program_that_breaks_in_the_middle_gets_one_more_try(room: Room, tmp_p
     assert [one["text"] for one in room.about("sea.png")] == ["A red circle."] and count.read_text() == "xx"
 
 
-@pytest.mark.parametrize(("code", "broke"), [(0, False), (1, False), (3221226356, True), (3221225477, True), (-6, True), (-11, True), (-9, False), (-15, False)])  # fmt: skip
+@pytest.mark.parametrize(("code", "broke"), [(0, False), (1, False), (3221226356, True), (3221225477, True), (-9, False), (-15, False)])  # fmt: skip
 def test_what_counts_as_a_crash(code: int, broke: bool) -> None:
     assert crashed(code) is broke
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no signals that end a program")
+@pytest.mark.parametrize("name", ["SIGABRT", "SIGSEGV", "SIGBUS"])
+def test_a_signal_of_a_broken_program_counts_as_a_crash(name: str) -> None:
+    assert crashed(-int(getattr(signal, name)))
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Only Linux limits it from outside")
