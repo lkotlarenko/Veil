@@ -347,3 +347,9 @@ def no_windows(monkeypatch: pytest.MonkeyPatch) -> None:
 def no_graphics_card(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests behave the same on every computer. Those about graphics cards bring their own."""
     monkeypatch.setattr(graphics, "may_have_card", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def patient_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A slow computer may take longer than people want to wait. One test in test_finding.py looks at that, with its own clock."""
+    monkeypatch.setattr("veil.core.finding.PATIENCE", 600.0)

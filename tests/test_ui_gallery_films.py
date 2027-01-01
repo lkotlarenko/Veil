@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from tests.browser import CHECK_DESIGN, OpenPage
-from tests.helpers import wait_for
+from tests.helpers import finish, wait_for
 from tests.looks import LOOKS
 from tests.test_ui_gallery import DESKTOP, PHONE, SIZES, dialog, expect, press
 from tests.tools import film, needs_tools, use_tools
@@ -20,6 +20,11 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 
 MOVES = {**DESKTOP, "reduced_motion": "no-preference"}
+TALL = {
+    **PHONE,
+    "viewport": {"width": 390, "height": 1600},
+    "reduced_motion": "no-preference",
+}  # Nobody has to scroll.
 H264 = ("-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac")
 STATE = "() => [...document.querySelectorAll('.tile.playing')].map(tile => [tile.querySelector('.name').textContent, tile.querySelector('video').muted])"
 
@@ -50,6 +55,23 @@ def look(page: Any, name: str) -> None:
 
 def tile(page: Any, name: str) -> Any:
     return page.get_by_role("button", name=re.compile(f"^{re.escape(name)}"))
+
+
+def rest_on(page: Any, card: Any) -> tuple[Any, dict[str, float]]:
+    """Put a finger on the card, and leave it there."""
+    places: dict[
+        str, Any
+    ] = {}  # A tile is drawn anew in the same place when Veil learns more about its file.
+
+    def is_there() -> bool:
+        places["card"] = card.bounding_box()
+        return places["card"] is not None
+
+    wait_for(is_there)
+    spot = {"x": places["card"]["x"] + 40, "y": places["card"]["y"] + 40}
+    touch = page.context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [spot]})
+    return touch, spot
 
 
 def no_mouse(page: Any) -> None:
@@ -175,20 +197,42 @@ def test_without_permission_for_sound_it_plays_silently(open_page: OpenPage, fil
 
 
 @needs_tools
-def test_a_finger_that_rests_plays_and_opens_nothing(open_page: OpenPage, films: GalleryAddon) -> None:
-    page = open_page("#/gallery", **{**PHONE, "reduced_motion": "no-preference"})
+def test_a_finger_that_rests_plays_and_opens_nothing(
+    open_page: OpenPage, filled: Application, films: GalleryAddon
+) -> None:
+    finish(filled.jobs, films.start_scan()["id"])  # So the list is not drawn again below the finger.
+    page = open_page("#/gallery", **TALL)
     card = tile(page, "film wide.mp4")
-    card.scroll_into_view_if_needed()
-    box = card.bounding_box()
-    spot = {"x": box["x"] + 40, "y": box["y"] + 40}
-    touch = page.context.new_cdp_session(page)
-    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [spot]})
+    expect(card.locator("img.ready")).to_be_visible()
+    touch, spot = rest_on(page, card)
     wait_for(lambda: page.evaluate(STATE) == [["film wide.mp4", True]])
     touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     page.wait_for_timeout(400)
     expect(page.locator("dialog[open]")).to_have_count(0)
     page.touchscreen.tap(**spot)
     expect(page.locator("dialog[open] video")).to_be_visible()
+
+
+@needs_tools
+def test_a_finger_still_rests_when_new_files_are_found(
+    open_page: OpenPage, filled: Application, films: GalleryAddon, tmp_path: Path
+) -> None:
+    finish(filled.jobs, films.start_scan()["id"])
+    page = open_page("#/gallery", **TALL)
+    card = tile(page, "film wide.mp4")
+    expect(card.locator("img.ready")).to_be_visible()
+    touch, _ = rest_on(page, card)
+    wait_for(lambda: page.evaluate(STATE) == [["film wide.mp4", True]])
+    page.evaluate("() => { document.querySelector('.tile.playing').dataset.old = ''; }")
+    old = tmp_path / "media" / "an older picture.png"
+    old.write_bytes((tmp_path / "media" / "picture 000.png").read_bytes())
+    os.utime(old, (1, 1))
+    films.files_added(tmp_path / "media", [old])
+    films.context.tell_pages()
+    expect(page.locator("[data-old]")).to_have_count(0)
+    wait_for(lambda: page.evaluate(STATE) == [["film wide.mp4", True]])
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    expect(page.locator("dialog[open]")).to_have_count(0)
 
 
 @needs_tools

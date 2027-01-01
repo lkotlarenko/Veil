@@ -530,8 +530,8 @@ def test_a_file_can_be_selected_before_its_picture_is_there(open_page: OpenPage,
     page.locator(".tile").nth(0).click()
     page.locator(".tile").nth(1).dblclick()  # Taken back at once.
     assert held
-    for route in held:
-        route.continue_()
+    # This also lets the held request go on. Veil may still look through the folder, and then asks again.
+    page.unroute("**/gallery/items?*")
     expect(page.get_by_text("1 selected", exact=True)).to_be_visible()
     expect(page.locator('.tile[aria-pressed="true"]')).to_have_count(1)
 

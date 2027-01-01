@@ -80,7 +80,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
       blur: () => rest(button),
       pointerenter: (/** @type {PointerEvent} */ event) => { if (source && !selected && event.pointerType === 'mouse') move(button, source, !!film); },
       pointerleave: (/** @type {PointerEvent} */ event) => { if (event.pointerType === 'mouse' && !mover?.film?.has(event.relatedTarget) && (film || document.activeElement !== button)) rest(button); },
-      pointerdown: (/** @type {PointerEvent} */ event) => { touched = event.pointerType === 'touch'; held = false; if (film && !selected && touched) hold(event, index, film); },
+      pointerdown: (/** @type {PointerEvent} */ event) => { touched = event.pointerType === 'touch'; held = false; again = ''; if (film && !selected && touched) hold(event, index, film); },
       contextmenu: (/** @type {Event} */ event) => { if (film && touched) { event.preventDefault(); return; } if (extra) { event.preventDefault(); extra(index); } },
     } }, h('span', { class: 'kind' }, icon(KIND_ICONS[kind] || 'image', 'icon-large')),
     thumb && picture(thumb),
@@ -96,12 +96,13 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     place(button, index);
     shown.set(index, button);
     element.append(button);
+    if (film && film === again) { again = ''; move(button, film, true, 0); }
     return button;
   };
 
   // --- One picture at a time can move ---
 
-  /** @type {{ button: HTMLElement, timer: number, image?: HTMLElement, film?: ReturnType<typeof playFilm> } | null} */
+  /** @type {{ button: HTMLElement, source: string, timer: number, image?: HTMLElement, film?: ReturnType<typeof playFilm> } | null} */
   let mover = null;
   /** @param {HTMLElement} [button] only if this one moves */
   const rest = button => {
@@ -116,7 +117,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     const { motion, blur } = document.documentElement.dataset;
     if (mover?.button === button || motion === 'less' || (isFilm && blur === 'on')) return;
     rest();
-    const mine = { button, image: /** @type {HTMLElement | undefined} */ (undefined), film: /** @type {ReturnType<typeof playFilm> | undefined} */ (undefined), timer: window.setTimeout(() => {
+    const mine = { button, source, image: /** @type {HTMLElement | undefined} */ (undefined), film: /** @type {ReturnType<typeof playFilm> | undefined} */ (undefined), timer: window.setTimeout(() => {
       if (isFilm) {
         mine.film = playFilm(button, source, films || { sound: () => false, muted: () => true, mute: () => {} }, event => { if (event.pointerType === 'mouse') rest(button); });
         return;
@@ -132,12 +133,14 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
   /** Whether the last press came from a finger, and whether it was held. Then it opens nothing. */
   let touched = false;
   let held = false;
+  /** The film below a finger whose tile was drawn again. A mouse points at the new tile by itself, and a finger that rests does not. */
+  let again = '';
   /** @param {PointerEvent} event @param {number} index @param {string} film */
   const hold = ({ clientX, clientY }, index, film) => {
     const life = new AbortController();
     const end = () => { clearTimeout(timer); life.abort(); };
     // The tile may have been drawn again in the meantime.
-    const timer = setTimeout(() => { end(); held = true; const button = shown.get(index); if (button) move(button, film, true, 0); }, HOLD);
+    const timer = setTimeout(() => { end(); held = true; const button = shown.get(index); if (button && tile(index).film === film) move(button, film, true, 0); else again = film; }, HOLD);
     for (const kind of ['pointerup', 'pointercancel']) addEventListener(kind, end, { signal: life.signal });
     addEventListener('pointermove', event => { if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > STILL) end(); }, { signal: life.signal });
     addEventListener('pointerdown', next => { if (mover && !mover.button.contains(/** @type {Node} */ (next.target)) && !mover.film?.has(next.target)) rest(); }, { once: true, capture: true });
@@ -153,6 +156,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
   /** @param {number} index */
   const remove = index => {
     const button = shown.get(index);
+    if (touched && mover?.film && mover.button === button) again = mover.source;
     rest(button);
     for (const image of button?.querySelectorAll('img') || []) { image.onload = image.onerror = null; image.removeAttribute('src'); loading.delete(image); }
     button?.remove();
@@ -192,7 +196,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     const last = Math.min(count, lastRow * columns) - 1;
     for (const index of shown.keys()) {
       // The focused tile stays, so that the focus is not lost while scrolling.
-      if ((index < first || index > last) && (index >= count || shown.get(index) !== document.activeElement)) remove(index);
+      if ((index < first || index > last) && (index >= count || shown.get(index) !== document.activeElement)) { remove(index); again = ''; }
     }
     for (let index = first; index <= last; index += 1) if (!shown.has(index)) create(index);
     if (!shown.has(active) && shown.size) setActive(Math.min(...[...shown.keys()].filter(index => index >= Math.ceil(-top / step) * columns), last));

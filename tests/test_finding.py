@@ -114,7 +114,8 @@ def test_one_addon_that_fails_does_not_stop_the_others(caplog: pytest.LogCapture
     assert "secret" not in caplog.text and "zebra" not in caplog.text
 
 
-def test_a_slow_addon_does_not_keep_people_waiting() -> None:
+def test_a_slow_addon_does_not_keep_people_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("veil.core.finding.PATIENCE", PATIENCE)
     now = [0.0]
 
     class Slow(Shelf):

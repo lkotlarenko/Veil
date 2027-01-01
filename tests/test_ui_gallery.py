@@ -337,8 +337,7 @@ def test_a_picture_can_be_saved_before_its_details_are_there(
     page.locator(".tile").first.click()
     expect(page.locator("dialog.viewer")).to_be_visible()
     page.keyboard.press("s")
-    for route in held:
-        route.continue_()
+    page.unroute("**/api/addons/gallery/items?*")  # This also lets the held request go on.
     expect(page.get_by_role("button", name="Remove from saved")).to_be_visible()
     expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
 
