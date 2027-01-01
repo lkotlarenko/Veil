@@ -20,7 +20,7 @@ import pytest
 
 from tests.books import epub
 from tests.files import picture
-from tests.helpers import Browser, FakeWeb, definition, finish
+from tests.helpers import Browser, FakeWeb, definition, finish, wait_for
 from tests.household import Person, invite, open_folders
 from tests.pdfs import pages as empty_pages
 from veil.addons.booru.addon import BooruAddon
@@ -308,8 +308,8 @@ def test_nobody_changes_anything_of_others(veil: Application, anna: Person, ben:
             reply = ask(ben.browser, endpoint, value, body)
             assert reply.status != 500, (named(endpoint), value)
             assert SECRET.encode() not in reply.body, (named(endpoint), value)
+    wait_for(lambda: all(job.finished for job in ben.space.jobs.all()))  # Some are forgotten a second later.
     for job in ben.space.jobs.all():
-        finish(ben.space.jobs, job.id)
         assert SECRET not in json.dumps(job.snapshot())
     assert everything(anna.space) == before and files_of(anna.space) == stored
     assert anna.browser.get("/api/addons").status == 200

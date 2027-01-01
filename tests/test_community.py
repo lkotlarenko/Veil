@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import shutil
+import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -421,6 +422,29 @@ def test_a_member_only_closes_the_own_page_of_an_addon(
     (item,) = browser.get("/api/community").json["installed"]
     assert not item.get("trouble"), item
     assert addon_id in veil.addons.addons
+
+
+def test_an_addon_that_crashes_while_veil_closes_ends_first(
+    shop: Repository, veil: Application, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Otherwise it asks a database that is closed already."""
+    addon_id, guests = install(veil), veil.own.guests
+    ended: list[str] = []
+    stop = guests.on_crash
+
+    def slowly(name: str) -> None:
+        time.sleep(0.3)
+        stop(name)
+        ended.append(name)
+
+    monkeypatch.setattr(guests, "on_crash", slowly)
+    for _ in range(5):
+        guests._ran(addon_id, True)
+    veil.close()
+    assert ended == [addon_id]
+    for _ in range(5):
+        guests._ran(addon_id, True)
+    assert ended == [addon_id], "nothing starts after the end"
 
 
 def test_only_crashing_blocks_an_addon(shop: Repository, veil: Application) -> None:

@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("veil")
 
 MAX_CRASHES = 5  # In a row.
+PATIENCE = 10.0  # Seconds for an addon that is being switched off while Veil closes.
 DAMAGED = N("Its files were changed or are missing. Install it again.")
 
 
@@ -62,6 +63,8 @@ class Guests:
         self._workshop: Workshop | None = None
         # Its own lock: work that ends counts here while somebody with another one waits for its end.
         self._crash_lock = threading.Lock()
+        self._ending: list[threading.Thread] = []  # They switch off addons that only crash.
+        self._closed = False
 
     @cached_property
     def places(self) -> Places:
@@ -106,16 +109,19 @@ class Guests:
 
     def _ran(self, addon_id: str, crashed: bool) -> None:
         """Count crashes in a row, and end an addon that only crashes."""
-        if crashed:
-            self.places.refused.crashed(addon_id)
         with self._crash_lock:
+            if self._closed:
+                return
+            if crashed:
+                self.places.refused.crashed(addon_id)
             self._crashes[addon_id] = self._crashes[addon_id] + 1 if crashed else 0
-            blocked = self._crashes[addon_id] == MAX_CRASHES
-        if blocked and addon_id in self._registry.drafts:
-            threading.Thread(target=self.end_draft, args=(addon_id,), daemon=True).start()
-        elif blocked:
+            if self._crashes[addon_id] != MAX_CRASHES:
+                return
+            end = self.end_draft if addon_id in self._registry.drafts else self.on_crash
             # Ending the addon waits for its work, and this is called by its work.
-            threading.Thread(target=self.on_crash, args=(addon_id,), daemon=True).start()
+            thread = threading.Thread(target=end, args=(addon_id,), daemon=True)
+            self._ending = [item for item in self._ending if item.is_alive()] + [thread]
+            thread.start()
 
     # --- Drafts, see ``Workshop`` ---
 
@@ -206,5 +212,9 @@ class Guests:
             self.places.library.clean_up()
 
     def close(self) -> None:
+        with self._crash_lock:
+            self._closed, ending = True, self._ending
+        for thread in ending:  # They still need the database.
+            thread.join(PATIENCE)
         if "places" in self.__dict__:
             self.places.databases.close()
