@@ -11,6 +11,9 @@
 - **Check, install, share.** Mistakes are listed with the place where you repair them. Install your tool with one press, save it as a file, or let Veil write what the community list needs.
 - **SDK 3.1:** addons can use the charts of Veil and its fields for days and times.
 
+### Fixed
+- Subtitles keep the first words of a video that repeats, also on a slow computer.
+
 ### Good to know
 - To try and install your own tools, the owner of Veil allows addons by other people first. What you build gets no more rights than any of them.
 

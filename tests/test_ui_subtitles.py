@@ -232,3 +232,22 @@ def test_a_video_that_does_not_begin_at_zero(
     assert {text for _, text in seen} >= {"dark", "light"}
     wrong = [entry for entry in seen if entry[0] != (entry[1] == "light")]
     assert len(wrong) <= 8, wrong  # A few pictures around each change.
+
+
+def test_a_slow_computer_does_not_lose_the_first_words(open_page: OpenPage, film: Path) -> None:
+    """The video already plays when Veil hears that it is there, and begins again after its end."""
+    page = open_page("#/gallery", locale="en-GB")
+    page.evaluate("""() => {
+      const add = HTMLMediaElement.prototype.addEventListener;
+      HTMLMediaElement.prototype.addEventListener = function (kind, handler, options) {
+        const late = event => setTimeout(() => handler.call(this, event), 500);
+        return add.call(this, kind, kind === 'loadeddata' ? late : handler, options);
+      };
+    }""")
+    play(page)
+    page.wait_for_timeout(800)
+    video = page.locator(".stage-media video")
+    video.evaluate("video => { video.pause(); video.currentTime = 0; }")
+    page.wait_for_timeout(300)
+    says(page, "Sea")
+    expect(page.locator(".subtitles p")).to_be_visible()

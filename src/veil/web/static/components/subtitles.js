@@ -86,6 +86,7 @@ export function createSubtitles({ changed, made }) {
     clearTimeout(timer);
     const cues = track?.cues;
     if (!video || !cues || !prefs.subtitles) { element.hidden = true; shown = ''; return; }
+    begins = Math.min(begins, video.currentTime); // Nothing is before the beginning.
     const now = Math.round((video.currentTime - begins) * 1000) - offset;
     const current = cues.filter(([start, end]) => start <= now && now < end).slice(0, 4);
     const text = JSON.stringify(current);
@@ -104,7 +105,7 @@ export function createSubtitles({ changed, made }) {
     }
     timer = window.setTimeout(draw, Math.max(15, (next - now) / (video.playbackRate || 1)));
   };
-  /** When the first picture arrives, the player stands at the beginning, whatever time that is for it. */
+  /** When the first picture arrives, the player stands at the beginning, whatever time that is for it. On a slow computer, it may play already, and ``draw`` corrects that. */
   let moved = false;
   const arrive = () => { if (video && !moved && video.readyState >= 2) begins = video.currentTime; moved = true; draw(); };
   const leave = () => { moved = true; };
