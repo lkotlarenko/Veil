@@ -10,6 +10,7 @@ import { definePrompts } from '../input/prompts.js';
 import { toast } from '../kit/dialog.js';
 import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
+import { VeilError } from '../kit/api.js';
 import { LANGUAGE, many, number, t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
 import { chosenFiles } from './files.js';
@@ -24,8 +25,11 @@ import { taskPage } from './task-page.js';
  * @typedef {(name: string, given?: Record<string, unknown>) => Promise<any>} Ask
  * @typedef {{ topic: string, title: string, text?: string, private?: string, path?: string, key?: string }} NoteText ``private`` replaces the text where others can see it
  * @typedef {{ title: string, day: string, time?: string, until?: string, text?: string, path?: string, icon?: string, done?: boolean }} DateItem
+ * @typedef {{ id: string, name: string, where: 'here' | 'home' | 'cloud', sees: boolean }} ChosenModel how far the words travel, and whether it can look at pictures
+ * @typedef {{ role: 'system' | 'person' | 'model', text: string, pictures?: ({ id: string } | { ref: string } | { file: string })[] }} ModelTurn
+ * @typedef {{ file: string, name: string, kind: string, size: number, changed: number }} FolderFile
  * @typedef {ReturnType<typeof createGuestHost>} GuestHost
- * @typedef {{ show: (path: string) => void | Promise<unknown>, receive?: (files: GivenFile[]) => void }} GuestPage
+ * @typedef {{ show: (path: string) => void | Promise<unknown>, receive?: (files: GivenFile[]) => void, receiveLink?: (url: string) => void }} GuestPage
  */
 
 // A browser never lets a page in a locked frame copy a picture, so nothing here promises it.
@@ -59,11 +63,27 @@ export function createGuestHost(addon, root, ask) {
   /** Several statements, completely or not at all. @param {[string, unknown[]?][]} statements @returns {Promise<SqlAnswer[]>} */
   const batch = async statements => (await service('db.run', { statements: statements.map(([sql, values = []]) => [sql, values.map(intoSql)]) }))
     .map((/** @type {any} */ found) => ({ rows: found.rows.map(fromSql), changes: found.changes, lastId: found.last_id }));
+  /** Wait for the answer of work that Veil itself does. @param {import('../kit/events.js').Job} job @param {AbortSignal} [signal] @returns {Promise<any>} */
+  const finished = (job, signal) => new Promise((resolve, reject) => {
+    noteJob(job);
+    const stop = () => { void ask('jobs.stop', { id: job.id }).catch(() => {}); };
+    const look = () => {
+      const now = jobs.get(job.id) || job;
+      if (!isFinished(now)) return;
+      quiet();
+      signal?.removeEventListener('abort', stop);
+      if (now.state === 'succeeded') resolve(now.result.answer); else reject(new VeilError(now.error || t('This was stopped.'), now.state));
+    };
+    const quiet = onNews(`job:${job.id}`, look);
+    signal?.addEventListener('abort', stop, { once: true });
+    if (signal?.aborted) stop();
+    look();
+  });
   const host = {
     ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '2.1',
+    sdk: '3.0',
     /** The language of Veil for this person, such as ``es``, and texts in it. The words lie in ``locales/es.json`` of the addon. */
     language: LANGUAGE, t, many, number,
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
@@ -134,6 +154,8 @@ export function createGuestHost(addon, root, ask) {
       save: id => ask('library.save', { id }),
       /** Keep a copy of a file that the user handed over. Large ones need a task. @param {GivenFile} file @param {string} [name] @returns {Promise<OwnFile>} */
       keep: (file, name) => service('library.keep', { ref: file.ref, name }),
+      /** Let the person open files in another addon. Needs ``offer_files``. @param {string | string[]} ids @returns {Promise<boolean>} whether they did */
+      send: ids => ask('library.send', { ids }),
       /** @param {string} id @param {string} name @returns {Promise<OwnFile>} */
       rename: (id, name) => service('library.rename', { id, name }),
       /** @param {string} id @returns {Promise<void>} */
@@ -150,6 +172,80 @@ export function createGuestHost(addon, root, ask) {
       /** @param {string} name @returns {Promise<void>} */
       remove: name => service('service.remove', { name }),
     },
+    /** Language models. An addon only reaches those that the person chose for it, in a dialog that says where the words go. */
+    models: {
+      /** Let the person choose one. Nothing if they changed their mind. @returns {Promise<ChosenModel | null>} */
+      choose: () => ask('models.choose'),
+      /** Those that were chosen and are still there. @returns {Promise<ChosenModel[]>} */
+      chosen: () => service('models.chosen'),
+      /** Do not use one any more. @param {string} id @returns {Promise<void>} */
+      forget: async id => { await ask('models.forget', { id }); },
+      /**
+       * Ask one. ``onText`` gets the whole answer so far, again and again. ``signal`` stops it.
+       * @param {{ model: string, turns: ModelTurn[], temperature?: number, longest?: number, seed?: number, think?: boolean, onText?: (text: string) => void, signal?: AbortSignal }} wish
+       * @returns {Promise<{ text: string, end: string, read: number, written: number }>} ``end`` is done, too_long or stopped
+       */
+      ask: async ({ onText, signal, ...wish }) => {
+        const stream = onText ? crypto.getRandomValues(new Uint32Array(3)).join('-') : undefined;
+        let so = '';
+        const quiet = stream ? onNews(`model:${stream}`, ({ at, text }) => { if (at === so.length) { so += text; onText?.(so); } }) : () => {};
+        try {
+          const answer = await finished((await ask('models.ask', { ...wish, stream })).job, signal);
+          if (answer?.text !== so) onText?.(answer.text); // The last words come with the end.
+          return answer;
+        } finally { quiet(); }
+      },
+    },
+    /** What the other addons of Veil can do. The person allows each use, and sees exactly what it is. */
+    tools: {
+      /** In the words of the Model Context Protocol, so that a model understands them. @returns {Promise<{ name: string, title: string, description: string, inputSchema: Record<string, any>, source: string }[]>} */
+      list: () => service('tools.list'),
+      /** Nothing if the person did not allow it. @param {string} name @param {Record<string, unknown>} [given] @returns {Promise<{ text: string, title: string } | null>} */
+      use: async (name, given = {}) => { const { job } = await ask('tools.use', { name, given }); return job && finished(job); },
+    },
+    /** The folders that the person chose in a setting of the kind ``folders``, to look and read only. */
+    folders: {
+      /** What is in a folder, or the chosen folders themselves. @param {string} [folder] the id of one @returns {Promise<{ folders: { id: string, name: string }[], files: FolderFile[], more: boolean }>} */
+      list: folder => service('folders.list', { folder }),
+      /** Read a part, up to 8 MB. @param {string} file @param {number} [start] @param {number} [length] @returns {Promise<Uint8Array>} */
+      read: async (file, start = 0, length) => toBytes((await service('folders.read', { file, start, length })).body),
+      /** Copy a file into the library. Large ones need a task. @param {string} file @param {string} [name] @returns {Promise<OwnFile>} */
+      keep: (file, name) => service('folders.keep', { file, name }),
+    },
+    /** Descriptions and subtitles that Veil knows for a picture or a video. @param {{ id: string } | { ref: string } | { file: string }} file @returns {Promise<{ descriptions: { style: string, language: string, text: string }[], subtitles: Record<string, any>[] }>} */
+    captionsOf: file => service('captions.of', { ...file }),
+    /** The dates that other parts of Veil show in a calendar. */
+    calendar: {
+      /** @returns {Promise<{ source: string, feed: string, name: string, icon: string, label: string, help: string }[]>} */
+      sources: () => service('calendar.sources'),
+      /** Days look like ``2027-01-31``. Without them, it is the next month. @param {string} source @param {string} feed @param {string} [first] @param {string} [last] @returns {Promise<{ items: Record<string, any>[], more: boolean, failed: boolean }>} */
+      read: (source, feed, first, last) => service('calendar.read', { source, feed, first, last }),
+    },
+    /** The numbers of each day that other parts of Veil show to everybody. */
+    statistics: {
+      /** @returns {Promise<{ source: string, measure: string, name: string, icon: string, label: string, unit: string }[]>} */
+      sources: () => service('statistics.sources'),
+      /** @param {string} source @param {string} measure @param {string} [first] @param {string} [last] @returns {Promise<Record<string, number> | null>} */
+      read: (source, measure, first, last) => service('statistics.read', { source, measure, first, last }),
+    },
+    /** Writing down what is said. The work itself is for a task: ``veil.speech.write``. */
+    speech: {
+      /** The models and languages that are there. Without any model, call ``setUp``. @returns {Promise<{ models: { id: string, name: string, help: string }[], languages: { id: string, name: string, usual: boolean }[] }>} */
+      options: () => service('speech.options'),
+      /** Let the person set it up. @returns {Promise<boolean>} whether it is ready */
+      setUp: () => ask('helper.setup', { name: 'speech' }),
+    },
+    /** Reading the text in pictures. The work itself is for a task: ``veil.texts.read``. */
+    texts: {
+      /** @returns {Promise<{ id: string, name: string }[]>} */
+      languages: () => service('texts.languages'),
+      /** @returns {Promise<boolean>} whether it is ready */
+      setUp: () => ask('helper.setup', { name: 'texts' }),
+    },
+    /** Show pictures and videos of its library or of a chosen folder full screen, of any size. @param {({ id: string, name: string, kind: string } | { file: string, name: string, kind: string })[]} files @param {number} [start] @returns {Promise<number>} which was the last one */
+    view: (files, start = 0) => ask('view', { files: files.map(file => ('file' in file ? { file: file.file, name: file.name, kind: file.kind } : { id: file.id, name: file.name, kind: file.kind })), start }),
+    /** Let the person open an address in another addon, such as one that loads files. @param {string} url @returns {Promise<boolean>} whether they did */
+    sendLink: url => ask('link.send', { url }),
     /** A short sign next to the name of the addon, such as a number. An empty one removes it. @param {string | number} text @returns {Promise<void>} */
     badge: text => service('badge', { text: String(text ?? '') }),
     /** What a widget of the homepage shows from now on. @param {string} name @param {{ value: string, text?: string, path?: string, part?: number } | null} state @returns {Promise<void>} */

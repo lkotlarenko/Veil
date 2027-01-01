@@ -158,7 +158,8 @@ def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[
 FAKE_PAD = """(() => {
   const pad = { id: 'Xbox Wireless Controller (Vendor: 045e)', index: 0, connected: true, mapping: 'standard',
     axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-  navigator.getGamepads = () => [pad];
+  window.padReads = 0;
+  navigator.getGamepads = () => { window.padReads += 1; return [pad]; };
   window.testPad = pad;
 })()"""
 PAD = {
@@ -187,6 +188,8 @@ class Pad:
 
     def __init__(self, page: Any) -> None:
         self.page = page
+        # Veil loads what reads gamepads only when there is one. A button that is pressed earlier does nothing.
+        page.wait_for_function("() => window.padReads > 3")
         page.evaluate(TWO_FRAMES)
 
     def press(self, *names: str) -> None:

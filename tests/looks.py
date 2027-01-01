@@ -22,6 +22,7 @@ CHECK_STRUCTURE = """() => {
   for (const item of all('button, a[href], input, textarea, select, summary, [role=button], [role=slider], [role=switch], [tabindex="0"], iframe, progress, [role=progressbar], [role=group], [role=region], nav')) if (!name(item)) problems.push(`no name: ${item.outerHTML.slice(0, 120)}`);
   for (const image of all('img')) if (!image.hasAttribute('alt')) problems.push(`picture without a text: ${image.outerHTML.slice(0, 120)}`);
   for (const drawing of all('svg')) if (!drawing.closest('[aria-hidden=true]') && !drawing.getAttribute('aria-label') && drawing.getAttribute('role') !== 'img') problems.push(`drawing without a text: ${drawing.outerHTML.slice(0, 120)}`);
+  for (const choice of all('select:not([multiple], [size])')) if (getComputedStyle(choice).backgroundImage === 'none') problems.push('a choice without its arrow');
   for (const field of all('main textarea')) { const wide = field.getBoundingClientRect().width; if (wide < 200) problems.push(`narrow field: ${Math.round(wide)}`); }
   const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
   for (const id of new Set(ids.filter((id, at) => ids.indexOf(id) !== at))) problems.push(`the id ${id} exists twice`);
@@ -46,7 +47,7 @@ CHECK_STRUCTURE = """() => {
 
 SCREENS = [
     "", "settings", "settings/general", "settings/appearance", "settings/navigation", "settings/addons", "settings/notifications", "settings/users", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
-    "settings/studio", "settings/studio/build", "settings/studio/look",
+    "settings/permissions", "settings/studio", "settings/studio/build", "settings/studio/look",
     "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "drop/everybody", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
     "settings/statistics", "settings/statistics/tool/cards", "settings/statistics/tool/meds", "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "kana/practise/marks", "kana/practise/joined", "kana/practise/length", "kana/practise/loan", "kana/reading", "kana/speed", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
@@ -57,7 +58,7 @@ SCREENS = [
     "health", "health/body", "health/habits", "health/habit/1", "health/habit/2", "health/trends/weight", "health/trends/water", "health/trends/mood", "health/import",
     "finances", "finances/entries", "finances/entry/1", "finances/plans", "finances/insights", "finances/account/1", "finances/categories", "finances/import", "finances/new/out",
     "books", "books/library", "books/book/1", "books/marks", "books/statistics", "books/read/1", "docs", "docs/document/1", "docs/paper/1", "settings/credits",
-    "notes", "scan", "scan/document/1", "scan/page/1", "pdf", "caption", "caption/picture/1", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
+    "notes", "scan", "scan/document/1", "scan/page/1", "chat", "chat/chat/1", "chat/models", "pdf", "caption", "caption/picture/1", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
 PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip

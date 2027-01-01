@@ -289,10 +289,6 @@
   "Source marker": "Marcador de fuente",
   "“{0}” in {1} parts": "“{0}” en {1} partes",
   "less than a minute": "menos de un minuto",
-  "{n} minutes": {
-   "one": "{n} minuto",
-   "other": "{n} minutos"
-  },
   "{n} bytes": {
    "one": "{n} byte",
    "other": "{n} bytes"

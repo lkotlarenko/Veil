@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from veil.core.i18n import t
+from veil.core.politeness import step_back
 
 log = logging.getLogger("veil")
 
@@ -25,7 +26,6 @@ KILL_GRACE = 2.0
 MAX_WORK = 600  # Seconds of processor time for a program that answers questions.
 MAX_OUTPUT = 1024 * 1024
 MAX_ARGUMENTS = 256
-POLITE = 10  # How far helpers step back on Linux and macOS, from 0 to 19.
 NEWS = 0xFFFFFFFF  # No answer is ever this long.
 # Everything else, such as API keys in variables, stays hidden from other programs.
 _PASSED_ON = (
@@ -118,37 +118,6 @@ class _Collector(threading.Thread):
             pass
 
 
-# Numbers of the system for ``ioprio_set``, which Python does not offer.
-_SET_DISK_PRIORITY = {"x86_64": 251, "aarch64": 30}
-_ONLY_WHEN_IDLE = 3 << 13
-
-
-def _step_back(process: subprocess.Popen[bytes]) -> None:
-    """Let everybody else use the processor and the disk first. Whatever the program starts later does the same."""
-    if sys.platform == "win32":
-        from veil.core import windows
-
-        windows.read_and_write_later(process)
-        return
-    ids = [process.pid]
-    if sys.platform == "linux":
-        # Here, every thread has its own priority, and the program may have started some already.
-        try:
-            ids = [int(entry.name) for entry in Path(f"/proc/{process.pid}/task").iterdir()]
-        except OSError:
-            return  # It has ended already.
-    for number in ids:
-        try:
-            os.setpriority(os.PRIO_PROCESS, number, POLITE)
-        except OSError:
-            continue
-    if sys.platform == "linux" and (call := _SET_DISK_PRIORITY.get(os.uname().machine)):
-        import ctypes
-
-        for number in ids:
-            ctypes.CDLL(None).syscall(call, 1, number, _ONLY_WHEN_IDLE)
-
-
 def _not_started(program: str) -> str:
     if program == sys.executable:  # The name of its own program file means nothing to anybody.
         return t(
@@ -171,6 +140,7 @@ class RunningProcess:
         talk: bool = False,
         memory: int = 0,
         watch: Callable[[bytes], None] | None = None,
+        watch_errors: Callable[[bytes], None] | None = None,
         polite: bool = False,
     ) -> None:
         """Start the program. With ``talk`` it stays open for questions, see ``ask``. A ``polite`` one lets others go first."""
@@ -200,7 +170,7 @@ class RunningProcess:
                 log.warning("The folder in which it should start does not exist.")
             raise ProcessError(_not_started(command[0])) from exc
         if polite:
-            _step_back(self._process)
+            step_back(self._process)
         self._stopping = threading.Lock()
         self._heard = False
         if sys.platform == "win32":
@@ -215,7 +185,7 @@ class RunningProcess:
         if not talk:
             assert self._process.stdout is not None and self._process.stderr is not None  # noqa: S101
             self._collectors = [
-                _Collector(self._process.stdout, limit, watch), _Collector(self._process.stderr, limit),
+                _Collector(self._process.stdout, limit, watch), _Collector(self._process.stderr, limit, watch_errors),
             ]  # fmt: skip
 
     @property
@@ -409,6 +379,26 @@ def conversation(
         yield process
     finally:
         process.close()
+
+
+def serve(
+    binary: Path,
+    options: Sequence[str],
+    *,
+    folder: Path,
+    environment: Mapping[str, str],
+    watch: Callable[[bytes], None],
+    watch_errors: Callable[[bytes], None],
+) -> RunningProcess:
+    """Start a program that stays, and has to be closed. Its input stays open as long as Veil runs, so it can notice the end.
+
+    What it writes is only shown to ``watch`` and ``watch_errors``, and never kept.
+    """
+    command = _check(binary, options, ())
+    passed = passed_environment({"PATH": str(binary.parent), **environment})
+    return RunningProcess(
+        command, folder, passed, 0, True, watch=watch, watch_errors=watch_errors, polite=True
+    )
 
 
 @contextmanager

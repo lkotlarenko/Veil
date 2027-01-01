@@ -59,6 +59,47 @@ export default function start(host) {
     await host.cards.keep(keeper.id, host.addon.name, [{ key: 'hello', front: 'Hello', back: 'A greeting' }]);
     say('The card is ready.');
   };
+//? models
+
+  // Somebody chooses a model in a dialog of Veil. Until then, there is none.
+  const askModel = async () => {
+    const [model = await host.models.choose()] = await host.models.chosen();
+    if (!model) return;
+    const answer = await host.models.ask({ model: model.id, turns: [{ role: 'person', text: 'Say hello in one short sentence.' }], onText: say });
+    say(answer.text);
+  };
+//? folders
+
+  // The folders that somebody chose in the settings of the addon.
+  const showFolders = async () => {
+    const { folders: chosen } = await host.folders.list();
+    if (!chosen.length) { await host.openSettings(); return; }
+    const { folders: inside, files: found } = await host.folders.list(chosen[0].id);
+    say(`${chosen[0].name}: ${inside.length} folders, ${found.length} files`);
+  };
+//? calendar
+
+  const showDates = async () => {
+    const days = await Promise.all((await host.calendar.sources()).map(({ source, feed }) => host.calendar.read(source, feed)));
+    say(`Dates in the next month: ${days.reduce((sum, { items }) => sum + items.length, 0)}`);
+  };
+//? speech
+
+  // Writing down speech needs a model for it. Veil helps to set one up.
+  const writeDown = async () => {
+    const { models } = await host.speech.options();
+    if (!models.length && !await host.speech.setUp()) return;
+    const chosen = await host.chooseFiles({ kinds: ['audio', 'video'], most: 1 });
+    if (chosen?.length) host.watchJob(await host.startTask('listen', { files: chosen, data: { model: (await host.speech.options()).models[0].id } }), job => say(job.state === 'succeeded' ? job.result.answer : job.error || 'Listening…'));
+  };
+//? reading
+
+  const readPicture = async () => {
+    const languages = await host.texts.languages();
+    if (!languages.length && !await host.texts.setUp()) return;
+    const chosen = await host.chooseFiles({ kinds: ['image'], most: 1 });
+    if (chosen?.length) host.watchJob(await host.startTask('read', { files: chosen, data: { languages: ['eng'] } }), job => say(job.state === 'succeeded' ? job.result.answer || 'No text found.' : job.error || 'Reading…'));
+  };
 //? ffmpeg
 
   // A task of the program, with a card that shows how far it is.
@@ -113,6 +154,33 @@ export default function start(host) {
 //? study_cards
     h('section', { class: 'card stack fill' }, h('h2', {}, 'Cards for learning'),
       h('div', {}, button({ label: 'Make a card', icon: 'layers', onClick: () => host.attempt(makeCard) }))),
+//? models
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'A language model'),
+      h('div', { class: 'row' }, button({ label: 'Ask it', icon: 'brain', onClick: () => host.attempt(askModel) }), button({ label: 'Choose another one', onClick: () => host.attempt(async () => { await host.models.choose(); }) }))),
+//? agent
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Other tools'),
+      h('div', {}, button({ label: 'What is there?', icon: 'wrench', onClick: () => host.attempt(async () => say((await host.tools.list()).map(tool => tool.title).join(', ') || 'Nothing.')) }))),
+//? folders
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your folders'),
+      h('div', {}, button({ label: 'Look into the first one', icon: 'folder-open', onClick: () => host.attempt(showFolders) }))),
+//? calendar
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your calendar'),
+      h('div', {}, button({ label: 'Count the dates', icon: 'calendar', onClick: () => host.attempt(showDates) }))),
+//? statistics
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your statistics'),
+      h('div', {}, button({ label: 'What is counted?', icon: 'chart-column', onClick: () => host.attempt(async () => say((await host.statistics.sources()).map(one => `${one.name}: ${one.label}`).join(', ') || 'Nothing.')) }))),
+//? captions input_files
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Descriptions'),
+      h('div', {}, button({ label: 'Choose a picture', icon: 'captions', onClick: () => host.attempt(async () => {
+        const chosen = await host.chooseFiles({ kinds: ['image', 'video'], most: 1 });
+        if (chosen?.length) say((await host.captionsOf({ ref: chosen[0].ref })).descriptions[0]?.text || 'Veil knows no description of it.');
+      }) }))),
+//? speech
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Write down speech'),
+      h('div', {}, button({ label: 'Choose a recording', icon: 'mic', onClick: () => host.attempt(writeDown) }))),
+//? reading
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Read a picture'),
+      h('div', {}, button({ label: 'Choose a picture', icon: 'scan-text', onClick: () => host.attempt(readPicture) }))),
 //? outside
     h('section', { class: 'card stack fill' }, h('h2', {}, 'Outside of this page'),
       h('div', {}, button({ label: 'Show something', icon: 'bell', onClick: () => host.attempt(async () => {

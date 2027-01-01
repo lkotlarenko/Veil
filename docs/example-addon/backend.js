@@ -45,6 +45,13 @@ export default {
       await tellEverybody(veil);
     },
   },
+  /** What a language model can use in a chat, if somebody switched it on and allows it. */
+  tools: {
+    async count_words({ text }, veil) {
+      const { words, letters, minutes } = count(text, veil.settings.speed);
+      return `${words} words, ${letters} letters, about ${minutes} minutes to read.`;
+    },
+  },
   /** Work that takes longer: ``host.startTask('report', { files })``. It shows its progress and can make one file. */
   tasks: {
     async report(_data, veil) {

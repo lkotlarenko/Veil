@@ -18,6 +18,7 @@ from veil.addons.calendar.events import Event
 from veil.addons.calendar.given import SharedEvents
 from veil.addons.calendar.schema import COLOURS, MAX_DAYS, MAX_EVENTS
 from veil.addons.calendar.sync import DAV, Source, Sync
+from veil.addons.calendar.tools import CalendarTools
 from veil.core.calendar_feeds import MAX_DAYS as FEED_DAYS
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -35,7 +36,7 @@ MAX_BODY = 256 * 1024
 MAX_FOUND = 12
 
 
-class CalendarAddon(SharedEvents):
+class CalendarAddon(SharedEvents, CalendarTools):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock

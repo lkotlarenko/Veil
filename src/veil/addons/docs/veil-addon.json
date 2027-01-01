@@ -29,6 +29,11 @@
       ".pdf"
     ]
   },
+  "provides": {
+    "files": [
+      "text"
+    ]
+  },
   "widgets": [
     {
       "id": "last",

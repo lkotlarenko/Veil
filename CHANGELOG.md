@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.0 — Talk about it
+
+### Added
+- **Chat.** Ask a language model that runs on your own computer, so that nothing you write leaves it. Veil downloads the model and the program for it with one click, and tells you beforehand what fits on your graphics card or into your memory. Attach pictures, PDFs, documents, tables and code.
+- **Chat: change and compare.** Change a question or let it be answered again. Every version stays, and you switch between them. Save a chat as a file, put chats into folders, search in them, and turn a table into cards for learning.
+- **Chat with your own services.** Connect a program such as Ollama or LM Studio, or a cloud with your key. Nothing is sent before you agree.
+- **Agent.** Switch it on, and the model works in steps with the tools of Veil: notes, documents, books, calendar, cards, downloads, exact sums, files and web pages. Before it changes something, you see what, can correct it, and decide. This works with every model, also with those that never learned to use tools.
+- **More tools for the agent** from servers that speak MCP. You are asked before each use.
+- **Security & permissions.** A page in the settings shows everything that addons by other people can reach, how much they saved, how often they crashed, and what they tried without being allowed to. Take away a permission or put an addon into quarantine with one press.
+- **SDK 3.0 for addons.** With your permission, addons by other people can use a language model, look into folders that you choose, read dates, numbers and captions, write down speech, read text in pictures, find files behind links, offer tools for the agent and ask to use other tools. Older addons work as before.
+
+### Better
+- **Services & Cloud** is arranged by what a service is for, and says what you can do with it after connecting.
+- **Large downloads** of models go on where they stopped, also after Veil was closed.
+
+### Good to know
+- Models can be wrong, and a web page can try to trick them. Read what you allow.
+- A model needs between 1 and 20 GB on the disk. Nothing of this is part of the installer.
+- Health, medicines and money stay closed for the agent until you switch them on in a chat, and always for addons by other people.
+
 ## 2.3.0 — Quick and kind to your files
 
 ### Added

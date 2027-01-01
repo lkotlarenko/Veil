@@ -1,26 +1,23 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "notes": {
     "en": [
-      "Compressor: a whole folder at once, with a safe way to put the smaller files in place of the originals.",
-      "Gallery: blur everything with one press, more ways to sort, and quick filters. All your folders have a page in the settings.",
-      "Fetch: paste the page of a video, many at once, and sign in to sites that ask for it.",
-      "Text encrypts and decrypts. Calendar counts days and shows your Google Calendar. Health gives tips if you want them.",
-      "Subtitles that Veil writes now fit the picture exactly."
+      "New: Chat. Ask a language model that runs on your own computer, or a service that you connect. Attach pictures, PDFs and documents.",
+      "Chat can work with your tools: it finds notes, adds events or opens web pages, and asks you before it changes something.",
+      "Settings, Security & permissions: see what addons by other people may do, take it away with one press, or put one into quarantine.",
+      "Addons by other people can do much more now, if you allow it: use a language model, look into folders that you choose, or offer tools for Chat."
     ],
     "es": [
-      "Compresor: una carpeta entera de una vez, con una forma segura de poner los archivos más pequeños en lugar de los originales.",
-      "Galería: difumina todo con una pulsación, más formas de ordenar y filtros rápidos. Todas tus carpetas tienen una página en los ajustes.",
-      "Fetch: pega la página de un vídeo, o muchas a la vez, e inicia sesión en los sitios que lo piden.",
-      "Texto cifra y descifra. Calendario cuenta días y muestra tu Google Calendar. Salud da consejos si los quieres.",
-      "Los subtítulos que escribe Veil ahora encajan exactamente con la imagen."
+      "Nuevo: Chat. Pregunta a un modelo de lenguaje que funciona en tu propio equipo, o a un servicio que conectes. Adjunta imágenes, PDF y documentos.",
+      "Chat puede trabajar con tus herramientas: busca notas, añade eventos o abre páginas web, y te pregunta antes de cambiar algo.",
+      "Ajustes, Seguridad y permisos: mira qué pueden hacer los complementos de otras personas, retíraselo con una pulsación o pon uno en cuarentena.",
+      "Los complementos de otras personas pueden hacer mucho más, si lo permites: usar un modelo de lenguaje, mirar en las carpetas que elijas u ofrecer herramientas para Chat."
     ],
     "pt-BR": [
-      "Compressor: uma pasta inteira de uma vez, com um jeito seguro de colocar os arquivos menores no lugar dos originais.",
-      "Galeria: desfoque tudo com um toque, mais formas de ordenar e filtros rápidos. Todas as suas pastas têm uma página nas configurações.",
-      "Fetch: cole a página de um vídeo, ou várias de uma vez, e entre nos sites que pedem login.",
-      "Texto criptografa e descriptografa. Calendário conta dias e mostra seu Google Agenda. Saúde dá dicas se você quiser.",
-      "As legendas que o Veil escreve agora combinam exatamente com a imagem."
+      "Novo: Chat. Pergunte a um modelo de linguagem que funciona no seu próprio computador, ou a um serviço que você conectar. Anexe imagens, PDFs e documentos.",
+      "O Chat pode trabalhar com as suas ferramentas: procura notas, adiciona eventos ou abre páginas da web, e pergunta antes de mudar algo.",
+      "Configurações, Segurança e permissões: veja o que os complementos de outras pessoas podem fazer, retire com um toque ou ponha um em quarentena.",
+      "Os complementos de outras pessoas podem fazer muito mais, se você permitir: usar um modelo de linguagem, olhar nas pastas que você escolher ou oferecer ferramentas para o Chat."
     ]
   }
 }

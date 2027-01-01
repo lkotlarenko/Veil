@@ -386,9 +386,22 @@ def test_the_owner_chooses_how_soon_things_rest(veil: Application, browser: Brow
     reply = browser.post(
         "/api/computer/settings", {"values": {"rest": "Never", "room": "Early", "room_for": "game"}}
     )
-    assert reply.json["settings"] == {"rest": "Never", "room": "Early", "room_for": "game"}
+    assert reply.json["settings"] == {
+        "rest": "Never",
+        "room": "Early",
+        "room_for": "game",
+        "model_rest": "5",
+        "model_cards": True,
+    }
     assert veil.lifecycle.usual == 0 and all(item["rests_in"] is None for item in reply.json["addons"])
-    for wrong in ({"rest": "Tomorrow"}, {"network": True}, {"room": 5}, None):
+    for wrong in (
+        {"rest": "Tomorrow"},
+        {"network": True},
+        {"room": 5},
+        {"model_rest": "never"},
+        {"model_cards": "no"},
+        None,
+    ):
         assert browser.post("/api/computer/settings", {"values": wrong}).status == 400
     assert veil.settings.get("network") is False
 

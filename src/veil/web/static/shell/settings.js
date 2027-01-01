@@ -27,7 +27,8 @@ const STUDIO = 'studio';
 const STATISTICS = 'statistics';
 const TOOL = 'tool'; // Before the id of one tool in the statistics.
 const HEALTH = 'health';
-const INNER = [STUDIO, HEALTH];
+const PERMISSIONS = 'permissions';
+const INNER = [STUDIO, HEALTH, PERMISSIONS];
 /** Places outside that ask for something to be opened, and the part that does it. @type {Record<string, string>} */
 const ORDERS = { connect: 'security', uninstall: 'advanced' };
 /** From this width on, measured in letters, the list has room at the side. */
@@ -141,7 +142,8 @@ export function settingsPage(list, shell) {
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart, folders: () => foldersPart({ list, changed: shell.changed }),
     backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
     [STATISTICS]: () => laterPart(charts(), async () => (await import('./statistics.js')).statisticsPart),
-    [HEALTH]: () => laterPart(charts(), async () => (await import('./health.js')).healthPage), [STUDIO]: () => studioPart(list()),
+    [HEALTH]: () => laterPart(charts(), async () => (await import('./health.js')).healthPage),
+    [PERMISSIONS]: () => laterPart('', async () => { const { safetyPart } = await import('./safety.js'); return () => safetyPart({ use: shell.use }); }), [STUDIO]: () => studioPart(list()),
   };
   const make = Object.fromEntries(Object.entries(all).filter(([name]) => (INNER.includes(name) ? list().person.owner : sectionsFor(list()).some(({ id }) => id === name))));
   let current = '';
@@ -165,11 +167,11 @@ export function settingsPage(list, shell) {
   const draw = () => {
     const [first, ...rest] = path.split('/');
     const name = first in make ? first : wide ? 'general' : '';
-    const section = sectionsFor(list()).find(item => item.id === (INNER.includes(name) ? 'advanced' : name));
+    const section = sectionsFor(list()).find(item => item.id === (name === PERMISSIONS ? 'addons' : INNER.includes(name) ? 'advanced' : name));
     element.toggleAttribute('data-wide', wide);
     rail.element.hidden = !wide && !!name;
     back.hidden = wide || !name;
-    title.textContent = name === HEALTH ? t('Server health') : wide || !section ? t('Settings') : section.name;
+    title.textContent = name === HEALTH ? t('Server health') : name === PERMISSIONS ? t('Security & permissions') : wide || !section ? t('Settings') : section.name;
     partHead.hidden = !section || INNER.includes(name);
     partTitle.hidden = !wide; // On a phone, it is the title of the page.
     partTitle.textContent = section?.name || '';
@@ -202,5 +204,5 @@ export function settingsPage(list, shell) {
   };
   return { element, show, stop: () => { size.disconnect(); stopLooking(); part?.stop?.(); }, refresh: () => part?.show?.(list()),
     /** Where the way back leads from here. */
-    up: () => (INNER.includes(current) ? '#/settings/advanced' : path.startsWith(`${STATISTICS}/${TOOL}/`) ? '#/settings/statistics' : !wide && current ? '#/settings' : '#/') };
+    up: () => (current === PERMISSIONS ? '#/settings/addons' : INNER.includes(current) ? '#/settings/advanced' : path.startsWith(`${STATISTICS}/${TOOL}/`) ? '#/settings/statistics' : !wide && current ? '#/settings' : '#/') };
 }

@@ -45,7 +45,7 @@ OF_THE_COMPUTER = {
     "GET /api/startup", "POST /api/startup", "POST /api/icon", "GET /api/desktop-icon", "POST /api/desktop-icon", "POST /api/quit", "POST /api/restart", "POST /api/uninstall",
     "GET /api/services", "POST /api/services", "POST /api/services/test", "POST /api/services/remove",
     "POST /api/backup/plan", "POST /api/backup/send", "GET /api/backup/snapshots", "GET /api/backup/snapshots/{name}",
-    "GET /api/community", *(f"POST /api/community/{name}" for name in (
+    "GET /api/community", "GET /api/community/safety", "POST /api/community/permission", "POST /api/community/quarantine", *(f"POST /api/community/{name}" for name in (
         "allow", "discover", "offers", "repositories", "repositories/remove", "install", "file", "file/install", "retry", "remove", "forget")),
     "GET /api/diagnostics", *(f"POST /api/diagnostics/{name}" for name in ("seen", "clear", "report", "start")),
     "GET /api/studio", "POST /api/studio/check", "POST /api/studio/starter", "POST /api/studio/entry",

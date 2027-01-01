@@ -204,10 +204,6 @@
    "one": "{n} segundo",
    "other": "{n} segundos"
   },
-  "{n} minutes": {
-   "one": "{n} minuto",
-   "other": "{n} minutos"
-  },
   "{n} hours": {
    "one": "{n} hora",
    "other": "{n} horas"
@@ -469,6 +465,8 @@
   "This table is larger than {most} MB.": "Esta tabela tem mais de {most} MB.",
   "Veil found no cards in this table. Each line needs a front and a back.": "O Veil não encontrou cartões nesta tabela. Cada linha precisa de uma frente e um verso.",
   "This table has too many rows. Veil takes up to {most} at once.": "Esta tabela tem linhas demais. O Veil aceita até {most} de uma vez.",
+  "Look at the decks": "Ver os baralhos",
+  "Make cards": "Criar cartões",
   "Learn anything with cards that come back just in time.": "Aprenda qualquer coisa com cartões que voltam na hora certa.",
   "Be honest about how well you knew a card. Veil plans the next time from that.": "Seja sincero sobre o quanto você sabia de um cartão. O Veil planeja a próxima vez a partir disso.",
   "Decks from Anki can be imported.": "Baralhos do Anki podem ser importados.",

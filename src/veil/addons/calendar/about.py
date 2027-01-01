@@ -14,6 +14,7 @@ from veil.core.notifications.notes import Topic
 from veil.core.sharing import MODES, Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 SOON = "soon"
@@ -25,11 +26,18 @@ def _tables() -> Sequence[Migration]:
     return MIGRATIONS
 
 
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.calendar.tools import TOOLS
+
+    return TOOLS
+
+
 class AboutCalendar(Described):
     migrations = Later(2, _tables)
     notifies = (Topic(SOON, N("Something is coming up"), N("At the time that you chose for an event."), settings=("titles",)),)  # fmt: skip
     own_times = True
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("event", MODES, whole=True),)
 
     @classmethod

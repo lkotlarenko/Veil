@@ -12,8 +12,11 @@ import { attempt, section } from './settings-parts.js';
 
 /** @typedef {{ name: string, kind: 'text' | 'address' | 'secret' | 'switch', label: string, help: string, required: boolean, default: any, placeholder: string }} Field */
 /** @typedef {{ id: string, name: string, note: string, values: Record<string, any>, labels: Record<string, string>, helps: Record<string, string> }} Preset */
-/** @typedef {{ type: string, name: string, fields: Field[], presets: Preset[] }} ServiceType */
-/** @typedef {{ id: string, type: string, type_name: string, name: string, values: Record<string, any>, ready: boolean, used_by: string[] }} Service */
+/** @typedef {{ type: string, name: string, note: string, purpose: string, fields: Field[], presets: Preset[] }} ServiceType */
+/** @typedef {{ id: string, type: string, type_name: string, purpose: string, name: string, values: Record<string, any>, ready: boolean, used_by: string[] }} Service */
+
+/** What the other kinds are there for. Nobody has to choose them in the settings of an addon. @type {Record<string, string>} */
+const READY = { vision: t('Ready for everything that describes pictures.'), chat: t('Ready for everything that uses a language model.'), tools: t('You switch it on in a chat with an agent.') };
 
 /** The form for a new service, or for one that is there. @param {ServiceType} type @param {Preset | null} preset @param {Service | null} service @param {(services: Service[]) => void} saved */
 function openForm(type, preset, service, saved) {
@@ -77,7 +80,7 @@ function openForm(type, preset, service, saved) {
 
 /** @param {ServiceType[]} types @param {(services: Service[]) => void} saved */
 function openChoice(types, saved) {
-  const dialog = openDialog({ title: t('What would you like to connect?'), content: types.map(type => h('div', { class: 'stack stack-tight fill' }, h('h3', {}, type.name),
+  const dialog = openDialog({ title: t('What would you like to connect?'), content: types.map(type => h('section', { class: 'stack stack-tight fill', 'aria-label': type.name }, h('h3', {}, type.name), type.note && h('p', { class: 'soft small' }, type.note),
     type.presets.map(preset => h('button', { type: 'button', class: 'preset', on: { click: () => { dialog.close(); openForm(type, preset, null, saved); } } },
       icon(preset.values.home || preset.values.here ? 'hard-drive' : 'cloud'), h('span', { class: 'grow' }, h('strong', {}, preset.name), h('br'), h('span', { class: 'soft small' }, preset.note)))))) });
 }
@@ -91,7 +94,7 @@ export function servicesPart() {
     const focused = list.contains(document.activeElement);
     fill(list, services.map(service => h('li', { class: 'card stack fill' },
       h('div', { class: 'row' }, icon(service.values.home || service.values.here ? 'hard-drive' : 'cloud'), h('div', { class: 'grow' }, h('h3', { class: 'any-name' }, service.name), h('p', { class: 'soft small any-name' }, `${service.type_name} · ${service.values.url}`))),
-      h('p', { class: 'soft small' }, service.used_by.length ? t`Used by ${together(service.used_by)}.` : t('Nothing uses it yet.')),
+      h('p', { class: 'soft small' }, service.used_by.length ? t`Used by ${together(service.used_by)}.` : READY[service.purpose] || t('Nothing uses it yet.')),
       !service.ready && h('p', { class: 'problem small' }, t('Its password or key is missing. Choose “Change” and enter it again.')),
       service.values.plain && h('p', { class: 'problem small' }, t('The connection is not encrypted.')),
       h('div', { class: 'row' },
@@ -108,6 +111,6 @@ export function servicesPart() {
   const load = () => attempt(async () => { const reply = await api('/api/services'); types = reply.types; show(reply.services); });
   void load();
   const element = h('div', { class: 'settings-part' }, section(t('Services'), 'cloud',
-    h('p', { class: 'soft' }, t('Connect a cloud or a device at home that stores files. Drop can keep its files there, and Veil can put backups there. Veil only touches its own folders. You can also connect a program or a cloud that describes pictures.')), empty, h('div', {}, add)), list);
+    h('p', { class: 'soft' }, t('Connect a cloud or a device at home that stores files. Drop can keep its files there, and Veil can put backups there. Veil only touches its own folders. You can also connect programs and clouds with language models or that describe pictures, and servers with tools for a chat.')), empty, h('div', {}, add)), list);
   return { element, stop: onNews('services', () => { void load(); }) };
 }

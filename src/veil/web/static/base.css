@@ -87,7 +87,7 @@
   .input {
     width: 100%; min-height: var(--tap); padding: var(--space-2) var(--space-3);
     border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1);
-    background: var(--surface-raised); color: var(--text);
+    background-color: var(--surface-raised); color: var(--text);
   }
   .input:placeholder-shown { text-overflow: ellipsis; }
   .input::placeholder { color: var(--text-soft); opacity: 1; }

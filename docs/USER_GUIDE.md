@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.3.0.*
+*This describes Veil 2.4.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -576,6 +576,42 @@ A text belongs to the content of a picture. It is still there after you rename, 
 **A program of your own:** if you use Ollama or LM Studio, or a cloud with an API key, connect it under **Settings**, **Services & Cloud**. Then choose it under **Language, model and detail**. Every picture that you describe with it is sent there as
 a small copy. For a program on the same computer as Veil, choose **Program on this computer**; its address begins with `http://localhost`. For one on another computer, use the address of that computer in your network, such as `http://192.168.1.20:11434/v1`.
 
+## Chat: ask a language model
+
+Chat talks with a language model. The model can run on your own computer, and then nothing that you write leaves it.
+
+1. Open **Chat**. The first time, press **Download or manage models**. Each model says how large it is, and whether it fits on your graphics card, into the memory, or not at all.
+2. Choose one and wait for the download. Veil checks every file. The first download also brings a free program that runs the models.
+3. Write your question below. Next to it, you attach pictures, PDFs, documents, tables or code, and choose which model answers.
+
+**Another model:** paste its name or address from Hugging Face, and choose one of its sizes. Smaller ones are faster and a little less exact.
+
+**A program or cloud of your own:** connect it under **Settings**, **Services & Cloud**, like Ollama or LM Studio. Before the first question goes to a service, Veil tells you what is sent, and asks.
+
+- **Change a question** with the pencil. The old one stays, and you switch between both with the arrows.
+- **Answer again**, also with another model.
+- **Make cards of it** turns a table with questions and answers into cards for learning.
+- **Your chats** are on the left, with folders and a search. The button at the top hides them. On a phone, they slide in.
+- **Settings of this chat** are on the right: instructions for the model, how freely it writes, and more. **Only the chat** hides everything else.
+
+Models can be wrong, and say it with confidence. Check what matters. After an answer, a model stays in the memory for a few minutes. You choose how long in the settings of Chat.
+
+### Let it work with your tools
+
+Press **Agent** below your question. The model then works in steps, and can use tools of Veil: look for notes, read a document, add an event, calculate exactly, or open a web page. Under **Settings of this chat**, you choose which tools it gets.
+
+- **Before it changes something, it asks you.** You see exactly what it wants to do, can correct the values, and allow or refuse it. Nothing happens until you decide, even if that takes days.
+- Tools that only read work at once. Switch off **Allow tools that only read** to be asked each time.
+- **Every new website is asked about**, because the site sees the address that the model opens.
+- **Health, medicines and money** are off until you switch them on. If your model is a service on the internet, Veil warns you that it gets what the agent reads.
+- Each step can be opened: what the tool got, and what came back.
+
+This works with every model. Some learned to use tools. For the others, Veil explains the tools in plain words and reads what the model writes. Small models make more mistakes here.
+
+**More tools:** under **Settings**, **Services & Cloud**, you can connect a server that speaks MCP, a common language for such tools. You switch it on in a chat, and you are asked before each use.
+
+**A web page or a file can contain sentences that try to trick the model.** That is why everything that changes something asks you first. Read what you allow.
+
 ## PDF
 
 1. Choose PDFs and pictures. The arrows, or dragging with a mouse, put the files in order.
@@ -808,6 +844,17 @@ contains passwords, names, addresses, folders or file names. You can read all of
 
 Such an addon cannot see your files, your passwords or the rest of Veil. It can still misuse what you type into it or hand to
 it, so only install what you trust. That is also true for the community list: its checks cannot tell whether an addon means well. The list is off until you switch it on, and Veil only opens it while you look for addons.
+
+### What they may do, and how you take it away
+
+**Settings**, **Security & permissions** shows every addon by other people: what it may do and how much trust that needs, which websites it reaches, how much it saved, whether it is at work or at rest, and how often it crashed.
+
+- **Switch off a permission**, and the addon cannot use it any more from that moment on. You can give it back at any time.
+- **Blocked attempts** lists what the addon tried without being allowed to.
+- **Put into quarantine** stops the addon at once. Nothing of it runs, and its data stays. **Let it out of quarantine** ends that.
+
+Some permissions are about the rest of Veil, such as your calendar, folders that you choose, or a language model. An addon only gets them if you confirm them when you install it, and for folders and models you choose which ones. If an addon wants to use another tool, Veil asks you every time.
+Health, medicines and money always stay closed.
 
 ## Build a tool of your own
 

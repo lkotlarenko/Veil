@@ -120,8 +120,10 @@ export function buildPart(about) {
     input_files: h('div', { class: 'stack fill' }, text('takes', { label: t('Button in other tools'), maxLength: 30, placeholder: t('Count words'), help: t('Lets other tools send files to it. Leave it empty if you do not need that.') }), kindsOf('kinds', t('Files from there'))),
   };
   /** What a right cannot do without. @type {Record<string, string[]>} */
-  const needs = { offer_files: ['library'], keep_files: ['library'] };
-  const program = switchField({ label: t('With a program'), checked: plan.program, help: t('For work that a page cannot do: secrets, heavy work, or making files.'), onChange: on => { plan.program = on; if (!on) set('programs', false); changed(); } });
+  const needs = { offer_files: ['library'], keep_files: ['library'], resolve_links: ['network'], captions: ['input_files'], speech: ['input_files'], read_text: ['input_files'] };
+  /** These only work with a program. */
+  const inside = ['programs', 'tools', 'speech', 'read_text', 'own_times', 'resolve_links'];
+  const program = switchField({ label: t('With a program'), checked: plan.program, help: t('For work that a page cannot do: secrets, heavy work, or making files.'), onChange: on => { plan.program = on; if (!on) for (const name of inside) set(name, false); changed(); } });
   /** @type {Map<string, HTMLInputElement>} */
   const switches = new Map();
   /** @param {string} name @param {boolean} on */
@@ -132,7 +134,7 @@ export function buildPart(about) {
     if (more[name]) more[name].hidden = !on;
     if (on) for (const other of needs[name] || []) set(other, true);
     else for (const [other, wanted] of Object.entries(needs)) if (wanted.includes(name) && plan.rights.includes(other)) set(other, false);
-    if (on && name === 'programs') { plan.program = true; program.input.checked = true; }
+    if (on && inside.includes(name)) { plan.program = true; program.input.checked = true; }
   }
   const rights = about.permissions.map(right => {
     const { input, element } = switchField({ label: right.title, help: right.text.replace('“veil-addon-example”', t('named after the addon')).replace('api.example.org', t('the servers that you name')), checked: plan.rights.includes(right.name), onChange: on => { set(right.name, on); changed(); } });

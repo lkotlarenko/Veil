@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from veil.core.agent.tools import ToolAnswer, ToolBox
 from veil.core.binaries import Binaries
 from veil.core.calendar_feeds import CalendarFeeds, DatedItem
 from veil.core.database import Database
@@ -22,9 +23,10 @@ from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.household.common import Common, Seat
 from veil.core.inputs import FilePage, InputFiles, OfferedFile, OfferedFolder, Seen
-from veil.core.job import SUCCEEDED, Job, JobHandler
+from veil.core.job import SUCCEEDED, UNFINISHED, Job, JobHandler
 from veil.core.jobs import JobEngine
 from veil.core.learning import KeptCards, Learning, StudyCard
+from veil.core.link_finders import FoundFile, LinkFinders
 from veil.core.measures import Measures, OtherMeasures
 from veil.core.notifications.center import Notifications, Sender
 from veil.core.notifications.notes import Note, Reminder
@@ -47,6 +49,7 @@ from veil.security.service_client import ServiceClient
 
 if TYPE_CHECKING:
     from veil.core.captions.center import Captions
+    from veil.core.language.center import Language
     from veil.core.recognition import TextReader
 
 # Where programs look for the files of a person. They get an empty folder instead.
@@ -60,13 +63,17 @@ class AddonContext:
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
                  services: Services, notifications: Notifications, transcriber: Transcriber, captions: Captions,
-                 feeds: CalendarFeeds, measures: Measures, rights: FolderRights, seat: Seat, alarms: Alarms) -> None:  # fmt: skip
+                 feeds: CalendarFeeds, measures: Measures, rights: FolderRights, seat: Seat, alarms: Alarms,
+                 language: Callable[[], Language], tools: ToolBox, link_finders: LinkFinders) -> None:  # fmt: skip
         self._addon = addon
         self._alarms = alarms
         self._feeds = feeds
         self._measures = measures
         self._transcriber = transcriber
         self._captions = captions
+        self._language = language
+        self._tools = tools
+        self._link_finders = link_finders
         self._sender = Sender(notifications, addon.id)
         self._events = events
         self._storage = storage / addon.id
@@ -235,7 +242,7 @@ class AddonContext:
         """Numbers of each day that other parts of Veil can tell, to show them beside the own ones."""
         if not self._addon.capabilities.other_measures:
             raise ContractError(f"{self._addon.id} did not declare the numbers of others.")
-        return OtherMeasures(self._measures, self._addon.id)
+        return OtherMeasures(self._measures, self._addon.id, stranger=self._addon.frame is not None)
 
     def find_binary(self, name: str) -> Path | None:
         if name not in self._addon.capabilities.required_binaries:
@@ -271,6 +278,27 @@ class AddonContext:
         if not self._addon.capabilities.captions:
             raise ContractError(f"{self._addon.id} did not declare captions.")
         return self._captions
+
+    @property
+    def language(self) -> Language:
+        """The language models that this person can ask. It is only loaded when somebody needs it."""
+        if not self._addon.capabilities.language_models:
+            raise ContractError(f"{self._addon.id} did not declare language models.")
+        return self._language()
+
+    @property
+    def tools(self) -> ToolBox:
+        """What a model can do with other parts of Veil. Whoever uses it has to ask the person first, see ``core/agent``."""
+        if not self._addon.capabilities.agent_tools:
+            raise ContractError(f"{self._addon.id} did not declare the tools of others.")
+        return self._tools
+
+    @property
+    def link_finders(self) -> LinkFinders:
+        """Other addons that know where the files behind some links are."""
+        if not self._addon.capabilities.link_finders:
+            raise ContractError(f"{self._addon.id} did not declare that others find files for it.")
+        return self._link_finders
 
     def run(self, job: Job | None, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
             timeout: float, watch: Callable[[bytes], None] | None = None,
@@ -364,6 +392,12 @@ class AddonContext:
         """Return the present state of an own job."""
         job = self._jobs.get(job_id)
         return job if job is not None and job.addon == self._addon.id else None
+
+    def stop_job(self, job_id: str) -> None:
+        """Stop an own job that is waiting or running. A finished one stays."""
+        job = self.job(job_id)
+        if job is not None and job.state in UNFINISHED:
+            self._jobs.cancel(job_id)
 
     def keep_result(self, job_id: str, keeper_id: str) -> str:
         """Give a copy of the finished file of an own job to another addon. Return its name there."""
@@ -474,6 +508,17 @@ class Addon(Described):
     def unpack_shared(self, job: Job, parcel: Parcel) -> str:
         """Keep a copy that the same addon of somebody else has packed. Return the path that opens it."""
         raise NotImplementedError
+
+    def use_tool(self, job: Job, name: str, arguments: Mapping[str, Any]) -> ToolAnswer:
+        """Do what a model asked for with one of the ``agent_tools``. The arguments fit its schema, and the person agreed if it changes something.
+
+        Each tool is a method, such as ``tool_read`` for ``read``."""
+        answer = getattr(self, f"tool_{name}")(job, **arguments)
+        return answer if isinstance(answer, ToolAnswer) else ToolAnswer(str(answer))
+
+    def find_links(self, url: str) -> Sequence[FoundFile]:
+        """Return the files behind a link of one of the websites in ``finds_links``."""
+        return ()
 
     def glance(self, name: str) -> Glance | None:
         """Return what a widget shows on the homepage, or nothing if there is nothing to say. It has to be quick."""

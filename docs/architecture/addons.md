@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.3.0.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.4.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -12,6 +12,7 @@ The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 - [PDF](#pdf)
 - [Notes](#notes)
 - [Scan](#scan)
+- [Chat](#chat)
 - [Caption](#caption)
 - [Meds](#meds)
 - [Calendar](#calendar)
@@ -477,6 +478,19 @@ Pictures are never kept as they were sent: a separate process reads them and wri
 without capitals and accents is there for the search. The PDF with invisible words is made in the browser by `ui/text-layer.js`. Every word lies where it stands on the page, also in columns from top to bottom.
 
 `host.shareFile` offers what can be done with a file that a page made. It uses the same upload as every other file.
+
+## Chat
+
+| Part | Task |
+|---|---|
+| `store.py`, `schema.py` | Chats as a tree: a changed question is a new branch, and nothing is lost. Folders, instructions, files |
+| `answers.py` | Writes an answer as a job, tells the page what is new, and keeps an unfinished one every 5 seconds |
+| `agent.py`, `steps.py` | Which tools a chat may use, what was decided, and the steps that the page shows |
+| `files.py` | Words and small pictures of attached files. The files themselves are not kept |
+| `cards.py` | Finds questions and answers in a text, for the addon that keeps cards |
+| `ui/workspace.js` | The chat in the middle and a panel on each side, which become drawers without enough room |
+
+The models are the work of [`core/language`](subsystems.md#language-models), and the steps of an agent that of [`core/agent`](subsystems.md#agents). Chat does not know which addons offer tools.
 
 ## Caption
 

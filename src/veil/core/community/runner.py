@@ -154,7 +154,7 @@ def _write(job: Job, given: Mapping[str, Any]) -> None:
     """Add to the one file that a task can make."""
     if not job.file:
         name = safe_name(str(given.get("name") or ""), "result.txt").lstrip(".")
-        if kind_of(name) is None or name.lower().endswith(WEB_PAGES):
+        if kind_of(name) in {None, "code"} or name.lower().endswith(WEB_PAGES):
             raise Problem(t("Veil does not know this kind of file: “{name}”.", name=name))
         job.file = name
     data = to_bytes(given.get("body"), MAX_MESSAGE // 2)

@@ -25,12 +25,14 @@ from veil.core.glances import MAX_TEXT, MAX_VALUE, Glance, shorten
 from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.manifest import GUEST_KINDS
-from veil.core.media.checked import check_inputs, check_options, check_time
+from veil.core.media.checked import HARDWARE, check_inputs, check_options, check_time
 from veil.core.media.ffmpeg import Cut, FFmpeg
 from veil.core.zipping import safe_name
 from veil.security.outbound import OutboundError
 
 if TYPE_CHECKING:
+    from veil.core.community.folders import GuestFolders
+    from veil.core.community.rights import Refused
     from veil.core.community.services import Data
     from veil.core.services.folder import ScopedFolder
 
@@ -77,6 +79,7 @@ class Places:
     library: Library
     shown: Shown
     told: TellTables
+    refused: Refused
 
     def forget(self, addon: str) -> None:
         self.data.forget(addon)
@@ -84,6 +87,8 @@ class Places:
         self.library.forget(addon)
         self.shown.forget(addon)
         self.told.forget(addon)
+        self.refused.forget(addon)
+        self.data.forget_models(addon)
 
 
 def whole(given: Mapping[str, Any], name: str, usual: int, least: int, most: int) -> int:
@@ -97,14 +102,16 @@ def whole(given: Mapping[str, Any], name: str, usual: int, least: int, most: int
 
 class Extras:
     def __init__(self, addon: str, manifest: Manifest, context: AddonContext, places: Places,
-                 steps: Callable[[], list[str]], may_open: Callable[[str], bool]) -> None:  # fmt: skip
+                 steps: Callable[[], list[str]], may_open: Callable[[str], bool], folders: GuestFolders) -> None:  # fmt: skip
         self._addon = addon
         self._manifest = manifest
         self._context = context
         self._places = places
         self._steps = steps
         self._may_open = may_open
+        self._folders = folders
         self._ffmpeg = FFmpeg(context)
+        self._works: list[str] | None = None
         self.functions: dict[str, tuple[str, Function]] = {
             "db.run": ("database", self._sql),
             "library.list": ("library", self._list), "library.about": ("library", self._about),
@@ -116,6 +123,7 @@ class Extras:
             "service.read": ("services", self._remote_read), "service.remove": ("services", self._remote_remove),
             "service.send": ("services", self._send), "service.bring": ("services", self._bring),
             "ffmpeg.about": ("required_binaries", self._look), "ffmpeg.run": ("required_binaries", self._convert),
+            "ffmpeg.hardware": ("required_binaries", self._hardware),
             "badge": ("badge", self._badge), "widget": ("", self._widget),
         }  # fmt: skip
 
@@ -177,6 +185,11 @@ class Extras:
         if job is None and file.size > SMALL:
             raise Problem(ONLY_TASKS)
         return self._places.library.add(self._addon, given.get("name") or file.name, file.path, job)
+
+    def add_to_library(self, path: Path, name: object, job: Job | None) -> Any:
+        if not self._manifest.capabilities.library:
+            raise Problem("This addon has no permission for “library”.", status=403)
+        return self._places.library.add(self._addon, name, path, job)
 
     def _rename(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> Any:
         return self._places.library.rename(self._addon, given.get("id"), given.get("name"))
@@ -264,7 +277,7 @@ class Extras:
         self._folder().delete(str(given.get("name")))
 
     def _send(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> Any:
-        path, _ = self._source(given, files)
+        path, _ = self.source(given, files)
         size, name = path.stat().st_size, str(given.get("name"))
         if job is None and size > SMALL:
             raise Problem(ONLY_TASKS)
@@ -303,8 +316,13 @@ class Extras:
 
     # --- FFmpeg ---
 
-    def _source(self, given: Mapping[str, Any], files: Collection[str]) -> tuple[Path, str]:
-        """A file that this addon may read: one of its library, or one that the user handed over."""
+    def source(self, given: Mapping[str, Any], files: Collection[str]) -> tuple[Path, str]:
+        """A file that this addon may read: one of its library, of a chosen folder, or one that the user handed over."""
+        if given.get("file") is not None:
+            if not self._manifest.capabilities.folders:
+                raise Problem("This addon has no permission for “folders”.", status=403)
+            path = self._folders.path(given["file"])
+            return path, path.name
         if given.get("id") is not None:
             if not self._manifest.capabilities.library:
                 raise Problem("This addon has no permission for “library”.", status=403)
@@ -316,7 +334,7 @@ class Extras:
         return file.path, file.name
 
     def _look(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> Any:
-        path, name = self._source(given, files)
+        path, name = self.source(given, files)
         info = self._ffmpeg.look_at(path, job)
         picture = info.picture
         return {
@@ -324,6 +342,20 @@ class Extras:
             "video": picture and {"codec": picture.codec, "width": picture.width, "height": picture.height, "rate": picture.rate},
             "audio": {"codec": info.sound, "rate": info.sound_rate, "channels": info.channels} if info.sound else None,
         }  # fmt: skip
+
+    def _hardware(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> list[str]:
+        """The encoders of graphics cards that really work here. Each is tried with a small picture, once for a running addon."""
+        if job is None:
+            raise Problem(ONLY_TASKS)
+        if self._works is None:
+            there = self._ffmpeg.encoders()
+            self._works = [
+                name
+                for name in HARDWARE
+                if name in there
+                and self._ffmpeg.try_out(["-c:v", name], job.folder / f"try-{secrets.token_hex(4)}.mp4")
+            ]
+        return self._works
 
     def _convert(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> Any:
         if job is None:
@@ -338,7 +370,7 @@ class Extras:
         sources: list[Path | Cut] = []
         duration = 0.0
         for item in check_inputs(given.get("inputs")):
-            path, _ = self._source(item, files)
+            path, _ = self.source(item, files)
             whole_length = self._ffmpeg.look_at(path, job).duration
             start = check_time(item.get("start"))
             length = check_time(item.get("length"), max(0.0, whole_length - start))

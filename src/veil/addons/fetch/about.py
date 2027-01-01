@@ -14,6 +14,7 @@ from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -30,6 +31,12 @@ def _tables() -> Sequence[Migration]:
     return MIGRATIONS
 
 
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.fetch.tools import TOOLS
+
+    return TOOLS
+
+
 class AboutFetch(Described):
     migrations = Later(3, _tables)
     # They are about files on this computer, and links may hold something private.
@@ -40,6 +47,7 @@ class AboutFetch(Described):
         Measure("size", N("Downloaded"), "B", private=True, counted=True),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
 
     @classmethod
     def load(cls) -> type[Addon]:

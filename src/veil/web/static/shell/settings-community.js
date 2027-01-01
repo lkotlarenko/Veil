@@ -34,6 +34,7 @@ export function communitySection(shell) {
   let problems = [];
   const body = h('div', { class: 'stack fill' });
   const progress = h('div', { class: 'stack fill' });
+  const safety = h('a', { class: 'button', href: '#/settings/permissions', data: { community: 'permissions' } }, icon('shield-check'), t('Security & permissions'));
   const installedList = h('ul', { class: 'stack fill' });
   const told = h('div', { class: 'stack fill', role: 'status' });
   const shown = offerList({ categories: () => shell.list().categories, install: offer => { void attempt(async () => {
@@ -66,6 +67,7 @@ export function communitySection(shell) {
     body.hidden = !next.allowed;
     const open = [...installedList.querySelectorAll('details[open]')].map(item => /** @type {HTMLElement} */ (item).dataset.addon);
     fill(installedList, next.installed.map(installedCard));
+    safety.hidden = !next.installed.length;
     for (const item of installedList.querySelectorAll('details')) item.open = open.includes(item.dataset.addon);
     fill(repositories, next.repositories.map(item => h('li', {}, icon('blocks'), h('div', { class: 'grow' }, h('p', { class: 'any-name' }, h('strong', {}, item.name)), h('p', { class: 'soft small any-name' }, item.address)),
       button({ label: t`Remove the repository ${item.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void attempt(async () => {
@@ -175,7 +177,7 @@ export function communitySection(shell) {
     else void api('/api/files/remove', { ref }).catch(() => {});
   }
 
-  fill(body, progress, installedList, h('h3', {}, t('Discover addons')), discover.element, actions, input, told, shown.element, h('h3', {}, t('Your repositories')), form, repositories, kept,
+  fill(body, progress, h('div', { class: 'row' }, safety), installedList, h('h3', {}, t('Discover addons')), discover.element, actions, input, told, shown.element, h('h3', {}, t('Your repositories')), form, repositories, kept,
     h('p', { class: 'soft small' }, t('Did you make an addon yourself?'), ' ', h('a', { href: '#/settings/studio' }, t('Here is how to share it.'))));
   body.hidden = true;
   const element = section(t('Third-party addons'), 'blocks', allow.element, body);

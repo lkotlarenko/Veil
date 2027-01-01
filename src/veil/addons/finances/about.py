@@ -16,6 +16,7 @@ from veil.core.notifications.notes import Topic
 from veil.core.sharing import MODES, Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 BILL, OVER = "bill", "over"
@@ -25,6 +26,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.finances.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.finances.tools import TOOLS
+
+    return TOOLS
 
 
 class AboutFinances(Described):
@@ -45,6 +52,8 @@ class AboutFinances(Described):
         Measure("entries", N("Entries"), private=True, path="entries"),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
+    private = True
 
     @classmethod
     def load(cls) -> type[Addon]:

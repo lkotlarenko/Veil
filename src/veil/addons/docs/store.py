@@ -82,6 +82,18 @@ class DocumentStore:
         total = self._database.read(f"SELECT COUNT(*) AS n FROM ({every})", *values, *values)[0]["n"]  # noqa: S608 - fixed texts
         return {"items": [{**dict(row), "pinned": bool(row["pinned"])} for row in rows], "total": total}
 
+    def titles(self, search: str, start: int, limit: int) -> tuple[list[Any], int]:
+        """Only documents, for other addons: the id, the title and the size of the newest ones, and how many there are."""
+        words = searchable(search).split()[:MAX_WORDS]
+        fits = " AND ".join(["1", *["instr(words, ?) > 0"] * len(words)])
+        rows = self._database.read(
+            f"SELECT id, title, LENGTH(words) AS size FROM docs_documents WHERE {fits} ORDER BY changed DESC, id DESC LIMIT ? OFFSET ?",  # noqa: S608 - fixed texts
+            *words, limit, max(0, start),
+        )  # fmt: skip
+        return list(rows), int(
+            self._database.read(f"SELECT COUNT(*) AS n FROM docs_documents WHERE {fits}", *words)[0]["n"]  # noqa: S608 - fixed texts
+        )
+
     def folders(self) -> list[dict[str, Any]]:
         rows = self._database.read(
             "SELECT folder AS name, COUNT(*) AS count FROM (SELECT folder FROM docs_documents UNION ALL SELECT folder FROM docs_papers)"

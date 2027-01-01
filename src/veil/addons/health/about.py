@@ -16,6 +16,7 @@ from veil.core.notifications.notes import Topic
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 DRINK, CHECK_IN, MILESTONE = "drink", "check-in", "milestone"
@@ -25,6 +26,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.health.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.health.tools import TOOLS
+
+    return TOOLS
 
 
 class AboutHealth(Described):
@@ -48,6 +55,8 @@ class AboutHealth(Described):
     )
     tells_figures = True
     can_search = True
+    agent_tools = staticmethod(_tools)
+    private = True
 
     @classmethod
     def load(cls) -> type[Addon]:

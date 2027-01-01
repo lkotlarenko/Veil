@@ -1,0 +1,60 @@
+{
+  "sdk_version": 1,
+  "id": "chat",
+  "name": "Chat",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Ask a language model that runs on your own computer, or one of your services.",
+  "category": "words",
+  "icon": "message-circle",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "storage": true,
+    "study_cards": true,
+    "language_models": true,
+    "agent_tools": true,
+    "programs": [
+      "llama-server"
+    ]
+  },
+  "accepts": {
+    "action": "Ask about it",
+    "kinds": [
+      "image",
+      "text",
+      "code",
+      "document",
+      "table",
+      "subtitle",
+      "book"
+    ],
+    "endings": [
+      ".pdf"
+    ]
+  },
+  "shortcuts": [
+    {
+      "title": "New chat",
+      "path": "new",
+      "text": "Ask a question, also about a file.",
+      "words": "ai assistant gpt llm question ask write",
+      "icon": "plus"
+    },
+    {
+      "title": "Models for chatting",
+      "path": "models",
+      "text": "Download models, and see what fits on this computer.",
+      "words": "llama gguf hugging face download graphics card",
+      "icon": "brain"
+    }
+  ],
+  "tips": [
+    "Models can be wrong, and say it with confidence. Check what matters.",
+    "Change a question with the pencil. The old answer stays, and you switch between both with the arrows.",
+    "Ask for a table with questions and answers, and turn it into cards for learning.",
+    "With a model on this computer, nothing that you write leaves it."
+  ],
+  "words": "ai assistant language model llm gpt ollama question answer"
+}

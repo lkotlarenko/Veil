@@ -39,7 +39,7 @@ import { prefs, setPrefs } from '../kit/prefs.js';
 
 /**
  * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string, lends?: string, shares?: boolean,
- *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, pad_actions: { name: string, label: string, button: string }[] } | null,
+ *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, needs: string[], pad_actions: { name: string, label: string, button: string }[] } | null,
  *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string } | null, shortcuts: { title: string, path: string, text: string, words: string, icon: string }[], programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
  */
@@ -102,7 +102,7 @@ export function createHost(addon, root, shell) {
     keepers: kind => keepersFor([{ kind }], addon.id),
     /** Send a part of a file to an own route. @param {string} path @param {Record<string, string>} query @param {Blob} part @param {(done: number) => void} progress @param {AbortSignal} signal @returns {Promise<any>} */
     upload: (path, query, part, progress, signal) => upload(host.url(path, query), part, progress, signal),
-    /** Learn that something changed on the server, perhaps because of another device. @param {() => void} handler */
+    /** Learn that something changed on the server, perhaps because of another device. ``data`` is what the addon said about it. @param {(data?: any) => void} handler */
     onChange: handler => { follow(`addon:${addon.id}`, handler); follow('missed', handler); },
     /**
      * Load something now and whenever it may have changed on another device.
@@ -191,6 +191,8 @@ export function createHost(addon, root, shell) {
         keys[key.toLowerCase()]();
       }, { signal: life.signal, capture: true }); // Before the keys that mean something on every page.
     },
+    /** Hide the navigation of Veil while this page is shown, for somebody who only wants to see the page. It comes back with every other page. @param {boolean} on */
+    setCalm: on => { document.documentElement.toggleAttribute('data-calm', on); },
     /** What the buttons of the gamepad do now. It follows every change until the page ends. */
     padSheet: () => { const sheet = padSheet(); stops.push(sheet.end); return sheet.element; },
     /** Charts with a table of the same numbers, see kit/chart.js. They are only loaded when a page shows some. */

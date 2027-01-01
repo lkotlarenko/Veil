@@ -18,6 +18,7 @@ import pytest
 
 from tests.community import INDEX, SITE, Repository, allow, ask, entry, install, manifest, package
 from tests.helpers import Answer, Browser, FakeWeb, Seen, finish, wait_for
+from tests.household import invite
 from tests.languages import spanish
 from veil.app import Application
 from veil.core.community import guest, sources
@@ -406,6 +407,20 @@ def test_a_blocked_addon_gets_another_chance(shop: Repository, veil: Application
     refused = browser.post("/api/community/retry", {"addon": addon_id})
     assert refused.status == 400 and "still does not work" in refused.json["error"]
     assert browser.post("/api/community/block", {"addon": "gallery"}).status == 404
+
+
+def test_a_member_only_closes_the_own_page_of_an_addon(
+    shop: Repository, veil: Application, browser: Browser
+) -> None:
+    shop.offer(manifest())
+    addon_id = install(veil)
+    ben = invite(veil, browser, "Ben")
+    assert ben.browser.post("/api/community/block", {"addon": addon_id}).status == 200
+    assert ben.browser.post("/api/community/block", {"addon": "gallery"}).status == 404
+    # It still works for everybody, and the owner sees no trouble.
+    (item,) = browser.get("/api/community").json["installed"]
+    assert not item.get("trouble"), item
+    assert addon_id in veil.addons.addons
 
 
 def test_only_crashing_blocks_an_addon(shop: Repository, veil: Application) -> None:

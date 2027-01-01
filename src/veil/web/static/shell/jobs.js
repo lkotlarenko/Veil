@@ -5,7 +5,7 @@
 import { downloadJob, hurryJob, jobBar, jobStatus, stopJob } from '../components/job-card.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
-import { isFinished, jobs, onNews } from '../kit/events.js';
+import { isFinished, listedJobs, onNews } from '../kit/events.js';
 import { t } from '../kit/i18n.js';
 
 /** @typedef {import('../kit/events.js').Job} Job */
@@ -25,7 +25,7 @@ function row(job) {
 export function openJobs() {
   const list = h('ul', { class: 'list' });
   const draw = () => {
-    const all = [...jobs.values()].sort((a, b) => b.created - a.created);
+    const all = listedJobs().sort((a, b) => b.created - a.created);
     const focused = list.contains(document.activeElement);
     fill(list, all.length ? all.map(row) : h('li', { class: 'soft' }, t('Nothing is running. Downloads and other long tasks appear here.')));
     if (focused) list.querySelector('button')?.focus();
@@ -40,16 +40,16 @@ export function jobsButton() {
   const label = h('span', { class: 'cut' });
   const element = h('button', { type: 'button', class: 'nav-item', on: { click: openJobs } });
   const draw = () => {
-    const active = [...jobs.values()].filter(job => !isFinished(job)).length;
-    element.hidden = !jobs.size;
-    label.textContent = active ? [...jobs.values()].some(job => !isFinished(job) && !job.patient) ? t`${active} running` : t`${active} waiting` : t('Tasks');
+    const active = listedJobs().filter(job => !isFinished(job)).length;
+    element.hidden = !listedJobs().length;
+    label.textContent = active ? listedJobs().some(job => !isFinished(job) && !job.patient) ? t`${active} running` : t`${active} waiting` : t('Tasks');
     fill(element, icon(active ? 'loader-circle' : 'list-checks', active ? 'spinner' : ''), label);
   };
   draw();
   onNews('jobs', draw);
   onNews('finished', (/** @type {Job} */ job) => {
     // ``seen`` says that only the page that asked shows the result.
-    if (job.state === 'succeeded' && job.result.seen) return;
+    if (job.aside || (job.state === 'succeeded' && job.result.seen)) return;
     if (job.state === 'succeeded' && job.file) toast(t`${job.file} is ready.`, { action: { label: t('Download'), run: () => downloadJob(job) } });
     else if (job.state === 'failed') toast(job.error || t`${job.title} failed.`, { problem: true });
   });

@@ -10,10 +10,6 @@
    "one": "{n} hora",
    "other": "{n} horas"
   },
-  "{n} minutes": {
-   "one": "{n} minuto",
-   "other": "{n} minutos"
-  },
   "A text, a link or some code": "Um texto, um link ou um código",
   "Picture": "Imagem",
   "This browser does not let a page read what you copied. Touch the text field and paste there.": "Este navegador não deixa uma página ler o que você copiou. Toque no campo de texto e cole lá.",
@@ -194,6 +190,11 @@
   "A note can have up to {most} tags.": "Uma nota pode ter até {most} tags.",
   "This note was changed on another device.": "Esta nota foi alterada em outro dispositivo.",
   "Notes holds up to {most} notes. Delete some of them first.": "Notas comporta até {most} notas. Exclua algumas primeiro.",
+  "Look for notes": "Procurar notas",
+  "Read a note": "Ler uma nota",
+  "Write a new note": "Escrever uma nota nova",
+  "Add to a note": "Acrescentar a uma nota",
+  "Change a note": "Mudar uma nota",
   "Notes": "Notas",
   "Pass texts, links, pictures and voice memos between your devices, and keep notes and lists.": "Passe textos, links, imagens e gravações de voz entre os seus dispositivos, e guarde notas e listas.",
   "Paste a picture with Ctrl+V, or record a voice memo with the button for sound.": "Cole uma imagem com Ctrl+V, ou grave uma mensagem de voz com o botão de som.",

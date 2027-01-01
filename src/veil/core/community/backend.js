@@ -41,7 +41,7 @@ const batch = async statements => question('db.run', { statements: statements.ma
 
 const veil = Object.freeze({
   /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-  sdk: '2.1',
+  sdk: '3.0',
   /** Whether this Veil offers something, such as ``store.all``. @param {string} name */
   has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), veil)),
   /** The language of the person who asks, such as ``es``. */
@@ -131,7 +131,48 @@ const veil = Object.freeze({
     about: async file => question('ffmpeg.about', { ...file }),
     /** Only in tasks: make a file from others. @param {{ inputs: ({ id?: string, ref?: string, start?: number, length?: number })[], options: string[], name: string, library?: boolean }} work */
     run: async work => question('ffmpeg.run', { ...work }),
+    /** Only in tasks: the encoders of graphics cards that work on this computer, such as ``h264_nvenc``. */
+    hardware: async () => question('ffmpeg.hardware'),
   }),
+  /** Language models that the person chose for the addon on its page. */
+  models: Object.freeze({
+    chosen: async () => question('models.chosen'),
+    /** Only in tasks. @param {{ model: string, turns: Record<string, unknown>[], temperature?: number, longest?: number, seed?: number, think?: boolean }} wish */
+    ask: async wish => question('models.ask', { ...wish }),
+  }),
+  /** Folders that the person chose in the settings, to look and read only. */
+  folders: Object.freeze({
+    /** @param {string} [folder] */
+    list: async folder => question('folders.list', { folder }),
+    /** @param {string} file @param {number} [start] @param {number} [length] */
+    read: async (file, start, length) => { const { body, ...about } = question('folders.read', { file, start, length }); return { ...about, bytes: toBytes(body) }; },
+    /** Copy a file into the library. @param {string} file @param {string} [name] */
+    keep: async (file, name) => question('folders.keep', { file, name }),
+  }),
+  /** What Veil knows about a picture or a video. @param {{ id: string } | { ref: string } | { file: string }} file */
+  captionsOf: async file => question('captions.of', { ...file }),
+  calendar: Object.freeze({
+    sources: async () => question('calendar.sources'),
+    /** @param {string} source @param {string} feed @param {string} [first] @param {string} [last] */
+    read: async (source, feed, first, last) => question('calendar.read', { source, feed, first, last }),
+  }),
+  statistics: Object.freeze({
+    sources: async () => question('statistics.sources'),
+    /** @param {string} source @param {string} measure @param {string} [first] @param {string} [last] */
+    read: async (source, measure, first, last) => question('statistics.read', { source, measure, first, last }),
+  }),
+  speech: Object.freeze({
+    options: async () => question('speech.options'),
+    /** Only in tasks: write down what is said. @param {{ id: string } | { ref: string } | { file: string }} file @param {{ model: string, language?: string }} how */
+    write: async (file, { model, language }) => question('speech.write', { ...file, model, language }),
+  }),
+  texts: Object.freeze({
+    languages: async () => question('texts.languages'),
+    /** Only in tasks: read the text in a picture. @param {{ id: string } | { ref: string } | { file: string }} file @param {string[]} languages */
+    read: async (file, languages) => question('texts.read', { ...file, languages }),
+  }),
+  /** Run the function ``wake`` of ``tasks`` once at this moment, 15 minutes from now at the earliest. Nothing takes it back. @param {Date | number | null} at */
+  wakeAt: async at => { question('wake', { at: at instanceof Date ? at.getTime() / 1000 : at }); },
   /** A short sign next to the name of the addon, such as a number. An empty one removes it. @param {string | number} text */
   badge: async text => { question('badge', { text: String(text ?? '') }); },
   /** What a widget of the homepage shows from now on. @param {string} name @param {{ value: string, text?: string, path?: string, part?: number } | null} state */

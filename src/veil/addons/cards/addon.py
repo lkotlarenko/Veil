@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from veil.addons.cards.about import DAILY
 from veil.addons.cards.given import SharedDecks
 from veil.addons.cards.schema import MAX_FIELDS, TIMEOUT
+from veil.addons.cards.tools import CardTools
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import AddonContext
 from veil.core.database import Database
@@ -49,7 +50,7 @@ DAYS = 30  # In the statistics.
 TABLES = (".csv", ".tsv", ".txt")  # The same as in tables.py, which is only loaded when somebody needs it.
 
 
-class CardsAddon(SharedDecks):
+class CardsAddon(SharedDecks, CardTools):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         # Without its row, a missing picture can be added again.

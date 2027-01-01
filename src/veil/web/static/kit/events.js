@@ -8,11 +8,14 @@ import { memory } from './memory.js';
 
 /**
  * @typedef {{ id: string, addon: string, kind: string, title: string, state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled',
- *   done: number, total: number, part: number, current: string, result: any, file: string, size: number, error: string, created: number, expires: number | null, patient?: boolean, slower?: boolean }} Job ``patient`` work waits until the computer has time.
+ *   done: number, total: number, part: number, current: string, result: any, file: string, size: number, error: string, created: number, expires: number | null, patient?: boolean, slower?: boolean, aside?: boolean }} Job ``patient`` work waits until the computer has time. What is
+ *   ``aside`` belongs to a page that shows it, such as an answer that is being written, and is in no list of tasks.
  */
 
 /** @type {Map<string, Job>} */
 export const jobs = new Map();
+/** The tasks that people see in lists. */
+export const listedJobs = () => [...jobs.values()].filter(job => !job.aside);
 const changes = new EventTarget();
 /** @type {EventSource | null} */
 let source = null;

@@ -48,6 +48,7 @@ MAX_ALL = 400 * 1024**2
 KEEP_INDEX = 10 * 60.0
 COMMUNITY_PAGE = "https://github.com/lkotlarenko/Veil/tree/main/docs/community"
 NOT_ALLOWED = N("Allow addons by other people in the settings first.")
+QUARANTINED = N("You put it into quarantine. Nothing of it runs until you let it out.")
 CRASHING = N("It stopped working {most} times in a row, so Veil switched it off.", most=MAX_CRASHES)
 
 
@@ -127,7 +128,7 @@ class Community:
 
     def _start(self, item: Installed, guests: Guests) -> None:
         """What does not work for the owner works for nobody. Trouble of somebody else stays theirs."""
-        trouble = guests.start(item, self.taken)
+        trouble = guests.start(item, self.taken, self.revoked(item.id))
         if trouble and guests is self._people[0]:
             self._set_trouble(item.id, trouble)
 
@@ -228,6 +229,7 @@ class Community:
                 guests.leave(addon_id, keep_data=keep_data)
                 shutil.rmtree(guests.cache / addon_id, ignore_errors=True)
             self._database.write("DELETE FROM community_addons WHERE id = ?", addon_id)
+            self._database.write("DELETE FROM community_revoked WHERE addon = ?", addon_id)
             shutil.rmtree(item.package.folder, ignore_errors=True)
 
     def _kept(self) -> dict[str, tuple[str, str]]:
@@ -240,6 +242,60 @@ class Community:
             if addon_id not in {item.id for item in self._installed()} and addon_id in self._kept():
                 for guests in self._people:
                     guests.forget(addon_id)
+
+    # --- What an addon may do, and what it did ---
+
+    def revoked(self, addon_id: str) -> set[str]:
+        rows = self._database.read("SELECT permission FROM community_revoked WHERE addon = ?", addon_id)
+        return {row["permission"] for row in rows}
+
+    def set_permission(self, addon_id: str, permission: str, allowed: bool) -> None:
+        """Take a permission away from an addon, or give it back. It starts again with what is left, for everybody."""
+        self._need_permission()
+        with self._lock:
+            item = self._find(addon_id)
+            wants = describe(item.package.manifest)
+            if not any(want["permission"] == permission and want["optional"] for want in wants):
+                raise Problem("This addon never asked for that.", status=404)
+            if allowed == (permission not in self.revoked(addon_id)):
+                return
+            if allowed:
+                self._database.write("DELETE FROM community_revoked WHERE addon = ? AND permission = ?", addon_id, permission)  # fmt: skip
+            else:
+                self._database.write("INSERT OR IGNORE INTO community_revoked VALUES (?, ?)", addon_id, permission)  # fmt: skip
+            self._stop_for_all(addon_id)
+            if not item.trouble and not self.careful:
+                self._start_for_all(item)
+
+    def quarantine(self, addon_id: str) -> None:
+        """Stop an addon for everybody at once. Its data and its files stay, so that somebody can look at them."""
+        self.block(addon_id, QUARANTINED)
+
+    def safety(self) -> list[dict[str, Any]]:
+        """What every installed addon may do, what it uses, and what it tried without being allowed to. This wakes none of them."""
+        found = []
+        owner = self._people[0]
+        for item in self._installed():
+            manifest, places = item.package.manifest, owner.places
+            tried = {(one["permission"], one["detail"]): one for one in places.refused.all(item.id)}
+            crashes = places.refused.crashes(item.id)
+            for guests in self._people[1:]:
+                more = guests.places.refused.crashes(item.id)
+                crashes = {"times": crashes["times"] + more["times"], "at": max(crashes["at"], more["at"])}
+                for one in guests.places.refused.all(item.id):
+                    # Which websites somebody else came across is not for the owner.
+                    old = tried.get((one["permission"], ""), {**one, "detail": "", "times": 0, "at": 0})
+                    tried[one["permission"], ""] = {**old, "times": old["times"] + one["times"], "at": max(old["at"], one["at"])}  # fmt: skip
+            found.append({
+                **self.facts(manifest), "wants": describe(manifest, off=self.revoked(item.id)), "hosts": list(manifest.capabilities.network),
+                "trouble": item.trouble, "quarantined": item.trouble == QUARANTINED, "listed": False, "repository": item.source, "address": "",
+                "state": owner.state(item.id), "crashes": crashes, "refused": sorted(tried.values(), key=lambda one: -one["at"])[:20],
+                "sizes": {
+                    "package": sum(size for size, _ in item.package.files.values()), "data": places.data.size(item.id),
+                    "database": places.databases.size(item.id), "library": places.library.find(item.id, limit=1)["size"],
+                },
+            })  # fmt: skip
+        return found
 
     # --- Lists ---
 

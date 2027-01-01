@@ -17,6 +17,7 @@ from veil.addons.finances.given import SharedBudgets
 from veil.addons.finances.insights import SPANS, Insights
 from veil.addons.finances.ledger import ICONS, PAGE, Choice, Ledger
 from veil.addons.finances.planning import Planning, due_days
+from veil.addons.finances.tools import FinanceTools
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import AddonContext
 from veil.core.database import Database
@@ -43,7 +44,7 @@ MAX_FOUND = 200
 ROOM = 64 * 1024**2  # More than an export of all entries can need.
 
 
-class FinancesAddon(SharedBudgets):
+class FinancesAddon(SharedBudgets, FinanceTools):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock

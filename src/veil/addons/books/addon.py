@@ -21,6 +21,7 @@ from veil.addons.books.marks import Marks
 from veil.addons.books.prepared import Reader, Ready, is_text
 from veil.addons.books.reading import SPANS, Reading
 from veil.addons.books.shelves import Shelves, book_ids
+from veil.addons.books.tools import BookTools
 from veil.core.batch import Batch
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -50,7 +51,7 @@ def length_text(seconds: float) -> str:
     return t("{hours} h {minutes} min", hours=number_text(minutes // 60), minutes=minutes % 60)
 
 
-class BooksAddon(SharedBooks):
+class BooksAddon(SharedBooks, BookTools):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.reader = Reader(context)

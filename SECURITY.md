@@ -1,6 +1,6 @@
 # Security policy
 
-*This describes Veil 2.3.0.*
+*This describes Veil 2.4.0.*
 
 ## Report a vulnerability
 
@@ -221,6 +221,15 @@ flowchart TB
 | Sound that attacks the program for speech | It never gets a file, only plain samples that FFmpeg made. Before the first one it gives up the right to open files and connections (Linux and macOS) and to start anything (Linux). On Windows, it is a process of its own with a limit for memory, but it could open your files. The program is checked when it is set up, and the models before each use. Time, length and answers have limits |
 | Pictures that attack the program for describing them | It never gets your file. A helper of Veil with fewer rights reads it and writes a new, small picture, and only that is handed over. The program runs for one picture, without its settings, with a limit for memory (Linux and Windows) and time. It is told to stay offline. Unlike the two above, it does not give up its rights, so a fault in it could open your files |
 | Words in a picture that give orders to the model | The model can only write. Its answer is shown as plain text, is short, loses invisible signs, and starts nothing |
+| A language model that wants to do something | It has no access to anything. It can only name a tool and its values. Veil checks both, and a tool that changes something never runs before you have seen with what and agreed. What you agreed to is kept word for word, so nothing can be swapped afterwards. There is no tool that runs commands or programs |
+| Web pages and files that give orders to a model | Nobody can prevent that a model believes them. So everything it does after that still needs your yes: each change, and each website that it has not opened in this chat. What comes back from a tool is marked as such for the model, and shown to you as plain text |
+| An agent that carries something personal away | Health, medicines and money are off until you switch them on in a chat. A page is only opened after you have seen its whole address. Tools of a server from outside ask every time, and you see what they get. Pages are loaded through the one way out, so the agent never reaches your computer or your home network |
+| Answers of a model that are code | They are shown as formatted text without HTML. Pictures in them are not loaded, and a link only opens if you press it |
+| Files with language models | Only GGUF, a kind of file that holds numbers and cannot run anything. Veil reads its beginning within fixed limits, and compares the whole file with the checksum of its maker, if there is one. The program that runs the model is checked too. It only listens on this computer, with a random key for each start |
+| Chats that go to a service | Nothing is sent before you agreed, for each service on its own. A service with another address needs a new agreement |
+| A service for tools (MCP) that wants more | It gets what a tool needs after your yes, and nothing else. It cannot ask for answers of the model, files or further input. Names and descriptions of its tools are cut and cleaned, and a tool that looks like one of Veil keeps the name of its server next to it |
+| An addon that should not have got a permission | You can take away each one under **Security & permissions**. The next question of the addon is already refused, also in a task that runs. **Quarantine** stops all of it. What it tries is written down, without the contents |
+| Addons by other people that reach into the rest of Veil | Each way needs a permission of its own. Folders and models are chosen in a dialog of Veil, never by the addon. It sees names and contents in these folders but not where they are, cannot change them, and links out of them are refused. Using another tool asks you each time. Health, medicines and money cannot be reached in any way |
 | A service for descriptions that wants more | It gets the small copy and the question, nothing else. The address is checked like for every service, redirects are never followed, and your computer itself and the addresses for the inside of clouds cannot be reached. Another address never gets the old key |
 | Spoken text that tries to be more than text | It is shown as plain text only. In subtitles, every sign with a meaning is written so that it only shows itself, and invisible signs are taken out |
 | Sounds in Notes that are something else | FFmpeg reads each one and writes a new file under a random name. They are only delivered after login, with a fixed type that a browser never runs |
@@ -269,6 +278,8 @@ flowchart TB
 - What an extension of Folio does with what it knows. It sees what you search and read on its site and the
   login that you enter for it, and it can send that to any public address. Only add repositories you trust.
 - What the checks of the community list cannot see. They find mistakes and simple tricks, but no hidden intention. Read what an addon may do, also if it is in the list.
+- What a model says. It can be wrong or be talked into something by a page that it reads. Veil asks before changes, but only you can see whether a change makes sense.
+- What a service on the internet does with your questions, and with what an agent reads for it.
 - What an addon by somebody else does with what you give it. It can send that to the servers that you confirmed. Inside its own
   frame it can show anything, also something that looks like Veil. Never type a password into it.
 - Small ways out of such a frame. Browsers have no complete switch for direct connections between browsers (WebRTC), and may look up names

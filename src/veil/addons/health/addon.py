@@ -27,6 +27,7 @@ from veil.addons.health.diary import DAY, Diary
 from veil.addons.health.exchange import Exporter, FileReader, Importer
 from veil.addons.health.given import SharedHabits
 from veil.addons.health.habits import MILESTONES, Habits, milestone_text
+from veil.addons.health.tools import HealthTools
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -50,7 +51,7 @@ MOODS = (N("Very bad"), N("Bad"), N("Fine"), N("Good"), N("Very good"))
 FILE_KINDS = ("export", "table", "text")
 
 
-class HealthAddon(SharedHabits):
+class HealthAddon(SharedHabits, HealthTools):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock

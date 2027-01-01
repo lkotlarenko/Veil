@@ -23,6 +23,7 @@ from veil.core.i18n import N
 from veil.core.lifecycle import COLD, PAUSE, RESTING, RETRY, WARM, Rhythm
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import ToolAnswer
     from veil.core.calendar_feeds import DatedItem
     from veil.core.contract import Addon, AddonContext
     from veil.core.described import Described
@@ -30,7 +31,9 @@ if TYPE_CHECKING:
     from veil.core.finding import Found, Query
     from veil.core.glances import Glance
     from veil.core.inputs import FilePage, OfferedFile, OfferedFolder, Seen
+    from veil.core.job import Job
     from veil.core.learning import KeptCards, StudyCard
+    from veil.core.link_finders import FoundFile
     from veil.core.notifications.notes import Note, Reminder
 
 log = logging.getLogger("veil")
@@ -321,6 +324,14 @@ class Stand:
             return ()
         with self.using() as addon:
             return addon.find_items(query)
+
+    def use_tool(self, job: Job, name: str, arguments: Mapping[str, Any]) -> ToolAnswer:
+        with self.using() as addon:
+            return addon.use_tool(job, name, arguments)
+
+    def find_links(self, url: str) -> Sequence[FoundFile]:
+        with self.using() as addon:
+            return addon.find_links(url)
 
     def glance(self, name: str) -> Glance | None:
         with self.using() as addon:

@@ -9,10 +9,13 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
+from datetime import datetime
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from veil.core.agent.servers import ServerTools
+from veil.core.agent.tools import ToolBox, ToolSource
 from veil.core.binaries import Binaries
 from veil.core.calendar_feeds import CalendarFeeds, FeedSource
 from veil.core.contract import Addon, AddonContext
@@ -26,6 +29,7 @@ from veil.core.job import SUCCEEDED
 from veil.core.jobs import JobEngine
 from veil.core.learning import Learning
 from veil.core.lifecycle import Lifecycle
+from veil.core.link_finders import LinkFinders, LinkSource
 from veil.core.measures import Measures, MeasureSource
 from veil.core.notifications.center import Notifications
 from veil.core.notifications.notes import Source
@@ -37,6 +41,9 @@ from veil.core.stands import SWITCHED_OFF, Addons, Alarms, Stand, ring
 from veil.security.outbound import OutboundClient
 from veil.security.paths import FolderRights
 from veil.security.secrets import SecretStore
+
+if TYPE_CHECKING:
+    from veil.core.language.center import Language, LocalModels
 
 _ROUTE = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*(/\{[a-z]+\})?")
 
@@ -52,7 +59,8 @@ class AddonRegistry:
     def __init__(self, addons: Sequence[type[Described]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
                  storage: Path, services: Services, notifications: Notifications, rights: FolderRights | None = None,
-                 seat: Seat = ALONE, lifecycle: Lifecycle | None = None, clock: Callable[[], float] = time.time) -> None:  # fmt: skip
+                 seat: Seat = ALONE, lifecycle: Lifecycle | None = None, clock: Callable[[], float] = time.time,
+                 local_models: Callable[[], LocalModels] | None = None) -> None:  # fmt: skip
         from veil.core.captions.center import Captions
         from veil.core.transcription import Transcriber
 
@@ -64,8 +72,12 @@ class AddonRegistry:
         self.inputs = InputFiles(jobs.folder.parent / "uploads")
         self.inputs.find_result = self._find_result
         self.learning = Learning()
+        self.tools = ToolBox()
+        self.tools.own = self._own_tools
+        self._servers = ServerTools(services)
         self.calendar_feeds = CalendarFeeds()
         self.measures = Measures()
+        self.link_finders = LinkFinders()
         self.transcriber = Transcriber(binaries)
         self.captions = Captions(database, secrets, binaries, services)
         # Called after an addon appeared or disappeared, and before the old one ends.
@@ -73,11 +85,13 @@ class AddonRegistry:
         self._database = database
         self._jobs = jobs
         self._services = services
+        self._outbound = outbound
         self._notifications = notifications
         self._is_owner = seat.is_owner
         self._lifecycle = lifecycle or Lifecycle(lambda: 0.0)
         self._clock = clock
         self.alarms = Alarms(database, self._lifecycle.look)
+        self._local_models = local_models
         self._known = {addon.id: addon for addon in addons}
         self._lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -85,12 +99,27 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Described]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms, self._language, self.tools, self.link_finders
         )  # fmt: skip
         jobs.wake = self._wake_for_jobs
         for addon in addons:
             if self._switches.get(addon.id):
                 self._place(addon)
+
+    def _language(self) -> Language:
+        from veil.core.language.center import Language
+
+        if self._local_models is None:
+            raise Problem("Language models are not available here.")
+        return Language(self._local_models(), self._services, owner=self._is_owner)
+
+    def _own_tools(self) -> list[ToolSource]:
+        """What a model can do with Veil itself. It is only loaded when somebody needs it."""
+        from veil.core.agent.own import OwnTools
+
+        own = OwnTools(lambda: {name: stand for name, stand in self.stands.items() if not stand.about.private}, self.inputs, self._outbound,
+                       self._jobs.folder.parent / "agent", lambda: datetime.fromtimestamp(self._clock()))  # fmt: skip
+        return [*own.sources(), *self._servers.sources()]
 
     def _find_result(self, job_id: str) -> OfferedFile | None:
         """The finished file of a task, so that another addon can go on with it."""
@@ -182,13 +211,30 @@ class AddonRegistry:
             self.inputs.take(addon.id, addon.name, stand, addon.kept_kinds)
         if addon.keeps_cards:
             self.learning.take(addon.id, addon.name, stand)
+        if addon.agent_tools:
+            self.tools.take(
+                ToolSource(
+                    addon.id,
+                    addon.name,
+                    addon.icon,
+                    (),
+                    stand.use_tool,
+                    addon.private,
+                    off=addon.frame is not None,  # Somebody has to want the tools of other people.
+                    look=addon.agent_tools,
+                )
+            )
+        if addon.finds_links:
+            self.link_finders.take(LinkSource(addon.id, addon.name, addon.finds_links, stand.find_links))
         if addon.calendar_feeds:
             self.calendar_feeds.take(
                 FeedSource(addon.id, addon.name, addon.icon, addon.calendar_feeds, stand.dated_items)
             )
         if addon.measures:
             self.measures.take(
-                MeasureSource(addon.id, addon.name, addon.icon, addon.measures, stand.measured)
+                MeasureSource(
+                    addon.id, addon.name, addon.icon, addon.measures, stand.measured, sensitive=addon.private
+                )
             )
         if addon.notifies:
             self._notifications.take(
@@ -215,9 +261,11 @@ class AddonRegistry:
         self.stands = {name: stands[name] for name in self._known if name in stands}
         self.inputs.arrange(list(self.stands))
         self.learning.arrange(list(self.stands))
+        self.tools.arrange(list(self.stands))
         self.shared.arrange(list(self.stands))
         self.calendar_feeds.arrange(list(self.stands))
         self.measures.arrange(list(self.stands))
+        self.link_finders.arrange(list(self.stands))
         self._notifications.arrange(list(self.stands))
 
     def switch(self, addon_id: str, enabled: bool) -> None:
@@ -309,7 +357,7 @@ class AddonRegistry:
             {
                 "id": addon.id, "name": addon.name, "short_name": addon.short_name, "words": addon.words, "description": addon.description, "icon": addon.icon,
                 "category": addon.category, "has_page": bool(addon.frame) or (addon.ui() / "index.js").is_file(),
-                "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions)},
+                "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions), "needs": self.binaries.packages_of(addon.frame.needs)},
                 "badge": addon.sign(),
                 "has_style": (addon.ui() / "style.css").is_file(),
                 "lends": addon.lends, "shares": bool(addon.shares), "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
@@ -327,7 +375,7 @@ class AddonRegistry:
     def look_ahead(self) -> None:
         """Wake the addons that do things by themselves, but never said when. That is so after an update from an older version."""
         for stand in list(self.stands.values()):
-            if stand.about.own_times and not self.alarms.knows(stand.id):
+            if stand.about.own_times and not stand.about.frame and not self.alarms.knows(stand.id):
                 stand.wake()
 
     def next_time(self, usual: float) -> float | None:

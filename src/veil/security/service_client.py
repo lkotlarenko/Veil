@@ -171,6 +171,7 @@ class ServiceClient:
         size: int = 0,
         max_bytes: int,
         total_timeout: float,
+        idle_timeout: float = IDLE_TIMEOUT,
     ) -> OutboundResponse:
         """Send one request. ``target`` is the encoded path with its query, ``body`` has exactly ``size`` bytes."""
         if method not in METHODS or not target.startswith("/") or not target.isascii() or not target.isprintable() or " " in target:  # fmt: skip
@@ -182,7 +183,7 @@ class ServiceClient:
         pieces = _Body(body) if size else b""
         try:
             return self._outbound.talk(
-                connection, f"{root[0]}//{root[2]}{target}", place.host, method, pieces, headers, IDLE_TIMEOUT,
+                connection, f"{root[0]}//{root[2]}{target}", place.host, method, pieces, headers, idle_timeout,
                 greeting, deadline, max_bytes, port=place.port, secure=place.secure,
                 size=size if method in {"PUT", "POST", "PROPFIND", "REPORT"} else None,
             )  # fmt: skip

@@ -43,7 +43,7 @@ export const SECTIONS = [
     { title: t('Start over'), options: [t('Reset to defaults')], words: t('default') }] },
   { id: 'addons', group: 'tools', name: t('Addons'), icon: 'blocks', text: t('Turn tools on or off and adjust their settings'), cards: [
     { title: t('Built-in addons'), words: t('tools apps enable disable') },
-    { title: t('Third-party addons'), options: [t('Allow third-party addons')], hidden: [t('Allow third-party addons')], words: t('install repository store extensions plugins community discover') }] },
+    { title: t('Third-party addons'), options: [t('Allow third-party addons'), t('Security & permissions')], hidden: [t('Allow third-party addons')], words: t('install repository store extensions plugins community discover security rights revoke quarantine blocked') }] },
   { id: 'folders', group: 'tools', name: t('Folders'), icon: 'folder', text: t('The folders that your tools use, and where new files go'), cards: [
     { title: t('Default folder'), words: t('save location usual destination downloads export') },
     { title: t('Your folders'), words: t('gallery library directory path add rename order members access permission') }] },

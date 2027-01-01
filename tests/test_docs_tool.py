@@ -465,3 +465,24 @@ def test_docs_is_found_everywhere(desk: Desk) -> None:
     assert f"document/{made['id']}" in paths and f"paper/{paper['id']}" in paths
     glance = desk.addon.glance("last")
     assert glance is not None and glance.value == "Garden rules"
+
+
+def test_other_addons_can_read_a_document(desk: Desk) -> None:
+    made = desk.post("save", title='Trip: "north"/south', blocks=[p("First words"), p("Second")])["document"]
+    browser, inputs = desk.browser, desk.veil.addons.inputs
+    (item,) = browser.get("/api/files?source=docs&kinds=text&limit=9").json["items"]
+    assert (
+        item["name"].startswith("Trip")
+        and item["name"].endswith(".md")
+        and not set('"/:') & set(item["name"])
+    )
+    assert inputs.open(item["ref"]).path.read_text("utf-8") == "First words\n\nSecond\n"
+    desk.post("save", id=made["id"], version=made["version"], title="Trip", blocks=[p("Changed")])
+    copy = inputs.open(item["ref"]).path
+    assert copy.read_text("utf-8") == "Changed\n" and len(list(copy.parent.iterdir())) == 1
+    assert browser.get("/api/files?source=docs&kinds=text&search=nothing&limit=9").json["items"] == []
+    for wrong in ("docs:99", "docs:../x", "docs:", f"docs:-{made['id']}"):
+        with pytest.raises(Problem):
+            inputs.open(wrong)
+    desk.post("remove", documents=[made["id"]])
+    assert not copy.exists()

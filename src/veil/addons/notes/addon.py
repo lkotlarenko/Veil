@@ -18,6 +18,7 @@ from veil.addons.notes.sound_desk import SOUND, SoundDesk
 from veil.addons.notes.sounds import SoundStore
 from veil.addons.notes.store import MAX_BODY, NoteStore
 from veil.addons.notes.texts import decode, line, without_files
+from veil.addons.notes.tools import NoteTools
 from veil.core.calendar_feeds import MAX_ITEMS, DatedItem
 from veil.core.contract import AddonContext
 from veil.core.database import Database
@@ -48,7 +49,7 @@ _PICTURE = "image-"  # In front of the ids of pictures that other addons see.
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
-class NotesAddon(SharedNotes):
+class NotesAddon(SharedNotes, NoteTools):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         """A shared picture without its file would show nothing. A note says that its picture is missing."""

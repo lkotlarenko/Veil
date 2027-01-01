@@ -357,7 +357,8 @@ def forgotten() -> list[str]:
         for text, line in forgotten_texts(file.read_text("utf-8"))
     ]
     for file, tree in trees.items():
-        if file.is_relative_to(VEIL / "addons"):
+        # What an addon tells a language model about its tools is English for every model. The titles for people are marked.
+        if file.is_relative_to(VEIL / "addons") and file.name != "tools.py":
             found += [(file, text, line) for text, line in forgotten_sentences(tree, problems)]
     return [
         f"{_shown(file)}:{line}: “{text}” is not marked, so no one can translate it."

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
+from veil.core import manifest_third as third
 from veil.core.calendar_feeds import Feed, FeedError, check_feeds
 from veil.core.capabilities import (
     EVERYWHERE,
@@ -35,9 +36,9 @@ from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.notifications.notes import NoteError, Topic, check_topics
 from veil.core.settings import Setting
 
-SDK_VERSION = 2
-SDK_VERSIONS = (1, 2)  # Those of the first version still work, but cannot use what came with the second.
-SDK = "2.1"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK_VERSION = 3
+SDK_VERSIONS = (1, 2, 3)  # Those of earlier versions still work, but cannot use what came later.
+SDK = "3.0"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -88,11 +89,15 @@ _OWN_PERMISSIONS = {
     "other_measures",
     "own_servers",
     "captions",
+    "language_models",
+    "agent_tools",
+    "link_finders",
 }
 # What only addons by other people need, because the others have tables and folders of their own.
 _GUEST_PERMISSIONS = {"database", "library", "offer_files", "keep_files", "services", "badge"}
 # Buttons of a gamepad that do nothing on a page until it says what. People can put them elsewhere.
 PAD_BUTTONS = ("west", "north", "l2", "r2")
+_LATER = {1: set[str](), 2: _SECOND, 3: _SECOND | third.FIELDS | {"accepts_links"}}
 _SETTING = {"name", "kind", "label", "default", "choices", "minimum", "maximum", "help", "presets", "unit"}
 _OWN_SETTING = {"shared", "needs"}
 
@@ -136,15 +141,24 @@ def _switch(data: Mapping[str, Any], name: str) -> bool:
 
 def needed_version(data: Mapping[str, Any]) -> int:
     """The oldest version of the rules that a description can use. With it, the addon also works in older versions of Veil."""
-    return 2 if _SECOND_PERMISSIONS & set(data.get("permissions", {})) else 1
+    wanted = set(data.get("permissions", {}))
+    return (
+        3
+        if "accepts_links" in data or wanted & third.PERMISSIONS
+        else 2
+        if wanted & _SECOND_PERMISSIONS
+        else 1
+    )
 
 
 def _only(data: object, known: set[str], place: str, version: int = SDK_VERSION) -> dict[str, Any]:
     if not isinstance(data, dict):
         _wrong(place, "use an object in { }.")
     if unknown := sorted(str(name) for name in set(data) - known):
-        later = version < SDK_VERSION and unknown[0] in _SECOND_PERMISSIONS
-        _wrong(place, f"“{unknown[0][:40]}” does not exist in version {version} of the rules for addons.{f' Use sdk_version {SDK_VERSION}.' if later else ''}")  # fmt: skip
+        later = version < SDK_VERSION and unknown[0] in _SECOND_PERMISSIONS | third.PERMISSIONS | {
+            "accepts_links"
+        }
+        _wrong(place, f"“{unknown[0][:40]}” does not exist in version {version} of the rules for addons.{f' Use sdk_version {2 if unknown[0] in _SECOND_PERMISSIONS else SDK_VERSION}.' if later else ''}")  # fmt: skip
     return data
 
 
@@ -190,14 +204,14 @@ def _pad_actions(data: object) -> tuple[PadAction, ...]:
     return tuple(found)
 
 
-def _setting(data: object, own: bool, services: bool) -> Setting:
+def _setting(data: object, own: bool, rights: Capabilities) -> Setting:
     item = _only(data, _SETTING | (_OWN_SETTING if own else set()), "settings_schema")
     name, kind = item.get("name"), item.get("kind")
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         _wrong("settings_schema", "a name consists of small letters, digits and _.")
-    if kind == "service" and not own and not services:
+    if kind == "service" and not own and not rights.services:
         _wrong(name, "a setting of the kind service needs the permission services.")
-    if kind not in (*SETTING_KINDS, "service", *(("folders",) if own else ())):
+    if kind not in (*SETTING_KINDS, "service", *(("folders",) if own or name in rights.folders else ())):
         _wrong(name, f"use one of these kinds: {', '.join(SETTING_KINDS)}.")
     numbers = {key: item[key] for key in ("minimum", "maximum") if key in item}
     presets = item.get("presets", [])
@@ -323,7 +337,11 @@ def _measures(data: object) -> tuple[Measure, ...]:
 
 def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
     known = (_PERMISSIONS - _GUEST_PERMISSIONS) | _OWN_PERMISSIONS if own else _PERMISSIONS
-    item = _only(data, known | (_SECOND_PERMISSIONS if sdk > 1 and not own else set()), "permissions", sdk)
+    if not own:
+        known = (
+            known | (_SECOND_PERMISSIONS if sdk > 1 else set()) | (third.PERMISSIONS if sdk > 2 else set())
+        )
+    item = _only(data, known, "permissions", sdk)
     hosts = item.get("network", [])
     if (
         not isinstance(hosts, list) or len(hosts) > MAX_HOSTS
@@ -337,6 +355,12 @@ def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
         _wrong("permissions", "use lists for folders and programs.")
     if not own and (set(programs) - set(GUEST_PROGRAMS) or len(set(programs)) != len(programs)):
         _wrong("programs", f"an addon can use these programs: {', '.join(GUEST_PROGRAMS)}.")
+    resolves = item.get("resolve_links", [])
+    if (
+        not isinstance(resolves, list) or len(resolves) > third.MAX_SITES or ("resolve_links" in item and not resolves)
+        or any(host not in hosts or host == EVERYWHERE for host in resolves)
+    ):  # fmt: skip
+        _wrong("resolve_links", "use a list with names of servers that are also in network.")
     library = _switch(item, "library")
     offered = _names(item["offer_files"], "offer_files", GUEST_KINDS) if "offer_files" in item else ()
     keeps = _switch(item, "keep_files")
@@ -346,9 +370,10 @@ def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
         folders=tuple(folders), network=tuple(dict.fromkeys(hosts)), shared_folders=_switch(item, "shared_folders"),
         input_files=_switch(item, "input_files"), study_cards=_switch(item, "study_cards"), calendar_feeds=_switch(item, "calendar_feeds"),
         other_measures=_switch(item, "other_measures"), own_servers=_switch(item, "own_servers"),
-        captions=_switch(item, "captions"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
+        captions=_switch(item, "captions"), language_models=_switch(item, "language_models"), agent_tools=_switch(item, "agent_tools"), link_finders=_switch(item, "link_finders"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
         library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
         badge=_switch(item, "badge"), **{name: _switch(item, name) for name in sorted(_SECOND_PERMISSIONS)},
+        resolve_links=tuple(resolves), **{name: _switch(item, name) for name in ("tools", "speech", "read_text", "own_times")},
     )  # fmt: skip
 
 
@@ -359,7 +384,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     sdk = data.get("sdk_version") if isinstance(data, dict) else SDK_VERSION
     if type(sdk) is not int or sdk not in SDK_VERSIONS:
         _wrong("sdk_version", f"use the number {SDK_VERSION}.")
-    item = _only(data, _FIELDS | (_OWN_FIELDS if own else _SECOND if sdk > 1 else set()), FILE, sdk)
+    item = _only(data, _FIELDS | (_OWN_FIELDS if own else _LATER[sdk]), FILE, sdk)
     addon_id, version, icon, category = (item.get(name) for name in ("id", "version", "icon", "category"))
     if not isinstance(addon_id, str) or not ADDON_ID.fullmatch(addon_id):
         _wrong("id", "use 2 to 31 small letters, digits and -, and begin with a letter.")
@@ -389,11 +414,13 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     schema = item.get("settings_schema", [])
     if not isinstance(schema, list) or len(schema) > MAX_SETTINGS:
         _wrong("settings_schema", f"use a list with up to {MAX_SETTINGS} settings.")
-    settings = tuple(_setting(entry, own, capabilities.services) for entry in schema)
+    settings = tuple(_setting(entry, own, capabilities) for entry in schema)
     if len({setting.name for setting in settings}) != len(settings):
         _wrong("settings_schema", "two settings have the same name.")
     if not own and capabilities.services != (sum(setting.kind == "service" for setting in settings) == 1):
         _wrong("settings_schema", "the permission services needs exactly one setting of the kind service.")
+    if not own and {entry.name for entry in settings if entry.kind == "folders"} != set(capabilities.folders):
+        _wrong("folders", "name every setting of the kind folders here, and nothing else.")
     links = None
     if (wanted := item.get("accepts_links")) is not None:
         wanted = _only(wanted, {"action", "needs"}, "accepts_links")
@@ -402,12 +429,13 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         )
         if links.needs and links.needs not in {entry.name for entry in settings if entry.kind == "switch"}:
             _wrong("accepts_links", "“needs” is the name of a switch in the settings.")
-    for name in sorted(_SECOND):
+    for name in sorted(_SECOND | third.FIELDS):
         if getattr(capabilities, name) != (name in item):
             _wrong(name, f"the permission {name} and the field {name} belong together.")
     topics = _topics(item["notifications"]) if capabilities.notifications else ()
     feeds = _feeds(item["dates"]) if capabilities.dates else ()
     measures = _measures(item["measures"]) if capabilities.measures else ()
+    tools = third.parse_tools(item["tools"], _wrong) if capabilities.tools else ()
     try:
         check_topics(topics, set())
         check_feeds(feeds)
@@ -421,6 +449,9 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         _wrong("entry_frontend", "put the page into a folder of its own, without the backend.")
     if not own and capabilities.required_binaries and not backend:
         _wrong("programs", "only a backend can use programs, so this needs entry_backend.")
+    for name in ("tools", "resolve_links", "speech", "read_text", "own_times"):
+        if not own and getattr(capabilities, name) and not backend:
+            _wrong(name, "only a backend can do this, so this needs entry_backend.")
     return Manifest(
         id=addon_id, name=_text(item, "name", 40), version=version, author=_text(item, "author", 80),
         license=_text(item, "license", 60), description=_text(item, "description", 200), icon=icon,
@@ -429,7 +460,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         widgets=_widgets(item.get("widgets", [])), shortcuts=_shortcuts(item.get("shortcuts", [])), tips=_tips(item.get("tips", [])),
         words=_text(item, "words", 200, needed=False),
         migrations=_migrations(item.get("migrations", []), capabilities.database),
-        pad_actions=_pad_actions(item.get("gamepad_actions", [])), notifications=topics, dates=feeds, measures=measures,
+        pad_actions=_pad_actions(item.get("gamepad_actions", [])), notifications=topics, dates=feeds, measures=measures, tools=tools,
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
         keeps_files=isinstance(provides.get("keeps_files"), list) or _switch(provides, "keeps_files"),
         kept_kinds=_names(provides["keeps_files"], "keeps_files", FILE_KINDS) if isinstance(provides.get("keeps_files"), list) else (),

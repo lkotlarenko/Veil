@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from veil.addons.fetch.about import AboutFetch
 from veil.addons.fetch.accounts import PATIENCE, Accounts
 from veil.addons.fetch.known import Known
 from veil.addons.fetch.links import (
@@ -21,6 +20,7 @@ from veil.addons.fetch.links import (
     checked_name,
     checked_sum,
     find_links,
+    look_at,
 )
 from veil.addons.fetch.runner import Runner, checksum
 from veil.addons.fetch.services import Finder
@@ -36,7 +36,8 @@ from veil.addons.fetch.store import (
     NewItem,
     Store,
 )  # fmt: skip
-from veil.core.contract import Addon, AddonContext
+from veil.addons.fetch.tools import FetchTools
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import in_this_language, many, number_text, t
@@ -58,7 +59,7 @@ MAX_CONNECTIONS = 8  # The same as in the settings.
 SKIP = "skip"  # Leave out what is there already. Otherwise it gets a number. Veil never replaces a file.
 
 
-class FetchAddon(AboutFetch, Addon):
+class FetchAddon(FetchTools):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._files = private_folder(context.storage / "files")
@@ -210,9 +211,7 @@ class FetchAddon(AboutFetch, Addon):
         pool = ThreadPoolExecutor(min(LOOKING, len(links)), "fetch-look")
         try:
             waiting = {
-                pool.submit(
-                    in_this_language(Finder(self.context.outbound, self.accounts.headers).look), url
-                ): number
+                pool.submit(in_this_language(self._behind), url): number
                 for number, (url, _sum) in enumerate(links)
             }
             for done, future in enumerate(as_completed(waiting), 1):
@@ -229,6 +228,16 @@ class FetchAddon(AboutFetch, Addon):
         for item in (item for files in found for item in files):
             every.setdefault(item["url"], item)  # Several pages can have the same file.
         return {"links": list(every.values())[:MAX_LINKS], "more": max(0, len(every) - MAX_LINKS)}
+
+    def _behind(self, url: str) -> list[dict[str, Any]]:
+        """The files behind a link. Another addon may know this website. What it says is looked at like every other link."""
+        files: list[dict[str, Any]] = []
+        for one in self.context.link_finders.find(url):
+            found = look_at(self.context.outbound, one.url)
+            if not found["page"] and not found["error"]:
+                name = found["name"] if found["named"] or not one.name else checked_name(one.name)
+                files.append({**found, "name": name, "from": url})
+        return files or Finder(self.context.outbound, self.accounts.headers).look(url)
 
     def add(self, call: Call) -> Reply:
         links = call.data.get("links")

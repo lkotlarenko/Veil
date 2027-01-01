@@ -16,6 +16,7 @@ from veil.core.notifications.notes import Topic
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 DOSE, SUPPLY = "dose", "supply"
@@ -26,6 +27,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.meds.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.meds.tools import TOOLS
+
+    return TOOLS
 
 
 class AboutMeds(Described):
@@ -45,6 +52,8 @@ class AboutMeds(Described):
     measures = (Measure("taken", N("Doses taken"), "%", 100, mean=True, path="history"),)
     tells_figures = True
     can_search = True
+    agent_tools = staticmethod(_tools)
+    private = True
 
     @classmethod
     def load(cls) -> type[Addon]:

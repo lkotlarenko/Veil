@@ -45,8 +45,9 @@ function showInput({ kind, pad, pointer }) {
 const HEARD = {
   show: async ({ path }) => { closeAll(); await page?.show(path); },
   receive: ({ files }) => page?.receive?.(files),
+  link: ({ url }) => page?.receiveLink?.(url),
   jobs: ({ jobs }) => jobs.forEach(noteJob),
-  changed: ({ data }) => tell('changed', data),
+  changed: ({ data }) => { if (typeof data?.$model === 'string') tell(`model:${data.$model}`, data); else tell('changed', data); },
   prefs: given => setPrefs(given),
   input: given => { showInput(given); document.dispatchEvent(new CustomEvent('veil:input')); },
   pointer: given => gesture(given),

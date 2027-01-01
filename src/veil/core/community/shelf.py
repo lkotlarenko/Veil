@@ -65,6 +65,16 @@ class Databases:
     def path(self, addon: str) -> Path:
         return self._folder / f"{addon}.db"
 
+    def size(self, addon: str) -> int:
+        """The bytes on the disk, together with what SQLite keeps next to it for a while."""
+        found = 0
+        for ending in ("", "-wal"):
+            try:
+                found += self.path(addon).with_name(f"{addon}.db{ending}").stat().st_size
+            except OSError:
+                continue
+        return found
+
     def _ask(self, task: dict[str, Any], timeout: float = SQL_TIMEOUT) -> dict[str, Any]:
         try:
             found = json.loads(self._pool.ask(task, timeout=timeout, limit=SQL_ANSWER))

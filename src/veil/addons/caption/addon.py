@@ -15,13 +15,13 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from veil.addons.caption.about import AboutCaption
 from veil.addons.caption.store import CaptionPictures
+from veil.addons.caption.tools import CaptionTools
 from veil.core.captions.center import PASSING
 from veil.core.captions.desk import MEMORY, CaptionDesk
 from veil.core.captions.speech_desk import SpeechDesk
 from veil.core.captions.store import fingerprint, stamp_of
-from veil.core.contract import Addon, AddonContext
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Details, Figures, Number
@@ -43,7 +43,7 @@ def _number(text: object) -> int:
     return int(text) if isinstance(text, str) and text.isascii() and text.isdigit() and len(text) < 16 else 0
 
 
-class CaptionAddon(AboutCaption, Addon):
+class CaptionAddon(CaptionTools):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         for row in database.read("SELECT id FROM caption_pictures"):

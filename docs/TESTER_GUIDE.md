@@ -47,6 +47,7 @@ Choose what you would really use. Some ideas:
 - **Statistics**, in the settings: after a few days, do the graphs fit what you did? Can you read every number?
 - **While you play or record:** start a large task in the Compressor. Does the task say that it is slower, and does the game stay smooth? If not, name the program under **Performance**.
 - **PDF:** join two files, or look at what a PDF tells about you.
+- **Chat:** set up the suggested model and ask something that you know well. Switch on **Agent** and let it write a note. Is it clear what you allow? Hide both panels on a large screen, and open them on a phone.
 - **Caption:** describe five of your own pictures. Is it true what the text says? Is it quick enough on your computer? Then search the Gallery for a word of it.
 - **Backup & Restore**, in the settings: make one and look at what it says. If you have a cloud or a network drive, connect it under **Services & Cloud**. Were
   the words clear?

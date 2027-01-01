@@ -13,6 +13,7 @@ from veil.core.i18n import N
 from veil.core.measures import Measure
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -22,10 +23,17 @@ def _tables() -> Sequence[Migration]:
     return MIGRATIONS
 
 
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.caption.tools import TOOLS
+
+    return TOOLS
+
+
 class AboutCaption(Described):
     migrations = Later(2, _tables)
     own_files = (OwnFiles("pictures", N("Pictures in Caption"), "pictures", tables=("caption_pictures",)),)
     can_search = True
+    agent_tools = staticmethod(_tools)
     tells_figures = True
     measures = (Measure("texts", N("Texts written for pictures"), private=True), Measure("spoken", N("Subtitles written for videos"), private=True))  # fmt: skip
 

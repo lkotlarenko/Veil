@@ -19,6 +19,7 @@ from veil.addons.meds.given import SharedMedicines
 from veil.addons.meds.log import DUE, LATE, MISSED, SKIPPED, STATES, TAKEN, Dose, Log
 from veil.addons.meds.numbers import counted, first_day, insights, rate, summary
 from veil.addons.meds.plans import Slot
+from veil.addons.meds.tools import MedicineTools
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import AddonContext
 from veil.core.database import Database
@@ -50,7 +51,7 @@ FORM_ICONS = {
 }  # fmt: skip
 
 
-class MedsAddon(SharedMedicines):
+class MedsAddon(SharedMedicines, MedicineTools):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock

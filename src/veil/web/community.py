@@ -86,6 +86,26 @@ def post_block(exchange: Exchange) -> dict[str, Any]:
     return get_community(exchange)
 
 
+def get_safety(exchange: Exchange) -> dict[str, Any]:
+    return {"allowed": exchange.host.community.allowed, "addons": exchange.host.community.safety()}
+
+
+def post_permission(exchange: Exchange) -> dict[str, Any]:
+    """Take a permission away from an addon, or give it back."""
+    addon, permission = exchange.text("addon", 40), exchange.text("permission", 40)
+    exchange.host.community.set_permission(addon, permission, _switch(exchange, "allowed"))
+    return get_safety(exchange)
+
+
+def post_quarantine(exchange: Exchange) -> dict[str, Any]:
+    addon = exchange.text("addon", 40)
+    if _switch(exchange, "quarantined"):
+        exchange.host.community.quarantine(addon)
+    else:
+        exchange.host.community.retry(addon)
+    return get_safety(exchange)
+
+
 def post_remove(exchange: Exchange) -> dict[str, Any]:
     exchange.host.community.remove(exchange.text("addon", 40), keep_data=_switch(exchange, "keep_data"))
     return get_community(exchange)
@@ -98,6 +118,9 @@ def post_forget(exchange: Exchange) -> dict[str, Any]:
 
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/community", get_community, owner=True),
+    Endpoint("GET", "/api/community/safety", get_safety, owner=True),
+    Endpoint("POST", "/api/community/permission", post_permission, owner=True),
+    Endpoint("POST", "/api/community/quarantine", post_quarantine, owner=True),
     Endpoint("POST", "/api/community/allow", post_allow, owner=True),
     Endpoint("POST", "/api/community/discover", post_discover, owner=True),
     Endpoint("POST", "/api/community/offers", post_offers, owner=True),

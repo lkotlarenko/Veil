@@ -46,10 +46,21 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
     "measures": {"measures": True},
     "sharing": {"sharing": True},
     "stay_awake": {"stay_awake": True},
+    "own_times": {"own_times": True},
+    "language_models": {"language_models": True},
+    "agent_tools": {"agent_tools": True},
+    "tools": {"tools": True},
+    "folders": {"folders": ["folders"]},
+    "calendar_feeds": {"calendar_feeds": True},
+    "other_measures": {"other_measures": True},
+    "captions": {"captions": True},
+    "speech": {"speech": True},
+    "read_text": {"read_text": True},
+    "resolve_links": {"network": ["api.example.org"], "resolve_links": ["api.example.org"]},
 }
 
 
-def _permission(name: str, permissions: dict[str, Any]) -> dict[str, Any]:
+def _permission(right: str, permissions: dict[str, Any]) -> dict[str, Any]:
     """Describe one permission in the words that people read before they install an addon."""
     sketch = {
         "sdk_version": SDK_VERSION, "id": "example", "name": "Example", "version": "1.0.0", "author": "A", "license": "A", "description": "A",
@@ -57,15 +68,18 @@ def _permission(name: str, permissions: dict[str, Any]) -> dict[str, Any]:
     }  # fmt: skip
     for name in {"notifications", "dates", "measures"} & set(permissions):
         sketch[name] = [{"id": "one", "label": "One"}]
+    if "tools" in permissions:
+        sketch["tools"] = [{"name": "one", "title": "One", "description": "One"}]
+    if "folders" in permissions:
+        sketch["settings_schema"] = [{"name": "folders", "kind": "folders", "label": "Folders"}]
     if "database" in permissions:
         sketch["migrations"] = ["1.sql"]
     if "services" in permissions:
         sketch["settings_schema"] = [{"name": "place", "kind": "service", "label": "Place"}]
-    found = [
-        want for want in describe(check_manifest(sketch)) if name == "library" or want["icon"] != "folder"
-    ]
+    shown = {"programs": "required_binaries"}.get(right, right)
+    found = [want for want in describe(check_manifest(sketch)) if want["permission"] == shown]
     return {
-        "name": name,
+        "name": right,
         "version": needed_version({"permissions": permissions}),
         **{key: found[0][key] for key in ("icon", "title", "text", "risk", "risk_name")},
     }

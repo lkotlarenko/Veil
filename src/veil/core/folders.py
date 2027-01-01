@@ -41,6 +41,11 @@ class Folders:
         return self.data / "backups" / "addons"
 
     @property
+    def models(self) -> Path:
+        """Language models that the owner found elsewhere. They are large, and never part of a backup."""
+        return self.data / "backups" / "models"
+
+    @property
     def household(self) -> Path:
         """What belongs to the computer or to other people than the owner. It lies here for the same reason as ``files``.
 

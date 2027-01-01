@@ -57,6 +57,7 @@ from veil.security.paths import FolderRights
 from veil.security.secrets import KeyKeeper, SecretStore
 
 if TYPE_CHECKING:
+    from veil.core.language.center import LocalModels
     from veil.core.media.playback import Playback
     from veil.core.stands import Stand
     from veil.core.subtitles import Subtitles
@@ -200,10 +201,11 @@ class Space:
         services: Services,
         seat: Seat,
         everybody: Copies | None = None,
+        local_models: Callable[[], LocalModels] | None = None,
     ) -> None:
         """Start the addons and everything around them. If that fails, whoever called this closes the database.
 
-        ``everybody`` is what only the owner has: a way to put the whole household into a backup.
+        ``everybody`` is what only the owner has: a way to put the whole household into a backup. ``local_models`` are the same for all.
         """
         folders, owner = self.folders, self.rights.chooses
         sender = self.sender = self.notifications.take(
@@ -225,7 +227,7 @@ class Space:
         )  # fmt: skip
         self.addons = AddonRegistry(
             self._classes, self.database, self.secrets, self.jobs, outbound, self.picker, binaries, self.events,
-            folders.files, services, self.notifications, self.rights, seat, self.lifecycle,
+            folders.files, services, self.notifications, self.rights, seat, self.lifecycle, local_models=local_models,
         )  # fmt: skip
         self.addons.shared.main = self.folder_book.main
         self.addons.calendar_feeds.take(

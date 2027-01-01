@@ -73,6 +73,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Docs** | Writes documents with tables, pictures and older versions, opens and makes Word and OpenDocument files. Puts texts, pictures and signatures on PDFs, and fills in forms |
 | **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
+| **Chat** | Ask a language model on your own computer, also about pictures, PDFs and documents. As an agent, it works with your other tools and asks before it changes something |
 | **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them. Writes and translates subtitles for videos, too |
 | **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |
@@ -103,6 +104,7 @@ drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCH
 | ![Calendar with a month, appointments and the doses of a vitamin](docs/images/calendar-light.png) | ![Meds with what to take today](docs/images/meds-dark.png) |
 | ![Math with the steps of a calculation](docs/images/math-light.png) | ![Kana with the strokes of a character](docs/images/kana-dark.png) |
 | ![A homepage with its own greeting, small cards and summaries](docs/images/own-home-light.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
+| ![Chat with an agent that asks before it writes a note](docs/images/chat-light.png) | ![The permissions of an addon by somebody else, each with a switch](docs/images/permissions-light.png) |
 | ![Statistics with the tools that were opened in the last weeks](docs/images/statistics-light.png) | ![Server health with memory, processor and tools at rest](docs/images/health-dark.png) |
 
 The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Books, Docs, Scan, Meds, Finances, Health, Calendar, Text, Cards, Kana, Math and Guide, the statistics, the themes, the homepage and a map of how addons work. Nothing you type there leaves

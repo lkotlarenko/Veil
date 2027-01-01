@@ -1,6 +1,6 @@
 # Architecture
 
-*This describes Veil 2.3.0.* It is the short version: how the parts fit together, and where to read on. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+*This describes Veil 2.4.0.* It is the short version: how the parts fit together, and where to read on. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md), and what protects Veil in [SECURITY.md](SECURITY.md).
 
 **New here?** Read this page and [How to add an addon](docs/architecture/addons.md#how-to-add-an-addon). They are enough for a first change.

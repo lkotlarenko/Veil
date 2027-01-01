@@ -1,8 +1,8 @@
 {
-  "sdk_version": 2,
+  "sdk_version": 3,
   "id": "word-count",
   "name": "Word count",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
   "description": "Counts the words of texts, says how long they take to read, and remembers the results.",
@@ -10,7 +10,7 @@
   "category": "words",
   "icon": "case-sensitive",
   "permissions": { "input_files": true, "database": true, "library": true, "offer_files": ["text"], "keep_files": true, "badge": true,
-    "notifications": true, "dates": true, "search": true, "measures": true, "sharing": true },
+    "notifications": true, "dates": true, "search": true, "measures": true, "sharing": true, "tools": true, "language_models": true },
   "entry_frontend": "ui/index.js",
   "entry_backend": "backend.js",
   "migrations": ["database/1.sql", "database/2.sql"],
@@ -19,6 +19,9 @@
   "notifications": [{ "id": "report", "label": "Finished reports", "help": "Tells you when all files are counted." }],
   "dates": [{ "id": "counted", "label": "Counted texts" }],
   "measures": [{ "id": "words", "label": "Words counted", "unit": "words" }],
+  "tools": [
+    { "name": "count_words", "title": "Count words", "description": "Counts the words and letters of a text, and says how long it takes to read.", "inputs": { "text": { "type": "string", "text": "The whole text" } } }
+  ],
   "gamepad_actions": [
     { "name": "count", "label": "Count", "button": "west" },
     { "name": "search", "label": "Search", "button": "north" }

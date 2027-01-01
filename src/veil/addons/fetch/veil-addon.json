@@ -17,6 +17,7 @@
       "folders"
     ],
     "shared_folders": true,
+    "link_finders": true,
     "input_files": true,
     "storage": true
   },

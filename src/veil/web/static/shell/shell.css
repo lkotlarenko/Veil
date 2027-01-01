@@ -15,6 +15,10 @@
   }
   :root[data-rail="wide"] .rail { width: var(--rail-wide); }
   :root[data-rail="icons"] .rail { width: var(--rail-icons); }
+  /* A page that somebody wants to see alone. */
+  :root[data-calm] { --bar: 0rem; }
+  :root[data-calm] .shell { padding-inline-start: 0; }
+  :root[data-calm] .rail { display: none; }
   /* In a low window only the tools scroll. The settings stay where they are. */
   .rail-tools { flex: 1 1 0; display: grid; align-content: start; gap: var(--space-1); min-height: 0; margin: calc(var(--space-1) * -1); padding: var(--space-1); overflow-y: auto; overscroll-behavior: contain;  }
   .rail-tools::-webkit-scrollbar { width: var(--space-2); }
@@ -205,6 +209,7 @@
   .facts { align-items: baseline; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
   .facts dt { color: var(--text-soft); }
   .facts dd { margin: 0; }
+  .reach-value { white-space: pre-wrap; }
   .addon-card .by { display: block; }
   .addon-card.away { background: var(--surface-sunken); box-shadow: none; }
   .addon-card.away .mark { background: var(--surface-hover); color: var(--text-soft); }

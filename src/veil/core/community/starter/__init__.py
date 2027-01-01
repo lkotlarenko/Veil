@@ -35,7 +35,10 @@ def _traits(manifest: Manifest) -> set[str]:
         "ffmpeg": wants.required_binaries and wants.input_files, "badge": wants.badge, "outside": wants.badge or manifest.widgets,
         "settings": manifest.settings, "gamepad": manifest.pad_actions, "accepts": manifest.accepts,
         "notifications": wants.notifications, "dates": wants.dates, "search": wants.search, "measures": wants.measures, "sharing": wants.sharing,
-        "awake": wants.stay_awake, "tasks": manifest.entry_backend and wants.input_files,
+        "awake": wants.stay_awake, "tasks": manifest.entry_backend and (wants.input_files or wants.own_times),
+        "models": wants.language_models, "agent": wants.agent_tools, "folders": wants.folders, "calendar": wants.calendar_feeds,
+        "statistics": wants.other_measures, "captions": wants.captions, "speech": wants.speech and wants.input_files,
+        "reading": wants.read_text and wants.input_files, "wakes": wants.own_times, "tools": manifest.tools, "links": wants.resolve_links,
     }  # fmt: skip
     return {name for name, there in found.items() if there}
 
@@ -79,6 +82,7 @@ def starter(manifest: Manifest) -> dict[str, str]:
         "address": f"https://{'example.org' if host == EVERYWHERE else host.replace('*.', 'www.')}/",
         "topic": manifest.notifications[0].id if manifest.notifications else "", "feed": manifest.dates[0].id if manifest.dates else "",
         "measure": manifest.measures[0].id if manifest.measures else "",
+        "tools": "\n".join(f"    async {tool.name}(given, _veil) {{ return `{tool.name}: ${{JSON.stringify(given)}}`; }}," for tool in manifest.tools),
         "outside": "\n".join(f"        {line}" for line in outside),
         "gamepad": "\n".join(f"  host.onGamepad('{action.name}', () => say('{action.name} ({action.button})'));" for action in manifest.pad_actions),
     }  # fmt: skip

@@ -29,7 +29,8 @@ class Capabilities:
     folders that other addons share, and ``input_files`` the files that the user
     hands over. ``study_cards`` allows to give cards to an addon that keeps them,
     ``calendar_feeds`` to read the dates of all others, ``other_measures`` their numbers of each day, and ``own_servers`` to ask servers that
-    the owner typed in, which may be at home. ``captions`` allows to describe pictures in words, and to read these words. ``storage`` allows files of
+    the owner typed in, which may be at home. ``captions`` allows to describe pictures in words, and to read these words, and
+    ``language_models`` to ask a model in words, on this computer or at a service of the owner. ``storage`` allows files of
     its own, which are kept until the addon deletes them. ``required_binaries`` are other programs that it
     starts. Veil offers to fetch those that are in ``core/binary_catalog.py``.
 
@@ -39,6 +40,9 @@ class Capabilities:
     settings, and ``badge`` a small sign next to its name. ``notifications`` lets it say something outside of its page,
     ``dates`` show something in a calendar, ``search`` be found by the search of Veil, ``measures`` have numbers in the statistics,
     ``sharing`` offer something to other people who use this Veil, and ``stay_awake`` ask not to be put to rest for a while.
+    ``tools`` lets it offer something that a language model can do, ``resolve_links`` names the websites behind whose links it finds
+    files, ``speech`` allows to write down what is said, ``read_text`` to read the text in pictures, and ``own_times`` to do something
+    by itself at certain moments.
     """
 
     folders: tuple[str, ...] = ()
@@ -50,6 +54,8 @@ class Capabilities:
     other_measures: bool = False
     own_servers: bool = False
     captions: bool = False
+    language_models: bool = False
+    agent_tools: bool = False  # Whether it lets a model use the tools of all others, after asking.
     storage: bool = False
     required_binaries: tuple[str, ...] = ()
     database: bool = False
@@ -64,6 +70,14 @@ class Capabilities:
     measures: bool = False
     sharing: bool = False
     stay_awake: bool = False
+    tools: bool = False
+    resolve_links: tuple[str, ...] = ()
+    speech: bool = False
+    read_text: bool = False
+    own_times: bool = False
+    link_finders: bool = (
+        False  # Only for addons of Veil: whether others may find the files behind a link for it.
+    )
 
     def reaches(self, host: str) -> bool:
         """Tell whether the addon may ask this server."""
@@ -92,6 +106,17 @@ class AcceptsLinks:
 
     action: str
     needs: str = ""
+
+
+@dataclass(frozen=True)
+class GuestTool:
+    """What a language model can do with an addon by other people. ``schema`` describes its arguments as JSON Schema."""
+
+    name: str
+    title: str
+    description: str
+    schema: Mapping[str, Any]
+    changes: bool = False
 
 
 @dataclass(frozen=True)
@@ -125,6 +150,7 @@ class Manifest:
     accepts_links: AcceptsLinks | None = None
     settings: tuple[Setting, ...] = ()
     widgets: tuple[Widget, ...] = ()
+    tools: tuple[GuestTool, ...] = ()
     shortcuts: tuple[Shortcut, ...] = ()
     tips: tuple[str, ...] = ()  # What people may not find by themselves, for a page that explains the tools.
     words: str = ""  # Other names for it, which only the search knows.

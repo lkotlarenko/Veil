@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -65,11 +65,12 @@ class Guests:
     def places(self) -> Places:
         """Where the copies keep things. Without any addon by other people, nobody needs this."""
         from veil.core.community.extras import Places, Shown
+        from veil.core.community.rights import Refused
         from veil.core.community.services import Data
         from veil.core.community.shelf import Databases, Library
         from veil.core.community.told import TellTables
 
-        return Places(Data(self._database), Databases(self._folder), Library(self._database, self._folder), Shown(self._database), TellTables(self._database))  # fmt: skip
+        return Places(Data(self._database), Databases(self._folder), Library(self._database, self._folder), Shown(self._database), TellTables(self._database), Refused(self._database))  # fmt: skip
 
     @cached_property
     def _runner(self) -> Runner:
@@ -79,7 +80,7 @@ class Guests:
 
     # --- Running copies ---
 
-    def start(self, item: Installed, taken: Sequence[str]) -> str:
+    def start(self, item: Installed, taken: Sequence[str], revoked: Collection[str] = ()) -> str:
         """Start the copy of this person. Return an empty text, or why that did not work."""
         from veil.core.community.guest import make
         from veil.core.community.sources import check_stranger
@@ -89,7 +90,7 @@ class Guests:
             if not item.package.is_complete():
                 raise Problem(DAMAGED)
             check_stranger(item.package.manifest, taken)  # Veil may have an addon of this name now.
-            self._registry.add(make(item.package, self._runner, self.places, self._ran))
+            self._registry.add(make(item.package, self._runner, self.places, self._ran, revoked))
         except Exception as exc:
             if not isinstance(exc, Problem):
                 log.exception("The addon %s could not be started", item.id)
@@ -103,6 +104,8 @@ class Guests:
 
     def _ran(self, addon_id: str, crashed: bool) -> None:
         """Count crashes in a row, and end an addon that only crashes."""
+        if crashed:
+            self.places.refused.crashed(addon_id)
         with self._crash_lock:
             self._crashes[addon_id] = self._crashes[addon_id] + 1 if crashed else 0
             blocked = self._crashes[addon_id] == MAX_CRASHES
@@ -130,6 +133,13 @@ class Guests:
         self._jobs.forget(addon_id)
         if not keep_data:
             self.forget(addon_id)
+
+    def state(self, addon_id: str) -> str:
+        """Whether the copy of this person is awake, resting, switched off by them, or not there at all. This wakes nothing."""
+        stand = self._registry.stands.get(addon_id)
+        if stand is None:
+            return "off" if addon_id in self._registry.known() else "stopped"
+        return "awake" if stand.present is not None else "resting"
 
     def forget(self, addon_id: str) -> None:
         """Delete everything that an addon saved for this person."""

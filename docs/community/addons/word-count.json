@@ -1,8 +1,8 @@
 {
-  "sdk_version": 2,
+  "sdk_version": 3,
   "id": "word-count",
   "name": "Word count",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
   "description": "Counts the words of texts, says how long they take to read, and remembers the results.",
@@ -22,7 +22,9 @@
     "dates": true,
     "search": true,
     "measures": true,
-    "sharing": true
+    "sharing": true,
+    "tools": true,
+    "language_models": true
   },
   "entry_frontend": "ui/index.js",
   "entry_backend": "backend.js",
@@ -64,6 +66,19 @@
       "help": ""
     }
   ],
+  "tools": [
+    {
+      "name": "count_words",
+      "title": "Count words",
+      "description": "Counts the words and letters of a text, and says how long it takes to read.",
+      "inputs": {
+        "text": {
+          "type": "string",
+          "text": "The whole text"
+        }
+      }
+    }
+  ],
   "gamepad_actions": [
     {
       "name": "count",
@@ -93,7 +108,7 @@
       "unit": "words"
     }
   ],
-  "package": "https://github.com/lkotlarenko/Veil/raw/main/docs/community/packages/word-count-3.0.0.veiladdon",
-  "sha256": "0abf4eebda3b174456597a34f407d7f3d4fd03351ce0c29b9770556ca056cd05",
-  "size": 7902
+  "package": "https://github.com/lkotlarenko/Veil/raw/main/docs/community/packages/word-count-4.0.0.veiladdon",
+  "sha256": "c70f4fe113f0c22b3e2dd930ea5fe11ffdf88df308e944df70658f0ed56105b6",
+  "size": 8521
 }

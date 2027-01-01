@@ -74,9 +74,10 @@ export function manifestOf(plan, about) {
   const has = (/** @type {string} */ name) => plan.rights.includes(name);
   /** @type {Record<string, unknown>} */
   const permissions = {};
-  for (const { name } of about.permissions) if (has(name)) permissions[name] = name === 'network' ? plan.hosts : name === 'offer_files' ? plan.offers : name === 'programs' ? ['ffmpeg'] : true;
-  const fields = names([...(has('services') ? ['place'] : []), ...plan.fields.map(field => field.label)], 'setting');
-  const settings = [...(has('services') ? [{ name: 'place', kind: 'service', label: t('Where to keep the files') }] : []), ...plan.fields.map((field, index) => setting(field, fields[index + (has('services') ? 1 : 0)]))];
+  for (const { name } of about.permissions) if (has(name)) permissions[name] = name === 'network' ? plan.hosts : name === 'offer_files' ? plan.offers : name === 'resolve_links' ? plan.hosts.filter(host => host !== '*') : name === 'programs' ? ['ffmpeg'] : name === 'folders' ? ['folders'] : true;
+  const given = [...(has('services') ? [{ name: 'place', kind: 'service', label: t('Where to keep the files') }] : []), ...(has('folders') ? [{ name: 'folders', kind: 'folders', label: t('Folders to look into') }] : [])];
+  const fields = names([...given.map(({ name }) => name), ...plan.fields.map(field => field.label)], 'setting');
+  const settings = [...given, ...plan.fields.map((field, index) => setting(field, fields[index + given.length]))];
   const pressed = about.buttons.filter(name => plan.buttons[name]);
   const actions = names(pressed.map(name => plan.buttons[name]), 'action');
   const widgets = names(plan.widgets, 'widget');
@@ -89,6 +90,7 @@ export function manifestOf(plan, about) {
     ...(widgets.length && { widgets: widgets.map((id, index) => ({ id, name: plan.widgets[index] })) }),
     ...(pressed.length && { gamepad_actions: pressed.map((name, index) => ({ name: actions[index], label: plan.buttons[name], button: name })) }),
     ...(has('notifications') && { notifications: [{ id: 'news', label: t('News') }] }), ...(has('dates') && { dates: [{ id: 'dates', label: t('Dates') }] }),
+    ...(has('tools') && { tools: [{ name: 'hello', title: t('Say hello'), description: 'Greets somebody by name.', inputs: { name: { type: 'string', text: 'The name of the person' } } }] }),
     ...(has('measures') && { measures: [{ id: 'uses', label: t('Times used') }] }),
     ...(settings.length && { settings_schema: settings }),
   };

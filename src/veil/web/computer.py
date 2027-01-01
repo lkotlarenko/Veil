@@ -15,11 +15,12 @@ from veil.core.errors import Problem
 from veil.core.governor import LIMITS, MAX_NAMES
 from veil.core.i18n import N
 from veil.core.job import DISK_RESERVE, RUNNING, UNFINISHED
+from veil.core.language.work import RESTS
 from veil.core.lifecycle import PATIENCE, WARM
 from veil.core.memory import free_memory
 from veil.web.exchange import Endpoint, Exchange
 
-SETTINGS = ("rest", "room", "room_for")
+SETTINGS = ("rest", "room", "room_for", "model_rest", "model_cards")
 IN_USE = N("This is in use right now. Please try again in a moment.")
 
 
@@ -47,7 +48,7 @@ def get_computer(exchange: Exchange) -> dict[str, Any]:
     freed = app.lifecycle.freed
     return {
         "settings": {name: app.settings.get(name) for name in SETTINGS},
-        "choices": {"rest": {name: round(seconds) for name, seconds in PATIENCE.items()}, "room": list(LIMITS)},
+        "choices": {"rest": {name: round(seconds) for name, seconds in PATIENCE.items()}, "room": list(LIMITS), "model_rest": list(RESTS)},
         "most_programs": MAX_NAMES,
         "addons": app.own.addons.rests(app.lifecycle.usual),
         "people": app.household.rests(),

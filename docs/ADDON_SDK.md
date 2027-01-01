@@ -1,6 +1,6 @@
 # Write an addon for Veil
 
-*This describes Veil 2.3.0.*
+*This describes Veil 2.4.0.*
 
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.
@@ -142,7 +142,7 @@ Change something, pack it again and install the file again. The same version may
 
 | Field | Needed | Meaning |
 |---|---|---|
-| `sdk_version` | yes | `1`, or `2` if you use one of the permissions of [Elsewhere in Veil](#elsewhere-in-veil). With `1`, your addon also works in older versions. An older Veil refuses an addon for a newer SDK and says that Veil needs an update |
+| `sdk_version` | yes | `1`. Use `2` for the permissions of [Elsewhere in Veil](#elsewhere-in-veil), and `3` for those of [Together with the rest of Veil](#together-with-the-rest-of-veil) and for `accepts_links`. With the lowest one that fits, your addon also works in older versions. An older Veil refuses an addon for a newer SDK and says that Veil needs an update |
 | `id` | yes | 2 to 28 small letters, digits and `-`, beginning with a letter. It never changes. In Veil it gets `x-` in front, so it can never be the id of a part of Veil |
 | `name` | yes | Up to 40 characters. Names that look like those of Veil or its addons are refused |
 | `version` | yes | Three numbers, such as `1.2.0`. Veil offers an update when they are higher |
@@ -164,6 +164,8 @@ Change something, pack it again and install the file again. The same version may
 | `tips` | no | Up to 6 short texts with up to 200 characters about what people may not find by themselves. The Guide shows them next to your addon. Since Veil 1.5.0 |
 | `gamepad_actions` | no | What the buttons `west`, `north`, `l2` and `r2` do on your page: `name`, `label` and `button`. See [Touch, mouse, keyboard and gamepad](#touch-mouse-keyboard-and-gamepad) |
 | `notifications`, `dates`, `measures` | with the permission of the same name | Lists of `id`, `label` and if you like `help`, see [Elsewhere in Veil](#elsewhere-in-veil). Up to 8, 8 and 12 entries. Since Veil 1.11.0 |
+| `tools` | with the permission `tools` | What a language model can use, see [Tools for language models](#tools-for-language-models). Up to 20 entries. Since Veil 2.4.0 |
+| `accepts_links` | no | Lets other addons hand the address of a website to yours: `action` is what the button says, and `needs` names a switch in your settings that has to be on. The page gets it with `receiveLink(url)`. Since Veil 2.4.0 |
 | `settings_schema` | no | See [Settings](#settings) |
 
 Every other field is refused, so a typing mistake never stays unnoticed. All texts are plain text without line breaks. The whole file has up to 64 KB.
@@ -190,7 +192,7 @@ export default function start(host) {
 
 - `show(path)` is called when the page opens and whenever its address changes. `path` is the part behind the addon, set with
   `host.go('some/place')`. The way back works by itself: every place is a step in the history. It must end within 10 seconds.
-- `receive(files)` is only needed with `accepts`. It gets files that the user sent from another addon.
+- `receive(files)` is only needed with `accepts`. It gets files that the user sent from another addon. `receiveLink(url)` is the same for `accepts_links`.
 - The page exists only while somebody looks at it. When the user leaves, the frame is removed, and with it everything in memory.
   Keep what matters with `host.store`, in the database or in the address. Only tasks go on in the background.
 - You can split the page into several modules in the folder `ui`, and import them with relative paths.
@@ -406,7 +408,7 @@ Each entry of `settings_schema` appears in the settings of Veil by itself. Up to
 | Field | Meaning |
 |---|---|
 | `name` | Small letters, digits and `_` |
-| `kind` | `switch`, `number`, `text`, `choice`, `secret` or `service` |
+| `kind` | `switch`, `number`, `text`, `choice`, `secret`, `service` or `folders` |
 | `label`, `help` | What people read. `help` is optional |
 | `default` | The value at the beginning. Not for `secret` |
 | `minimum`, `maximum`, `presets`, `unit` | Only for `number`. Whole numbers |
@@ -416,6 +418,9 @@ A `secret`, such as an API key, is stored encrypted. The page only learns whethe
 
 A `service` lets the owner choose one of their storage services. It needs the permission `services`, and there can only be one. Neither
 the page nor the program learns which service it is, and only the owner can change it.
+
+A setting of the kind `folders` lets people choose folders that your addon may look into, see [Folders of the user](#folders-of-the-user). The permission `folders` names it. Your page and your
+program only learn whether there are any, never where they are.
 
 ## The program
 
@@ -495,7 +500,24 @@ marked as new. Ask only for what you need: fewer permissions mean more trust.
 | `"sharing": true` | Showing something to other people who use this Veil | `host.sharing` | `veil.sharing`, without `choose` |
 | `"stay_awake": true` | Not being put to rest for a while | `host.stayAwake` | `veil.stayAwake` |
 
-The last six came with Veil 1.11.0 and need `"sdk_version": 2`.
+`notifications` and the five after it came with Veil 1.11.0 and need `"sdk_version": 2`. These came with Veil 2.4.0 and need `"sdk_version": 3`. [Together with the rest of Veil](#together-with-the-rest-of-veil) explains them:
+
+| Permission | What it allows | In the page | In the program |
+|---|---|---|---|
+| `"language_models": true` | Asking a language model that the person chose | `host.models` | `veil.models`, without `choose` |
+| `"agent_tools": true` | Asking to use the tools of other addons | `host.tools` | – |
+| `"tools": true` | Offering tools to language models in a chat. Needs a program | – | The group `tools` |
+| `"folders": ["places"]` | Reading the folders that people chose in the settings with these names | `host.folders` | `veil.folders` |
+| `"calendar_feeds": true` | Reading the dates of other addons | `host.calendar` | `veil.calendar` |
+| `"other_measures": true` | Reading the numbers of other addons, except for health, medicines and money | `host.statistics` | `veil.statistics` |
+| `"captions": true` | Reading descriptions and subtitles that Veil made | `host.captionsOf` | `veil.captionsOf` |
+| `"speech": true` | Writing down what is said. Needs a program | `host.speech` | `veil.speech` |
+| `"read_text": true` | Reading the text in pictures. Needs a program | `host.texts` | `veil.texts` |
+| `"own_times": true` | Running a task by itself at a certain time. Needs a program | – | `veil.wakeAt` |
+| `"resolve_links": ["media.example"]` | Finding the files behind links to these servers, which also have to be in `network`. Needs a program | – | The group `links` |
+
+**What people take away.** Under **Settings**, **Addons**, **Security & permissions**, the owner can switch off every permission except for `storage`, `database` and `library`, put an addon into quarantine, and see
+what it tried without being allowed to. A function without its permission fails with a sentence that says so. Your addon has to go on without it: catch the error, and say calmly what does not work.
 
 Veil says next to each of them how much trust it needs: **Low risk**, **Some risk** or **High risk**. The dialog before the installation
 shows it, and later the details of the addon in the settings.
@@ -644,6 +666,75 @@ everybody. `sharing.list()` gives `{ id, title, created }` of everything that is
 
 **Rest.** Veil puts addons to rest that nobody uses. `stayAwake(seconds)` asks it to wait for up to an hour, such as while somebody has only left the page for a moment. The last word counts, and `0` ends it. Tasks do not need it.
 
+### Together with the rest of Veil
+
+Since Veil 2.4.0, with `"sdk_version": 3`. An addon by other people can now do what the addons of Veil do. Whatever reaches further than your addon is decided by the person, in a dialog of Veil that your page cannot draw, press or cover.
+
+```js
+// In veil-addon.json:
+"sdk_version": 3,
+"permissions": { "language_models": true, "tools": true, "folders": ["places"], "network": ["media.example"], "resolve_links": ["media.example"] },
+"settings_schema": [{ "name": "places", "kind": "folders", "label": "Folders to look into" }],
+"tools": [{ "name": "look_up", "title": "Look up a word", "description": "Returns what a word means.", "inputs": { "word": { "type": "string", "text": "The word" } } }]
+```
+
+#### Language models
+
+`host.models.choose()` opens a dialog with the models of this Veil: those on this computer, and those of services that the owner connected. It resolves to `{ id, name, where, sees }` or nothing. `where` is `here`, `home` or `cloud`, and for the last two the person agrees
+that words leave this computer. `models.chosen()` lists what was chosen, and `host.models.forget(id)` ends it. Your addon never sees an address or a key.
+
+```js
+const [model = await host.models.choose()] = await host.models.chosen();
+const { text, end } = await host.models.ask({ model: model.id, turns: [
+  { role: 'system', text: 'Answer in one sentence.' },
+  { role: 'person', text: 'What is in this picture?', pictures: [{ id: file.id }] },
+], onText: soFar => fill(answer, soFar), signal: stop.signal });
+```
+
+A turn has the `role` `system`, `person` or `model` and a `text`. Turns of the person can have `pictures` from the library, the files that somebody handed over, or a chosen folder, if `sees` says that the model knows pictures.
+Veil sends a smaller copy without the place where it was taken. `temperature`, `seed`, `longest` (in tokens) and `think` are optional. `end` is `done`, `too_long` or `stopped`. In the program, `veil.models.ask` works the same way in tasks, without `onText`.
+If the owner changes the address of a service, the person has to choose it again.
+
+#### Tools for language models
+
+What `tools` in the description names can be used by the agent in a chat. People switch it on for a chat, and allow each use. An input has a `type` (`string`, `integer`, `number` or `boolean`), a `text`, and if you like `choices` and `optional`. Say `"changes": true` if a tool changes something.
+The program has a function for each of them in the group `tools`, next to `routes` and `tasks`. It gets inputs that fit, and returns a text, or `{ text, title, path }` with a place in your addon that shows it:
+
+```js
+tools: { async look_up({ word }, veil) { return { text: `${word}: …`, title: word, path: `word/${word}` }; } },
+```
+
+The other way round, `host.tools.list()` names what the addons of Veil offer, in the words of the Model Context Protocol, and `host.tools.use(name, given)` asks the person. They see exactly what it is going to do, each time. It resolves to `{ text, title }`, or nothing if they did not allow it. Tools about
+health, medicines and money, tools of other people's addons and those of servers are not on the list.
+
+#### Folders of the user
+
+`folders.list()` gives the chosen folders, and `folders.list(id)` what is in one: `{ folders, files, more }`. A file has `file`, `name`, `kind`, `size` and `changed`, and only files of the usual kinds are there. `folders.read(file, start, length)` reads a part, and `folders.keep(file, name)` copies it into the library.
+Nothing can be changed or deleted there, links that lead out of the folder are left out, and a folder that is not chosen any more is closed at once. `host.view(files, start)` shows pictures and videos of the library or of a folder in the large viewer of Veil, whatever their size. `{ file }` stands for such a file wherever a function takes `{ id }` or `{ ref }`.
+
+#### Files behind links
+
+If your program knows how to find the files behind links of a website, other addons can use that. Veil calls `find` in the group `links` when somebody gives a fitting link to an addon that loads files:
+
+```js
+links: { async find({ url }, veil) { return [{ url: 'https://media.example/film.mp4', name: 'Film.mp4' }]; } },
+```
+
+It can return up to 200 files. Veil treats each address like one that somebody typed: only public servers, checked again after every redirect. `host.sendLink(url)` goes the other way and lets the person open an address in another addon, and `host.library.send(ids)` does it with files.
+
+#### What Veil knows and can do
+
+- `calendar.sources()` lists feeds with `source` and `feed`, and `calendar.read(source, feed, first, last)` gives their `items`. Days look like `2027-01-31`, and up to 400 fit into one question. `statistics.sources()` and `statistics.read(source, measure, first, last)` do the same with numbers.
+- `captionsOf({ id })` gives the `descriptions` and `subtitles` that Veil has for a file that your addon may read.
+- `speech.options()` names models and languages, and `host.speech.setUp()` helps to set it up. In a task, `veil.speech.write(file, { model, language })` gives `{ text, language, cues }`.
+- `texts.languages()` and `host.texts.setUp()` are the same for reading pictures. In a task, `veil.texts.read(file, languages)` gives `{ text, width, height }`.
+- `veil.ffmpeg.hardware()` names the encoders of the graphics card that really work on this computer, such as `h264_nvenc`. It needs the permission `programs`, and only works in tasks.
+- `veil.wakeAt(time)` calls the function `wake` of your `tasks` once, 15 minutes from now at the earliest and within a year, also after Veil was started again. `null` takes it back. Nothing of your addon runs until then. Call it again in `wake` if it should go on.
+
+#### What stays closed
+
+These have no function, on purpose: writing into folders of the user (people save files with `keepJob` and `shareFile`), devices and services in the home network, starting any other program, the tools of an agent without asking, and everything about health, medicines and money.
+
 ### What happens to it
 
 What your addon keeps belongs to the owner. The lists and files can go into a backup, and come back from one. When people uninstall your addon,
@@ -659,7 +750,7 @@ const bytes = await host.readFile(files[0], 0, 1024 * 1024);
 ```
 
 A file has `ref`, `name`, `kind` and `size`. `ref` only works in your addon and for the device on which it was handed over. The kinds
-are `image`, `video`, `audio`, `text`, `book`, `deck`, `subtitle`, `backup` and `extension`, since Veil 1.9.0 `ebook` and `document`, and since Veil 1.10.0 `table` and `export`, the export of a phone. `fileField` is the usual part of a page with a button, a list and
+are `image`, `video`, `audio`, `text`, `book`, `deck`, `subtitle`, `backup` and `extension`, since Veil 1.9.0 `ebook` and `document`, since Veil 1.10.0 `table` and `export`, the export of a phone, and since Veil 2.4.0 `code`, such as Python or SQL. `fileField` is the usual part of a page with a button, a list and
 the size of all files. Read large files in parts.
 
 ## Limits
@@ -681,6 +772,9 @@ the size of all files. Read large files in parts.
 | Dates and search | 2000 dates for each feed, 5000 results |
 | Statistics | 1000 days at once |
 | Sharing | 100 prepared things and 100 copies, 1 MB each |
+| Language models | 400 turns, 2,000,000 letters and 8 pictures for each question. 20 chosen models |
+| Tools | 20 with 12 inputs each. A use has up to 15 minutes, and an answer up to 20,000 letters |
+| Folders | 5000 entries of a folder at once |
 | Page | 10 seconds to open and to react. 32 questions at a time |
 
 An addon whose program stops working 5 times in a row is switched off, with a note to the user. So is one that cannot be loaded.
@@ -717,11 +811,13 @@ You need a copy of the [source of Veil](../CONTRIBUTING.md) for these three comm
 [
   { "run": "count", "data": { "text": "one two" }, "settings": { "speed": 200 }, "answer": { "words": 2 } },
   { "run": "count", "data": { "text": 5 }, "problem": "There is no text" },
-  { "task": "report", "files": ["short.txt"], "answer": { "files": 1 }, "file": "words.csv" }
+  { "task": "report", "files": ["short.txt"], "answer": { "files": 1 }, "file": "words.csv" },
+  { "tool": "count_words", "data": { "text": "one two" }, "answer": "2 words" },
+  { "link": "https://media.example/watch/5", "answer": ["https://media.example/film.mp4"] }
 ]
 ```
 
-`run` or `task` names the function, and `data` is what it gets. `answer` only has to contain what matters to you. `problem` is a part of the message if it should
+`run`, `task` or `tool` names the function, and `data` is what it gets. `link` is an address for `find`, and the answer is a list of addresses. `answer` only has to contain what matters to you. `problem` is a part of the message if it should
 fail. `files` lie next to the questions, and `file` is the name of the file that a task should make. The program needs Deno: set it up once in a Veil that you
 opened with `try --keep some-folder`, or have it on your computer. The [example](example-addon) has such questions.
 
@@ -811,14 +907,14 @@ with Veil, so they run inside of it, are written in Python and can do more. Thei
 | `provides.keeps_files`, `provides.keeps_cards` | It takes files or cards from others. A list of kinds instead of `true` limits which files |
 | `accepts_links` | It takes the address of a web page from others: `action` is what the button says, and `needs` a switch in its settings that must be on |
 
-An addon by somebody else cannot use these fields. How such an addon is built is described in
+An addon by somebody else cannot use these fields, except for those that are also described above. How such an addon is built is described in
 [How to add an addon](architecture/addons.md#how-to-add-an-addon). If you miss something in the SDK, open an issue. New services are better than exceptions.
 
 ## Versions of the SDK
 
 Everything that worked with SDK 1.0 still works the same way. New permissions and fields are additions, and an older Veil says that it does not know them.
 
-`sdk_version` says which rules a description follows. Version 2 came with the permissions of [Elsewhere in Veil](#elsewhere-in-veil), and nothing of version 1 stopped working. New functions, fields and icons can come with any version
+`sdk_version` says which rules a description follows. Version 2 came with the permissions of [Elsewhere in Veil](#elsewhere-in-veil), version 3 with those of [Together with the rest of Veil](#together-with-the-rest-of-veil), and nothing of the older versions stopped working. New functions, fields and icons can come with any version
 of Veil. `host.sdk` and `veil.sdk` say which ones there are, and `host.has(name)` and `veil.has(name)` whether a certain one is there. Then
 your addon can do without it, or tell people calmly that it needs a newer Veil:
 
@@ -840,3 +936,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 2.0 | Veil 1.11.0 | `"sdk_version": 2` with `notify`, `remind`, `reminders`, `dates`, `search`, `measures`, `sharing` and `stayAwake`, their permissions, and the fields `notifications`, `dates` and `measures`. Addons with `"sdk_version": 1` work as before |
 | 2.1 | Veil 2.1.1 | `openFiles` |
 | 2.2 | Veil 2.2.1 | `clockText`, `createSplit` |
+| 3.0 | Veil 2.4.0 | `"sdk_version": 3` with `models`, `tools`, `folders`, `captionsOf`, `calendar`, `statistics`, `speech`, `texts`, `wakeAt`, `view`, `sendLink`, `library.send`, `ffmpeg.hardware`, the groups `tools` and `links`, their permissions, the fields `tools` and `accepts_links`, and settings of the kind `folders`. The owner can take permissions away again |

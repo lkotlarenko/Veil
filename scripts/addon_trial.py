@@ -27,7 +27,8 @@ from veil.core.job import SUCCEEDED, UNFINISHED, Job
 from veil.core.routes import Call
 
 QUESTIONS = Path(".tests") / "questions.json"
-FIELDS = {"run", "task", "data", "settings", "files", "answer", "problem", "file"}
+FIELDS = {"run", "task", "tool", "link", "data", "settings", "files", "answer", "problem", "file"}
+KINDS = {"run", "task", "tool", "link"}
 MAX_FILE = 100 * 1024**2
 
 
@@ -108,7 +109,14 @@ def _ask(app: Application, addon: Guest, question: Mapping[str, Any], folder: Pa
             "data": question.get("data"),
             "files": refs,
         }
-        if "run" in question:
+        answer: Any
+        if "tool" in question:
+            if question["tool"] not in {tool.name for tool in addon.package.manifest.tools}:
+                raise Problem("The description names no tool like this.")
+            answer = addon.answer(question["tool"], question.get("data") or {}).text
+        elif "link" in question:
+            answer = [one.url for one in addon.find_links(question["link"])]
+        elif "run" in question:
             answer = cast(dict[str, Any], addon.run(Call(data, state=state)))["result"]
         else:
             started = cast(dict[str, Any], addon.start_task(Call(data, state=state)))["job"]["id"]
@@ -140,8 +148,8 @@ def _questions(path: Path) -> list[dict[str, Any]]:
     for number, item in enumerate(found, 1):
         if unknown := set(item) - FIELDS:
             raise Problem(f"Question {number} has the unknown field “{min(unknown)}”.")
-        if ("run" in item) == ("task" in item):
-            raise Problem(f"Question {number} needs either “run” or “task”.")
+        if len(set(item) & KINDS) != 1:
+            raise Problem(f"Question {number} needs either “run”, “task”, “tool” or “link”.")
     return found
 
 
@@ -157,7 +165,7 @@ def test(package: Path, folder: Path, keep: Path | None = None) -> int:
             app.own.guests.places.forget(addon.id)  # Each question begins with nothing.
             trouble = _ask(app, addon, question, path.parent)
             wrong += bool(trouble)
-            name = question.get("run") or question.get("task")
+            name = next(str(question[kind]) for kind in sorted(KINDS) if kind in question)
             print(
                 f"  {'WRONG' if trouble else 'right'}  {name} {_short(question.get('data'))[:60]}{f': {trouble}' if trouble else ''}"
             )

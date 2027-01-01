@@ -20,7 +20,8 @@ MAX_ANSWER = 8 * 1024**2  # Of a list or a message, never of a file.
 MAX_ENTRIES = 5000
 SHORT, LONG = 60.0, 12 * 3600.0
 BUSY = {429, 500, 502, 503, 504}
-STORAGE, VISION = "storage", "vision"  # What services are for: to keep files, and to describe pictures.
+# What services are for: files, descriptions of pictures, answers, and tools for whoever answers.
+STORAGE, VISION, CHAT, TOOLS = "storage", "vision", "chat", "tools"
 WAITS = (1.0, 4.0)  # Seconds before the second and the third try.
 Tell = Callable[[int], None]  # Learns how many more bytes went through. It may raise to stop.
 

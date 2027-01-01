@@ -21,6 +21,7 @@ import { t } from '../kit/i18n.js';
 import { ENDINGS, fits } from '../kit/kinds.js';
 import { prefs } from '../kit/prefs.js';
 import { memory } from '../kit/memory.js';
+import { guestReach } from './guest-reach.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {import('../components/send-to.js').InputFile} InputFile */
@@ -37,6 +38,8 @@ const MOST_OPENED = 500 * 1000 ** 2; // The browser keeps it in memory, or on it
 const SHARED = ['image', 'video', 'audio', 'text', 'book', 'deck', 'subtitle'];
 /** @param {unknown} value */
 const words = value => (Array.isArray(value) ? value : []).map(String).slice(0, 20);
+/** Settings that lead out of the addon. Its page only learns whether there is something. */
+const OUTSIDE = ['service', 'folders'];
 const DIRECTIONS = /** @type {const} */ (['up', 'down', 'left', 'right']);
 
 const opening = {
@@ -53,7 +56,7 @@ const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: do
  * The frame only exists while somebody looks at it. So the addon does nothing in the background.
  * @param {AddonInfo} addon
  * @param {HTMLElement} root
- * @param {{ switchTab: (step: number) => void, back: () => void, search: () => void, list: () => import('./settings-addons.js').AddonList, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void }} shell
+ * @param {{ switchTab: (step: number) => void, back: () => void, search: () => void, list: () => import('./settings-addons.js').AddonList, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void, openLink: (id: string, url: string) => void }} shell
  * @returns {import('./host.js').Page & { end: () => void }}
  */
 export function guestPage(addon, root, shell) {
@@ -138,8 +141,8 @@ export function guestPage(addon, root, shell) {
     return agreed && chosen.length ? (await api(`${base}give`, { refs: chosen.map(file => file.ref) })).files : [];
   }
 
-  /** The values of the settings for the page. It learns whether a service was chosen, but not which one. */
-  const seen = () => Object.fromEntries(Object.entries(addon.values).map(([name, value]) => [name, addon.settings.find(setting => setting.name === name)?.kind === 'service' ? Boolean(value) : value]));
+  /** The values of the settings for the page. It learns whether a service or a folder was chosen, but not which one. */
+  const seen = () => Object.fromEntries(Object.entries(addon.values).map(([name, value]) => [name, OUTSIDE.includes(addon.settings.find(setting => setting.name === name)?.kind || '') ? (Array.isArray(value) ? value.length > 0 : Boolean(value)) : value]));
 
   async function changeSettings() {
     let saved = false;
@@ -175,6 +178,7 @@ export function guestPage(addon, root, shell) {
 
   /** Everything that a page may ask for. @type {Record<string, (given: any) => unknown>} */
   const allowed = {
+    ...guestReach({ addon, base, shell, trusted }),
     run: ({ name, data }) => api(`${base}run`, { name, data }),
     task: async ({ name, data, files, title, seconds }) => { const { job } = await api(`${base}task`, { name, data, files, title, seconds }); noteJob(job); return { job }; },
     service: ({ service, given }) => api(`${base}ask`, { service, given }),
@@ -224,7 +228,7 @@ export function guestPage(addon, root, shell) {
     'settings.open': () => trusted(changeSettings),
     'settings.save': async ({ values }) => {
       // Where the files of the owner go is a decision of the owner.
-      if (addon.settings.some(({ kind, name }) => kind === 'service' && Object.hasOwn(Object(values), name))) throw new VeilError(t('Only you can choose a service, in the settings of the addon.'), '');
+      if (addon.settings.some(({ kind, name }) => OUTSIDE.includes(kind) && Object.hasOwn(Object(values), name))) throw new VeilError(t('Only you can choose services and folders, in the settings of the addon.'), '');
       addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
       return { values: seen() };
     },
@@ -259,7 +263,7 @@ export function guestPage(addon, root, shell) {
   /** @param {string} path */
   async function open(path) {
     close();
-    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: t`“${addon.name}” brings a program. Veil runs it in a sandbox: it can only do what you confirmed when you installed it.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
+    const setup = about.needs.length ? await setupCard({ programs: about.needs, reason: t`“${addon.name}” brings a program. Veil runs it in a sandbox: it can only do what you confirmed when you installed it.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
     if (setup) { fill(place, h('div', { class: 'guest-notice' }, setup)); return; }
     const frame = h('iframe', { class: 'guest-frame', title: t`${addon.name}, an addon by ${about.author}`, tabIndex: 0, data: { first: '' } });
     // Before the address, or the first page would load without it.
@@ -323,6 +327,9 @@ export function guestPage(addon, root, shell) {
     receive: files => {
       api(`${base}give`, { refs: files.map(file => file.ref) }).then(reply => tell('receive', { files: reply.files }))
         .then(() => { if (live) focusElement(live.frame); }).catch(error => toast(error instanceof VeilError && error.code === 'page' ? t`“${addon.name}” could not open these files.` : explain(error), { problem: true }));
+    },
+    receiveLink: url => {
+      tell('link', { url }).then(() => { if (live) focusElement(live.frame); }).catch(error => toast(error instanceof VeilError && error.code === 'page' ? t`“${addon.name}” could not open this address.` : explain(error), { problem: true }));
     },
     settingsChanged: () => {}, // The page learns them when it opens.
     end: close,

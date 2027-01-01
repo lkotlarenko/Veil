@@ -41,6 +41,7 @@ from it. The owner password is only used by your own copy of Veil.
 - **Descriptions of pictures** are made on your computer, and no picture leaves it. The texts, your notes and a checksum of each described file stay in your own database, and are part of a backup. Caption keeps small copies of the pictures on its page until you remove them.
   Other people in your Veil do not see any of this.
 - **Subtitles** are written and translated on your computer. The sound for that is deleted right afterwards. The texts stay in your own database, as with descriptions.
+- **Chat** keeps your chats, the words of attached files and small copies of attached pictures in your own database and data folder. With a model on this computer, nothing of it leaves it. What an agent did, and what it read for that, is kept with the chat and goes with it. Nobody else in your Veil sees your chats, not even the owner.
 - **Compressor** compresses short parts of a video to check their quality, and deletes them right away. Up to four pictures of it are kept in a private folder for an hour.
 - The Editor removes the details inside of pictures and videos unless you switch that off. It cannot remove what is part of the picture or sound itself: the name of the program that made it inside of MP3 and
   AAC sound, and technical notes inside of HEVC videos whose picture is copied.
@@ -157,6 +158,11 @@ Without a connection, this happens as soon as there is one. When you remove a se
 
 If you connect a service that describes pictures and choose it, a small copy of each picture that you let it describe is sent there, without the name of the file, the place and the camera. If you also switched on **Describe every picture that I open**, that
 is every picture you open in the Gallery. Whoever runs the service can see them.
+
+If you choose a service to answer in Chat, it gets your questions, the earlier messages of that chat, the instructions and the files that you attach. If you let it work as an agent, it also gets what the tools give back, such as the text of a note. Veil tells you this and asks before the first time.
+A page that an agent opens sees your IP address and the address that was asked for. A server with tools gets what you allowed for each use. An addon by somebody else that you let use a service sends it what the addon decides, which can be everything that the addon may read.
+
+When you look for a model, Hugging Face sees its name and your IP address, and so does the place where a file is downloaded from.
 
 Calendar contacts a server only if you connect an account or follow an address, and then when you choose **Update now**, after a change of yours, or as often as you chose. The server sees your IP address, the name “Veil”, the name of your
 account, and the events that you add or change in its calendars. It never learns about your other calendars or the dates of your other tools. Your password only goes to the server that you typed in,

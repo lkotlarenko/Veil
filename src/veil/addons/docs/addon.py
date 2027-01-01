@@ -15,6 +15,7 @@ from veil.addons.docs.given import SharedDocuments
 from veil.addons.docs.papers import MAX_SOURCE, PaperStore
 from veil.addons.docs.pictures import PictureStore, shown_in
 from veil.addons.docs.store import MAX_LETTERS, DocumentStore, line
+from veil.addons.docs.tools import DocumentTools
 from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -37,7 +38,7 @@ KINDS = ("document", "text", "book")
 _PAPERS = {"a4": (595.28, 841.89), "letter": (612.0, 792.0), "a5": (419.53, 595.28)}
 
 
-class DocsAddon(SharedDocuments):
+class DocsAddon(SharedDocuments, DocumentTools):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         """A document says that a picture is missing. A PDF without its file cannot be shown at all."""
@@ -55,6 +56,7 @@ class DocsAddon(SharedDocuments):
         self.exchange = Exchange(self.pictures, context.cache / "work")
         self.sheets = Papers(context.cache)
         self.arrivals = Arrivals(context.cache / "incoming")
+        self.forget_offered()
 
     def close(self) -> None:
         self.exchange.close()
@@ -122,6 +124,7 @@ class DocsAddon(SharedDocuments):
             raise Problem("Choose at least one document.")
         self.documents.remove(documents)
         self.papers.remove(papers)
+        self.forget_offered()
         return {}
 
     def _files(self, refs: object) -> list[InputFile]:

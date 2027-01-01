@@ -14,6 +14,7 @@ from veil.core.measures import Measure
 from veil.core.sharing import MODES, Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -21,6 +22,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.docs.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.docs.tools import TOOLS
+
+    return TOOLS
 
 
 class AboutDocs(Described):
@@ -34,6 +41,7 @@ class AboutDocs(Described):
         Measure("papers", N("New PDFs"), private=True),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("document", MODES, whole=True),)
 
     @classmethod

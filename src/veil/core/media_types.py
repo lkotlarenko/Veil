@@ -63,6 +63,12 @@ WEB_PAGES = (".html", ".htm")
 DOCUMENTS = (".docx", ".odt", *WEB_PAGES)
 # Tables of other programs, see core/sheets. Tables with separated values are text.
 TABLES = (".xlsx",)
+# Programs and settings as people write them. Veil only ever reads them as text, and never runs them.
+CODE = (
+    ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".css", ".scss", ".java", ".kt", ".c", ".h", ".cpp", ".hpp", ".cs", ".go", ".rs",
+    ".rb", ".php", ".swift", ".lua", ".pl", ".r", ".dart", ".sh", ".fish", ".ps1", ".bat", ".sql", ".yaml", ".yml", ".toml", ".ini",
+    ".conf", ".tex", ".vue", ".svelte", ".diff", ".patch",
+)  # fmt: skip
 BACKUPS = (".aib",)
 # What is said in a video. A page only gets plain text from these, see core/subtitles.py.
 SUBTITLES = (".srt", ".vtt", ".ass", ".ssa")
@@ -87,6 +93,7 @@ FILE_KINDS = (
     "subtitle",
     "calendar",
     "export",
+    "code",
 )
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
@@ -180,6 +187,8 @@ def kind_of(name: str) -> str | None:
         return "calendar"
     if ending in EXPORTS:
         return "export"
+    if ending in CODE:
+        return "code"
     mime = local_type(name)
     return mime.partition("/")[0] if mime else None
 

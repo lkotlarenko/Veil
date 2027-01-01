@@ -129,7 +129,7 @@ class _Reader(HTMLParser):
             if "download" in about:
                 self.offered.append(about["href"])
             elif ending in _ARCHIVES or (
-                ending not in _PAGES and kind_of(f"x{ending}") not in {None, "text"}
+                ending not in _PAGES and kind_of(f"x{ending}") not in {None, "text", "code"}
             ):
                 self.linked.append(about["href"])
         elif tag == "iframe" and about.get("src"):

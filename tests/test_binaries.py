@@ -524,8 +524,9 @@ def test_every_download_is_pinned_for_every_kind_of_computer() -> None:
         f"{system}-{machine}" for system in ("linux", "macos", "windows") for machine in ("x64", "arm64")
     }
     for item in PACKAGES:
-        # Nobody makes this library for Windows with ARM. Veil is a program for x64 there, too.
-        assert set(item.sources) in ({"any"}, kinds, *([kinds - {"windows-arm64"}] if item.library else []))
+        # Nobody makes one library for Windows with ARM. Veil is a program for x64 there, too. A Mac needs no help for its graphics.
+        fewer = [kinds - {"windows-arm64"}, kinds - {"macos-x64", "macos-arm64"}] if item.library else []
+        assert set(item.sources) in ({"any"}, kinds, *fewer)
         for sources in item.sources.values():
             assert len({source.name for source in sources}) == len(sources)
             for source in sources:
@@ -583,9 +584,16 @@ def test_every_part_belongs_to_something() -> None:
     for item in PACKAGES:
         if item.part_of:
             whole = known[item.part_of]
-            assert whole.parts_name and not whole.part_of and not item.programs and not item.from_system
-            assert set(item.sources) == {"any"} and not any(source.members for source in item.sources["any"])
-        if item.library:
+            assert whole.parts_name and not whole.part_of and not item.from_system
+            if item.library:
+                assert item.task and len(item.programs) == 1  # It helps the whole, and is no model.
+                continue
+            assert (
+                not item.programs
+                and set(item.sources) == {"any"}
+                and not any(source.members for source in item.sources["any"])
+            )
+        if item.library and not item.part_of:
             assert not item.from_system and (Path(binaries_module.__file__).parent / item.tried_by).is_file()
 
 

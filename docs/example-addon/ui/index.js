@@ -15,10 +15,27 @@ export default function start(host) {
   const share = button({ label: t('Save the numbers'), icon: 'share-2', disabled: true, onClick: () => host.attempt(async () => {
     await host.shareFile({ name: 'numbers.csv', kind: 'text', content: `Words,Letters,Minutes\n${last.words},${last.letters},${last.minutes}\n` });
   }) });
+  // A language model that the person chose in a dialog of Veil. That dialog says where the text goes. Pressing the button again stops it.
+  const summary = h('div', { role: 'status' });
+  let asking = null;
+  const summarize = () => host.attempt(async () => {
+    if (asking) { asking.abort(); return; }
+    const words = text.input.value.trim();
+    if (!words) throw new Error(t('Write a text first.'));
+    const [model = await host.models.choose()] = await host.models.chosen();
+    if (!model) return;
+    asking = new AbortController();
+    try {
+      const turns = [{ role: 'system', text: 'Say in at most three sentences what the text is about, in its language.' }, { role: 'person', text: words }];
+      const answer = await host.models.ask({ model: model.id, turns, signal: asking.signal, onText: soFar => fill(summary, host.markdown(soFar)) });
+      if (!answer?.text) fill(summary);
+    } finally { asking = null; }
+  });
   const text = textField({ label: t('Your text'), multiline: true, maxLength: 100000 });
   const countNow = () => host.attempt(async () => { show(await host.run('count', { text: text.input.value })); });
   const typing = h('section', { class: 'card stack fill' }, h('h2', {}, t('Count a text')), text.element,
-    h('div', { class: 'row' }, button({ label: t('Count'), icon: 'sigma', kind: 'primary', onClick: countNow }), button({ label: t('Reading speed'), icon: 'settings', onClick: () => host.openSettings() }), share), result);
+    h('div', { class: 'row' }, button({ label: t('Count'), icon: 'sigma', kind: 'primary', onClick: countNow }), button({ label: t('Reading speed'), icon: 'settings', onClick: () => host.openSettings() }),
+      button({ label: t('Summarize'), icon: 'brain', onClick: summarize }), share), result, summary);
 
   // A whole form for files, made by Veil. The task shows its progress in it.
   const files = host.taskPage({ kinds: ['text'], action: t('Count words'), task: 'report', describe: answer => `${many(answer.words, '{n} word', '{n} words')} · ${many(answer.files, '{n} file', '{n} files')}` });

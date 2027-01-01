@@ -21,6 +21,9 @@ from tests.helpers import Answer, Browser, FakeWeb, finish
 from tests.household import invite
 from tests.looks import CHECK_STRUCTURE, LOOKS, SCREENS, SMALL
 from tests.music import mp3
+from tests.speaking import open_mouth, says, uses
+from tests.test_chat import Talk
+from tests.test_community_reach import FIELDS, NEW, PROGRAM
 from tests.test_household_drop import put, switch
 from tests.test_tunes_podcasts import FEED, XML, feed, item
 from tests.test_ui_books import books  # noqa: F401 - a fixture
@@ -160,6 +163,21 @@ def listen(veil: Application, web: FakeWeb, folder: Path) -> None:
     addon.podcasts.follow(FEED)
 
 
+def talk(veil: Application, browser: Browser) -> None:
+    """A chat with an agent that used a tool, wrote with every sign of Markdown, and now waits for an answer."""
+    word = "Donaudampfschifffahrtsgesellschaft"
+    with open_mouth() as mouth:
+        chat = Talk(veil, browser, mouth, f"service:{mouth.connect(veil, word)}/small")
+        answers = [
+            uses(("veil_calculate", {"sum": "3 * 1.99"}), text="First I calculate.", thought=word * 3),
+            says(f"## {word}\n\n- one\n- **two**\n\n```python\nprint('{word * 3}')\n```\n\n| {word} | B | C |\n|---|---|---|\n| 1 | {word} | 3 |\n\n> Done."),
+            uses(("notes_create", {"title": word, "text": f"- [ ] {word * 2}"})),
+        ]  # fmt: skip
+        mouth.answers = lambda question: answers.pop(0)
+        first = chat.ask(f"{word} {word}?", agent={"on": True})
+        assert chat.ask("Write it down.", chat=first["id"])["messages"][-1]["state"] == "waiting"
+
+
 @pytest.fixture
 def lived_in(
     filled: Application,
@@ -183,10 +201,15 @@ def lived_in(
     spend(browser)
     feel_well(browser)
     write(browser)
+    talk(filled, browser)
     listen(filled, web, tmp_path / "songs")
     allow(filled)
-    Repository(web).offer(manifest())
-    install(filled)
+    Repository(web).offer(manifest(permissions=NEW, **FIELDS), {"backend.js": PROGRAM})
+    addon = install(filled)
+    filled.own.guests.places.refused.note(
+        addon, "network", "a-long-name-of-a-server.without-any-space.example.org"
+    )
+    filled.own.guests.places.refused.crashed(addon)
     filled.notifications.change({"on": True, "quiet": True})
     for source in filled.notifications.options()["sources"]:
         filled.notifications.choose(source["id"], "", True)

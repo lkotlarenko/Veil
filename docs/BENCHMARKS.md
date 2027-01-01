@@ -1,6 +1,6 @@
 # Measurements
 
-*This describes Veil 2.3.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
+*This describes Veil 2.4.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
 document claims any without pointing here.
 
 ## Measure it yourself
@@ -14,32 +14,32 @@ python -m tests.benchmark --page --gallery 50000
 It works in a temporary folder and prints the conditions together with the numbers. `--program /usr/lib/veil/veil` measures an installed Veil instead, `--starts` and `--idle` choose how often and how long.
 Close other programs first.
 
-## 2.3.0
+## 2.4.0
 
 | Condition | |
 |---|---|
-| Veil | 2.3.0, source code |
+| Veil | 2.4.0, source code |
 | System | Linux 6.18, x86_64 |
 | Processor | AMD Ryzen 5 4600G with Radeon Graphics, 12 threads |
 | Memory of the computer | 16 GB |
 | Python | 3.14.10 |
-| Addons switched on | 25 of 25 |
+| Addons switched on | 26 of 26 |
 | Profiles | 1, without files |
 | Icon next to the clock, start with the computer | neither, only the server |
 
 | Measured | |
 |---|---|
-| Start until the first answer, median of 21 | 268 ms |
-| Memory (RSS) 20 seconds after the start | 49.2 MB, of that 33.5 MB only for Veil |
+| Start until the first answer, median of 21 | 280 ms |
+| Memory (RSS) 20 seconds after the start | 49.9 MB, of that 33.8 MB only for Veil |
 | Idle for 60 seconds, no page open | 0 ms of processor time, 0 wake-ups |
-| JavaScript of the homepage | 33 files, 222 KB |
+| JavaScript of the homepage | 33 files, 223 KB |
 | Styles of the homepage | 6 files, 83 KB |
-| Homepage ready in the browser | 169 ms |
-| Memory after 10 tools were open | 69.0 MB, of that 51.1 MB only for Veil |
+| Homepage ready in the browser | 104 ms |
+| Memory after 10 tools were open | 69.4 MB, of that 51.2 MB only for Veil |
 | Idle for 60 seconds after use | 0 ms of processor time, 0 wake-ups |
-| Gallery: first look at 50,000 files | 10537 ms, see below |
-| Gallery: complete look again | 877 ms |
-| Gallery: look when it opens, nothing changed | 241 ms |
+| Gallery: first look at 50,000 files | 4585 ms, see below |
+| Gallery: complete look again | 845 ms |
+| Gallery: look when it opens, nothing changed | 177 ms |
 | Gallery: list of all files | 44 ms |
 | Gallery: search for a name | 18 ms |
 

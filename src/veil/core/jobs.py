@@ -337,6 +337,7 @@ class JobEngine:
         with self._lock:
             if self._closed:
                 return
+            full = False
             for job in self._jobs("state = ? AND created >= ? ORDER BY created", QUEUED, self._not_before):
                 if (job.addon, job.kind) not in self._handlers:
                     self._finish(job, FAILED, t("This feature is no longer part of Veil."))
@@ -347,10 +348,11 @@ class JobEngine:
                 same = sum(
                     (other.addon, other.kind) == (job.addon, job.kind) for other in self._running.values()
                 )
-                if same >= job.handler.parallel:
+                if same >= job.handler.parallel or (full and not job.handler.aside):
                     continue
-                if not self._lanes.take(self):
-                    return
+                if not job.handler.aside and not self._lanes.take(self):
+                    full = True
+                    continue
                 job.state = RUNNING
                 self._running[job.id] = job
                 self._database.write(
@@ -420,7 +422,8 @@ class JobEngine:
         finally:
             with self._lock:
                 self._threads.discard(threading.current_thread())
-        self._lanes.give(self)
+        if not job.handler.aside:
+            self._lanes.give(self)
         self.start_waiting()
         if job.state in {SUCCEEDED, FAILED} and error != _CLOSING:
             for tell in self.on_end:

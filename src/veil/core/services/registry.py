@@ -11,16 +11,19 @@ import time
 from collections.abc import Callable, Collection
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.i18n import t, together
-from veil.core.services.base import STORAGE, VISION, Field, Service, StorageService
+from veil.core.services.base import CHAT, STORAGE, TOOLS, VISION, Field, Service, StorageService
 from veil.core.services.folder import ScopedFolder
 from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
 
 if TYPE_CHECKING:
+    from veil.core.language.speaking import Speaker
+    from veil.core.services.mcp import ToolService
     from veil.core.services.vision import VisionService
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -56,11 +59,16 @@ class Services:
     @cached_property
     def _types(self) -> dict[str, type[Service]]:
         """To add a kind of service, write its class and name it here. Nothing else changes."""
+        from veil.core.services.chat import ChatService
+        from veil.core.services.mcp import ToolService
         from veil.core.services.s3 import S3Storage
         from veil.core.services.vision import VisionService
         from veil.core.services.webdav import WebDavStorage
 
-        return {service.type: service for service in (S3Storage, WebDavStorage, VisionService)}
+        return {
+            service.type: service
+            for service in (S3Storage, WebDavStorage, VisionService, ChatService, ToolService)
+        }
 
     # --- What there is ---
 
@@ -68,7 +76,7 @@ class Services:
         """Describe the forms for a new service."""
         return [
             {
-                "type": kind.type, "name": kind.name, "purpose": kind.purpose, "fields": [item.public() for item in kind.config_schema],
+                "type": kind.type, "name": kind.name, "note": kind.note, "purpose": kind.purpose, "fields": [item.public() for item in kind.config_schema],
                 "presets": [preset.public() for preset in kind.presets],
             }
             for kind in self._types.values()
@@ -251,6 +259,39 @@ class Services:
         service = self._service(service_id)
         if not isinstance(service, VisionService):
             raise Problem("This service cannot describe pictures.")
+        return service
+
+    def speakers(self) -> list[dict[str, str]]:
+        """The services that can answer questions: how each is called, its usual model, and how far a question travels."""
+        found = []
+        for row in self._rows():
+            kind = self._types.get(row["type"])
+            if kind is not None and kind.purpose == CHAT:
+                values = json.loads(row["config"])
+                where = "here" if values.get("here") else "home" if values.get("home") else "cloud"
+                host = urlsplit(str(values.get("url") or "")).hostname or ""
+                found.append({"id": row["id"], "name": row["name"], "model": values.get("model") or "", "where": where, "host": host})  # fmt: skip
+        return found
+
+    def speaker(self, service_id: str, model: str) -> Speaker:
+        """Open a service that can answer questions. Without ``model``, it is the usual one."""
+        from veil.core.services.chat import ChatService
+
+        service = self._service(service_id)
+        if not isinstance(service, ChatService):
+            raise Problem("This service cannot answer questions.")
+        return service.speaker(model or str(service.values.get("model") or ""))
+
+    def tool_servers(self) -> list[tuple[str, str]]:
+        """The servers with more tools for a model: their ids and names."""
+        return [(row["id"], row["name"]) for row in self._rows() if (kind := self._types.get(row["type"])) and kind.purpose == TOOLS]  # fmt: skip
+
+    def tool_server(self, service_id: str) -> ToolService:
+        from veil.core.services.mcp import ToolService
+
+        service = self._service(service_id)
+        if not isinstance(service, ToolService):
+            raise Problem("This service has no tools.")
         return service
 
     @property

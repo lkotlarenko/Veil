@@ -6,7 +6,7 @@ import { api } from '../kit/api.js';
 import { attempt } from '../kit/attempt.js';
 import { emptyState } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
-import { isFinished, jobs, onNews } from '../kit/events.js';
+import { isFinished, listedJobs, onNews } from '../kit/events.js';
 import { learn, t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
 import { prefs } from '../kit/prefs.js';
@@ -98,7 +98,7 @@ function glanceStrip(list) {
     },
     failed: () => {}, // The tools are what matters. The next change asks again.
   });
-  const running = () => [...jobs.values()].filter(job => !isFinished(job)).length;
+  const running = () => listedJobs().filter(job => !isFinished(job)).length;
   let known = running();
   const stops = [
     onNews('missed', () => { void reload(); }),

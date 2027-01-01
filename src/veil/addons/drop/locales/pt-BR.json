@@ -15,10 +15,6 @@
    "one": "{n} hora",
    "other": "{n} horas"
   },
-  "{n} minutes": {
-   "one": "{n} minuto",
-   "other": "{n} minutos"
-  },
   "less than a minute": "menos de um minuto",
   "Files to send": "Arquivos para enviar",
   "Drop files": "Soltar arquivos",

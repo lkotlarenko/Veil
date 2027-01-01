@@ -499,6 +499,7 @@ MODELS = (
 _LLAMA = "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-"
 _SEES = "llama-mtmd-cli"
 _WRITES = "llama-completion"
+_SERVES = "llama-server"
 
 
 def _llama_unix(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
@@ -516,8 +517,9 @@ def _llama_unix(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tu
     else:
         members = {f"lib{name}.so.{full}": f"lib{name}.so.1" for name, full in libraries.items()}
         members |= {f"libggml-cpu-{name}.so": f"libggml-cpu-{name}.so" for name in parts}
-    inside = f"libllama-completion-impl.{'dylib' if kind.startswith('macos') else 'so'}"
-    members |= {_SEES: _SEES, _WRITES: _WRITES, inside: inside, "LICENSE": "LICENSE.txt"}
+    ending = "dylib" if kind.startswith("macos") else "so"
+    inside = (f"libllama-completion-impl.{ending}", f"libllama-server-impl.{ending}")
+    members |= {name: name for name in (_SEES, _WRITES, _SERVES, *inside)} | {"LICENSE": "LICENSE.txt"}
     return (
         Source(
             f"{_LLAMA}{kind}.tar.gz",
@@ -532,7 +534,9 @@ def _llama_windows(kind: str, size: int, sha256: str, parts: tuple[str, ...]) ->
     files = (
         f"{_SEES}.exe",
         f"{_WRITES}.exe",
+        f"{_SERVES}.exe",
         "llama-completion-impl.dll",
+        "llama-server-impl.dll",
         "mtmd.dll",
         "llama.dll",
         "llama-common.dll",
@@ -548,11 +552,11 @@ def _llama_windows(kind: str, size: int, sha256: str, parts: tuple[str, ...]) ->
 LLAMA = Package(
     id="llama",
     name="llama.cpp",
-    purpose=N("Describes pictures in words and translates subtitles, on this computer."),
+    purpose=N("Answers questions, describes pictures in words and translates subtitles, on this computer."),
     version="1.1.1",
     licence="MIT",
     homepage="https://github.com/ggml-org/llama.cpp",
-    programs=(_SEES, _WRITES),
+    programs=(_SEES, _WRITES, _SERVES),
     from_system=False,
     version_options=("--version",),
     version_pattern=r"version: (\d+(?:\.\d+)+)",
@@ -639,7 +643,7 @@ EYES = (
     ),
 )  # fmt: skip
 
-TRANSLATE = "translate"
+TRANSLATE, CHAT, GRAPHICS_TASK = "translate", "chat", "graphics"
 TRANSLATORS = (
     Package(
         id="llama-translate", name=N("Translation"), purpose=N("Translates subtitles between many languages. Needs about 2.2 GB of memory."),
@@ -652,4 +656,68 @@ TRANSLATORS = (
     ),
 )  # fmt: skip
 
-PACKAGES = (FFMPEG, YT_DLP, DENO, TESSERACT, *LANGUAGES, WHISPER, *MODELS, LLAMA, *EYES, *TRANSLATORS)
+
+def _graphics(kind: str, size: int, sha256: str) -> tuple[Source, ...]:
+    """Only the one library is needed. It is loaded by the llama.cpp above, which is the same version."""
+    windows = kind.startswith("win")
+    member = "ggml-vulkan.dll" if windows else "llama-b13171/libggml-vulkan.so"
+    return (Source(f"{_LLAMA}{kind}.{'zip' if windows else 'tar.gz'}", size, sha256, {member: f"ggml-vulkan.{'dll' if windows else 'so'}"}),)  # fmt: skip
+
+
+# A Mac does not need it: there, llama.cpp itself can use the graphics chip.
+GRAPHICS = Package(
+    id="llama-graphics", name=N("Help from the graphics card"), purpose=N("Lets the models for chatting use a graphics card by NVIDIA, AMD or Intel, which is often five to ten times as fast."),
+    version="1.1.1", licence="MIT", homepage="https://github.com/ggml-org/llama.cpp", programs=("ggml-vulkan",), from_system=False,
+    library=True, part_of="llama", task=GRAPHICS_TASK,
+    sources={
+        "linux-x64": _graphics("ubuntu-vulkan-x64", 36947787, "40233e459624654c2d05cc4e43df51c3072be4ac255e3d83e69380fe1a2708b0"),
+        "linux-arm64": _graphics("ubuntu-vulkan-arm64", 29674076, "ca976ee4314b0555021d4592864b46f0529731bb13defbcd88d3b035d03c139f"),
+        "windows-x64": _graphics("win-vulkan-x64", 39010051, "71436f810fce3195ce5f90603184cc14da31f5401c60d1624ef8c723ff74a0cd"),
+        "windows-arm64": _graphics("win-vulkan-arm64", 26506542, "4c2ad3b5f810514ab27c8ff7de22aa9d43df7abda6717867481056d79605c225"),
+    },
+)  # fmt: skip
+# These can only talk. The ones above, which describe pictures, can talk as well.
+TALKERS = (
+    Package(
+        id="llama-balanced", name=N("Balanced"), purpose=N("Good answers for most questions, and it can see pictures. Needs about 4.5 GB of memory."), version="3.5",
+        licence="Apache-2.0", homepage=f"{_HUGGING}Qwen/Qwen3.5-4B", programs=(), from_system=False, part_of="llama", memory=4500 * 1024**2, task=CHAT,
+        sources={ANY: (
+            Source(f"{_HUGGING}ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf",
+                   3032091584, "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14"),
+            Source(f"{_HUGGING}ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/mmproj-Qwen3.5-4B-Q8_0.gguf",
+                   366894560, "5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654"),
+        )},
+    ),
+    Package(
+        id="llama-strong", name=N("Strong"), purpose=N("Better answers and longer texts, and it can see pictures. Needs about 8 GB of memory."), version="3.5",
+        licence="Apache-2.0", homepage=f"{_HUGGING}Qwen/Qwen3.5-9B", programs=(), from_system=False, part_of="llama", memory=8000 * 1024**2, task=CHAT,
+        sources={ANY: (
+            Source(f"{_HUGGING}unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+                   5680522464, "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"),
+            Source(f"{_HUGGING}unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf",
+                   918166080, "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"),
+        )},
+    ),
+    Package(
+        id="llama-reasoning", name=N("Smart"), purpose=N("Thinks before it answers, for difficult questions, mathematics and code. It cannot see pictures. Needs about 14 GB of memory."), version="1",
+        licence="Apache-2.0", homepage=f"{_HUGGING}openai/gpt-oss-20b", programs=(), from_system=False, part_of="llama", memory=14000 * 1024**2, task=CHAT,
+        sources={ANY: (
+            Source(f"{_HUGGING}ggml-org/gpt-oss-20b-GGUF/resolve/41e8a94d15d62070b36cf4553a0250717ecf46b8/gpt-oss-20b-MXFP4.gguf",
+                   12109566624, "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"),
+        )},
+    ),
+)  # fmt: skip
+PACKAGES = (
+    FFMPEG,
+    YT_DLP,
+    DENO,
+    TESSERACT,
+    *LANGUAGES,
+    WHISPER,
+    *MODELS,
+    LLAMA,
+    *EYES,
+    *TRANSLATORS,
+    GRAPHICS,
+    *TALKERS,
+)

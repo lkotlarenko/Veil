@@ -29,6 +29,7 @@ from veil.core.settings import Setting
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 SWITCHES = "addons"  # Whose settings tell which addons are on.
@@ -88,6 +89,7 @@ class Frame:
     pad_actions: tuple[
         Mapping[str, str], ...
     ] = ()  # What buttons of a gamepad do there: name, label and button.
+    needs: tuple[str, ...] = ()  # The programs without which it cannot open.
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,7 @@ def in_every_language(manifest: Manifest, name: Callable[[str], str] = N) -> Man
         tips=tuple(map(mark, manifest.tips)), words=mark(manifest.words),
         pad_actions=tuple(replace(item, label=mark(item.label)) for item in manifest.pad_actions),
         accepts=accepts and replace(accepts, action=mark(accepts.action), actions={kind: mark(action) for kind, action in accepts.actions.items()}),
+        tools=tuple(replace(item, title=mark(item.title)) for item in manifest.tools),
         accepts_links=links and replace(links, action=mark(links.action)),
         notifications=tuple(replace(item, label=mark(item.label), help=mark(item.help)) for item in manifest.notifications),
         dates=tuple(replace(item, label=mark(item.label), help=mark(item.help)) for item in manifest.dates),
@@ -183,6 +186,13 @@ class Described:
     shares: ClassVar[tuple[Shareable, ...]] = ()
     # Whether files that others put into its folders can be seen in it. Then it has ``files_added``.
     shows_new_files: ClassVar[bool] = False
+    # What a model can do with it, see core/agent/tools.py. It is only asked for when somebody needs it. Then the addon has ``use_tool``.
+    agent_tools: ClassVar[Callable[[], Sequence[AgentTool]] | None] = None
+    # The websites behind whose links it finds files for others, see core/link_finders.py. Then it has ``find_links``.
+    finds_links: ClassVar[tuple[str, ...]] = ()
+    private: ClassVar[bool] = (
+        False  # Whether it is about health or money. Models see nothing of it until somebody wants that.
+    )
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.
     service_place: ClassVar[str] = ""  # The name of its folder at a service, if it is not the usual one.
 

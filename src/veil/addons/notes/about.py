@@ -15,6 +15,7 @@ from veil.core.measures import Measure
 from veil.core.sharing import MODES, Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -22,6 +23,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.notes.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.notes.tools import TOOLS
+
+    return TOOLS
 
 
 class AboutNotes(Described):
@@ -40,6 +47,7 @@ class AboutNotes(Described):
         Measure("changed", N("Notes last changed"), private=True),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("note", MODES, whole=True),)
 
     @classmethod

@@ -104,6 +104,7 @@ async function show() {
     leave();
     leave = () => {};
     current = id;
+    document.documentElement.removeAttribute('data-calm');
     settling = true;
     tidy();
   }

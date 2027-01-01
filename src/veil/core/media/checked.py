@@ -22,16 +22,21 @@ MAX_OPTIONS = 80
 MAX_FILTERS = 60
 MAX_INPUTS = 10
 ENDINGS = (".mp4", ".webm", ".mkv", ".mov", ".m4a", ".mp3", ".ogg", ".opus", ".flac", ".wav", ".gif", ".jpg", ".png")  # fmt: skip
+# Of graphics cards. Veil only hands them to addons that it tried here first.
+HARDWARE = (
+    "h264_nvenc", "hevc_nvenc", "av1_nvenc", "h264_qsv", "hevc_qsv", "av1_qsv", "h264_amf", "hevc_amf", "av1_amf",
+    "h264_videotoolbox", "hevc_videotoolbox",
+)  # fmt: skip
 _PICTURES = (".jpg", ".png")
 
 _RATE = r"\d{1,7}k?"
 _NUMBER = r"\d{1,6}(\.\d{1,6})?"
 _FLAGS = {"-an", "-vn", "-shortest"}
 _OPTIONS = {
-    "-c:v": r"copy|libx264|libx265|libvpx-vp9|libaom-av1|libsvtav1|mjpeg|png|gif",
+    "-c:v": rf"copy|libx264|libx265|libvpx-vp9|libaom-av1|libsvtav1|mjpeg|png|gif|{'|'.join(HARDWARE)}",
     "-c:a": r"copy|aac|libmp3lame|libopus|libvorbis|flac|pcm_s16le|pcm_s24le",
     "-aac_coder": r"fast|twoloop", "-b:v": _RATE, "-b:a": _RATE, "-maxrate": _RATE, "-bufsize": _RATE,
-    "-crf": r"\d{1,2}", "-q:v": r"\d{1,2}", "-q:a": r"\d{1,2}", "-g": r"\d{1,4}", "-compression_level": r"\d{1,2}",
+    "-crf": r"\d{1,2}", "-cq": r"\d{1,2}", "-global_quality": r"\d{1,3}", "-qp_i": r"\d{1,3}", "-qp_p": r"\d{1,3}", "-q:v": r"\d{1,2}", "-q:a": r"\d{1,2}", "-g": r"\d{1,4}", "-compression_level": r"\d{1,2}",
     "-preset": r"[a-z]{4,9}|\d{1,2}", "-tune": r"film|animation|grain|stillimage|fastdecode|zerolatency",
     "-profile:v": r"baseline|main|high|main10", "-pix_fmt": r"yuvj?4(20|22|44)p(10le)?|rgb24|rgba|pal8|gray",
     "-r": _NUMBER, "-ar": r"\d{4,6}", "-ac": r"[1-8]", "-frames:v": r"\d{1,6}", "-t": _NUMBER, "-ss": _NUMBER,

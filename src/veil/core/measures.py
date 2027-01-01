@@ -64,6 +64,7 @@ class MeasureSource:
     icon: str
     measures: tuple[Measure, ...]
     values: Callable[[str, date, date], Mapping[date, float]]
+    sensitive: bool = False  # About health or money, so addons by other people never see it.
 
 
 def check_measures(measures: Sequence[Measure]) -> None:
@@ -144,18 +145,23 @@ class Measures:
         source = self._sources.get(source_id)
         return source.measures if source else ()
 
-    def offered(self, asking: str) -> list[dict[str, Any]]:
+    def offered(self, asking: str, *, stranger: bool = False) -> list[dict[str, Any]]:
         """What the addon ``asking`` may show beside its own numbers."""
         return [
             {"source": source.id, "measure": measure.id, "name": source.name, "icon": source.icon, "label": measure.label, "unit": measure.unit,
              "most": measure.most, "digits": measure.digits, "mean": measure.mean, "href": f"{source.id}/{measure.path}".rstrip("/")}
-            for source in self._sources.values() if source.id != asking for measure in source.measures if not measure.private
+            for source in self._sources.values() if source.id != asking and not (stranger and source.sensitive) for measure in source.measures if not measure.private
         ]  # fmt: skip
 
-    def for_addon(self, asking: str, source_id: str, measure_id: str, first: date, last: date) -> Mapping[date, float] | None:  # fmt: skip
+    def for_addon(self, asking: str, source_id: str, measure_id: str, first: date, last: date, *, stranger: bool = False) -> Mapping[date, float] | None:  # fmt: skip
         """The values for another addon. Nothing if there is no such measure, or if it is private."""
         measure = next((one for one in self.of(source_id) if one.id == measure_id), None)
-        if source_id == asking or measure is None or measure.private:
+        if (
+            source_id == asking
+            or measure is None
+            or measure.private
+            or (stranger and self._sources[source_id].sensitive)
+        ):
             return None
         return self.read(source_id, measure_id, first, last)
 
@@ -176,14 +182,17 @@ class Measures:
 
 
 class OtherMeasures:
-    """What an addon gets of all the others, to read only."""
+    """What an addon gets of all the others, to read only. A ``stranger`` gets nothing about health or money."""
 
-    def __init__(self, measures: Measures, asking: str) -> None:
+    def __init__(self, measures: Measures, asking: str, *, stranger: bool = False) -> None:
+        self._stranger = stranger
         self._measures = measures
         self._asking = asking
 
     def offered(self) -> list[dict[str, Any]]:
-        return self._measures.offered(self._asking)
+        return self._measures.offered(self._asking, stranger=self._stranger)
 
     def read(self, source_id: str, measure_id: str, first: date, last: date) -> Mapping[date, float] | None:
-        return self._measures.for_addon(self._asking, source_id, measure_id, first, last)
+        return self._measures.for_addon(
+            self._asking, source_id, measure_id, first, last, stranger=self._stranger
+        )

@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.3.0.*
+*This describes Veil 2.4.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
@@ -139,6 +139,10 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Text recognition in Scan | One task at a time, for up to 6 hours. Up to 5 languages at once. 4 minutes, 20,000 words and 400,000 characters for each page. 500 MB of text together with the places of the words. 1,000 cards at once |
 | Descriptions of pictures | One picture at a time in the whole Veil, up to 15 minutes each and 20,000 in one task. The model sees a copy with up to 768 pixels. Half of the processors, at most 8. Needs about 1.5 or 3 GB of free memory, depending on the model. 500,000 texts with 2,000 characters each, 12 words to search for. 5 failures in a row end a task |
 | Services that describe pictures | 5 minutes for a picture, an answer up to 1 MB |
+| Chat | 20,000 chats with 5,000 messages each, 200 folders and 200 instructions. 400,000 characters in a question, 1,000,000 in an answer. 10 files with each question, with 400,000 characters each. An answer has an hour, and 5 minutes without a word |
+| Language models | 50 files of your own, up to 400 GB each. One works at a time. It stays in the memory for 0 to 60 minutes after an answer, 5 at first |
+| Agent | 1 to 50 steps for an answer, up to 16 tools in one step and 40 from each addon. A tool gives back up to 20,000 characters. A web page can have 3 MB. The same step is refused after two times |
+| Servers with tools (MCP) | 100 tools for each. The list is asked for again after 10 minutes |
 | Caption | 2,000 pictures on its page, each kept as a copy with up to 768 pixels |
 | Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB. Logins for 50 sites. Up to 200 files of one page, found with at most 60 requests |
 | Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |
@@ -162,6 +166,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Catalogues in Folio | 50. One page of a catalogue up to 8 MB, a book up to 2 GB |
 | Extensions in Folio | 30 repositories and 300 extensions. A package up to 40 MB, and 80 MB unpacked. Each question: 256 MB for the program and 256 MB for its values, 15 seconds without news, 90 seconds together or 5 minutes in a job, 300 requests with up to 24 MB each and 64 MB together. Scripts 10 seconds. 4 questions at a time |
 | Addons by other people | 30 repositories with 200 addons each. 50 installed, 400 MB together. A package up to 20 MB, 500 files and 40 MB unpacked |
+| What such an addon can reach in Veil | 20 language models with 32,768 tokens in an answer, 5,000 entries of a folder at once, 400 days of dates and numbers at once, 20 tools of its own. The last 50 kinds of blocked attempts are kept |
 | What such an addon may do | 5 MB of values, a database of 500 MB, 20,000 files with 10 GB together. 4 requests at a time with up to 10 MB each. Its page has 10 seconds to open, its program 256 MB of memory and 60 seconds, or 5 minutes without news in a task that can last 6 hours. Its files have up to 2 GB. See the [guide](ADDON_SDK.md#limits) |
 | Drop | 500 files. 2 GB together, or what you choose between 1 and 10,000 GB. 1 GB of the disk always stays free. The shared Drop has its own limit, 5 GB at first. Parts of 8 MB. An upload ends after 5 minutes without news |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |

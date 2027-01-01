@@ -181,7 +181,9 @@ def test_a_program_on_this_computer(open_page: OpenPage, filled: Application, si
         page = open_page("#/settings/services", expect=FAULTS, **size)
         page.get_by_role("button", name="Connect a service").click()
         dialog = page.get_by_role("dialog")
-        dialog.get_by_role("button", name="Program on this computer").click()
+        dialog.get_by_role("region", name="Picture descriptions").get_by_role(
+            "button", name="Program on this computer"
+        ).click()
         here = dialog.get_by_role("switch", name="This program runs on this computer")
         home = dialog.get_by_role("switch", name="This device is in my home network")
         expect(here).to_be_checked()

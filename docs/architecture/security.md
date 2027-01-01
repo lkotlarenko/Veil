@@ -1,6 +1,6 @@
 # How the protection is built
 
-*This describes Veil 2.3.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
+*This describes Veil 2.4.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Encryption](#encryption)
@@ -88,6 +88,8 @@ The model runs on the processor only, so that games keep the graphics card.
 | `base.py` | `Service`: the fields and presets of its form, and what it is for. `StorageService`: what every service for files can do |
 | `s3.py`, `webdav.py` | One kind of storage each |
 | `vision.py` | `VisionService`: a program or a cloud that describes pictures. It can never be chosen as a place for files |
+| `chat.py` | A program or a cloud with language models, which answers as it writes |
+| `mcp.py` | A server with tools for the agent in Chat |
 | `folder.py` | `ScopedFolder`: the only way for the rest of Veil to files at a service |
 | `registry.py` | The services of the owner, their secrets, and who uses them |
 
@@ -177,6 +179,10 @@ sequenceDiagram
   the same address again.
 - **Elsewhere in Veil.** Since SDK 2.0, an addon can have notifications, reminders, dates, search results, numbers and things to share. `told.py` keeps what it wrote down for that, in tables of Veil and within fixed limits. So no program of an addon runs
   when somebody opens the calendar, searches or looks at something shared. Only Veil's own dialog decides who gets something.
+- **The rest of Veil.** Since SDK 3.0, an addon can reach language models, folders, dates, numbers, captions, speech, text in pictures and other tools. `models.py`, `folders.py` and `reading.py` have one way for each, and each way has a permission. The choice of a model or folder
+  is made in the shell, outside of the frame. `link_finders.py` lets an addon find files behind links for a downloader, and the addresses that it names go through `outbound.py` like all others.
+- **Taking rights away.** `rights.py` keeps what the owner switched off, and what was refused. `Guest` asks it for each question, so a change counts at once. `web/community.py` has the page for the owner, and only the owner can change something there.
+- **Quarantine** is a stop with a fixed reason, kept in the database. So it also holds after a restart and an update.
 - **The studio.** `web/studio.py` checks a description and makes the first files from the templates in `core/community/starter`, for the page and for
   `scripts/addon.py` alike. The page in `static/studio` is only loaded when somebody opens it.
 - **Files that changed** on the disk are noticed, because every file is compared with its SHA-256 when it is read.

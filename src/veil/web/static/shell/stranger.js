@@ -8,7 +8,7 @@ import { button, h, icon } from '../kit/dom.js';
 import { sentences, t } from '../kit/i18n.js';
 
 /**
- * @typedef {{ icon: string, title: string, text: string, new: boolean, strong: boolean, risk: 'low' | 'some' | 'high', risk_name: string }} Want
+ * @typedef {{ permission: string, optional: boolean, off: boolean, icon: string, title: string, text: string, new: boolean, strong: boolean, risk: 'low' | 'some' | 'high', risk_name: string }} Want
  * @typedef {{ id: string, name: string, version: string, author: string, license: string, homepage: string, description: string, icon: string, category: string, words: string, listed: boolean,
  *   has_program: boolean, new_program: boolean, wants: Want[], repository: string, address: string }} Facts
  * @typedef {Facts & { sha256: string, size: number, state: 'new' | 'installed' | 'update' | 'other', before: string }} Offer
@@ -22,6 +22,7 @@ export function factsOf(addon, linked = false) {
   if (addon.homepage) rows.push([t('Website'), addon.homepage]);
   return [h('dl', { class: 'facts' }, rows.flatMap(([name, value]) => [h('dt', {}, name), h('dd', { class: 'any-name' }, linked && value.startsWith('https://') ? h('a', { class: 'outside', href: value, target: '_blank', rel: 'noopener noreferrer' }, value) : value)])),
     h('h3', {}, t('What it may do')),
+    addon.wants.some(want => want.optional) && h('p', { class: 'soft' }, t('You can take most of it away again at any time, in the settings under Addons.')),
     h('ul', { class: 'list wants' }, addon.wants.length ? addon.wants.map(want => h('li', {}, icon(want.icon), h('div', { class: 'grow' },
       h('p', { class: 'title' }, h('strong', {}, want.title), h('span', { class: `badge risk ${want.risk}` }, want.risk_name), want.new && h('span', { class: 'badge warn' }, t('New'))), h('p', { class: `any-name${want.strong ? '' : ' soft'}` }, want.text))))
       : h('li', {}, icon('circle-check'), h('p', {}, t('Nothing besides showing its page.'))))];

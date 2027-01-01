@@ -34,6 +34,16 @@ TOLD: Migration = (
     "CREATE TABLE community_shared (addon TEXT NOT NULL, got INTEGER NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL,"
     " about TEXT NOT NULL, created REAL NOT NULL, PRIMARY KEY (addon, got, id)) WITHOUT ROWID",
 )
+RIGHTS: Migration = (
+    # What the owner took away from an addon after installing it. Only the list of the owner counts.
+    "CREATE TABLE community_revoked (addon TEXT NOT NULL, permission TEXT NOT NULL, PRIMARY KEY (addon, permission)) WITHOUT ROWID",
+    # What an addon tried without being allowed to. ``detail`` is at most the name of a server.
+    "CREATE TABLE community_refused (addon TEXT NOT NULL, permission TEXT NOT NULL, detail TEXT NOT NULL, times INTEGER NOT NULL,"
+    " at REAL NOT NULL, PRIMARY KEY (addon, permission, detail)) WITHOUT ROWID",
+    "CREATE TABLE community_crashes (addon TEXT PRIMARY KEY, times INTEGER NOT NULL, at REAL NOT NULL) WITHOUT ROWID",
+    # The language models that this person chose for an addon. ``goal`` says to whom they agreed to send what they write.
+    "CREATE TABLE community_models (addon TEXT NOT NULL, model TEXT NOT NULL, goal TEXT NOT NULL, PRIMARY KEY (addon, model)) WITHOUT ROWID",
+)
 MIGRATIONS: tuple[Migration, ...] = (
     ("CREATE TABLE community_repositories (url TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL, added REAL NOT NULL)",
      # ``about`` is the description that the owner confirmed. ``source`` is the list that it came from, or nothing.
@@ -44,4 +54,5 @@ MIGRATIONS: tuple[Migration, ...] = (
      *DATA),
     MORE,
     TOLD,
+    RIGHTS,
 )  # fmt: skip

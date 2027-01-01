@@ -83,10 +83,6 @@
    "one": "{n} hora",
    "other": "{n} horas"
   },
-  "{n} minutes": {
-   "one": "{n} minuto",
-   "other": "{n} minutos"
-  },
   "less than a minute": "menos de un minuto",
   "The checksum is right": "La suma de comprobación es correcta",
   "The checksum is wrong": "La suma de comprobación es incorrecta",
@@ -224,6 +220,8 @@
   "This download is not on the list any more.": "Esta descarga ya no está en la lista.",
   "Choose where it should go.": "Elige adónde debe ir.",
   "The list has room for {most} downloads. Remove finished ones first.": "La lista tiene sitio para {most} descargas. Quita primero las terminadas.",
+  "Look at the downloads": "Ver las descargas",
+  "Download a file": "Descargar un archivo",
   "Fetch": "Fetch",
   "Download many files from links, quickly and in the background.": "Descarga muchos archivos desde enlaces, rápido y en segundo plano.",
   "Paste any text. Veil finds the links in it.": "Pega cualquier texto. Veil encuentra los enlaces.",

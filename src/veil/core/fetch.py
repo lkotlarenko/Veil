@@ -39,17 +39,24 @@ def fetch_small(
         raise Problem(t("{exc} Check the internet connection and try again.", exc=exc), status=502) from exc
 
 
-def fetch_exactly(job: Job, outbound: OutboundClient, url: str, target: Path, *, name: str, size: int, sha256: str,
-                  allow: Callable[[str], bool]) -> Iterator[int]:  # fmt: skip
+def fetch_exactly(job: Job, outbound: OutboundClient, url: str, target: Path, *, name: str, size: int, sha256: str | None,
+                  allow: Callable[[str], bool], further: bool = False) -> Iterator[int]:  # fmt: skip
     """Write the file and compare it with what is expected. Yield the size of each part.
 
     If the connection breaks, it goes on where it stopped, a few times. Nothing may use ``target`` before this has ended
-    without an error.
+    without an error. With ``further``, it also goes on with what is there from an earlier try, and yields that first.
+    ``sha256`` is only None if nobody could know it before. Then the size has to be enough.
     """
     digest, received = hashlib.sha256(), 0
     pauses = iter(PAUSES)
-    with target.open("xb") as file:
-        while True:
+    with target.open("a+b" if further else "x+b") as file:
+        file.seek(0)
+        while chunk := file.read(CHUNK):
+            job.check()
+            digest.update(chunk)
+            received += len(chunk)
+            yield len(chunk)
+        while received < size or not received:
             before = received
             try:
                 for chunk in _rest(job, outbound, url, received, size, name, allow):
@@ -68,7 +75,7 @@ def fetch_exactly(job: Job, outbound: OutboundClient, url: str, target: Path, *,
                 if pause is None:
                     raise Problem(_why(name, exc, received)) from exc
                 job.pause(pause)
-    if received != size or not secrets.compare_digest(digest.hexdigest(), sha256):
+    if received != size or (sha256 is not None and not secrets.compare_digest(digest.hexdigest(), sha256)):
         target.unlink()
         raise Problem(
             t(

@@ -17,6 +17,7 @@ from veil.addons.booru.about import AboutBooru
 from veil.addons.calendar.about import AboutCalendar
 from veil.addons.caption.about import AboutCaption
 from veil.addons.cards.about import AboutCards
+from veil.addons.chat.about import AboutChat
 from veil.addons.compressor.about import AboutCompressor
 from veil.addons.converter.about import AboutConverter
 from veil.addons.docs.about import AboutDocs
@@ -52,6 +53,7 @@ from veil.core.household.copies import Copies
 from veil.core.household.host import open_host
 from veil.core.i18n import N
 from veil.core.jobs import Lanes
+from veil.core.language import work as models
 from veil.core.lifecycle import PATIENCE, USUAL, Lifecycle
 from veil.core.notifications import host as host_notes
 from veil.core.services import registry as services
@@ -79,6 +81,7 @@ from veil.web.guard import Guard
 from veil.web.server import WebServer
 
 if TYPE_CHECKING:
+    from veil.core.language.center import LocalModels
     from veil.core.media.playback import Playback
     from veil.core.subtitles import Subtitles
 
@@ -100,6 +103,7 @@ ADDONS: tuple[type[Described], ...] = (
     AboutHealth,
     AboutCalendar,
     AboutFolio,
+    AboutChat,
     AboutText,
     AboutCards,
     AboutKana,
@@ -124,6 +128,8 @@ SETTINGS = (
         choices=tuple(LIMITS),
     ),
     Setting("room_for", "text", N("Priority programs"), default=""),
+    Setting("model_rest", "choice", N("Keep a chat model ready"), default="5", choices=models.RESTS),
+    Setting("model_cards", "switch", N("Use the graphics card for chats"), default=True),
 )
 SETUP_LINK_PAUSE = 5.0
 RESTORE_PATIENCE = 90.0  # Seconds in which Veil has to answer with the data of a backup.
@@ -164,6 +170,8 @@ class Application:
         # Lets everything rest that nobody uses. It waits until ``start``.
         self.lifecycle = Lifecycle(lambda: PATIENCE[self.settings.get("rest")])
         self.started = time.monotonic()
+        self._models: LocalModels | None = None
+        self._models_lock = threading.Lock()
         self.has_icon = False  # Whether a program with an icon next to the clock started Veil.
         # Whoever wants to know when the network, an update or the start at login changes.
         self.listeners: list[Callable[[], None]] = []
@@ -205,7 +213,8 @@ class Application:
             copies = self.household.copies = Copies(
                 self.host_database, self.host_secrets, self.household.people, folders, self.keepers, own.contents, own.steps,
             )  # fmt: skip
-            own.furnish(self.outbound, self.binaries, self.services, self.household.seat(own.profile), copies)
+            self.jobs.register(models.OWNER, {models.KIND: models.handler(lambda: self.local_models().shelf)})
+            own.furnish(self.outbound, self.binaries, self.services, self.household.seat(own.profile), copies, self.local_models)  # fmt: skip
             self.household.connect(own)
             self.addons, self.backups, self.navigation, self.home = (
                 own.addons,
@@ -238,6 +247,16 @@ class Application:
         self._setup_opened = -SETUP_LINK_PAUSE
         self._setup_lock = threading.Lock()
         self.setup_code = SetupCode(self._show_setup_page if open_browser else announce)
+
+    def local_models(self) -> LocalModels:
+        """The language models of this computer, for everybody. They are only loaded when somebody asks for them."""
+        with self._models_lock:
+            if self._models is None:
+                from veil.core.language.center import open_models
+
+                client = ServiceClient(self.outbound, self.is_veil)
+                self._models = open_models(self.folders, self.binaries, self.jobs, self.outbound, client, self.governor, self.settings)  # fmt: skip
+            return self._models
 
     def _open_own(self, folders: Folders) -> Space:
         """Open the space of the owner, in the folder where Veil always kept its data."""
@@ -471,6 +490,8 @@ class Application:
     def close(self) -> None:
         self._end_streams()
         self.governor.close()
+        if self._models is not None:
+            self._models.runner.close()
         self.lifecycle.close()
         self.updates.close()
         self.household.close()

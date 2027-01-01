@@ -26,16 +26,20 @@ PLAN = {
 }  # fmt: skip
 RIGHTS = {
     "storage": True, "database": True, "library": True, "input_files": True, "offer_files": ["text"], "keep_files": True, "services": True,
-    "study_cards": True, "programs": ["ffmpeg"], "badge": True, "network": ["*.example.org"],
+    "study_cards": True, "programs": ["ffmpeg"], "badge": True, "network": ["a.example.org"],
     "notifications": True, "dates": True, "search": True, "measures": True, "sharing": True, "stay_awake": True,
+    "language_models": True, "agent_tools": True, "tools": True, "folders": ["folders"], "calendar_feeds": True, "other_measures": True,
+    "captions": True, "speech": True, "read_text": True, "own_times": True, "resolve_links": ["a.example.org"],
 }  # fmt: skip
 LISTS = {name: [{"id": "one", "label": "One"}] for name in ("notifications", "dates", "measures")}
-EVERYTHING = {
-    **PLAN, **LISTS, "sdk_version": 2, "entry_backend": "backend.js", "migrations": ["database/1.sql"],
+LISTS["tools"] = [{"name": "look", "title": "Look", "description": "Looks."}]
+ONLY_PROGRAMS = {"programs", "tools", "speech", "read_text", "own_times", "resolve_links"}
+EVERYTHING: dict[str, Any] = {
+    **PLAN, **LISTS, "sdk_version": 3, "entry_backend": "backend.js", "migrations": ["database/1.sql"],
     "permissions": RIGHTS,
     "accepts": {"action": "View", "kinds": ["text"]}, "widgets": [{"id": "today", "name": "Today"}],
     "gamepad_actions": [{"name": "hello", "label": "Hello", "button": "west"}],
-    "settings_schema": [{"name": "place", "kind": "service", "label": "Place"}],
+    "settings_schema": [{"name": "place", "kind": "service", "label": "Place"}, {"name": "folders", "kind": "folders", "label": "Folders"}],
 }  # fmt: skip
 
 
@@ -43,17 +47,24 @@ def plans() -> dict[str, dict[str, Any]]:
     """Every ability alone, with and without a program, and all together."""
     found: dict[str, dict[str, Any]] = {"nothing": PLAN, "everything": EVERYTHING}
     for name, value in RIGHTS.items():
-        rights = {name: value, **({"library": True} if name in {"offer_files", "keep_files"} else {})}
+        rights = {
+            name: value,
+            **({"library": True} if name in {"offer_files", "keep_files"} else {}),
+            **({"network": ["a.example.org"]} if name == "resolve_links" else {}),
+            **({"input_files": True} if name in {"captions", "speech", "read_text"} else {}),
+        }
         plan = {**PLAN, "permissions": rights, "sdk_version": needed_version({"permissions": rights})}
         if name in LISTS:
             plan[name] = LISTS[name]
         if name == "database":
             plan["migrations"] = ["tables.sql", "more.sql"]
         if name == "services":
-            plan["settings_schema"] = EVERYTHING["settings_schema"]
+            plan["settings_schema"] = EVERYTHING["settings_schema"][:1]
+        if name == "folders":
+            plan["settings_schema"] = EVERYTHING["settings_schema"][1:]
         if name == "input_files":
             plan["accepts"] = EVERYTHING["accepts"]
-        if name != "programs":
+        if name not in ONLY_PROGRAMS:
             found[name] = plan
         found[f"{name} and a program"] = {**plan, "entry_backend": "backend.js"}
     return found

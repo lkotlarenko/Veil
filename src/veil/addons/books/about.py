@@ -14,6 +14,7 @@ from veil.core.measures import Measure
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 
@@ -21,6 +22,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.books.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.books.tools import TOOLS
+
+    return TOOLS
 
 
 class AboutBooks(Described):
@@ -34,6 +41,7 @@ class AboutBooks(Described):
         Measure("finished", N("Books finished"), path="statistics"),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("book"), Shareable("shelf", whole=True))
 
     @classmethod

@@ -89,6 +89,7 @@ class Binaries:
         self._lock = threading.RLock()
         self._versions: dict[tuple[str, int, int], str | None] = {}
         self.looking = Turns()  # Only one picture is described at a time, whoever asked for it.
+        self._intact: set[tuple[str, int, str]] = set()  # Large files that were right the last time.
         self._asked: dict[str, list[str]] = {}  # What each unfinished job fetches.
         jobs.register(
             OWNER,
@@ -117,13 +118,24 @@ class Binaries:
             return find_binary(program)
         return self._own(package, program) or self._of_system(package).get(program)
 
-    def files(self, package_id: str) -> list[Path]:
-        """Return the unpacked downloads of a package. They are compared with their checksums each time."""
+    def places(self, package_id: str) -> list[Path]:
+        """Return where the unpacked downloads of a package are, without looking at them."""
         package = self._present(package_id)
-        paths = [self._folder / package.id / source.name for source in self._sources(package)]
+        return [self._folder / package.id / source.name for source in self._sources(package)]
+
+    def files(self, package_id: str, *, again: bool = True) -> list[Path]:
+        """Return the unpacked downloads of a package. They are compared with their checksums each time, or without
+        ``again`` only once after each start of Veil, as long as nobody touched them."""
+        package = self._present(package_id)
+        paths = self.places(package_id)
         for path, source in zip(paths, self._sources(package), strict=True):
             try:
-                intact = path.stat().st_size == source.size and _digest(path) == source.sha256
+                info = path.stat()
+                key = str(path), info.st_mtime_ns, source.sha256
+                intact = info.st_size == source.size
+                if intact and (again or key not in self._intact):
+                    intact = _digest(path) == source.sha256
+                    self._intact.add(key) if intact else self._intact.discard(key)
             except OSError:
                 intact = False
             if not intact:
@@ -138,6 +150,10 @@ class Binaries:
             item for item in self._packages.values()
             if item.part_of == package_id and task in {None, item.task} and self._own_version(item)
         ]  # fmt: skip
+
+    def memory_of(self, package_id: str) -> int:
+        """How much memory the work with a part takes, if the catalogue says so."""
+        return self._packages[package_id].memory
 
     def _is_whole(self, package: Package) -> bool:
         """An older Veil may have unpacked fewer programs of the same version."""
@@ -157,7 +173,8 @@ class Binaries:
         return signed.newest if signed else self._packages[package_id]
 
     def _sources(self, package: Package) -> tuple[Source, ...]:
-        computer = self._process if package.library else self._computer
+        # A part is loaded by the program that it belongs to, and not by Veil.
+        computer = self._process if package.library and not package.part_of else self._computer
         return package.sources.get(computer) or package.sources.get(ANY) or ()
 
     def _unavailable(self, package: Package) -> str:

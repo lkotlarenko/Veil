@@ -16,6 +16,7 @@ from veil.core.notifications.notes import Topic
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
+    from veil.core.agent.tools import AgentTool
     from veil.core.contract import Addon
 
 DAILY = "daily"  # The topic of the reminder, and its key.
@@ -25,6 +26,12 @@ def _tables() -> Sequence[Migration]:
     from veil.addons.cards.schema import MIGRATIONS
 
     return MIGRATIONS
+
+
+def _tools() -> Sequence[AgentTool]:
+    from veil.addons.cards.tools import TOOLS
+
+    return TOOLS
 
 
 class AboutCards(Described):
@@ -48,6 +55,7 @@ class AboutCards(Described):
         Measure("time", N("Learning time"), "min", path="stats"),
     )
     can_search = True
+    agent_tools = staticmethod(_tools)
     shares = (Shareable("deck", whole=True),)
 
     @classmethod

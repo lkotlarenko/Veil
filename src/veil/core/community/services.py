@@ -14,11 +14,13 @@ import json
 import re
 import threading
 from collections.abc import Callable, Collection, Mapping
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
-from veil.core.capabilities import Manifest
+from veil.core.capabilities import Capabilities, Manifest
 from veil.core.community.extras import Extras, Places
+from veil.core.community.folders import GuestFolders
+from veil.core.community.reading import Reading
 from veil.core.community.told import Told
 from veil.core.contract import AddonContext
 from veil.core.database import Database
@@ -45,22 +47,24 @@ class Data:
     """Small values that addons keep. Each addon only sees its own."""
 
     def __init__(self, database: Database) -> None:
-        self._database = database
+        self.database = database
 
     def keys(self, addon: str, start: str = "") -> list[str]:
-        rows = self._database.read("SELECT key FROM community_data WHERE addon = ? ORDER BY key", addon)
+        rows = self.database.read("SELECT key FROM community_data WHERE addon = ? ORDER BY key", addon)
         return [row["key"] for row in rows if row["key"].startswith(start)]
 
     def all(self, addon: str, start: str = "") -> dict[str, Any]:
         """Everything whose name begins like that. All values of an addon together are never larger than MAX_DATA."""
-        rows = self._database.read(
-            "SELECT key, value FROM community_data WHERE addon = ? ORDER BY key", addon
-        )
+        rows = self.database.read("SELECT key, value FROM community_data WHERE addon = ? ORDER BY key", addon)
         return {row["key"]: json.loads(row["value"]) for row in rows if row["key"].startswith(start)}
 
     def get(self, addon: str, key: str) -> Any:
-        rows = self._database.read("SELECT value FROM community_data WHERE addon = ? AND key = ?", addon, key)
+        rows = self.database.read("SELECT value FROM community_data WHERE addon = ? AND key = ?", addon, key)
         return json.loads(rows[0]["value"]) if rows else None
+
+    def size(self, addon: str) -> int:
+        rows = self.database.read("SELECT COALESCE(SUM(LENGTH(value) + LENGTH(key)), 0) AS size FROM community_data WHERE addon = ?", addon)  # fmt: skip
+        return int(rows[0]["size"])
 
     def put(self, addon: str, key: object, value: Any) -> None:
         if not isinstance(key, str) or not _KEY.fullmatch(key):
@@ -68,24 +72,27 @@ class Data:
         text = json.dumps(value, ensure_ascii=True, separators=(",", ":"))
         if len(text) > MAX_VALUE:
             raise Problem("This value is larger than 256 KB.")
-        with self._database.transaction():
-            others = self._database.read(
+        with self.database.transaction():
+            others = self.database.read(
                 "SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(value) + LENGTH(key)), 0) AS size FROM community_data"
                 " WHERE addon = ? AND key != ?",
                 addon, key,
             )[0]  # fmt: skip
             if others["n"] >= MAX_KEYS or others["size"] + len(text) + len(key) > MAX_DATA:
                 raise Problem("This addon already keeps as much as it may. Delete something in it first.", status=507)  # fmt: skip
-            self._database.write("INSERT OR REPLACE INTO community_data VALUES (?, ?, ?)", addon, key, text)
+            self.database.write("INSERT OR REPLACE INTO community_data VALUES (?, ?, ?)", addon, key, text)
 
     def delete(self, addon: str, key: str) -> None:
-        self._database.write("DELETE FROM community_data WHERE addon = ? AND key = ?", addon, key)
+        self.database.write("DELETE FROM community_data WHERE addon = ? AND key = ?", addon, key)
+
+    def forget_models(self, addon: str) -> None:
+        self.database.write("DELETE FROM community_models WHERE addon = ?", addon)
 
     def forget(self, addon: str) -> None:
-        self._database.write("DELETE FROM community_data WHERE addon = ?", addon)
+        self.database.write("DELETE FROM community_data WHERE addon = ?", addon)
 
     def owners(self) -> set[str]:
-        return {row["addon"] for row in self._database.read("SELECT DISTINCT addon FROM community_data")}
+        return {row["addon"] for row in self.database.read("SELECT DISTINCT addon FROM community_data")}
 
 
 def to_bytes(value: object, limit: int) -> bytes:
@@ -106,19 +113,24 @@ class Services:
     """Answers the questions of one addon."""
 
     def __init__(self, addon: str, manifest: Manifest, context: AddonContext, places: Places,
-                 steps: Callable[[], list[str]], told: Told) -> None:  # fmt: skip
+                 steps: Callable[[], list[str]], told: Told, asked: Capabilities) -> None:  # fmt: skip
         self._addon = addon
         self._rights = manifest.capabilities
+        self._asked = asked  # What the addon had before the owner took something away.
+        self._refused = places.refused
         self._context = context
         self._data = places.data
         self._places = threading.BoundedSemaphore(REQUESTS)
+        folders = GuestFolders(addon, manifest.capabilities.folders, context)
+        extras = Extras(addon, manifest, context, places, steps, self._may_open, folders)
+        self.reading = Reading(addon, manifest, context, places.data.database, extras, folders)
         self._functions: dict[str, tuple[str, Callable[..., Any]]] = {
             "store.get": ("storage", self._get), "store.set": ("storage", self._set),
             "store.delete": ("storage", self._delete), "store.keys": ("storage", self._keys),
             "store.all": ("storage", self._all),
             "fetch": ("network", self._fetch), "cards.keepers": ("study_cards", self._keepers),
             "cards.keep": ("study_cards", self._cards), "files.read": ("input_files", self._read),
-            **Extras(addon, manifest, context, places, steps, self._may_open).functions,
+            **extras.functions, **self.reading.functions,
             **told.functions,
         }  # fmt: skip
 
@@ -131,8 +143,15 @@ class Services:
             raise Problem("Veil has no such service for addons.")
         right, function = known
         if right and not getattr(self._rights, right):
-            raise Problem(t("This addon has no permission for “{right}”.", right=right), status=403)
+            self.refuse(right)
         return function(given, files, job)
+
+    def refuse(self, right: str, detail: str = "") -> NoReturn:
+        """Say no, and remember it for the page that shows the owner what addons tried."""
+        self._refused.note(self._addon, right, detail)
+        if getattr(self._asked, right) and not getattr(self._rights, right):
+            raise Problem("Somebody switched this off for the addon. The settings of Veil show what it may do.", status=403, code="switched_off")  # fmt: skip
+        raise Problem(t("This addon has no permission for “{right}”.", right=right), status=403)
 
     # --- Values ---
 
@@ -155,9 +174,13 @@ class Services:
 
     def _may_open(self, url: str) -> bool:
         try:
-            return self._rights.reaches(page_address(url).host)
+            host = page_address(url).host
         except OutboundError:
             return False
+        if self._rights.reaches(host):
+            return True
+        self._refused.note(self._addon, "network", host)
+        return False
 
     def _fetch(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> dict[str, Any]:
         url, method, headers = given.get("url"), given.get("method") or "GET", given.get("headers") or {}

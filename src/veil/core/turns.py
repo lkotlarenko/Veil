@@ -16,6 +16,19 @@ class Turns:
         self._change = threading.Condition()
         self._busy = False
 
+    def take_now(self) -> bool:
+        """Take the turn only if nobody has it. Then ``give`` has to follow."""
+        with self._change:
+            if self._busy:
+                return False
+            self._busy = True
+            return True
+
+    def give(self) -> None:
+        with self._change:
+            self._busy = False
+            self._change.notify_all()
+
     @contextmanager
     def take(self, job: Job, waiting: str) -> Iterator[None]:
         """Wait until nobody else needs the processors for this. It costs nothing while it waits."""
@@ -37,6 +50,4 @@ class Turns:
         try:
             yield
         finally:
-            with self._change:
-                self._busy = False
-                self._change.notify_all()
+            self.give()

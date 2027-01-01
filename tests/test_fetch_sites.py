@@ -126,7 +126,7 @@ def test_the_page_tells_where_its_film_is(desk: Desk, text: str) -> None:
 
 
 def test_a_list_of_files_is_offered_but_not_chosen(desk: Desk) -> None:
-    links = "<a href='../'>Up</a><a href='a%20b.zip'>a</a><a href='c.mp4'>c</a><a href='about.html'>x</a><a href='https://other.example/d.zip'>d</a>"
+    links = "<a href='../'>Up</a><a href='a%20b.zip'>a</a><a href='c.mp4'>c</a><a href='about.html'>x</a><a href='view.php'>x</a><a href='https://other.example/d.zip'>d</a>"
     desk.web.pages["files.example/all/"] = page(links)
     found = desk.look("https://files.example/all/")
     assert [(item["name"], item["maybe"]) for item in found] == [("a b.zip", True), ("c.mp4", True)]

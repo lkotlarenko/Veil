@@ -8,6 +8,10 @@ export default {
       if (typeof name !== 'string') throw new Error('There is no name.');
       return `Hello ${name.trim() || 'you'}!`;
     },
+//? wakes
+    /** Let Veil call ``wake`` below once, tomorrow. Nothing runs until then. */
+    async tomorrow(_data, veil) { await veil.wakeAt(Date.now() / 1000 + 86400); },
+//? program
   },
 //? tasks
   /** Work that takes longer: ``host.startTask(name, { files })``. It shows its progress, and people can stop it. */
@@ -28,7 +32,27 @@ export default {
       const [file] = veil.files.list();
       await veil.ffmpeg.run({ inputs: [{ ref: file.ref }], options: ['-c:a', 'libmp3lame', '-b:a', '192k'], name: 'sound.mp3' });
     },
+//? speech
+    async listen({ model }, veil) { return (await veil.speech.write({ ref: veil.files.list()[0].ref }, { model })).text; },
+//? reading
+    async read({ languages }, veil) { return (await veil.texts.read({ ref: veil.files.list()[0].ref }, languages)).text; },
+//? wakes
+    /** Veil calls this at the moment that ``veil.wakeAt`` named. */
+    async wake(_data, veil) { await veil.tellPages('awake'); },
 //? tasks
+  },
+//? tools
+  /** What a language model can use in a chat, if somebody allows it. The names are those of ``tools`` in the description. */
+  tools: {
+§tools§
+  },
+//? links
+  /** Finds the files behind a link for tools that load files. */
+  links: {
+    async find({ url }, veil) {
+      const page = await veil.fetch(url);
+      return [...page.text().matchAll(/https:\/\/[^"'\s<>]+\.(?:jpg|png|mp4|mp3)/g)].slice(0, 50).map(([address]) => ({ url: address }));
+    },
   },
 //.
 };

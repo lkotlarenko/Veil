@@ -54,6 +54,7 @@ class JobHandler:
     needs_space: int = 0
     max_bytes: int = 8 * 1024**3
     resume: bool = False
+    aside: bool = False  # Somebody looks at the answer as it comes. It takes no lane from others, and is not in the list of tasks.
 
 
 @dataclass
@@ -105,7 +106,7 @@ class Job:
                 "result": self.result, "file": self.file, "size": self.size, "error": t(self.error),
                 "created": int(self.created), "expires": int(self.expires) if self.expires else None,
                 "patient": self.state == QUEUED and self.engine.is_patient(self),
-                "slower": self.state == RUNNING and self.engine.governor.busy,
+                "aside": self.handler.aside, "slower": self.state == RUNNING and self.engine.governor.busy,
             }  # fmt: skip
 
     # --- For handlers ---
