@@ -231,6 +231,7 @@ def test_lyrics_move_along(open_page: OpenPage, tunes: TunesAddon, music: Path) 
 def test_the_queue_can_be_changed(open_page: OpenPage, tunes: TunesAddon, music: Path) -> None:
     page = open_page("#/tunes/songs", **DESKTOP)
     row(page, "Hit 2").get_by_role("button").first.click()
+    expect(page.get_by_role("button", name=re.compile("Open the player"))).to_be_visible()  # It has a queue.
     row(page, "First light").get_by_role("button", name="More").click()
     page.get_by_role("button", name="Play next").click()
     page.get_by_role("button", name=re.compile("Open the player")).click()

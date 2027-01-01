@@ -359,9 +359,11 @@ def test_messages_of_the_browser_only_appear_while_nobody_looks(open_page: OpenP
 def test_an_old_list_never_takes_back_a_new_message(open_page: OpenPage, on: Application) -> None:
     page = open_page("#/settings/notifications", **DESKTOP)
     allow(page)
+    before = set(on.events._subscriptions)
     page.evaluate(AWAY, True)
     unseen = f"navigator.locks.query().then(all => !all.held.some(lock => lock.name === '{WATCHED}'))"
-    wait_for(lambda: page.evaluate(unseen) and len(on.events._subscriptions) == 1)
+    # The connection of the page that could be seen ends a little later than the new one begins, or the other way round.
+    wait_for(lambda: page.evaluate(unseen) and len(set(on.events._subscriptions) - before) == 1)
     say(on, "First", key="a")
     wait_for(lambda: len(outside(page)) == 1)
     page.wait_for_timeout(300)

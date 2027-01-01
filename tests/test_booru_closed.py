@@ -157,7 +157,9 @@ def test_many_boards_of_one_service_are_added_together(
     service = Service(web)
     for module in (definition, polite):
         monkeypatch.setattr(module, "SHARED_HOSTS", ("boards.example",))
-    monkeypatch.setattr(booru_of(veil).sources.outbound, "_interval", 0.06)
+    monkeypatch.setattr(
+        booru_of(veil).sources.outbound, "_interval", 0.2
+    )  # A slow computer may be late by more than one rest.
     urls = "\n".join(f"https://{board}.boards.example/" for board in "abcdef")
     job = send(veil, browser, "sources/add", urls=urls)
     assert job.result["added"] == 6, job.result["results"]

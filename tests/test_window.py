@@ -8,8 +8,10 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -173,12 +175,16 @@ def test_a_person_signs_in(program: InstalledBrowser, web: FakeWeb, tmp_path: Pa
         b"<script>setTimeout(() => { location = '/home'; }, 500)</script><img src='http://other.example/x'>"
     )
     web.pages["club.example/"] = Answer(200, html, script)
-    web.pages["club.example/home"] = Answer(200, {**html, "Set-Cookie": f"member=yes; {YEAR}"}, b"Hello")
+    web.pages["club.example/home"] = Answer(
+        200, {**html, "Set-Cookie": f"member=yes; {YEAR}"}, b"Hello <img src='/after'>"
+    )
+    web.pages["club.example/after"] = Answer(200, {"Content-Type": "image/png"}, b"")
     web.pages["other.example/x"] = Answer(200, {"Set-Cookie": f"strange=1; {YEAR}"})
     begun = time.monotonic()
 
     def done() -> bool:
-        seen = any(item.path == "/home" for item in web.requests)
+        # Only a browser that has read the page, and with it the cookie, asks for its picture.
+        seen = any(item.path == "/after" for item in web.requests)
         return seen and time.monotonic() - begun > 6
 
     signed = sign_in(
@@ -187,6 +193,29 @@ def test_a_person_signs_in(program: InstalledBrowser, web: FakeWeb, tmp_path: Pa
     )  # fmt: skip
     assert signed is not None and [(one.name, one.value) for one in signed.cookies] == [("member", "yes")]
     assert "Mozilla/5.0" in signed.agent and list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("late", [0, 1, 2])
+def test_a_cookie_that_arrives_after_the_last_click_counts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, late: int) -> None:  # fmt: skip
+    """Browsers write cookies down a little later. Whoever says at once that they are done must not have to sign in again."""
+    looks = 0
+
+    def look(profile: Path) -> list[Found]:
+        nonlocal looks
+        looks += 1
+        return [Found("club.example", "member", "yes")] if looks > late + 1 else []
+
+    @contextmanager
+    def opened(*_: object) -> Iterator[window._Visit]:
+        proxy: Any = SimpleNamespace(agent="Mozilla/5.0")
+        yield window._Visit(look, tmp_path, proxy, SimpleNamespace(wait=lambda seconds: None))
+
+    monkeypatch.setattr(window, "_open", opened)
+    signed = sign_in(
+        InstalledBrowser("Any", "firefox", tmp_path), "http://club.example/", lambda found: True, outbound=None, folder=tmp_path,  # type: ignore[arg-type]
+        timeout=40.0, pause=lambda seconds: None, done=lambda: True,
+    )  # fmt: skip
+    assert signed is not None and [one.name for one in signed.cookies] == ["member"]
 
 
 def test_which_hosts_get_a_cookie() -> None:

@@ -66,7 +66,10 @@ def main(words: list[str]) -> int:
         return max(
             run(folder, ["tests", f"--kind={kind}", f"--part={part}", *more, *how])
             for kind in kinds
-            for how in (together, ["-m", "alone"])
+            for how in (
+                together,
+                ["-m", "alone", "-o", "faulthandler_timeout=240"],
+            )  # A large model takes its time.
         )
     finally:
         for _ in range(20):  # A program that just ended may hold a file for a moment, above all on Windows.

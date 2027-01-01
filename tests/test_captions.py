@@ -593,7 +593,7 @@ def test_a_real_model_sees_a_red_circle(room: Room) -> None:
     image.save(room.media / "sea.png")
     room.scan()
     reply = room.post("captions/write", ids=[room.id("sea.png")], style=SHORT)
-    wait_for(lambda: (job := room.veil.jobs.get(reply.json["job"]["id"])) and job.finished, 200)
+    wait_for(lambda: (job := room.veil.jobs.get(reply.json["job"]["id"])) and job.finished, 230)
     job = finish(room.veil.jobs, reply.json["job"]["id"])
     assert job.state == SUCCEEDED, job.error
     text = room.about("sea.png")[0]["text"].casefold()

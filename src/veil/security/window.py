@@ -32,6 +32,7 @@ from veil.security.outbound import OutboundClient
 from veil.security.proxy import PublicProxy
 
 LOOK_EVERY = 1.0  # Only while the window is open.
+SETTLE = 5.0  # Seconds that a cookie gets to arrive after the person is done.
 MAX_BYTES = 512 * 1024**2
 MAX_MESSAGE = 4 * 1024**2
 MAX_COOKIES_FILE = 64 * 1024**2
@@ -151,14 +152,18 @@ def sign_in(
     """
     kept: list[Found] = []
     agent = ""
+    asked = 0.0
     with _open(browser, url, outbound, folder, on_open, options) as visit:
         for ended in visit.looks(timeout, pause):
             # A browser that is closing answers nothing any more. Then the last answer counts.
             if visit.cookies or not ended:
                 kept = [found for found in visit.cookies if found.value and belongs(found)]
             agent = visit.agent
-            if done():
+            # A browser writes a cookie down a moment after it got it. So there is at least one more look after the person is done.
+            if asked and (kept or time.monotonic() - asked > SETTLE):
                 break
+            if not asked and done():
+                asked = time.monotonic()
     return SignedIn(agent, tuple(kept)) if kept and agent else None
 
 
