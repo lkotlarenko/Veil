@@ -246,6 +246,20 @@ def test_a_unit_opens_without_a_test(open_page: OpenPage, browser: Browser) -> N
     look(page, "kana-path-n4")
 
 
+def test_news_from_elsewhere_do_not_take_the_focus_away(open_page: OpenPage, browser: Browser) -> None:
+    page = open_page("#/kana", **DESKTOP)
+    for name in ("Start here", re.compile("Kanji and Reading: N4")):
+        place = page.get_by_role("button", name=name)
+        place.focus()
+        place.evaluate("element => { element.dataset.old = '1'; }")
+        assert (
+            browser.post(f"{API}/prefs", {"prefs": {"goal": 60 if name == "Start here" else 15}}).status
+            == 200
+        )
+        expect(page.locator("[data-old]")).to_have_count(0)  # The page was drawn again.
+        expect(place).to_be_focused()
+
+
 def test_a_review_of_the_path(open_page: OpenPage, browser: Browser, veil: Application) -> None:
     things = [{"id": one, "right": True} for one in ("w:会社", "j:会", "s:今日は暑いです", "x:カメラ")]
     assert browser.post(f"{API}/lesson", {"lesson": "review", "answers": things, "kana": []}).status == 200

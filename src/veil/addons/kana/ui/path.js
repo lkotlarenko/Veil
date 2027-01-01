@@ -67,7 +67,8 @@ export function createPath(desk) {
 
   const draw = () => {
     const active = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement : null;
-    const key = active?.dataset.lesson;
+    // Something else may have changed while somebody was here, so the same thing gets the focus again.
+    const same = !active ? '' : active.dataset.lesson ? `[data-lesson="${CSS.escape(active.dataset.lesson)}"]` : active.getAttribute('aria-controls') ? `[aria-controls="${CSS.escape(active.getAttribute('aria-controls') || '')}"]` : active.matches('[data-first]') ? '[data-first]' : '';
     const { lessons } = desk.state.walk;
     const all = content.units.flatMap(unit => unit.lessons);
     const next = all.find(lesson => lessons[lesson.id] === 'open');
@@ -96,7 +97,7 @@ export function createPath(desk) {
           h('span', { class: 'stack stack-tight grow' }, h('strong', {}, unit.name), h('span', { class: 'small soft' }, t`${done} of ${unit.lessons.length} lessons`)), icon('chevron-down'));
         return h('section', { class: 'card stack fill' }, h('h2', { class: 'kn-unit-title' }, toggle), list);
       }));
-    if (key) /** @type {HTMLElement | null} */ (element.querySelector(`[data-lesson="${CSS.escape(key)}"]`))?.focus({ preventScroll: true });
+    if (same) /** @type {HTMLElement | null} */ (element.querySelector(same))?.focus({ preventScroll: true });
   };
   return { element, show: draw, changed: draw };
 }

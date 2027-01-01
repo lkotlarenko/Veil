@@ -35,8 +35,8 @@ def play(open_page: OpenPage, size: dict[str, Any], *, pad: bool = False, letter
     page.reload()
     page.evaluate("location.hash = '#/gallery'")
     page.get_by_role("searchbox").fill("beach")
-    expect(page.locator(".tile")).to_have_count(1)
-    page.locator(".tile").first.click()
+    # On a very small screen, only one tile is drawn before the search has ended, too.
+    page.get_by_role("button", name="beach").first.click()
     page.wait_for_function(
         "() => { const v = document.querySelector('.stage video'); return v && !v.paused && v.currentTime > 0; }"
     )
