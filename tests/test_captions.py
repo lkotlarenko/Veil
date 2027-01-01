@@ -23,6 +23,7 @@ from tests.tools import FOLDER, use_tools
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.captions import desk as caption_desk
+from veil.core.captions.asking import crashed
 from veil.core.captions.engine import PROGRAM, Engine
 from veil.core.captions.store import WHOLE, CaptionStore, fingerprint
 from veil.core.captions.words import (
@@ -639,6 +640,30 @@ def test_the_program_sees_a_small_copy_and_nothing_of_the_person(room: Room, tmp
 def test_a_program_that_breaks_is_a_calm_message(room: Room, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:  # fmt: skip
     job = ask(room, fake_program(tmp_path, body), tmp_path, monkeypatch, Wish(SHORT, "en", ""))
     assert job.state == FAILED and "could not be described" in job.error and room.about("sea.png") == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot start a script")
+def test_an_answer_is_kept_if_the_program_breaks_while_it_closes(room: Room, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    """llama.cpp sometimes does on Windows. By then everything is written, and three line breaks say so."""
+    count = tmp_path / "count"
+    body = f"if '-m' not in sys.argv:\n    sys.exit()\nopen({str(count)!r}, 'a').write('x')\nprint('A red circle.\\n\\n', flush=True)\nos.abort()"
+    job = ask(room, fake_program(tmp_path, body), tmp_path, monkeypatch, Wish(SHORT, "en", ""))
+    assert job.state == SUCCEEDED, job.error
+    assert [one["text"] for one in room.about("sea.png")] == ["A red circle."] and count.read_text() == "x"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot start a script")
+def test_a_program_that_breaks_in_the_middle_gets_one_more_try(room: Room, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    count = tmp_path / "count"
+    body = f"if '-m' not in sys.argv:\n    sys.exit()\nopen({str(count)!r}, 'a').write('x')\nif open({str(count)!r}).read() == 'x':\n    print('A red', flush=True)\n    os.abort()\nprint('A red circle.')"
+    job = ask(room, fake_program(tmp_path, body), tmp_path, monkeypatch, Wish(SHORT, "en", ""))
+    assert job.state == SUCCEEDED, job.error
+    assert [one["text"] for one in room.about("sea.png")] == ["A red circle."] and count.read_text() == "xx"
+
+
+@pytest.mark.parametrize(("code", "broke"), [(0, False), (1, False), (3221226356, True), (3221225477, True), (-6, True), (-11, True), (-9, False), (-15, False)])  # fmt: skip
+def test_what_counts_as_a_crash(code: int, broke: bool) -> None:
+    assert crashed(code) is broke
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Only Linux limits it from outside")

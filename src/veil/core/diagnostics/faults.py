@@ -95,7 +95,8 @@ class FaultBook:
 
     def settle(self) -> None:
         """Wait until everything is written that was reported until now."""
-        writer = self._writer
+        with self._lock:  # Whoever makes a writer holds it until the writer runs.
+            writer = self._writer
         if writer is not None and writer is not threading.current_thread():
             writer.join(5.0)
 

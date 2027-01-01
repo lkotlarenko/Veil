@@ -194,3 +194,24 @@ def test_a_crash_of_the_last_run_is_there_and_stays_away_when_cleared(veil: Appl
     veil.crashes._add(Crash("one", time.time() - 9, "error", "1.0.0", trace=["veil.app:1 in run"]))
     veil.faults.take_crashes(veil.crashes.all())
     assert [fault["code"] for fault in veil.faults.all()] == ["stopped"]
+
+
+def test_waiting_for_the_book_while_its_writer_only_starts(
+    book: FaultBook, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Veil was closed in the very moment in which a fault was reported, and waited for a thread that did not run yet."""
+    reached = threading.Event()
+
+    class Slow(threading.Thread):
+        def start(self) -> None:
+            reached.set()
+            time.sleep(0.2)
+            super().start()
+
+    reporter = threading.Thread(target=lambda: book.soon("update"))
+    monkeypatch.setattr(threading, "Thread", Slow)
+    reporter.start()
+    assert reached.wait(5)
+    book.settle()
+    reporter.join()
+    assert [one["code"] for one in book.all()] == ["update"]

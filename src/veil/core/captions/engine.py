@@ -47,6 +47,7 @@ _GRAMMAR_BOTH = (
     'tag ::= "\\"" [^,.\\n:;<>`(){}0-9 "*#\\\\-] [^,.\\n:;<>`(){}"*#\\\\]{1,23} "\\""'
 )
 _LETTERS = 6  # For each piece of a word. A longer text would leave no room for the words.
+_ENDING = b"\n\n\n"  # One line break ends the answer, two the program.
 _FAILED = N("The picture could not be described. This computer may have too little free memory for it.")
 
 
@@ -104,4 +105,4 @@ class Engine:
         elif wish.style == TAGS:
             options += ["--grammar", _GRAMMAR % (MOST_TAGS[wish.detail] - 1)]
         home = private_folder(job.folder / "home")
-        return ask(job, self._binaries, program, part, options, home, timeout=TIMEOUT, failed=_FAILED, alone=("--no-mmproj-offload",))  # fmt: skip
+        return ask(job, self._binaries, program, part, options, home, timeout=TIMEOUT, failed=_FAILED, alone=("--no-mmproj-offload",), ending=_ENDING)  # fmt: skip

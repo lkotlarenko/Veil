@@ -26,6 +26,7 @@
 - After an update, a tab that was still open could show **This page could not be opened** until it was loaded again. Veil now renews the page by itself.
 - Opening or reloading **Saved** in Boards no longer jumps to **Posts**.
 - On some computers, Veil took its own answer for a game and unloaded the model after every question.
+- On Windows, describing a picture could fail although the description was complete. Veil now keeps it.
 
 ### Good to know
 - Chrome on Android only installs Veil as an app if the phone trusts its certificate. Whoever only taps **Proceed** at the warning gets a bookmark.
