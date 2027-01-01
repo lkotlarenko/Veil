@@ -73,7 +73,8 @@ export const SECTIONS = [
     { title: t('Network port'), options: [t('Port')], words: t('number network address') },
     { title: t('Helper programs'), words: t('ffmpeg yt-dlp deno whisper tesseract languages text recognition ocr set up download tools') },
     { title: t('Diagnostics and bug reports'), options: [t('Create a bug report'), t('Start in safe mode')], words: t('crash error log problem broken help repair support') },
-    { title: t('Build your own addon'), options: [t('Build an addon')], words: t('studio developer sdk javascript make') },
+    { title: t('Addon Creator'), options: [t('Show in the navigation bar')], words: t('build create new visual designer developer sdk code') },
+    { title: t('How addons are made'), options: [t('Open the studio')], words: t('studio developer sdk javascript make') },
     { title: t('Uninstall Veil'), words: t('uninstall delete remove') }] },
   { id: 'credits', group: 'system', name: t('Credits & About'), icon: 'heart', text: t('Who made Veil and what it is built with'), cards: [
     { title: t('About Veil'), options: [t('Source code'), t('Report a problem'), t('Show the introduction again')], words: t('version licence license source code bug') },

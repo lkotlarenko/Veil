@@ -24,10 +24,11 @@ import { jobCard, jobProblem, sizeText } from './job-card.js';
 import { presetCards } from './preset-cards.js';
 import { sliderField } from './slider-field.js';
 import { createSplit } from './split.js';
+import { dayField, timeField } from './when-fields.js';
 
 export const hostKit = {
   h, svg, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading,
-  textField, switchField, choiceField, sliderField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, createSplit, openViewer,
+  textField, switchField, choiceField, sliderField, dayField, timeField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, createSplit, openViewer,
   markdown, setCheck, plainText, linked, webAddress, copyText, copyPicture, picturesIn, saveFile, openFiles,
   jobCard, jobProblem, sizeText, clockText: clock, focusElement, onAction, isTextField,
 };

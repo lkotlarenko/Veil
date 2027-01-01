@@ -58,7 +58,7 @@ def test_every_screen_is_readable_and_easy_to_touch(
         assert page.evaluate(CHECK_DESIGN) == [], place
 
     expect(page.locator("html")).to_have_attribute("data-theme", theme)
-    expect(page.locator(".addon-card")).to_have_count(len(ADDONS))
+    expect(page.locator(".addon-card")).to_have_count(len([addon for addon in ADDONS if not addon.aside]))
     check("home")
     page.get_by_role("button", name="Connect a phone").click()
     expect(page.get_by_text("Allow devices on my Wi-Fi")).to_be_visible()

@@ -1,6 +1,6 @@
 # Write an addon for Veil
 
-*This describes Veil 2.4.0.*
+*This describes Veil 2.5.0.*
 
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.
@@ -59,7 +59,7 @@ flowchart LR
   gate -->|no| stop["Refused, with a message"]
 ```
 
-The same map is in Veil, with everything that you can call: open **Settings**, **Advanced**, **Build an addon**. It is also in the
+The same map is in Veil, with everything that you can call: open **Settings**, **Advanced**, **Open the studio**. It is also in the
 [demo](https://lkotlarenko.github.io/Veil/#/settings/studio).
 
 An addon by somebody else never runs inside Veil:
@@ -82,7 +82,9 @@ and Veil checks every question.
 
 ## Your first addon
 
-The quickest way needs nothing but Veil. Open **Settings**, **Advanced**, **Build an addon**, and choose **Plan yours**. Fill in what your addon is and what it needs, look at the
+The quickest way needs nothing but Veil, and no code: the [Addon Creator](USER_GUIDE.md#build-a-tool-of-your-own) puts an addon together from parts, shows it at once, and lets you go on in the code.
+
+To write everything yourself, open **Settings**, **Advanced**, **Open the studio**, and choose **Plan yours**. Fill in what your addon is and what it needs, look at the
 question that people will see, and download the first files. They are a complete addon with an example for each ability that you chose, and
 their `README.md` says how to go on.
 
@@ -217,6 +219,10 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `showLoading(element)` | Shows after a moment that something is loading |
 | `sizeText(bytes)` | A size that people can read, such as 1.5 MB |
 | `clockText(seconds)` | How long something lasts, such as 1:02:03 |
+| `dayText(day, options)`, `timeText(time)` | A day such as `2026-03-09` and a time such as `08:30`, as people write them in their language |
+| `dayField({ label, value, today, clear, onChange })` | A field for a day, with the calendar of Veil. `read()` gives `2026-03-09`, or an empty text, and `set(day)` changes it |
+| `timeField({ label, value, onChange })` | The same for a time such as `08:30` |
+| `charts()` | Resolves to `columnChart`, `lineChart` and `barList`, with a table of the same numbers for people who cannot see them |
 
 ### Fields
 
@@ -876,7 +882,7 @@ So that people find your addon by its name, propose it for the community list. I
 
 1. Publish the source in a public repository with an open licence, and write its address into `homepage`.
 2. Publish the package in the same repository. Give each version a file of its own, such as `my-addon-1.0.0.veiladdon`.
-3. In Veil, open **Settings**, **Advanced**, **Build an addon**, **Share it**. Choose the package and paste its public address.
+3. In Veil, open **Settings**, **Advanced**, **Open the studio**, **Share it**. Choose the package and paste its public address.
    Veil looks at it like the check on GitHub does, and writes the file for the list. `scripts/community.py add ADDRESS` does the same.
 4. Drop this file into [the folder with the entries](https://github.com/lkotlarenko/Veil/upload/main/docs/community/addons), and choose **Propose changes**.
 
@@ -937,3 +943,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 2.1 | Veil 2.1.1 | `openFiles` |
 | 2.2 | Veil 2.2.1 | `clockText`, `createSplit` |
 | 3.0 | Veil 2.4.0 | `"sdk_version": 3` with `models`, `tools`, `folders`, `captionsOf`, `calendar`, `statistics`, `speech`, `texts`, `wakeAt`, `view`, `sendLink`, `library.send`, `ffmpeg.hardware`, the groups `tools` and `links`, their permissions, the fields `tools` and `accepts_links`, and settings of the kind `folders`. The owner can take permissions away again |
+| 3.1 | Veil 2.5.0 | `charts`, `dayField`, `timeField`, `dayText` and `timeText` of the page |

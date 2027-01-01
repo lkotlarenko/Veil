@@ -8,7 +8,8 @@ import { hostKit } from '../components/host-kit.js';
 import { onAction } from '../input/actions.js';
 import { definePrompts } from '../input/prompts.js';
 import { toast } from '../kit/dialog.js';
-import { explain } from '../kit/dom.js';
+import { dayText, timeText } from '../kit/days.js';
+import { explain, loadStyle } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { VeilError } from '../kit/api.js';
 import { LANGUAGE, many, number, t } from '../kit/i18n.js';
@@ -83,7 +84,7 @@ export function createGuestHost(addon, root, ask) {
     ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '3.0',
+    sdk: '3.1',
     /** The language of Veil for this person, such as ``es``, and texts in it. The words lie in ``locales/es.json`` of the addon. */
     language: LANGUAGE, t, many, number,
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
@@ -347,6 +348,13 @@ export function createGuestHost(addon, root, ask) {
     showPrompts: (element, set) => { const id = `addon-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     /** The address of a file next to the page, for pictures and sounds. @param {string} name */
     file: name => new URL(`../../addon/${name}`, import.meta.url).href,
+    /** Charts with a table of the same numbers. They are only loaded when a page shows some. */
+    charts: async () => {
+      const [{ barList, columnChart, lineChart }] = await Promise.all([import('../kit/chart.js'), loadStyle(new URL('../kit/chart.css', import.meta.url).href)]);
+      return { barList, columnChart, lineChart };
+    },
+    /** What people read instead of 2026-03-09 and 08:30. */
+    dayText, timeText,
     /** A whole form for an addon that makes a file from others. @param {import('./task-page.js').TaskPage} options */
     taskPage: options => taskPage(/** @type {any} */ (host), options),
   };

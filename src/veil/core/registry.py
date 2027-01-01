@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict
 from datetime import datetime
 from functools import partial
@@ -43,6 +43,7 @@ from veil.security.paths import FolderRights
 from veil.security.secrets import SecretStore
 
 if TYPE_CHECKING:
+    from veil.core.community.workshop import Workshop
     from veil.core.language.center import Language, LocalModels
 
 _ROUTE = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*(/\{[a-z]+\})?")
@@ -66,6 +67,8 @@ class AddonRegistry:
 
         self.rights = rights or FolderRights()
         self.stands: dict[str, Stand] = {}
+        # Addons that somebody is just writing. They can be opened like all others, but the rest of Veil does not know them.
+        self.drafts: dict[str, Stand] = {}
         self.addons = Addons(lambda: self.stands)
         self.binaries = binaries
         self.shared = SharedFolders(picker)
@@ -80,6 +83,8 @@ class AddonRegistry:
         self.link_finders = LinkFinders()
         self.transcriber = Transcriber(binaries)
         self.captions = Captions(database, secrets, binaries, services)
+        # Set by the application, which knows the household.
+        self.workshop: Callable[[], Workshop] = _no_workshop
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
         self._database = database
@@ -99,7 +104,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Described]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms, self._language, self.tools, self.link_finders
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms, self._language, self.tools, self.link_finders, lambda: self.workshop()
         )  # fmt: skip
         jobs.wake = self._wake_for_jobs
         for addon in addons:
@@ -131,8 +136,34 @@ class AddonRegistry:
 
     def _wake_for_jobs(self, addon_id: str) -> None:
         """Work of this addon waits, so it has to say how it is done."""
-        if stand := self.stands.get(addon_id):
+        if stand := self.find(addon_id):
             stand.wake()
+
+    def find(self, addon_id: str) -> Stand | None:
+        """Whoever answers at the addresses of this addon, also a draft."""
+        return self.stands.get(addon_id) or self.drafts.get(addon_id)
+
+    def try_out(self, addon: type[Described]) -> None:
+        """Let somebody open an addon that they are writing. Nothing of it shows up anywhere else."""
+        addon.check()
+        self.end_draft(addon.id)
+        with self._lock:
+            stand = self._stand(addon)
+            if addon.notifies:
+                self._tell_notes(addon, stand, page=False)
+            self.drafts = {**self.drafts, addon.id: stand}
+        self.on_change()
+
+    def end_draft(self, addon_id: str) -> None:
+        with self._lock:
+            old = self.drafts.get(addon_id)
+            if old is None:
+                return
+            self.drafts = {name: stand for name, stand in self.drafts.items() if name != addon_id}
+            self._notifications.arrange([*self.stands, *self.drafts])
+            self.on_change()
+            self._jobs.withdraw(addon_id)
+            old.close()
 
     def add(self, addon: type[Described]) -> None:
         """Add an addon while Veil runs. It replaces nothing: whoever wants that removes the old one first."""
@@ -197,13 +228,23 @@ class AddonRegistry:
             if setting.kind == "service":
                 settings.checks[setting.name] = self._services.check
 
-    def _place(self, addon: type[Described]) -> Stand:
-        """Make room for an addon. It is not loaded for this."""
+    def _stand(self, addon: type[Described]) -> Stand:
         stand = Stand(
             addon, self._make(addon), self._database, begin=self._begin, end=self._end, busy=self._jobs.is_busy,
             usual=lambda: self._lifecycle.usual, woken=self._lifecycle.look, clock=self._clock,
         )  # fmt: skip
         self._reset(stand)
+        return stand
+
+    def _tell_notes(self, addon: type[Described], stand: Stand, *, page: bool = True) -> None:
+        self._notifications.take(
+            Source(addon.id, addon.name, addon.icon, addon.notifies, due=stand.reminder_due, act=stand.note_action,
+                   plan=stand.plan_reminders, page=page)
+        )  # fmt: skip
+
+    def _place(self, addon: type[Described]) -> Stand:
+        """Make room for an addon. It is not loaded for this."""
+        stand = self._stand(addon)
         context = stand.context
         if addon.offers_files:
             self.inputs.offer(addon.id, addon.name, stand, addon.offered_kinds)
@@ -237,10 +278,7 @@ class AddonRegistry:
                 )
             )
         if addon.notifies:
-            self._notifications.take(
-                Source(addon.id, addon.name, addon.icon, addon.notifies, due=stand.reminder_due, act=stand.note_action,
-                       plan=stand.plan_reminders)
-            )  # fmt: skip
+            self._tell_notes(addon, stand)
         for setting in addon.settings_schema:
             if setting.kind == "service":
                 self._services.tell_use(addon.id, addon.name, partial(_services_of, stand, setting.name))
@@ -266,7 +304,7 @@ class AddonRegistry:
         self.calendar_feeds.arrange(list(self.stands))
         self.measures.arrange(list(self.stands))
         self.link_finders.arrange(list(self.stands))
-        self._notifications.arrange(list(self.stands))
+        self._notifications.arrange([*self.stands, *self.drafts])
 
     def switch(self, addon_id: str, enabled: bool) -> None:
         """Switch an addon on or off, now and for later starts."""
@@ -306,6 +344,10 @@ class AddonRegistry:
         """The ids of all addons in the usual order, also of those that are off."""
         return list(self._known)
 
+    def aside(self) -> list[str]:
+        """The ids of those that few people need."""
+        return [name for name, addon in self._known.items() if addon.aside]
+
     def overview(self) -> list[dict[str, Any]]:
         """Describe all addons for the settings, also those that are off."""
         return [
@@ -333,7 +375,7 @@ class AddonRegistry:
 
     def state_of(self, memory: dict[str, Any], addon_id: str) -> Any:
         """Return what an addon remembers about one browser. ``memory`` belongs to the session."""
-        stand = self.stands.get(addon_id)
+        stand = self.find(addon_id)
         if stand is None:
             raise Problem(SWITCHED_OFF, status=404)
         with stand.using() as addon, self._state_lock:
@@ -352,7 +394,8 @@ class AddonRegistry:
         hidden = {setting.name for setting in addon.settings_schema if setting.kind in {"folders", "service"}}
         return [setting for setting in addon.settings_schema if not {setting.name, setting.needs} & hidden]
 
-    def public(self) -> list[dict[str, Any]]:
+    def public(self, stands: Collection[Stand] | None = None) -> list[dict[str, Any]]:
+        """Describe addons for the page: those that are on, or these."""
         return [
             {
                 "id": addon.id, "name": addon.name, "short_name": addon.short_name, "words": addon.words, "description": addon.description, "icon": addon.icon,
@@ -360,14 +403,14 @@ class AddonRegistry:
                 "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions), "needs": self.binaries.packages_of(addon.frame.needs)},
                 "badge": addon.sign(),
                 "has_style": (addon.ui() / "style.css").is_file(),
-                "lends": addon.lends, "shares": bool(addon.shares), "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
+                "aside": addon.aside, "lends": addon.lends, "shares": bool(addon.shares), "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
                 "links": _links_of(addon, settings),
                 "shortcuts": [asdict(shortcut) for shortcut in addon.shortcuts],
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in self._offered(addon)],
                 "values": settings.public(),
             }
-            for addon, settings in ((stand.about, stand.context.settings) for stand in self.stands.values())
+            for addon, settings in ((stand.about, stand.context.settings) for stand in (self.stands.values() if stands is None else stands))
         ]  # fmt: skip
 
     # --- Rest and waking up, see ``Lifecycle`` ---
@@ -379,14 +422,17 @@ class AddonRegistry:
                 stand.wake()
 
     def next_time(self, usual: float) -> float | None:
-        times = [at for stand in self.stands.values() if (at := stand.rest_time(usual)) is not None]
-        if (alarm := self.alarms.next(self.stands)) is not None:
+        times = [at for stand in self._all() if (at := stand.rest_time(usual)) is not None]
+        if (alarm := self.alarms.next([*self.stands, *self.drafts])) is not None:
             times.append(alarm)
         return min(times, default=None)
 
+    def _all(self) -> list[Stand]:
+        return [*self.stands.values(), *self.drafts.values()]
+
     @property
     def awake(self) -> list[Stand]:
-        return [stand for stand in self.stands.values() if stand.present is not None]
+        return [stand for stand in self._all() if stand.present is not None]
 
     def rests(self, usual: float) -> list[dict[str, Any]]:
         """Describe for the owner which addons are awake, and when they may rest."""
@@ -402,7 +448,7 @@ class AddonRegistry:
     def work(self, usual: float, *, everything: bool = False) -> int:
         """Wake whoever has to do something now, and let those rest that nobody uses any more. Return how many do that."""
         rested, now = 0, self._clock()
-        for stand in list(self.stands.values()):
+        for stand in self._all():
             if (at := self.alarms.of(stand.id)) is not None and at <= now:
                 ring(stand, self.alarms, self._clock)
             at = stand.rest_time(usual)
@@ -411,8 +457,12 @@ class AddonRegistry:
         return rested
 
     def close(self) -> None:
-        for stand in self.stands.values():
+        for stand in self._all():
             stand.close()
+
+
+def _no_workshop() -> Workshop:
+    raise Problem("Addons cannot be made here.")
 
 
 def _links_of(addon: type[Described], settings: Settings) -> dict[str, str] | None:

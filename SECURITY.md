@@ -1,6 +1,6 @@
 # Security policy
 
-*This describes Veil 2.4.0.*
+*This describes Veil 2.5.0.*
 
 ## Report a vulnerability
 
@@ -229,6 +229,7 @@ flowchart TB
 | Chats that go to a service | Nothing is sent before you agreed, for each service on its own. A service with another address needs a new agreement |
 | A service for tools (MCP) that wants more | It gets what a tool needs after your yes, and nothing else. It cannot ask for answers of the model, files or further input. Names and descriptions of its tools are cut and cleaned, and a tool that looks like one of Veil keeps the name of its server next to it |
 | An addon that should not have got a permission | You can take away each one under **Security & permissions**. The next question of the addon is already refused, also in a task that runs. **Quarantine** stops all of it. What it tries is written down, without the contents |
+| An addon that somebody is just building | It runs like an installed one: in the same locked frame, with the same limits, and only if the owner allows addons by other people. It has a database of its own, which is emptied. If it can reach something outside of itself, you confirm that first, and each further permission asks again. Opening the file of somebody else only shows it, and starts nothing |
 | Addons by other people that reach into the rest of Veil | Each way needs a permission of its own. Folders and models are chosen in a dialog of Veil, never by the addon. It sees names and contents in these folders but not where they are, cannot change them, and links out of them are refused. Using another tool asks you each time. Health, medicines and money cannot be reached in any way |
 | A service for descriptions that wants more | It gets the small copy and the question, nothing else. The address is checked like for every service, redirects are never followed, and your computer itself and the addresses for the inside of clouds cannot be reached. Another address never gets the old key |
 | Spoken text that tries to be more than text | It is shown as plain text only. In subtitles, every sign with a meaning is written so that it only shows itself, and invisible signs are taken out |

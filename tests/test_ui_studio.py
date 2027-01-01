@@ -43,9 +43,9 @@ def test_the_way_to_the_studio_and_back(open_page: OpenPage) -> None:
     page = open_page("#/settings/advanced")
     loaded: list[str] = []
     page.on("request", lambda request: loaded.append(request.url) if "/studio/" in request.url else None)
-    expect(page.get_by_role("link", name="Build an addon")).to_be_visible()
+    expect(page.get_by_role("link", name="Open the studio")).to_be_visible()
     assert not loaded  # Nothing of it costs anything before.
-    page.get_by_role("link", name="Build an addon").click()
+    page.get_by_role("link", name="Open the studio").click()
     expect(page.get_by_role("heading", name="Build an addon")).to_be_visible()
     assert loaded
     parts = page.get_by_role("group", name="How an addon plugs into Veil")
@@ -57,7 +57,7 @@ def test_the_way_to_the_studio_and_back(open_page: OpenPage) -> None:
     assert page.locator(".studio-lines path.on").count() == 3
     page.get_by_role("link", name="Plan yours").click()
     page.keyboard.press("Escape")
-    expect(page.get_by_role("heading", name="Build your own addon")).to_be_visible()
+    expect(page.get_by_role("heading", name="How addons are made")).to_be_visible()
     assert page.evaluate("location.hash") == "#/settings/advanced"
 
 

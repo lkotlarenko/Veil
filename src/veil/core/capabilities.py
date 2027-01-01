@@ -56,6 +56,9 @@ class Capabilities:
     captions: bool = False
     language_models: bool = False
     agent_tools: bool = False  # Whether it lets a model use the tools of all others, after asking.
+    make_addons: bool = (
+        False  # Whether it lets people write addons and try them, see core/community/workshop.py.
+    )
     storage: bool = False
     required_binaries: tuple[str, ...] = ()
     database: bool = False
@@ -154,6 +157,9 @@ class Manifest:
     shortcuts: tuple[Shortcut, ...] = ()
     tips: tuple[str, ...] = ()  # What people may not find by themselves, for a page that explains the tools.
     words: str = ""  # Other names for it, which only the search knows.
+    aside: bool = (
+        False  # Few people need it, so it waits in the settings until somebody puts it into the bar.
+    )
     migrations: tuple[str, ...] = ()  # Files with SQL, one for each step of its own database.
     pad_actions: tuple[PadAction, ...] = ()
     notifications: tuple[Topic, ...] = ()

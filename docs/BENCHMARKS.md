@@ -1,6 +1,6 @@
 # Measurements
 
-*This describes Veil 2.4.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
+*This describes Veil 2.5.0.* What Veil needs, under which conditions, and how to measure it yourself. Numbers without conditions say nothing, so no other
 document claims any without pointing here.
 
 ## Measure it yourself
@@ -14,36 +14,36 @@ python -m tests.benchmark --page --gallery 50000
 It works in a temporary folder and prints the conditions together with the numbers. `--program /usr/lib/veil/veil` measures an installed Veil instead, `--starts` and `--idle` choose how often and how long.
 Close other programs first.
 
-## 2.4.0
+## 2.5.0
 
 | Condition | |
 |---|---|
-| Veil | 2.4.0, source code |
+| Veil | 2.5.0, source code |
 | System | Linux 6.18, x86_64 |
 | Processor | AMD Ryzen 5 4600G with Radeon Graphics, 12 threads |
 | Memory of the computer | 16 GB |
 | Python | 3.14.10 |
-| Addons switched on | 26 of 26 |
+| Addons switched on | 27 of 27 |
 | Profiles | 1, without files |
 | Icon next to the clock, start with the computer | neither, only the server |
 
 | Measured | |
 |---|---|
-| Start until the first answer, median of 21 | 280 ms |
-| Memory (RSS) 20 seconds after the start | 49.9 MB, of that 33.8 MB only for Veil |
+| Start until the first answer, median of 21 | 258 ms |
+| Memory (RSS) 20 seconds after the start | 50.0 MB, of that 34.0 MB only for Veil |
 | Idle for 60 seconds, no page open | 0 ms of processor time, 0 wake-ups |
-| JavaScript of the homepage | 33 files, 223 KB |
+| JavaScript of the homepage | 33 files, 225 KB |
 | Styles of the homepage | 6 files, 83 KB |
-| Homepage ready in the browser | 104 ms |
-| Memory after 10 tools were open | 69.4 MB, of that 51.2 MB only for Veil |
+| Homepage ready in the browser | 69 ms |
+| Memory after 10 tools were open | 70.5 MB, of that 52.4 MB only for Veil |
 | Idle for 60 seconds after use | 0 ms of processor time, 0 wake-ups |
-| Gallery: first look at 50,000 files | 4585 ms, see below |
-| Gallery: complete look again | 845 ms |
-| Gallery: look when it opens, nothing changed | 177 ms |
-| Gallery: list of all files | 44 ms |
-| Gallery: search for a name | 18 ms |
+| Gallery: first look at 50,000 files | 5027 ms, see below |
+| Gallery: complete look again | 803 ms |
+| Gallery: look when it opens, nothing changed | 163 ms |
+| Gallery: list of all files | 42 ms |
+| Gallery: search for a name | 17 ms |
 
-The first look at 50,000 files depends mostly on what else the disk has to do. 2.3.0 needed 4.4, 5.4 and 10.5 seconds in three runs, and 2.2.1 4.5 and 5.7 seconds in turns with two of them. Opening took 184 to 244 ms, and 162 to 195 ms with 2.2.1.
+The first look at 50,000 files and the homepage depend mostly on what else the computer has to do. In two runs, 2.5.0 needed 8.0 and 5.0 seconds for the files, and 185 and 69 ms for the homepage. The table has the second run for these two. 2.4.0 needed 5.4 seconds and 82 ms right after it. 2.3.0 needed 4.4, 5.4 and 10.5 seconds in three runs, and 2.2.1 4.5 and 5.7 seconds in turns with two of them. Opening took 184 to 244 ms, and 162 to 195 ms with 2.2.1.
 
 These numbers are from a computer in use, with a browser, a chat program and a screen recorder open. The comparison below was made with 2.0.0 on a quieter day.
 

@@ -102,7 +102,7 @@ class _Table:
 
     def __init__(self, space: Space) -> None:
         self._addons = space.addons
-        addons = [stand.about for stand in space.addons.stands.values()]
+        addons = [stand.about for stand in (*space.addons.stands.values(), *space.addons.drafts.values())]
         self.pages = {addon.id: addon.ui() for addon in addons if addon.frame is None}
         self.frames = {addon.frame.token: addon.frame for addon in addons if addon.frame}
 
@@ -110,7 +110,7 @@ class _Table:
         """The addon to which an address belongs. Whether it has this address, only the addon itself knows."""
         if not path.startswith(_ADDONS):
             return None
-        return self._addons.stands.get(path[len(_ADDONS) :].partition("/")[0])
+        return self._addons.find(path[len(_ADDONS) :].partition("/")[0])
 
 
 def _routes_of(stand: Stand, addon: Addon) -> _Routes:

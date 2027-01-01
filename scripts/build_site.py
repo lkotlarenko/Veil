@@ -95,7 +95,7 @@ SHOTS = (
     ("kana", N("Kana teaches the Japanese scripts")),
     ("cards", N("Cards come back right before you forget them")),
     ("own-home", N("The homepage looks the way you like it")),
-    ("studio", N("Veil helps you to build a tool of your own")),
+    ("creator", N("Veil helps you to build a tool of your own")),
     ("statistics", N("Statistics show how you use Veil, only to you")),
     ("health", N("The owner sees how the computer is doing")),
 )

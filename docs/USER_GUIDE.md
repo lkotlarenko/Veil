@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.4.0.*
+*This describes Veil 2.5.0.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -858,7 +858,28 @@ Health, medicines and money always stay closed.
 
 ## Build a tool of your own
 
-You need to know some JavaScript. Open **Settings**, **Advanced**, and choose **Build an addon**.
+Nobody has to write code for this. Open **Settings**, **Advanced**, **Addon Creator**. If you use it often, switch on **Show in the navigation bar** there.
+
+1. Begin with a list of things, a diary with numbers, something from the internet, or an empty page. Give it a name.
+2. **Pages** shows what your tool consists of. **Add a part** offers texts, fields, buttons, forms, lists, tables, numbers, charts, pictures, files and cards. Press on a part to change it. Move it with the arrows, or drag it with the mouse.
+3. For a button, choose what should happen: save an entry, ask first, open a page, send a notification, ask a website, and more, in the order that you like. Write a name in curly brackets, such as `{word}`, to use what is in a field.
+4. **Data** has the tables in which your tool keeps things. Every person in your Veil has own entries.
+5. **About** has the name, the icon and the version. It also shows what your tool may do, and how much trust that needs. Veil works that out from the parts that you use.
+6. **Languages** is the place for translations.
+
+The **preview** is the real tool, and every change shows at once. Look at it like on a phone or a computer, light or dark, and as if you used fingers, a keyboard or a gamepad. What you save in it is only for trying, and never touches an installed tool.
+For the preview, **Allow third-party addons** has to be on under **Settings**, **Addons**, because what you build is locked in like every addon. If your tool can reach something outside of itself, such as a website, you confirm that once before it starts.
+
+**Check and share** says what has to be repaired, and leads you there. Then **Install into my Veil** makes it one of your tools, and **Save as a file** gives you a file for every other Veil. **Give it to everybody** explains how to propose it for the community list, and writes the file for that.
+
+### Write it as code
+
+**Code** shows every file of your tool, with colours, numbers of lines and hints while you write. What you arrange on the pages is in `ui/design.js`, and your own functions belong into `ui/index.js`, which Veil never changes. So you can go back and forth: what you change in one place appears in the other.
+If `ui/design.js` has more than plain values, the builder says so, and you go on in the code. Nothing is lost. **Open an addon file** brings an addon back into the Creator, also one that was made without it.
+
+### How addons work
+
+For developers, **Settings**, **Advanced**, **Open the studio** explains the rest:
 
 - **How it works** is a map. Press on a part to see what it can do, what it cannot, and how you use it.
 - **Plan yours:** give your addon a name and an icon, and choose what it needs. You see the question that people will read before they install it. **Download the

@@ -77,10 +77,11 @@ on a phone, a tablet, a TV or the computer itself.
 | **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them. Writes and translates subtitles for videos, too |
 | **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |
+| **Addon Creator** | Build a tool of your own by arranging parts, or write it as code, with a live preview. Under **Settings**, **Advanced** |
 | **Guide** | Explains all of this inside Veil: every tool with tips, first steps, ways through several tools, and your keys and buttons |
 
 Switch off what you do not need, or add tools by other people. Those are [locked in](SECURITY.md#where-the-walls-are) and only get what
-you allow. You can also [build your own](docs/ADDON_SDK.md), and Veil helps you with the first files. Your originals are safe: tools make new files, and a file that you delete in the Gallery can come back for 30 days.
+you allow. You can also [build your own](docs/USER_GUIDE.md#build-a-tool-of-your-own), without writing code. Your originals are safe: tools make new files, and a file that you delete in the Gallery can come back for 30 days.
 
 ## How it works
 
@@ -105,6 +106,7 @@ drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCH
 | ![Math with the steps of a calculation](docs/images/math-light.png) | ![Kana with the strokes of a character](docs/images/kana-dark.png) |
 | ![A homepage with its own greeting, small cards and summaries](docs/images/own-home-light.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
 | ![Chat with an agent that asks before it writes a note](docs/images/chat-light.png) | ![The permissions of an addon by somebody else, each with a switch](docs/images/permissions-light.png) |
+| ![The Addon Creator with the parts of a page and its preview](docs/images/creator-light.png) | ![The code of an addon, with its preview](docs/images/creator-code-dark.png) |
 | ![Statistics with the tools that were opened in the last weeks](docs/images/statistics-light.png) | ![Server health with memory, processor and tools at rest](docs/images/health-dark.png) |
 
 The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Books, Docs, Scan, Meds, Finances, Health, Calendar, Text, Cards, Kana, Math and Guide, the statistics, the themes, the homepage and a map of how addons work. Nothing you type there leaves

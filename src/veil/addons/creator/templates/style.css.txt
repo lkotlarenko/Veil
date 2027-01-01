@@ -1,0 +1,14 @@
+@layer addon {
+  .made-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
+  .made-row > * { flex: 1 1 12rem; min-width: 0; }
+  .made-pages { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .made-table { overflow-x: auto; }
+  .made-table table { width: 100%; border-collapse: collapse; }
+  .made-table :is(th, td) { padding: var(--space-2) var(--space-3); border-block-end: var(--hairline) solid var(--line); text-align: start; }
+  .made-table .made-number { text-align: end; font-variant-numeric: tabular-nums; }
+  .made-tools { display: flex; justify-content: end; }
+  .made-total { padding: var(--space-4); }
+  .made-value { font-size: var(--text-title); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+  .made-chart { margin: 0; min-width: 0; }
+  .made-picture { display: block; max-width: 100%; height: auto; border-radius: var(--radius-2); }
+}

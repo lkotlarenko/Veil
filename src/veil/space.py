@@ -233,7 +233,7 @@ class Space:
         self.addons.calendar_feeds.take(
             FeedSource(VEIL, "Veil", "house", (backup.FEED,), self.backups.dated_items, page=False, kind="veil")
         )  # fmt: skip
-        self.navigation = Navigation(self.database, self.addons.known)
+        self.navigation = Navigation(self.database, self.addons.known, aside=self.addons.aside)
         self.statistics = statistics.Statistics(self.database, folders, lambda: self.addons.stands)
         self.jobs.on_end.append(self.statistics.job_ended)
         self.addons.measures.count = self.statistics.happened
@@ -255,7 +255,7 @@ class Space:
 
     def _place_of(self, worker: str) -> tuple[str, str]:
         """The name of whoever runs a job, and where its page is."""
-        if stand := self.addons.stands.get(worker):
+        if stand := self.addons.find(worker):
             return stand.name, stand.id
         if worker == sharing.OWNER:
             return t("Shared with you"), "shared"

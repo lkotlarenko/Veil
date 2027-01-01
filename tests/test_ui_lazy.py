@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from tests.browser import OpenPage, playwright  # type: ignore[attr-defined]
 
 expect = playwright.expect
@@ -104,7 +106,11 @@ def test_a_closed_page_hears_nothing_any_more(open_page: OpenPage) -> None:
     for _ in range(2):
         for place, title in round_trip:
             go(page, place, title)
-    assert page.evaluate("window.heard.size") <= first
+    for _ in range(40):  # Something may only end a moment after its page. What stays is a leak.
+        if len(now := page.evaluate("[...window.heard]")) <= first:
+            return
+        page.wait_for_timeout(200)
+    pytest.fail("\n".join(now))
 
 
 def test_nothing_is_lost_that_somebody_types_while_the_search_is_loading(open_page: OpenPage) -> None:

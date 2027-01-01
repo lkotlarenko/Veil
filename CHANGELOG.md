@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.5.0 — Make your own
+
+### Added
+- **Addon Creator.** Build a tool of your own without writing code. Arrange texts, fields, forms, lists, charts and buttons, choose what each button does, and watch the real tool grow next to it. Find it in the settings under **Advanced**, and show it in the navigation bar if you like.
+- **Four examples to begin with:** a list of things, a diary with numbers, something from the internet, and an empty page.
+- **A preview that is real.** Your tool runs locked in, like every addon. Look at it as on a phone or a computer, in light or dark, with fingers, a keyboard or a gamepad.
+- **Code whenever you want.** Every file has an editor with colours and hints. What you arrange and what you write stay together, and your own functions are never changed.
+- **Permissions that explain themselves.** Veil works out what your tool needs, and shows how much trust that asks of others.
+- **Check, install, share.** Mistakes are listed with the place where you repair them. Install your tool with one press, save it as a file, or let Veil write what the community list needs.
+- **SDK 3.1:** addons can use the charts of Veil and its fields for days and times.
+
+### Good to know
+- To try and install your own tools, the owner of Veil allows addons by other people first. What you build gets no more rights than any of them.
+
 ## 2.4.0 — Talk about it
 
 ### Added

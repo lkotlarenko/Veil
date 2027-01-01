@@ -178,6 +178,25 @@ def talk(veil: Application, browser: Browser) -> None:
         assert chat.ask("Write it down.", chat=first["id"])["messages"][-1]["state"] == "waiting"
 
 
+def build(browser: Browser) -> str:
+    """A project with long names. One of its parts has mistakes, so that hints show up."""
+    word = "Donaudampfschifffahrtsgesellschaft"
+    project = browser.post(
+        "/api/addons/creator/new", {"start": "list", "name": word[:30], "author": word}
+    ).json
+    design = project["design"]
+    table = design["tables"][0]["id"]
+    design["tables"][0]["label"] = word
+    design["pages"][0]["parts"] += [
+        {"kind": "heading", "text": word}, {"kind": "chart", "label": word, "table": "gone"}, {"kind": "number", "label": word, "table": table},
+        {"kind": "button", "label": word, "actions": [{"do": "say", "text": word}, {"do": "ask", "text": word}]}, {"kind": "input", "name": "word", "label": word},
+    ]  # fmt: skip
+    design["pages"].append({"id": "second", "title": word, "parts": []})
+    told = {"id": project["project"]["id"], "revision": project["project"]["revision"], "design": design}
+    assert browser.post("/api/addons/creator/design", told).status == 200
+    return str(told["id"])
+
+
 @pytest.fixture
 def lived_in(
     filled: Application,
@@ -202,6 +221,7 @@ def lived_in(
     feel_well(browser)
     write(browser)
     talk(filled, browser)
+    build(browser)
     listen(filled, web, tmp_path / "songs")
     allow(filled)
     Repository(web).offer(manifest(permissions=NEW, **FIELDS), {"backend.js": PROGRAM})
@@ -218,7 +238,7 @@ def lived_in(
 
 
 @pytest.mark.parametrize("name", LOOKS)
-def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str) -> None:
+def test_every_screen_fits(open_page: OpenPage, lived_in: Application, browser: Browser, name: str) -> None:  # fmt: skip
     options, prefs = LOOKS[name]
     page = open_page("#/", **options)
     expect(page.locator(".addon-card").first).to_be_visible()
@@ -234,7 +254,8 @@ def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str
     problems: list[str] = []
     if font := prefs.get("font"):
         page.evaluate("font => document.documentElement.style.setProperty('--font', font)", font)
-    for screen in SCREENS:
+    project = browser.get("/api/addons/creator/state").json["projects"][0]["id"]
+    for screen in (place.replace("PROJECT", project) for place in SCREENS):
         page.evaluate("place => { location.hash = `#/${place}`; }", screen)
         page.wait_for_timeout(120)
         page.wait_for_function("() => !document.querySelector('main .spinner')", timeout=30_000)

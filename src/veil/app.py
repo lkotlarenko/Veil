@@ -20,6 +20,7 @@ from veil.addons.cards.about import AboutCards
 from veil.addons.chat.about import AboutChat
 from veil.addons.compressor.about import AboutCompressor
 from veil.addons.converter.about import AboutConverter
+from veil.addons.creator.about import AboutCreator
 from veil.addons.docs.about import AboutDocs
 from veil.addons.downloader.about import AboutDownloader
 from veil.addons.drop.about import AboutDrop
@@ -114,6 +115,7 @@ ADDONS: tuple[type[Described], ...] = (
     AboutPdf,
     AboutCaption,
     AboutDownloader,
+    AboutCreator,
     AboutGuide,
 )
 SETTINGS = (
@@ -398,8 +400,7 @@ class Application:
     def may_listen(self, exchange: Any) -> bool:
         """Tell whether an open event stream may go on."""
         session = exchange.session_or_none
-        allowed = is_loopback(exchange.address) or self.network.allowed
-        return allowed and session is not None and self.sessions.is_open(session.id)
+        return (is_loopback(exchange.address) or self.network.allowed) and session is not None and self.sessions.is_open(session.id)  # fmt: skip
 
     # --- Life ---
 

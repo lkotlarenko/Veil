@@ -38,6 +38,7 @@ from veil.security.secrets import SecretStore
 if TYPE_CHECKING:
     from veil.core.community.packages import Package
     from veil.core.community.sources import Index, Offer
+    from veil.core.community.workshop import House
 
 log = logging.getLogger("veil")
 
@@ -64,6 +65,7 @@ class Community:
         # Everybody whose addons run now. The first one is the owner.
         self._people = [owner]
         self.careful = False  # In safe mode, no addon by others starts.
+        owner.equip(self._house)
         owner.on_crash = lambda addon_id: self.block(addon_id, CRASHING)
         self._folder = folder
         self._own = [(addon.id, addon.name) for addon in own]
@@ -148,11 +150,17 @@ class Community:
             for addon_id in set(guests.kept()) - known:  # The owner deleted this while this person was away.
                 guests.forget(addon_id)
             self._people = [*self._people, guests]
+            guests.equip(self._house)
             self._load_for(guests)
 
     def leave(self, guests: Guests) -> None:
         with self._lock:
             self._people = [item for item in self._people if item is not guests]
+
+    def _house(self) -> House:
+        from veil.core.community.workshop import House
+
+        return House(lambda: self.allowed and not self.careful, lambda: self.taken, self.facts)
 
     def _set_trouble(self, addon_id: str, text: str) -> None:
         self._database.write("UPDATE community_addons SET trouble = ? WHERE id = ?", text, addon_id)

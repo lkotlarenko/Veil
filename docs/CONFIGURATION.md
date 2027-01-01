@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.4.0.*
+*This describes Veil 2.5.0.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
@@ -143,6 +143,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Language models | 50 files of your own, up to 400 GB each. One works at a time. It stays in the memory for 0 to 60 minutes after an answer, 5 at first |
 | Agent | 1 to 50 steps for an answer, up to 16 tools in one step and 40 from each addon. A tool gives back up to 20,000 characters. A web page can have 3 MB. The same step is refused after two times |
 | Servers with tools (MCP) | 100 tools for each. The list is asked for again after 10 minutes |
+| Addon Creator | 100 projects for each person, with 200 files and 40 MB each. 1,000,000 characters in a text file, 5 MB for a picture. 20 pages, 300 parts, 20 tables with 30 fields, and 12 steps for a button |
 | Caption | 2,000 pictures on its page, each kept as a copy with up to 768 pixels |
 | Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB. Logins for 50 sites. Up to 200 files of one page, found with at most 60 requests |
 | Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |

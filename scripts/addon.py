@@ -29,6 +29,7 @@ import addon_trial  # noqa: E402 - needs the path above
 
 from veil.app import ADDONS  # noqa: E402 - needs the path above
 from veil.core.capabilities import Manifest  # noqa: E402
+from veil.core.community.hints import hints as look_through  # noqa: E402
 from veil.core.community.packages import open_package  # noqa: E402
 from veil.core.community.sources import INDEX, INDEX_VERSION, check_stranger  # noqa: E402
 from veil.core.community.starter import starter  # noqa: E402
@@ -41,23 +42,6 @@ TRIAL = "addon-trial"  # Marks a folder that belongs to a private Veil.
 # These stay at home. So does everything that begins with a dot.
 LEFT_OUT = {INDEX, "node_modules", "package.json", "package-lock.json", "tsconfig.json"}
 MOMENT = (2020, 1, 1, 0, 0, 0)  # The same files always make the same package.
-# What the browser or Veil refuses later anyway. An author should learn that before anybody else does.
-HINTS = (
-    (r"\beval\s*\(|\bnew\s+Function\s*\(", "eval and new Function are blocked"),
-    (r"<[a-z][^>`'\n]*\sstyle\s*=", "style=\"…\" in HTML is blocked, use ui/style.css"),
-    (r"\b(?:import|from)\s*\(?\s*['\"]https?:", "nothing can be loaded from another website, bring it along"),
-    (r"\b(?:localStorage|sessionStorage|indexedDB|document\.cookie)\b", "the browser keeps nothing for an addon, use host.store"),
-    (r"(?<![.\w])(?:alert|confirm|prompt)\s*\(", "the usual dialogs of browsers are blocked, use toast, ask or askText"),
-    (r"(?<![.\w])fetch\s*\(", "a request needs host.fetch or veil.fetch"),
-)  # fmt: skip
-USES = {
-    "storage": r"\bstore\b", "network": r"\bfetch\b", "study_cards": r"\bcards\b", "database": r"\bdb\b", "library": r"\blibrary\b",
-    "services": r"\bservice\b", "badge": r"\bbadge\b", "notifications": r"\b(?:notify|remind|reminders)\b", "dates": r"\bdates\b",
-    "search": r"\bsearch\.set\b", "measures": r"\bmeasures\b", "sharing": r"\bsharing\b", "stay_awake": r"\bstayAwake\b",
-    "language_models": r"\bmodels\b", "agent_tools": r"\btools\.(?:list|use)\b", "tools": r"\btools\s*:", "folders": r"\bfolders\b",
-    "calendar_feeds": r"\bcalendar\b", "other_measures": r"\bstatistics\b", "captions": r"\bcaptionsOf\b", "speech": r"\bspeech\b",
-    "read_text": r"\btexts\b", "own_times": r"\bwakeAt\b", "resolve_links": r"\blinks\s*:",
-}  # fmt: skip
 ICONS = ROOT / "src" / "veil" / "web" / "static" / "kit" / "icons.js"
 
 
@@ -89,31 +73,14 @@ def write_package(folder: Path, target: Path) -> Manifest:
 
 
 def hints(folder: Path, manifest: Manifest) -> list[str]:
-    """Return what will probably not work. This only looks at the text, so it may be wrong and never stops anybody."""
-    found, everything = [], ""
-    for path in files_of(folder):
-        if path.suffix not in {".js", ".mjs"}:
-            continue
-        # A comment may mention anything.
-        text = re.sub(r"/\*.*?\*/|(?<![:\"'`])//[^\n]*", lambda part: "\n" * part[0].count("\n"), path.read_text(encoding="utf-8", errors="replace"), flags=re.DOTALL)  # fmt: skip
-        everything += text
-        for pattern, advice in HINTS:
-            if match := re.search(pattern, text):
-                line = text.count("\n", 0, match.start()) + 1
-                found.append(f"{path.relative_to(folder).as_posix()}, line {line}: {advice}.")
-    known = set(re.findall(r'^  "([a-z0-9-]+)":', ICONS.read_text(encoding="utf-8"), re.MULTILINE))
-    named = {manifest.icon, *re.findall(r"\bicon(?::\s*|\()['\"]([a-z0-9-]+)['\"]", everything)}
-    for name in sorted(named - known):
-        found.append(
-            f"Veil has no icon “{name}”, so it shows a plain one. The names are in src/veil/web/static/kit/icons.js."
-        )
-    for right, pattern in USES.items():
-        asked, used = bool(getattr(manifest.capabilities, right)), bool(re.search(pattern, everything))
-        if asked and not used:
-            found.append(f"{FILE}: the permission “{right}” does not seem to be used. People trust an addon more without it.")  # fmt: skip
-        elif used and not asked and re.search(rf"\b(?:host|veil)\.{pattern[2:]}", everything):
-            found.append(f"{FILE}: the permission “{right}” is missing.")
-    return found
+    """Return what will probably not work, with the place where that is."""
+    icons = re.findall(r'^  "([a-z0-9-]+)":', ICONS.read_text(encoding="utf-8"), re.MULTILINE)
+    files = {path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8", errors="replace") for path in files_of(folder) if path.suffix in {".js", ".mjs"}}  # fmt: skip
+    return [
+        f"{hint.file}{f', line {hint.line}' if hint.line else ''}: {hint.text}".removeprefix(": ").rstrip(".")
+        + "."
+        for hint in look_through(files, manifest, icons)
+    ]
 
 
 def check(folder: Path) -> Manifest:

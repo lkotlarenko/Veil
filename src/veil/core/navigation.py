@@ -30,15 +30,18 @@ HALF_LIFE = 14 * 86400.0
 PAUSE = 60.0  # Going back and forth between two addons counts once a minute.
 MAX_KNOWN = 500
 LISTS = ("order", "hidden", "pinned")
+WANTED = "wanted"  # Addons that usually are not in the bar, and that somebody put there.
 
 
 class Navigation:
     """All methods may be called by any thread. ``known`` returns the ids of all addons in their usual order."""
 
     def __init__(
-        self, database: Database, known: Callable[[], Sequence[str]], clock: Callable[[], float] = time.time
-    ) -> None:
+        self, database: Database, known: Callable[[], Sequence[str]], clock: Callable[[], float] = time.time,
+        aside: Callable[[], Sequence[str]] = tuple,
+    ) -> None:  # fmt: skip
         self._database = database
+        self._aside = aside  # Those that stay out of the bar until somebody wants them there.
         self._known = known
         self._clock = clock
         self._lock = threading.Lock()
@@ -53,13 +56,13 @@ class Navigation:
         kept = saved if isinstance(saved, dict) else {}
         return {
             "mode": next((mode for mode in MODES if mode == kept.get("mode")), FIXED),
-            **{name: kept[name] if _is_list(kept.get(name)) else [] for name in LISTS},
+            **{name: kept[name] if _is_list(kept.get(name)) else [] for name in (*LISTS, WANTED)},
         }
 
     def public(self) -> dict[str, Any]:
         """Return the choices with every addon in ``order``, as the bar shows them."""
         choices = self._choices()
-        known = self._known()
+        known, aside = self._known(), self._aside()
         order = place_new(choices["order"], known)
         pinned = [name for name in choices["pinned"] if name in known]
         if choices["mode"] == SMART:
@@ -68,7 +71,7 @@ class Navigation:
             order = [*pinned, *sorted(rest, key=lambda name: -scores.get(name, 0.0))]
         return {
             "mode": choices["mode"], "order": order, "pinned": pinned,
-            "hidden": [name for name in choices["hidden"] if name in known],
+            "hidden": [name for name in known if name in choices["hidden"] or (name in aside and name not in choices[WANTED])],
         }  # fmt: skip
 
     def change(self, wanted: dict[str, Any]) -> None:
@@ -87,6 +90,8 @@ class Navigation:
                 if not _is_list(value) or not known.issuperset(value):
                     raise Problem("The addons have changed. Please try again.", status=409)
                 changes[name] = value
+        if "hidden" in changes:
+            changes[WANTED] = [name for name in self._aside() if name not in changes["hidden"]]
         if not changes:
             raise Problem("There is nothing to change.")
         with self._lock, self._database.transaction():

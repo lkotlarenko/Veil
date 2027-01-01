@@ -57,9 +57,10 @@ const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: do
  * @param {AddonInfo} addon
  * @param {HTMLElement} root
  * @param {{ switchTab: (step: number) => void, back: () => void, search: () => void, list: () => import('./settings-addons.js').AddonList, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void, openLink: (id: string, url: string) => void }} shell
+ * @param {import('./workshop.js').Trial | null} [trial] only for an addon that somebody is just writing: how to show it
  * @returns {import('./host.js').Page & { end: () => void }}
  */
-export function guestPage(addon, root, shell) {
+export function guestPage(addon, root, shell, trial = null) {
   const base = `/api/addons/${addon.id}/`;
   const about = /** @type {NonNullable<AddonInfo['frame']>} */ (addon.frame);
   /** @type {{ frame: HTMLIFrameElement, port: MessagePort, stops: (() => void)[] } | null} */
@@ -70,8 +71,11 @@ export function guestPage(addon, root, shell) {
   /** @type {Map<number, (problem?: string) => void>} */
   const waiting = new Map();
   const place = h('div', { class: 'guest-place' });
+  const shownPrefs = () => ({ ...chosenPrefs(), ...(trial?.theme && { theme: trial.theme }) });
+  const shownInput = () => ({ ...inputKind(), ...(trial?.kind && { kind: trial.kind }) });
   root.classList.add('guest');
-  fill(root, h('div', { class: 'guest-bar' }, icon('blocks'), h('h1', { tabIndex: -1 }, addon.name), h('p', { class: 'grow cut' }, t`by ${about.author}. Not part of Veil.`),
+  // A draft stands on a page that already has a title.
+  if (trial) fill(root, place); else fill(root, h('div', { class: 'guest-bar' }, icon('blocks'), h('h1', { tabIndex: -1 }, addon.name), h('p', { class: 'grow cut' }, t`by ${about.author}. Not part of Veil.`),
     h('a', { href: '#/settings/addons' }, t('About'))), place);
 
   /** Say something to the frame, and wait until it has done it. @param {string} say @param {Record<string, unknown>} given @returns {Promise<void>} */
@@ -102,7 +106,7 @@ export function guestPage(addon, root, shell) {
     close();
     fill(place, h('div', { class: 'stack fill guest-notice' }, emptyState({ icon: 'triangle-exclamation-point', title: t`“${addon.name}” could not be opened`, text: t`${text} The rest of Veil is not affected.`,
       action: { label: t('Try again'), run: () => { void open(path).catch(error => refuseFor(error, path)); } } }),
-    h('div', { class: 'row guest-choice' }, button({ label: t('Switch this addon off'), onClick: async () => { try { await (shell.list().person.owner ? api('/api/community/block', { addon: addon.id }) : api('/api/addons/switch', { addon: addon.id, enabled: false })); } catch (error) { toast(explain(error), { problem: true }); } } })),
+    !trial && h('div', { class: 'row guest-choice' }, button({ label: t('Switch this addon off'), onClick: async () => { try { await (shell.list().person.owner ? api('/api/community/block', { addon: addon.id }) : api('/api/addons/switch', { addon: addon.id, enabled: false })); } catch (error) { toast(explain(error), { problem: true }); } } })),
     detail && h('details', { class: 'guest-detail' }, h('summary', {}, t('Technical details')), h('p', { class: 'small any-name' }, detail.slice(0, 300)))));
   }
 
@@ -233,10 +237,10 @@ export function guestPage(addon, root, shell) {
       return { values: seen() };
     },
     link: ({ url }) => trusted(() => openLink(String(url))),
-    go: ({ path }) => { location.hash = `#/${addon.id}${path ? `/${String(path).slice(0, 500).split('/').map(encodeURIComponent).join('/')}` : ''}`; },
+    go: ({ path }) => { if (trial) { const next = String(path || '').slice(0, 500); trial.moved?.(next); void tell('show', { path: next }).catch(() => {}); return; } location.hash = `#/${addon.id}${path ? `/${String(path).slice(0, 500).split('/').map(encodeURIComponent).join('/')}` : ''}`; },
     back: () => shell.back(),
     tab: ({ step }) => shell.switchTab(step === -1 ? -1 : 1),
-    menu: () => { location.hash = '#/settings'; },
+    menu: () => { if (!trial) location.hash = '#/settings'; },
     search: () => { if (live && document.activeElement === live.frame) shell.search(); },
     leave: ({ direction }) => { if (live && document.activeElement === live.frame && DIRECTIONS.includes(direction)) moveFocus(direction); },
     input: ({ kind }) => { if (KINDS.includes(kind)) setInputKind(kind); },
@@ -282,11 +286,11 @@ export function guestPage(addon, root, shell) {
         const own = [...jobs.values()].filter(job => job.addon === addon.id);
         // The frame has no origin that could be named here. Only this window can receive the message.
         frame.contentWindow?.postMessage({ addon: { id: addon.id, name: addon.name, description: addon.description, icon: addon.icon, author: about.author, version: about.version, values: seen(), pad_actions: about.pad_actions },
-          entry: about.entry, has_style: about.has_style, path, prefs: chosenPrefs(), ...inputKind(), jobs: own }, '*', [port2]);
+          entry: about.entry, has_style: about.has_style, path, prefs: shownPrefs(), ...shownInput(), jobs: own }, '*', [port2]);
       });
     });
-    const sayPrefs = () => mention('prefs', chosenPrefs());
-    const sayInput = () => mention('input', inputKind());
+    const sayPrefs = () => mention('prefs', shownPrefs());
+    const sayInput = () => mention('input', shownInput());
     // A browser that froze cannot say goodbye, so whoever can has only left early.
     const leaving = () => { if (opening.read() === addon.id) opening.clear(); };
     document.addEventListener('veil:prefs', sayPrefs);

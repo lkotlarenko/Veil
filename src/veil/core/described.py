@@ -165,6 +165,7 @@ class Described:
     kept_kinds: ClassVar[tuple[str, ...]] = ()  # Without any, all kinds are welcome.
     keeps_cards: ClassVar[bool] = False
     lends: ClassVar[str] = ""
+    aside: ClassVar[bool] = False  # Only in the settings, until somebody puts it into the bar.
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     widgets: ClassVar[tuple[Widget, ...]] = ()
     shortcuts: ClassVar[tuple[Shortcut, ...]] = ()  # What the search always finds.
@@ -236,7 +237,7 @@ class Described:
             manifest.keeps_cards,
         )
         cls.widgets, cls.shortcuts, cls.tips = manifest.widgets, manifest.shortcuts, manifest.tips
-        cls.words = manifest.words
+        cls.words, cls.aside = manifest.words, manifest.aside
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:

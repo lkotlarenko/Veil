@@ -1,6 +1,6 @@
 # Shared parts
 
-*This describes Veil 2.4.0.* Larger parts that several tools use, and the website.
+*This describes Veil 2.5.0.* Larger parts that several tools use, and the website.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Moving pictures](#moving-pictures)

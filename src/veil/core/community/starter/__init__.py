@@ -107,7 +107,7 @@ def starter(manifest: Manifest) -> dict[str, str]:
     return {"README.md": _text("README.md", traits, words), **files}
 
 
-def pack(files: Mapping[str, str], folder: str = "") -> bytes:
+def pack(files: Mapping[str, str | bytes], folder: str = "") -> bytes:
     """Make a ZIP file, with everything in ``folder``."""
     target = io.BytesIO()
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:

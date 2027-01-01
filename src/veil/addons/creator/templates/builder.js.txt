@@ -1,0 +1,387 @@
+// Builds the pages of this addon out of design.js. The Addon Creator of Veil writes both files, and changes them
+// again when somebody arranges something there. Your own code belongs into index.js, which it never touches.
+// https://github.com/lkotlarenko/Veil/blob/main/docs/ADDON_SDK.md
+
+const MOST = 500; // Entries that a list shows at once.
+const DAY = 86400000;
+
+/** Only names that the Addon Creator makes get into SQL. Everything that people type is a value. */
+const name = text => {
+  if (!/^[a-z][a-z0-9_]{0,39}$/.test(text)) throw new Error(`“${text}” is no name for a table or a field.`);
+  return `"${text}"`;
+};
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+/**
+ * @param host what Veil gives to the page
+ * @param design the content of design.js
+ * @param own your functions from index.js. A button with “My own code” calls one of them.
+ */
+export function build(host, design, own = {}) {
+  const { h, fill, button, t, number } = host;
+  const tables = new Map(design.tables.map(table => [table.id, table]));
+  const pages = new Map(design.pages.map(page => [page.id, page]));
+  /** What is in the fields of the page, by their names. */
+  let values = {};
+  /** Fields that are shown, so that an action can change them. */
+  let fields = new Map();
+  /** Everything that shows entries, to draw it again after a change. */
+  let lists = [];
+  let current = '';
+  let dialog = null;
+
+  const refresh = () => Promise.all(lists.map(draw => draw()));
+  /** Put values into a text: {title} is a field of the page, and {today} the day. */
+  const filled = (text, more = {}) => String(text ?? '').replace(/\{([a-z][a-z0-9_]*)\}/g, (whole, key) => {
+    const found = { today: today(), ...values, ...more };
+    return Object.hasOwn(found, key) ? String(found[key] ?? '') : whole;
+  });
+  const said = (text, more) => filled(t(text || ''), more);
+
+  const shown = (field, value) => {
+    if (value === null || value === undefined || value === '') return '–';
+    if (field.kind === 'switch') return value ? t('Yes') : t('No');
+    if (field.kind === 'number') return `${number(value, { maximumFractionDigits: 2 })}${field.unit ? ` ${t(field.unit)}` : ''}`;
+    if (field.kind === 'date') return host.dayText ? host.dayText(String(value), { day: 'numeric', month: 'short', year: 'numeric' }) : String(value);
+    if (field.kind === 'choice') return t(String(value));
+    return String(value);
+  };
+
+  /** One field for people. Returns its element, and how to read and change it. */
+  function input(field, start) {
+    const label = t(field.label), help = field.help ? t(field.help) : undefined;
+    const usual = start ?? field.value ?? (field.kind === 'switch' ? 0 : '');
+    let changed = () => {};
+    const hear = run => { changed = run; };
+    if (field.kind === 'switch') {
+      const made = host.switchField({ label, help, checked: !!usual, onChange: () => changed() });
+      return { element: made.element, read: () => (made.input.checked ? 1 : 0), set: value => { made.input.checked = !!value; }, hear };
+    }
+    if (field.kind === 'choice') {
+      const select = h('select', { class: 'input', on: { change: () => changed() } }, h('option', { value: '' }, '–'), (field.choices || []).map(choice => h('option', { value: choice }, t(choice))));
+      select.value = usual;
+      return { element: h('label', { class: 'field' }, h('span', { class: 'label' }, label), select, help && h('span', { class: 'help' }, help)), read: () => select.value, set: value => { select.value = value ?? ''; }, hear };
+    }
+    if (field.kind === 'date' && host.dayField) {
+      const made = host.dayField({ label, value: String(usual === 'today' ? today() : usual), today: today(), clear: field.needed ? undefined : t('No day'), onChange: () => changed() });
+      return { element: made.element, read: made.read, set: value => made.set(String(value ?? '')), hear };
+    }
+    if (field.kind === 'slider') {
+      const made = host.sliderField({ label, help, min: field.min ?? 0, max: field.max ?? 100, step: field.step ?? 1, value: Number(usual) || (field.min ?? 0), changed: () => changed() });
+      return { element: made.element, read: () => Number(made.input.value), set: value => made.set(Number(value) || 0), hear };
+    }
+    const type = field.kind === 'number' ? { type: 'number', step: 'any', steps: true, ...(field.min === undefined ? {} : { min: field.min }), ...(field.max === undefined ? {} : { max: field.max }) } : field.kind === 'date' ? { type: 'date' } : {};
+    const made = host.textField({ label, help, multiline: field.kind === 'long', maxLength: field.kind === 'long' ? 100000 : 1000, value: String(usual), ...type });
+    made.input.addEventListener('input', () => changed());
+    return {
+      element: made.element, set: value => { made.input.value = String(value ?? ''); }, hear,
+      read: () => (field.kind === 'number' ? (made.input.value === '' || Number.isNaN(Number(made.input.value)) ? null : Number(made.input.value)) : made.input.value),
+    };
+  }
+
+  /** The fields of a table as a form. ``row`` is the entry to change, without it a new one. */
+  function form(table, { label, row, done, first }) {
+    const made = table.fields.map(field => [field, input(field, row ? row[field.id] : undefined)]);
+    const problem = h('p', { class: 'problem', role: 'alert' });
+    const save = async () => {
+      const entry = made.map(([field, one]) => [field, one.read()]);
+      const missing = entry.find(([field, value]) => field.needed && (value === '' || value === null));
+      if (missing) { fill(problem, t`“${t(missing[0].label)}” is still empty.`); return; }
+      fill(problem);
+      await host.attempt(async () => {
+        const columns = entry.map(([field]) => name(field.id)), given = entry.map(([, value]) => value);
+        if (row) await host.db.run(`UPDATE ${name(table.id)} SET ${columns.map(one => `${one} = ?`).join(', ')} WHERE id = ?`, [...given, row.id]);
+        else await host.db.run(`INSERT INTO ${name(table.id)} (made, ${columns.join(', ')}) VALUES (?${', ?'.repeat(columns.length)})`, [new Date().toISOString(), ...given]);
+        if (!row) for (const [field, one] of made) one.set(field.value ?? '');
+        await refresh();
+        done?.();
+      });
+    };
+    // The frame of an addon cannot send forms, so the Enter key is heard here.
+    const enter = event => { if (event.key === 'Enter' && !event.isComposing && event.target instanceof HTMLInputElement && event.target.type !== 'checkbox') { event.preventDefault(); void save(); } };
+    return h('div', { class: 'stack fill', role: 'group', 'aria-label': t(table.label), on: { keydown: enter } }, made.map(([, one]) => one.element), problem, h('div', {}, button({ label: t(label || 'Save'), kind: 'primary', first, onClick: () => { void save(); } })));
+  }
+
+  /** Read entries, newest first if nothing else is said. */
+  async function rows({ table, sort, order, filter, most = MOST }, word = '') {
+    const about = tables.get(table);
+    if (!about) return [];
+    const where = [], given = [];
+    if (word) {
+      const searched = about.fields.filter(field => ['text', 'long', 'choice'].includes(field.kind));
+      if (searched.length) { where.push(`(${searched.map(field => `${name(field.id)} LIKE ? ESCAPE '\\'`).join(' OR ')})`); given.push(...searched.map(() => `%${word.replace(/[\\%_]/g, sign => `\\${sign}`)}%`)); }
+    }
+    if (filter?.field && about.fields.some(field => field.id === filter.field)) {
+      const wanted = filled(filter.value);
+      where.push(`${name(filter.field)} ${{ is: '=', not: '!=', more: '>', less: '<' }[filter.how] || '='} ?`);
+      given.push(['number', 'switch'].includes(about.fields.find(field => field.id === filter.field).kind) ? Number(wanted) : wanted);
+    }
+    const by = about.fields.some(field => field.id === sort) ? name(sort) : 'id';
+    return host.db.all(`SELECT * FROM ${name(table)}${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY ${by} ${order === 'up' ? 'ASC' : 'DESC'}, id DESC LIMIT ?`, [...given, Math.min(most, MOST)]);
+  }
+
+  /** One number out of a whole table. */
+  async function total({ table, of = 'count', field, filter }) {
+    const about = tables.get(table);
+    if (!about) return null;
+    const what = of === 'count' ? 'COUNT(*)' : `${{ sum: 'SUM', average: 'AVG', highest: 'MAX', lowest: 'MIN' }[of]}(${name(field)})`;
+    const where = filter?.field && about.fields.some(one => one.id === filter.field) ? ` WHERE ${name(filter.field)} ${{ is: '=', not: '!=', more: '>', less: '<' }[filter.how] || '='} ?` : '';
+    const found = await host.db.get(`SELECT ${what} AS value FROM ${name(table)}${where}`, where ? [filled(filter.value)] : []);
+    return found?.value ?? null;
+  }
+
+  // --- What buttons do ---
+
+  const csv = list => list.map(row => row.map(value => (/[",\n;]/.test(String(value ?? '')) ? `"${String(value).replaceAll('"', '""')}"` : String(value ?? ''))).join(',')).join('\n');
+  async function asTable(id) {
+    const about = tables.get(id);
+    const found = await host.db.all(`SELECT * FROM ${name(id)} ORDER BY id`);
+    return csv([about.fields.map(field => t(field.label)), ...found.map(row => about.fields.map(field => row[field.id]))]);
+  }
+  /** What a text means for a field. A number may be worked out of two others, such as “{amount} + 1”. */
+  const typed = (field, value) => {
+    if (!['number', 'switch'].includes(field.kind)) return value;
+    const sum = /^\s*(-?[\d.]+)\s*([+\-*/])\s*(-?[\d.]+)\s*$/.exec(value);
+    const found = sum ? { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => a / b }[sum[2]](Number(sum[1]), Number(sum[3])) : Number(value);
+    return String(value).trim() === '' || !Number.isFinite(found) ? null : found;
+  };
+  const put = (into, value) => { values[into] = value; fields.get(into)?.set(value); };
+  const part = (found, path) => String(path || '').split('.').filter(Boolean).reduce((at, key) => at?.[key], found);
+
+  /** Each of them ends the chain by returning false. */
+  const DO = {
+    say: ({ text }, more) => { host.toast(said(text, more)); },
+    ask: ({ text }, more) => host.ask({ title: said(text, more), text: '', confirm: t('Yes') }),
+    go: ({ page }) => { dialog?.close(); host.go(page === design.pages[0].id ? '' : page); },
+    dialog: ({ page }) => { openPage(page); },
+    close: () => { dialog?.close(); },
+    link: ({ url }, more) => host.openLink(filled(url, more)),
+    copy: ({ text }, more) => host.copyText(said(text, more)),
+    set: ({ into, value }, more) => { put(into, said(value, more)); return refresh(); },
+    clear: () => { for (const [id, field] of fields) { field.set(''); values[id] = field.read(); } },
+    add: async ({ table, entry }, more) => {
+      const about = tables.get(table);
+      const given = about.fields.filter(field => entry?.[field.id] !== undefined).map(field => [field, filled(entry[field.id], more)]);
+      const missing = about.fields.find(field => field.needed && !given.some(([one, value]) => one === field && value !== ''));
+      if (missing) { host.toast(t`“${t(missing.label)}” is still empty.`, { problem: true }); return false; }
+      await host.db.run(`INSERT INTO ${name(table)} (made${given.map(([field]) => `, ${name(field.id)}`).join('')}) VALUES (?${', ?'.repeat(given.length)})`, [new Date().toISOString(), ...given.map(([field, value]) => typed(field, value))]);
+      return refresh();
+    },
+    update: async ({ table, entry }, more) => {
+      const given = tables.get(table).fields.filter(field => entry?.[field.id] !== undefined).map(field => [field, filled(entry[field.id], more)]);
+      if (!more.id || !given.length) return;
+      await host.db.run(`UPDATE ${name(table)} SET ${given.map(([field]) => `${name(field.id)} = ?`).join(', ')} WHERE id = ?`, [...given.map(([field, value]) => typed(field, value)), more.id]);
+      await refresh();
+    },
+    delete: async ({ table }, more) => { if (more.id) { await host.db.run(`DELETE FROM ${name(table)} WHERE id = ?`, [more.id]); await refresh(); } },
+    empty: async ({ table }) => {
+      if (!await host.ask({ title: t`Delete everything in “${t(tables.get(table).label)}”?`, text: t('This cannot be undone.'), confirm: t('Delete') })) return false;
+      await host.db.run(`DELETE FROM ${name(table)}`);
+      return refresh();
+    },
+    share: async ({ table, text, file }, more) => host.shareFile(table ? { name: `${file || table}.csv`, kind: 'text', content: await asTable(table) } : { name: `${file || 'text'}.txt`, kind: 'text', content: said(text, more) }),
+    notify: async ({ title, text }, more) => { await host.notify({ topic: 'news', title: said(title, more), text: said(text, more) }); }, // It says no if nobody wants to hear it. The rest goes on.
+    fetch: async ({ url, path, into }, more) => {
+      const answer = await host.fetch(filled(url, more).replaceAll(' ', '%20'));
+      if (!answer.ok) throw new Error(t`The website answered with ${answer.status}.`);
+      let found = answer.text();
+      try { found = JSON.parse(found); } catch { /* It is a usual text. */ }
+      const value = part(found, path);
+      put(into, value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value, null, 2) : value);
+      return refresh();
+    },
+    model: async ({ text, into }, more) => {
+      const [chosen = await host.models.choose()] = await host.models.chosen();
+      if (!chosen) return false;
+      const answer = await host.models.ask({ model: chosen.id, turns: [{ role: 'person', text: said(text, more) }], onText: words => put(into, words) });
+      put(into, answer.text);
+      return refresh();
+    },
+    card: async ({ front, back }, more) => {
+      const [keeper] = await host.cards.keepers();
+      if (!keeper) { host.toast(t('Switch on an addon that keeps cards first.'), { problem: true }); return false; }
+      const face = said(front, more);
+      await host.cards.keep(keeper.id, host.addon.name, [{ key: face.slice(0, 200), front: face, back: said(back, more) }]);
+      return true;
+    },
+    program: async ({ run, into }, more) => { const answer = await host.run(run, { ...values, ...more }); if (into) put(into, typeof answer === 'object' ? JSON.stringify(answer) : answer); return refresh(); },
+    task: async ({ run, into }, more) => {
+      const job = await host.startTask(run, { data: { ...values, ...more } });
+      const card = host.jobCard(job, done => {
+        const answer = done.result?.answer;
+        if (into && done.state === 'succeeded' && answer !== undefined) put(into, typeof answer === 'object' ? JSON.stringify(answer) : answer);
+        void refresh();
+        return [];
+      });
+      const opened = host.openDialog({ title: host.addon.name, content: [card.element] });
+      await opened.closed;
+      card.stop();
+    },
+    own: ({ run }, more) => {
+      if (typeof own[run] !== 'function') throw new Error(`There is no function “${run}” in index.js.`);
+      return own[run]({ values: { ...values }, entry: more, set: put, refresh });
+    },
+  };
+
+  /** Do everything that a button is there for, one after another. ``row`` is the entry next to which it stands. */
+  const perform = (actions, row = {}) => host.attempt(async () => {
+    for (const action of actions || []) if (await DO[action.do]?.(action, row) === false) return;
+  });
+
+  function openPage(id) {
+    const page = pages.get(id);
+    if (!page) return;
+    const kept = { values, fields, lists };
+    begin(page.parts);
+    dialog = host.openDialog({ title: t(page.title), content: [h('div', { class: 'stack fill' }, parts(page.parts))] });
+    const mine = dialog;
+    void mine.closed.then(() => { if (dialog === mine) dialog = null; fields = kept.fields; lists = kept.lists; void refresh(); });
+  }
+
+  // --- The parts of a page ---
+
+  /** Something that is loaded, and drawn again after each change. */
+  function loaded(element, work) {
+    const draw = async () => { try { await work(); } catch (error) { fill(element, h('p', { class: 'problem', role: 'alert' }, host.explain(error))); } };
+    lists.push(draw);
+    void draw();
+    return element;
+  }
+  const filters = (part, draw) => {
+    if (!part.search) return { element: null, word: () => '' };
+    const made = host.textField({ label: t('Search'), type: 'search', maxLength: 200, 'data-search': '' });
+    let timer = 0;
+    made.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 200); });
+    return { element: made.element, word: () => made.input.value.trim() };
+  };
+  const remove = async (table, row) => {
+    if (!await host.ask({ title: t('Delete this entry?'), text: t('This cannot be undone.'), confirm: t('Delete') })) return;
+    await host.attempt(async () => { await host.db.run(`DELETE FROM ${name(table.id)} WHERE id = ?`, [row.id]); await refresh(); });
+  };
+  const change = (table, row) => {
+    const opened = host.openDialog({ title: t('Change'), content: [form(table, { row, first: true, done: () => opened.close() })] });
+  };
+  const title = (table, row, id) => { const field = table.fields.find(one => one.id === id) || table.fields[0]; return shown(field, row[field.id]); };
+  const tools = (table, part, row) => {
+    const about = title(table, row, part.title);
+    return [
+      ...(part.buttons || []).map(one => button({ label: t(one.label), about, icon: one.icon, iconOnly: !!one.icon, kind: 'quiet', onClick: () => perform(one.actions, row) })),
+      part.change !== false && button({ label: t('Change'), about, icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => change(table, row) }),
+      part.remove !== false && button({ label: t('Delete'), about, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(table, row); } }),
+    ];
+  };
+  const nothing = part => h('p', { class: 'soft' }, t(part.empty || 'Nothing here yet.'));
+
+  const MAKE = {
+    heading: part => { const element = h('h2', {}); return loaded(element, () => fill(element, said(part.text))); },
+    text: part => { const element = h('div', {}); return loaded(element, () => fill(element, host.markdown ? host.markdown(said(part.text)) : h('p', {}, said(part.text)))); },
+    line: () => h('hr', {}),
+    card: part => h('section', { class: 'card stack fill', 'aria-label': part.title ? t(part.title) : undefined }, part.title && h('h2', {}, t(part.title)), parts(part.parts)),
+    row: part => h('div', { class: 'made-row' }, parts(part.parts)),
+    fold: part => h('details', {}, h('summary', {}, t(part.title)), h('div', { class: 'stack fill' }, parts(part.parts))),
+    button: part => h('div', {}, button({ label: t(part.label), icon: part.icon, kind: part.look === 'plain' ? undefined : part.look, onClick: () => perform(part.actions) })),
+    input: part => {
+      const made = input({ ...part, kind: part.input }, values[part.name]);
+      values[part.name] = made.read();
+      fields.set(part.name, made);
+      let timer = 0;
+      made.hear(() => { values[part.name] = made.read(); clearTimeout(timer); timer = setTimeout(refresh, 200); });
+      return made.element;
+    },
+    form: part => { const table = tables.get(part.table); return table ? form(table, { label: part.label }) : null; },
+    list: part => {
+      const table = tables.get(part.table);
+      if (!table) return null;
+      const list = h('ul', { class: 'list', 'aria-label': t(table.label) }), element = h('div', { class: 'stack fill' });
+      const draw = async () => {
+        const found = await rows(part, search.word());
+        fill(list, found.map(row => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, title(table, row, part.title)),
+          (part.details || []).length > 0 && h('p', { class: 'soft small any-name' }, part.details.map(id => table.fields.find(field => field.id === id)).filter(Boolean).map(field => shown(field, row[field.id])).join(' · '))), tools(table, part, row))));
+        fill(box, found.length ? list : nothing(part));
+      };
+      const search = filters(part, () => draw()), box = h('div', {});
+      fill(element, search.element, box);
+      return loaded(element, draw);
+    },
+    table: part => {
+      const table = tables.get(part.table);
+      if (!table) return null;
+      const wanted = part.details?.length ? part.details.map(id => table.fields.find(field => field.id === id)).filter(Boolean) : table.fields;
+      const box = h('div', { class: 'made-table', tabIndex: 0, role: 'region', 'aria-label': t(table.label) });
+      const search = filters(part, () => draw());
+      const draw = async () => {
+        const found = await rows(part, search.word());
+        fill(box, found.length ? h('table', {}, h('thead', {}, h('tr', {}, wanted.map(field => h('th', { scope: 'col' }, t(field.label))), h('th', { scope: 'col' }, h('span', { class: 'hidden-label' }, t('Actions'))))),
+          h('tbody', {}, found.map(row => h('tr', {}, wanted.map(field => h('td', { class: field.kind === 'number' ? 'made-number' : '' }, shown(field, row[field.id]))), h('td', {}, h('div', { class: 'made-tools' }, tools(table, part, row))))))) : nothing(part));
+      };
+      return loaded(h('div', { class: 'stack fill' }, search.element, box), draw);
+    },
+    number: part => {
+      const value = h('p', { class: 'made-value' });
+      return loaded(h('div', { class: 'card made-total' }, h('p', { class: 'soft' }, t(part.label)), value), async () => {
+        const field = tables.get(part.table)?.fields.find(one => one.id === part.field);
+        fill(value, shown({ kind: part.of && part.of !== 'count' && field?.kind === 'date' ? 'date' : 'number', unit: part.unit || (part.of && part.of !== 'count' ? field?.unit : '') }, await total(part)));
+      });
+    },
+    chart: part => {
+      const box = h('figure', { class: 'made-chart' });
+      return loaded(box, async () => {
+        const table = tables.get(part.table), by = table?.fields.find(field => field.id === part.by);
+        if (!table || !by) return;
+        const counted = !part.field || part.of === 'count';
+        const grouped = await host.db.all(`SELECT ${name(by.id)} AS mark, ${counted ? 'COUNT(*)' : `SUM(${name(part.field)})`} AS value FROM ${name(table.id)} WHERE ${name(by.id)} IS NOT NULL AND ${name(by.id)} != '' GROUP BY 1 ORDER BY ${by.kind === 'date' ? '1 DESC' : '2 DESC'} LIMIT ?`, [by.kind === 'date' ? 60 : 12]);
+        const unit = counted ? '' : table.fields.find(field => field.id === part.field)?.unit;
+        const text = value => shown({ kind: 'number', unit }, value);
+        const label = t(part.label || table.label);
+        if (!grouped.length) { fill(box, h('figcaption', {}, label), nothing(part)); return; }
+        const values = new Map(grouped.map(row => [String(row.mark), Number(row.value) || 0]));
+        let marks = [...values].map(([mark, value]) => ({ name: shown(by, mark), value, text: text(value) }));
+        if (by.kind === 'date') {
+          const days = [...values.keys()].sort(), last = Date.parse(days.at(-1)), many = Math.min(60, Math.round((last - Date.parse(days[0])) / DAY) + 1);
+          marks = Array.from({ length: many }, (_, index) => new Date(last - (many - 1 - index) * DAY).toISOString().slice(0, 10)).map(day => ({ name: shown(by, day), value: values.get(day) ?? (part.look === 'line' ? null : 0), text: text(values.get(day) ?? 0) }));
+        }
+        if (!host.charts) { fill(box, h('figcaption', {}, label), h('ul', { class: 'list' }, marks.map(mark => h('li', {}, h('p', { class: 'grow' }, mark.name), h('p', {}, mark.text))))); return; }
+        const { barList, columnChart, lineChart } = await host.charts();
+        const names = [t(by.label), label], scale = value => number(value, { notation: 'compact' });
+        const most = Math.max(1, ...marks.map(mark => mark.value || 0));
+        fill(box, h('figcaption', {}, label), by.kind === 'date' ? (part.look === 'line' ? lineChart : columnChart)({ label, marks, names, scale }) : barList({ label, rows: marks.map(mark => ({ name: mark.name, text: mark.text, part: Math.max(0, mark.value) / most })) }));
+      });
+    },
+    picture: part => h('img', { class: 'made-picture', src: host.file(part.file), alt: part.about ? t(part.about) : '' }),
+    files: part => {
+      const box = h('div', { class: 'stack fill' });
+      const draw = async () => {
+        const { files } = await host.library.list({ limit: 200 });
+        fill(list, files.length ? files.map(file => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, file.name), h('p', { class: 'soft small' }, host.sizeText(file.size))),
+          button({ label: t('Download'), about: file.name, icon: 'download', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(() => host.library.save(file.id)) }),
+          button({ label: t('Delete'), about: file.name, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { if (await host.ask({ title: t`Delete “${file.name}”?`, text: t('This cannot be undone.'), confirm: t('Delete') })) { await host.library.remove(file.id); await refresh(); } }) })))
+          : h('li', { class: 'soft' }, t(part.empty || 'Nothing here yet.')));
+      };
+      const list = h('ul', { class: 'list', 'aria-label': t(part.label || 'Files') });
+      fill(box, h('div', {}, button({ label: t(part.label || 'Add files'), icon: 'plus', onClick: () => host.attempt(async () => keep(await host.chooseFiles({ kinds: part.kinds || ['image', 'text'], most: 20 }))) })), list);
+      return loaded(box, draw);
+    },
+    own: part => { const box = h('div', {}); return loaded(box, () => { const make = own[part.run]; if (typeof make !== 'function') throw new Error(`There is no function “${part.run}” in index.js.`); return make({ element: box, values: { ...values }, set: put, refresh }); }); },
+  };
+  /** What the fields begin with, so that a text above them can show it at once. */
+  const begin = list => { for (const part of list || []) { if (part.kind === 'input') values[part.name] ??= part.value ?? (part.input === 'switch' ? 0 : ''); begin(part.parts); } };
+  const parts = list => (list || []).map(part => MAKE[part.kind]?.(part) || null);
+  async function keep(files) { for (const file of files || []) await host.library.keep(file, file.name); if (files?.length) await refresh(); }
+
+  return {
+    async show(path) {
+      const page = pages.get(path) || design.pages[0];
+      current = page.id;
+      dialog?.close();
+      values = {}; fields = new Map(); lists = [];
+      begin(page.parts);
+      const bar = design.pages.filter(one => one.tab !== false);
+      fill(host.root, h('div', { class: 'tool stack fill made' },
+        h('h1', { tabIndex: -1 }, t(page.title)),
+        bar.length > 1 && h('nav', { class: 'made-pages', 'aria-label': t('Pages') }, bar.map(one => button({ label: t(one.title), kind: 'quiet', pressed: one.id === current, onClick: () => DO.go({ page: one.id }) }))),
+        parts(page.parts)));
+      await own.shown?.({ page: page.id, values, set: put, refresh });
+    },
+    receive: files => host.attempt(async () => { if (own.receive) await own.receive(files); else { await keep(files); host.toast(t('The files are here.')); } }),
+  };
+}

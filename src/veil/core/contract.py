@@ -49,6 +49,7 @@ from veil.security.service_client import ServiceClient
 
 if TYPE_CHECKING:
     from veil.core.captions.center import Captions
+    from veil.core.community.workshop import Workshop
     from veil.core.language.center import Language
     from veil.core.recognition import TextReader
 
@@ -64,7 +65,8 @@ class AddonContext:
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
                  services: Services, notifications: Notifications, transcriber: Transcriber, captions: Captions,
                  feeds: CalendarFeeds, measures: Measures, rights: FolderRights, seat: Seat, alarms: Alarms,
-                 language: Callable[[], Language], tools: ToolBox, link_finders: LinkFinders) -> None:  # fmt: skip
+                 language: Callable[[], Language], tools: ToolBox, link_finders: LinkFinders,
+                 workshop: Callable[[], Workshop]) -> None:  # fmt: skip
         self._addon = addon
         self._alarms = alarms
         self._feeds = feeds
@@ -74,6 +76,7 @@ class AddonContext:
         self._language = language
         self._tools = tools
         self._link_finders = link_finders
+        self._workshop = workshop
         self._sender = Sender(notifications, addon.id)
         self._events = events
         self._storage = storage / addon.id
@@ -292,6 +295,13 @@ class AddonContext:
         if not self._addon.capabilities.agent_tools:
             raise ContractError(f"{self._addon.id} did not declare the tools of others.")
         return self._tools
+
+    @property
+    def workshop(self) -> Workshop:
+        """What checks, packs and tries the addons that people write."""
+        if not self._addon.capabilities.make_addons:
+            raise ContractError(f"{self._addon.id} did not declare that it makes addons.")
+        return self._workshop()
 
     @property
     def link_finders(self) -> LinkFinders:

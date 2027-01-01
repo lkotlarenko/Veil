@@ -19,7 +19,7 @@ You need a free account on GitHub, and no terminal.
 1. **Publish the source** in a public repository, with an open licence. Write the address of the repository into `homepage` of
    `veil-addon.json`.
 2. **Publish the package** there as well, such as `my-addon-1.0.0.veiladdon`. Every version gets a file of its own.
-3. **Make the entry.** Open **Settings**, **Advanced**, **Build an addon**, **Share it** in Veil. Choose the package, paste its
+3. **Make the entry.** Open **Settings**, **Advanced**, **Open the studio**, **Share it** in Veil. The Addon Creator does the same under **Check and share**. Choose the package, paste its
    public address, and save the file.
 4. **Propose it.** Open [the folder with the entries](https://github.com/lkotlarenko/Veil/upload/main/docs/community/addons), drop the file there,
    and choose **Propose changes**. The answer of the check appears below your proposal after a few minutes.

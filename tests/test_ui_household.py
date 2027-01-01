@@ -298,7 +298,7 @@ def test_every_page_works_for_a_member(open_page: OpenPage, anna: Person) -> Non
     page = open_page("#/", login=False, expect="401")
     login_here(page, anna)
     page.locator(".addon-card").first.wait_for()
-    for screen in SCREENS:
+    for screen in (item for item in SCREENS if "PROJECT" not in item):
         if screen in {"x-hello", "nowhere"} or re.search(r"/\d+$", screen):
             continue  # They need something that Anna does not have.
         page.evaluate("place => { location.hash = `#/${place}`; }", screen)

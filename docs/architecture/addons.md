@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.4.0.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.5.0.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)
@@ -817,6 +817,26 @@ exports. `older.py` brings their descriptions, filters and settings into the new
 `repositories.py` reads both kinds of lists and refuses lists for programs in Kotlin, Dart or JavaScript, which would need another sandbox.
 
 The host is written for Veil after the public interface of Aidoku. `host/parse5.js` reads HTML like a browser.
+
+## Addon Creator
+
+A project is the files of one addon, kept in the database. There is no second format, so the builder and the code are always the same project.
+
+| Part | Task |
+|---|---|
+| `design.py` | The rules for a design: pages with parts, tables with fields, and what buttons do. It reads and writes `ui/design.js`, which only has plain values, and never runs it |
+| `weaving.py` | Turns a design into the other files: the steps of the database, the permissions, the texts to translate. What somebody wrote stays |
+| `templates/` | `builder.js` shows a design inside the frame, with nothing but the SDK. It is a part of each addon that the Creator makes |
+| `store.py` | Projects and their files, with a number that grows with each change, so that two devices do not overwrite each other |
+| `ui/` | The pages, the data, the facts, the translations, the editor for code, the preview |
+
+**Steps of the database.** As long as nobody has the addon, there is one step that is written again with every change. Saving or installing a package locks its steps. After that, a new field or table becomes a new step. A field that is taken out stays in the table.
+
+**Permissions** are worked out from the parts, and from what the own code of somebody seems to use. So they shrink again when a part goes.
+
+**Try, check and pack** are the work of `core/community/workshop.py`, see [security](security.md#addons-by-others). `tests/test_creator.py` tries to get out of a draft.
+
+**Aside.** The manifest says `"aside": true`. Such an addon is switched on but not in the bar and not on the homepage, until somebody wants that. The settings under **Advanced** show it.
 
 ## Media Downloader
 

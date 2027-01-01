@@ -125,7 +125,7 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e", "93b5badc8e89c728"),
     "tool/downloader": ("0f4d7503229777b7",), "tool/docs": ("b3a10a24aeec3294",),
     "tool/finances": ("c8cbdbd4d901ed79",), "tool/health": ("57ab813da0cbcc75", "80d76204208cfffb"),
-    "captions": ("6db22e594c69de9d", "dcf04c882676f298"), "tool/chat": ("43b3089213cd253c",), "tool/caption": ("d5f4f77367f8d830", "b6ac14848bfd91cd"),
+    "captions": ("6db22e594c69de9d", "dcf04c882676f298"), "tool/chat": ("43b3089213cd253c",), "tool/creator": ("14aa024cab1fe32c",), "tool/caption": ("d5f4f77367f8d830", "b6ac14848bfd91cd"),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

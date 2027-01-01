@@ -140,7 +140,7 @@ export function settingsPage(list, shell) {
     credits: () => laterPart('', async () => { const { creditsPart } = await import('./credits.js'); return () => creditsPart(list()); }),
     general: generalPart, appearance: () => appearancePart(shapeCard(homeShell)), users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart, folders: () => foldersPart({ list, changed: shell.changed }),
-    backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
+    backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: () => advancedPart(list, shell.use),
     [STATISTICS]: () => laterPart(charts(), async () => (await import('./statistics.js')).statisticsPart),
     [HEALTH]: () => laterPart(charts(), async () => (await import('./health.js')).healthPage),
     [PERMISSIONS]: () => laterPart('', async () => { const { safetyPart } = await import('./safety.js'); return () => safetyPart({ use: shell.use }); }), [STUDIO]: () => studioPart(list()),

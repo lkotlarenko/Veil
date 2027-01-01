@@ -60,7 +60,7 @@ function drawGroups(groups, draw) {
 function groupsOf(list) {
   const { home, categories, demo } = list;
   const brief = home.layout === 'compact' || home.layout === 'minimal' || !home.descriptions;
-  const tools = inOrder(list);
+  const tools = inOrder(list).filter(addon => !addon.aside || !list.bar.hidden.includes(addon.id));
   const pinned = tools.filter(addon => home.pinned.includes(addon.id));
   const rest = tools.filter(addon => !pinned.includes(addon));
   const groups = home.grouped && !demo ? [{ name: t('Pinned'), items: pinned }, ...Object.entries(categories).map(([key, name]) => ({ name, items: rest.filter(addon => addon.category === key) }))]

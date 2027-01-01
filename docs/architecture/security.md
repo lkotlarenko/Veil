@@ -1,6 +1,6 @@
 # How the protection is built
 
-*This describes Veil 2.4.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
+*This describes Veil 2.5.0.* Which part does what. [SECURITY.md](../../SECURITY.md) says what Veil protects against, and what it does not.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [Encryption](#encryption)
@@ -185,6 +185,9 @@ sequenceDiagram
 - **Quarantine** is a stop with a fixed reason, kept in the database. So it also holds after a restart and an update.
 - **The studio.** `web/studio.py` checks a description and makes the first files from the templates in `core/community/starter`, for the page and for
   `scripts/addon.py` alike. The page in `static/studio` is only loaded when somebody opens it.
+- **Drafts.** `community/workshop.py` checks files that somebody is writing, and starts them for a try. They go through the same `read_package` and the same `Guest` as an installed addon, with the fixed id `x--try`, which no package can have.
+  A draft is in no list, so no other addon finds it. It has a database of its own, which ends with it. `begin` refuses a draft with permissions that nobody confirmed: the page has to send back a checksum of exactly these permissions.
+  Only an addon of Veil with the permission `make_addons` gets the workshop, and no manifest by somebody else can ask for it.
 - **Files that changed** on the disk are noticed, because every file is compared with its SHA-256 when it is read.
 - **Trouble.** Loading is wrapped for each addon. The reason goes into the database, and the settings show it with **Try again**.
 - **Where.** The packages lie in `backups/addons` of the data folder, which every version of Veil removes when it is uninstalled. They are not in the copy before an

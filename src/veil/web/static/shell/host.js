@@ -38,7 +38,7 @@ import { memory } from '../kit/memory.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 
 /**
- * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string, lends?: string, shares?: boolean,
+ * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string, aside?: boolean, lends?: string, shares?: boolean,
  *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, needs: string[], pad_actions: { name: string, label: string, button: string }[] } | null,
  *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string } | null, shortcuts: { title: string, path: string, text: string, words: string, icon: string }[], programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
@@ -197,6 +197,10 @@ export function createHost(addon, root, shell) {
     padSheet: () => { const sheet = padSheet(); stops.push(sheet.end); return sheet.element; },
     /** Charts with a table of the same numbers, see kit/chart.js. They are only loaded when a page shows some. */
     charts: async () => { const [charts] = await Promise.all([import('../kit/chart.js'), loadStyle(`kit/chart.css?v=${shell.list().version}`)]); return charts; },
+    /** Bring a file of this device to Veil, as if somebody had chosen it. @param {File} file @returns {Promise<import('../components/send-to.js').InputFile>} */
+    sendFile: async file => (await upload('/api/files/upload', file, () => {}, life.signal)).file,
+    /** To make addons: try, check and install them, see shell/workshop.js. */
+    workshop: async () => (await import('./workshop.js')).createWorkshop(shell),
     /** What shows formatted texts, see kit/rich-text.js, and finds places in them. It is only loaded when a page needs it. */
     richText: async () => { const [text, places] = await Promise.all([import('../kit/rich-text.js'), import('../kit/places.js'), loadStyle(`kit/rich-text.css?v=${shell.list().version}`)]); return { ...text, ...places }; },
     /** A long list that loads more while somebody reads it. @template T @param {Omit<Parameters<typeof growingList<T>>[0], 'signal'>} options */

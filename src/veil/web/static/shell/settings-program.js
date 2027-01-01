@@ -16,6 +16,8 @@ import { attempt, section } from './settings-parts.js';
 import { openUninstall, whyNotRemoved } from './uninstall.js';
 import { updatesSection } from './upkeep.js';
 
+/** @typedef {import('./settings-addons.js').AddonList} AddonList */
+
 const STARTUP = {
   on: t('Veil starts when you log in to this computer.'),
   off: t('Veil only runs after you open it.'),
@@ -95,8 +97,22 @@ export function programCards({ person }) {
   return { stop: app.stop, elements: [first, app.element, ...rest].filter(card => !!card) };
 }
 
-/** What most people never need. @returns {import('./settings.js').Part} */
-export function advancedPart() {
+/** An addon that only few people need: open it here, or put it into the bar. @param {import('./host.js').AddonInfo} addon @param {() => AddonList} list @param {(list: AddonList) => void} use */
+function asideCard(addon, list, use) {
+  const field = switchField({ label: t('Show in the navigation bar'), checked: !list().bar.hidden.includes(addon.id), onChange: on => { void attempt(async () => {
+    const hidden = list().bar.hidden.filter(id => id !== addon.id);
+    const { bar } = await api('/api/navigation', { hidden: on ? hidden : [...hidden, addon.id] });
+    use({ ...list(), bar });
+  }); } });
+  return section(addon.name, addon.icon, h('p', { class: 'soft' }, addon.description), field.element, h('div', {}, h('a', { class: 'button primary', href: `#/${addon.id}` }, icon(addon.icon), t`Open ${addon.name}`)));
+}
+
+/**
+ * What most people never need.
+ * @param {() => AddonList} list @param {(list: AddonList) => void} use
+ * @returns {import('./settings.js').Part}
+ */
+export function advancedPart(list, use) {
   const programs = programsSection();
   void attempt(programs.load);
   const removal = h('div', { class: 'stack fill' });
@@ -106,8 +122,8 @@ export function advancedPart() {
       h('div', {}, button({ label: t('Uninstall Veil'), icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }))] : h('p', { class: 'soft' }, whyNotRemoved(update)));
   });
   return { element: h('div', { class: 'settings-part' }, computerSection(), address(), section(t('Helper programs'), 'wrench', programs.element),
-    diagnosticsSection(),
-    section(t('Build your own addon'), 'hammer', h('p', { class: 'soft' }, t('Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.')), h('div', {}, h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), t('Build an addon')))),
+    diagnosticsSection(), list().addons.filter(addon => addon.aside).map(addon => asideCard(addon, list, use)),
+    section(t('How addons are made'), 'hammer', h('p', { class: 'soft' }, t('The studio explains what addons can do, and which questions people get before they install one.')), h('div', {}, h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), t('Open the studio')))),
     section(t('Uninstall Veil'), 'trash', removal)),
   open: place => { if (place === 'uninstall') void attempt(openUninstall); } };
 }

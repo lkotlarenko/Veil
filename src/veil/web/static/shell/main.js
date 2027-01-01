@@ -247,6 +247,8 @@ function useAddons(next) {
 const shell = {
   addons: () => list.addons,
   list: () => list,
+  /** Ask for the tools again, for a page that just added one. */
+  reload: async () => { useAddons(await api('/api/addons')); },
   /** @param {string} id @param {import('../components/send-to.js').InputFile[]} files */
   open: (id, files) => { incoming.set(id, files); if (current === id) void show(); else location.hash = `#/${id}`; },
   /** @param {string} id @param {string} url */

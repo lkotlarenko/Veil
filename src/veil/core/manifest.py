@@ -38,7 +38,7 @@ from veil.core.settings import Setting
 
 SDK_VERSION = 3
 SDK_VERSIONS = (1, 2, 3)  # Those of earlier versions still work, but cannot use what came later.
-SDK = "3.0"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "3.1"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -81,7 +81,7 @@ _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
     "database", "library", "offer_files", "keep_files", "services", "programs", "badge",
 }  # fmt: skip
 # Only addons that are a part of Veil can have these. They run inside of it.
-_OWN_FIELDS = {"provides", "accepts_links"}
+_OWN_FIELDS = {"provides", "accepts_links", "aside"}
 _OWN_PERMISSIONS = {
     "folders",
     "shared_folders",
@@ -92,6 +92,7 @@ _OWN_PERMISSIONS = {
     "language_models",
     "agent_tools",
     "link_finders",
+    "make_addons",
 }
 # What only addons by other people need, because the others have tables and folders of their own.
 _GUEST_PERMISSIONS = {"database", "library", "offer_files", "keep_files", "services", "badge"}
@@ -370,7 +371,7 @@ def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
         folders=tuple(folders), network=tuple(dict.fromkeys(hosts)), shared_folders=_switch(item, "shared_folders"),
         input_files=_switch(item, "input_files"), study_cards=_switch(item, "study_cards"), calendar_feeds=_switch(item, "calendar_feeds"),
         other_measures=_switch(item, "other_measures"), own_servers=_switch(item, "own_servers"),
-        captions=_switch(item, "captions"), language_models=_switch(item, "language_models"), agent_tools=_switch(item, "agent_tools"), link_finders=_switch(item, "link_finders"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
+        captions=_switch(item, "captions"), language_models=_switch(item, "language_models"), agent_tools=_switch(item, "agent_tools"), link_finders=_switch(item, "link_finders"), make_addons=_switch(item, "make_addons"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
         library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
         badge=_switch(item, "badge"), **{name: _switch(item, name) for name in sorted(_SECOND_PERMISSIONS)},
         resolve_links=tuple(resolves), **{name: _switch(item, name) for name in ("tools", "speech", "read_text", "own_times")},
@@ -464,7 +465,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
         keeps_files=isinstance(provides.get("keeps_files"), list) or _switch(provides, "keeps_files"),
         kept_kinds=_names(provides["keeps_files"], "keeps_files", FILE_KINDS) if isinstance(provides.get("keeps_files"), list) else (),
-        keeps_cards=_switch(provides, "keeps_cards"), data=item,
+        keeps_cards=_switch(provides, "keeps_cards"), aside=_switch(item, "aside"), data=item,
     )  # fmt: skip
 
 

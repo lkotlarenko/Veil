@@ -39,7 +39,7 @@ the [changelog](../CHANGELOG.md).
 | 2.2 Said and seen | 2.2.1 | Subtitles that are written and translated on the own computer, a Compressor that checks the quality, richer descriptions, photos in Meds, one search for all sites in Folio, decks to start with in Cards, browser checks that people pass themselves, settings in groups, much faster checks on GitHub | Done |
 | 2.3 Quick and kind to your files | 2.3.0 | Releases that are built once, every kind of source in Boards, subtitles in time, right-to-left writing, a page for folders, more order in the Gallery, whole folders in the Compressor with a safe way to replace originals, more services and logins in Fetch, goals in Health, calculators and Google Calendar in Calendar, encryption in Text | Done |
 | 2.4 Talk about it | 2.4.0 | Chat with models on the own computer, or with a service that somebody connects. An agent that uses the tools of Veil and asks before it changes something, servers with more tools, an SDK with which every built-in addon could be written, and one page for the permissions of addons by others | Done |
-| 2.5 Make your own | 2.5.0 | An addon in which people build addons by arranging parts, or by writing code, with a preview, tests, installation and export | Planned |
+| 2.5 Make your own | 2.5.0 | An addon in which people build addons by arranging parts, or by writing code, with a preview, tests, installation and export | Done |
 
 ## What the principles mean for each milestone
 

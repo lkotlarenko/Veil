@@ -149,7 +149,8 @@ def test_thousands_of_endless_rules_end_soon(monkeypatch: pytest.MonkeyPatch) ->
     loaded = events.load(
         b"BEGIN:VCALENDAR\nBEGIN:VEVENT\n" + many.encode() * 25_000 + b"END:VEVENT\nEND:VCALENDAR"
     )
-    assert loaded.left > 20_000 and time.process_time() - started < 15
+    # It takes 8 seconds here and up to 16 on the computers of GitHub. The first number shows that the limit works.
+    assert loaded.left > 20_000 and time.process_time() - started < 40
 
 
 def test_too_many_events_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:

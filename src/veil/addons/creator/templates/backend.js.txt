@@ -1,0 +1,16 @@
+// The program of the addon. Veil starts it for one question at a time, locked in: without files, internet or other
+// programs. ``veil`` is all it has. Write a clear sentence into every Error, because people read it.
+
+export default {
+  /** Short questions. A button with “Ask the program” calls one of them, with the fields of the page. */
+  routes: {
+    async hello(values, _veil) { return `Hello! The page has ${Object.keys(values).length} fields.`; },
+  },
+  /** Work that takes longer. A button with “Run a task” starts one of them. It shows its progress, and people can stop it. */
+  tasks: {
+    async count(_values, veil) {
+      for (let step = 0; step < 10; step += 1) await veil.progress({ done: step, total: 10, text: `Step ${step + 1}` });
+      return 'Done';
+    },
+  },
+};

@@ -15,7 +15,7 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from veil.core.community.tables import OWNER
 from veil.core.database import Database
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from veil.core.community.extras import Places
     from veil.core.community.packages import Package
     from veil.core.community.runner import Runner
+    from veil.core.community.workshop import House, Workshop
 
 log = logging.getLogger("veil")
 
@@ -58,6 +59,7 @@ class Guests:
         self._folder = storage / OWNER
         self.on_crash: Callable[[str], None] = self.stop
         self._crashes: Counter[str] = Counter()
+        self._workshop: Workshop | None = None
         # Its own lock: work that ends counts here while somebody with another one waits for its end.
         self._crash_lock = threading.Lock()
 
@@ -109,9 +111,49 @@ class Guests:
         with self._crash_lock:
             self._crashes[addon_id] = self._crashes[addon_id] + 1 if crashed else 0
             blocked = self._crashes[addon_id] == MAX_CRASHES
-        if blocked:
+        if blocked and addon_id in self._registry.drafts:
+            threading.Thread(target=self.end_draft, args=(addon_id,), daemon=True).start()
+        elif blocked:
             # Ending the addon waits for its work, and this is called by its work.
             threading.Thread(target=self.on_crash, args=(addon_id,), daemon=True).start()
+
+    # --- Drafts, see ``Workshop`` ---
+
+    def try_out(self, addon_id: str, package: Package, mark: str) -> None:
+        """Start an addon that this person is just writing. ``mark`` says which tables it has."""
+        from veil.core.community.guest import make
+
+        self._database.write("INSERT OR REPLACE INTO community_kept VALUES (?, ?, ?)", addon_id, "", mark)
+        with self._crash_lock:
+            self._crashes.pop(addon_id, None)
+        self._registry.try_out(make(package, self._runner, self.places, self._ran))
+
+    def draft_of(self, addon_id: str) -> str:
+        """The mark of the last draft, if it left anything."""
+        rows = self._database.read("SELECT source FROM community_kept WHERE id = ?", addon_id)
+        return str(rows[0]["source"]) if rows else ""
+
+    def equip(self, house: Callable[[], House]) -> None:
+        """Let this person write addons. Nothing of it is loaded before somebody does."""
+
+        def workshop() -> Workshop:
+            from veil.core.community.workshop import Workshop
+
+            if self._workshop is None:
+                self._workshop = Workshop(house(), self, self._jobs.folder.parent / "workshop")
+            return self._workshop
+
+        self._registry.workshop = workshop
+
+    def describe_draft(self, addon_id: str) -> dict[str, Any]:
+        stand = self._registry.drafts.get(addon_id)
+        if stand is None:
+            raise Problem("The preview has ended. Start it again.", status=404)
+        return self._registry.public([stand])[0]
+
+    def end_draft(self, addon_id: str) -> None:
+        self._registry.end_draft(addon_id)
+        self._jobs.forget(addon_id)
 
     # --- What the copies saved ---
 
@@ -124,7 +166,9 @@ class Guests:
 
     def kept(self) -> dict[str, tuple[str, str]]:
         """The names and sources of all addons that saved something here."""
-        rows = self._database.read("SELECT * FROM community_kept ORDER BY name COLLATE NOCASE")
+        rows = self._database.read(
+            "SELECT * FROM community_kept WHERE id NOT LIKE 'x--%' ORDER BY name COLLATE NOCASE"
+        )
         return {row["id"]: (row["name"], row["source"]) for row in rows}
 
     def leave(self, addon_id: str, *, keep_data: bool) -> None:
@@ -156,6 +200,8 @@ class Guests:
         return self._jobs.folder.parent
 
     def clean_up(self) -> None:
+        for row in self._database.read("SELECT id FROM community_kept WHERE id LIKE 'x--%'"):
+            self.forget(row["id"])  # Nobody tries a draft from before.
         if self._folder.is_dir():
             self.places.library.clean_up()
 

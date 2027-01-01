@@ -1,0 +1,34 @@
+{
+  "sdk_version": 1,
+  "id": "creator",
+  "name": "Addon Creator",
+  "short_name": "Creator",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Make your own addons for Veil by putting them together, or write them as code.",
+  "category": "more",
+  "icon": "blocks",
+  "entry_frontend": "ui/index.js",
+  "aside": true,
+  "permissions": {
+    "input_files": true,
+    "storage": true,
+    "make_addons": true
+  },
+  "shortcuts": [
+    {
+      "title": "Make an addon",
+      "path": "new",
+      "text": "Put a tool of your own together, without writing code.",
+      "words": "build create new visual designer developer sdk code",
+      "icon": "plus"
+    }
+  ],
+  "tips": [
+    "Start with one of the examples, and change what you like. The preview shows every change at once.",
+    "Switch to the code whenever you want. Your own functions stay when you come back to the builder.",
+    "What you try out has a database of its own. It never touches an installed addon."
+  ],
+  "words": "build make own tool developer sdk studio visual builder code"
+}

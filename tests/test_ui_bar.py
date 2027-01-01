@@ -117,7 +117,7 @@ def test_the_bar_follows_the_window(open_page: OpenPage) -> None:
     wait_for(lambda: len(shown(page)) < len(wide))
     assert page.evaluate(FITS) == []
     page.set_viewport_size({"width": 1280, "height": 400})
-    wait_for(lambda: len(shown(page)) == len(ADDONS))
+    wait_for(lambda: len(shown(page)) == len([addon for addon in ADDONS if not addon.aside]))
     menu = page.get_by_role("navigation", name="Main")
     for name in ("Home", "Settings"):
         expect(menu.get_by_role("link", name=name)).to_be_in_viewport(ratio=0.99)
@@ -149,7 +149,7 @@ def test_tools_leave_the_bar_and_stay_at_home(open_page: OpenPage, filled: Appli
 
 def test_an_own_order_by_buttons_keys_and_mouse(open_page: OpenPage, filled: Application) -> None:
     page = open_page("#/settings/bar")
-    usual = list(filled.addons.addons)
+    usual = [addon.id for addon in ADDONS if not addon.aside]
     wait_for(lambda: shown(page) == usual)
     down = page.get_by_role("button", name="Down: Gallery")
     down.click()

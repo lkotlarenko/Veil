@@ -1,0 +1,77 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .mk { width: 100%; max-width: 60rem; margin-inline: auto; }
+  .mk[data-wide] { max-width: none; }
+  .mk > *, .mk-body > *, .mk-place > *, .mk .stack > * { min-width: 0; }
+  .mk-head { justify-content: end; }
+  .mk-head h1 { flex: 1 1 8rem; min-width: 0; }
+  .mk-tabs { display: flex; gap: var(--space-1); overflow-x: auto; border-block-end: var(--hairline) solid var(--line); scrollbar-width: thin; }
+  .mk-tabs a { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); padding-inline: var(--space-3); color: var(--text-soft); text-decoration: none; white-space: nowrap; border-block-end: 0.1875rem solid transparent; }
+  .mk-tabs a:hover { color: var(--text); background: var(--surface-hover); }
+  .mk-tabs a[aria-current] { color: var(--accent); border-color: var(--accent); font-weight: var(--weight-medium); }
+  .mk[data-wide] .mk-only-small { display: none; }
+
+  .mk-body[data-wide] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-5); align-items: start; }
+  .mk-body[data-wide] .mk-beside { position: sticky; top: var(--space-4); }
+  .mk-bar { justify-content: space-between; }
+  .mk-tools { gap: 0; }
+  .mk-screen { container: screen / inline-size; display: grid; height: min(70dvh, 46rem); padding: var(--space-2); overflow: auto; background: var(--surface-sunken); border-radius: var(--radius-3); }
+  .mk-page-root { display: grid; grid-template-rows: minmax(0, 1fr); width: min(100%, 24rem); height: 100%; margin-inline: auto; overflow: hidden; background: var(--surface); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-3); }
+  .mk-screen[data-wide] .mk-page-root { width: 100%; min-width: 52rem; }
+  .mk-page-root .guest-place { height: 100%; min-height: 0; }
+  .mk-page-root .guest-frame { width: 100%; height: 100%; min-height: 0; border: 0; }
+
+  .mk-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); }
+  .mk-starts .preset { height: 100%; align-items: flex-start; text-align: start; }
+  .mk-starts .icon { color: var(--accent); }
+  .mk-starts .grow { display: grid; gap: var(--space-1); }
+
+  .mk-outline, .mk-actions, .mk-words { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .mk-outline > li { min-width: 0; border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
+  .mk-outline > li.soft { padding: var(--space-4); }
+  .mk-outline > li.drop-here { border-color: var(--accent); }
+  .mk-deep-2 { margin-inline-start: var(--space-5); }
+  .mk-deep-3 { margin-inline-start: calc(2 * var(--space-5)); }
+  .mk-deep-4 { margin-inline-start: calc(3 * var(--space-5)); }
+  .mk-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; }
+  .mk-part { display: flex; flex: 1 1 9rem; align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--tap); padding: var(--space-2) var(--space-3); color: inherit; font: inherit; text-align: start; background: none; border: 0; border-radius: var(--radius-2); cursor: pointer; }
+  .mk-part:hover { background: var(--surface-hover); }
+  .mk-part[aria-expanded="true"] { color: var(--accent); }
+  .mk-part .grow { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; }
+  .mk-projects > li { flex-wrap: wrap; justify-content: end; }
+  .mk-projects > li > .grow { flex-basis: 8rem; }
+  .mk-project { display: flex; align-items: center; min-height: var(--tap); }
+  .mk-kind { font-weight: var(--weight-medium); }
+  .mk-title { color: var(--text-soft); font-size: var(--text-small); }
+  .mk-flaw { display: flex; align-items: center; gap: var(--space-1); color: var(--warn); font-size: var(--text-small); }
+  .mk-flaw .icon { width: 1rem; height: 1rem; }
+  .mk-form { padding: var(--space-3); border-block-start: var(--hairline) solid var(--line); }
+  .mk-action > summary, .mk-page > summary { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); cursor: pointer; }
+  .mk-action > .stack, .mk-page > .stack { padding-block: var(--space-2) var(--space-4); }
+  .mk-actions > li { padding-inline: var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); }
+  .mk-entry, .mk-several { margin: 0; padding: 0 0 0 var(--space-3); border: 0; border-inline-start: 0.1875rem solid var(--line); min-width: 0; }
+  .mk-entry { display: grid; gap: var(--space-3); }
+  .mk-check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); }
+  .mk-field { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); align-items: end; }
+  .mk-table > summary { min-height: var(--tap); cursor: pointer; }
+  .mk-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); }
+  .mk-steps { display: grid; gap: var(--space-4); padding-inline-start: var(--space-5); list-style: decimal; }
+  .mk-picture { max-width: 100%; max-height: 60dvh; border-radius: var(--radius-2); }
+
+  .mk-editor { display: grid; grid-template-columns: auto minmax(0, 1fr); max-height: 65dvh; overflow: auto; font-family: var(--font-code, ui-monospace, monospace); font-size: var(--text-small); line-height: 1.6; tab-size: 2; background: var(--surface-sunken); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-2); }
+  .mk-editor[hidden] { display: none; }
+  .mk-editor:focus-within { outline: 0.125rem solid var(--accent); }
+  .mk-numbers { display: grid; align-content: start; padding: var(--space-3) var(--space-2); color: var(--text-soft); text-align: end; user-select: none; border-inline-end: var(--hairline) solid var(--line); }
+  .mk-wrong { color: var(--danger); font-weight: var(--weight-strong); }
+  .mk-layers { display: grid; min-width: 0; overflow-x: auto; }
+  .mk-colours, .mk-text { grid-area: 1 / 1; margin: 0; padding: var(--space-3); font: inherit; letter-spacing: inherit; line-height: inherit; tab-size: inherit; white-space: pre; border: 0; }
+  .mk-colours { min-width: max-content; min-height: 20rem; pointer-events: none; }
+  .mk-text { width: 100%; min-width: 100%; height: 100%; color: transparent; caret-color: var(--text); background: none; resize: none; overflow: hidden; outline: none; }
+  .mk-c-note { color: var(--text-soft); font-style: italic; }
+  .mk-text::selection { color: var(--on-accent); background: var(--accent); }
+  .mk-c-text { color: var(--good); }
+  .mk-c-number { color: var(--warn); }
+  .mk-c-word { color: var(--accent); }
+  .mk-c-name { color: var(--info); }
+}

@@ -101,7 +101,10 @@ def test_the_root_folder_holds_no_scripts() -> None:
 
 
 # Files that Veil makes itself, and those of versions before 0.11.0.
-MADE_BY_VEIL = {"SHA256SUMS.txt", "veil-release.json", "auth.json", "start.json", "sources.json"}
+MADE_BY_VEIL = {
+    "builder.js", "design.js", "ui/design.js",  # Parts of each addon from the Addon Creator.
+    "SHA256SUMS.txt", "veil-release.json", "auth.json", "start.json", "sources.json",
+}  # fmt: skip
 NAMED = re.compile(r"`([\w/.-]+\.(?:py|js|css|json|yml|toml|txt|html|md|iss))`")
 
 

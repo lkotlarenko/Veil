@@ -1,0 +1,11 @@
+// The page of the addon. design.js says what is on it, and builder.js draws it.
+// This file is yours: the Addon Creator never changes it after the first time.
+import { build } from './builder.js';
+import design from './design.js';
+
+/** Your own functions. Choose “My own code” for a button, and write the name of one of them. */
+const own = {
+  // hello: ({ values, set, refresh }) => { console.log(values); },
+};
+
+export default host => build(host, design, own);
