@@ -151,7 +151,7 @@ def test_long_words_and_large_letters_have_room(
     page.evaluate("prefs => localStorage.setItem('veil.prefs', JSON.stringify(prefs))", {"guideSeen": True, **prefs})  # fmt: skip
     page.reload()
     for url, title in ((playlist(site, clip, 9), "All parts"), (rich(site, clip), "Sea song")):
-        page.locator("main input").first.fill(url)
+        page.locator("main input:visible").first.fill(url)
         page.keyboard.press("Enter")
         expect(page.get_by_role("heading", name=title)).to_be_visible(timeout=SLOW)
         if font := prefs.get("font"):

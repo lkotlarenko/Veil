@@ -13,7 +13,7 @@ from collections.abc import Mapping
 
 # Part of every Windows 10 and 11. Whatever is not in this list has to be beside the program.
 WINDOWS = frozenset(
-    ["advapi32", "avicap32", "avrt", "bcrypt", "bcryptprimitives", "cfgmgr32", "combase", "crypt32", "d2d1", "dbghelp", "dnsapi", "dwrite", "gdi32", "iphlpapi", "kernel32", "msimg32", "ncrypt", "normaliz", "ntdll", "ole32", "oleaut32", "opengl32", "psapi", "rpcrt4", "rstrtmgr", "secur32", "setupapi", "shcore", "shell32", "shlwapi", "user32", "userenv", "usp10", "winmm", "wldap32", "ws2_32"]
+    ["advapi32", "avicap32", "avrt", "bcrypt", "bcryptprimitives", "cfgmgr32", "combase", "crypt32", "d2d1", "dbghelp", "dnsapi", "dwrite", "dxgi", "gdi32", "iphlpapi", "kernel32", "msimg32", "ncrypt", "normaliz", "ntdll", "ole32", "oleaut32", "opengl32", "psapi", "rpcrt4", "rstrtmgr", "secur32", "setupapi", "shcore", "shell32", "shlwapi", "user32", "userenv", "usp10", "winmm", "wldap32", "ws2_32"]
 )  # fmt: skip
 
 
