@@ -9,6 +9,7 @@ else that comes from outside.
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -25,6 +26,7 @@ from veil.core.process import ProcessError, RunningProcess, run
 from veil.core.services.registry import Services
 from veil.security.files import private_folder
 
+log = logging.getLogger("veil")
 PROGRAM, LIBRARY = "llama-mtmd-cli", "llama"
 SERVICE = "service:"
 EDGE = 1024  # The longer side of the plain copy.
@@ -122,5 +124,7 @@ class Engine:
                 action()
         job.check()
         if result.code != 0:
+            # What it says may contain names of files, so only its number is written down.
+            log.warning("%s ended with %s", program.stem, result.code)
             raise Problem(_FAILED)
         return result.output.decode("utf-8", "replace")

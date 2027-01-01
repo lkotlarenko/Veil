@@ -44,6 +44,8 @@ OWNER = "veil"  # The jobs belong to Veil itself, not to an addon.
 KIND = "programs"
 MAX_UNPACKED = 512 * 1024**2  # For one file.
 UNPACKED_FACTOR = 5  # How much larger the programs are than their download, generously.
+MAX_FETCHED = 128 * 1024**3  # For one task, which can be everything in the catalogue.
+TIMEOUT = 24 * 3600.0  # A large model takes hours on a slow line.
 CHECK_TIMEOUT = 60.0  # Virus scanners look at a new program first.
 _MANIFEST = "veil.json"
 _CORE = Path(__file__).resolve().parent
@@ -88,7 +90,10 @@ class Binaries:
         self._versions: dict[tuple[str, int, int], str | None] = {}
         self.looking = Turns()  # Only one picture is described at a time, whoever asked for it.
         self._asked: dict[str, list[str]] = {}  # What each unfinished job fetches.
-        jobs.register(OWNER, {KIND: JobHandler(run=self._install_all, keep=3600.0, max_bytes=4 * 1024**3)})
+        jobs.register(
+            OWNER,
+            {KIND: JobHandler(run=self._install_all, keep=3600.0, timeout=TIMEOUT, max_bytes=MAX_FETCHED)},
+        )
 
     @cached_property
     def _system(self) -> tuple[int, ...]:

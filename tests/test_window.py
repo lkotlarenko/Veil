@@ -55,6 +55,7 @@ def _open(program: InstalledBrowser, web: FakeWeb, folder: Path, **more: Any) ->
     )  # fmt: skip
 
 
+@pytest.mark.alone
 def test_the_cookie_and_the_name_of_the_browser_are_taken_over(
     program: InstalledBrowser, web: FakeWeb, tmp_path: Path
 ) -> None:
@@ -68,8 +69,8 @@ def test_the_cookie_and_the_name_of_the_browser_are_taken_over(
     web.pages["other.example/x"] = Answer(200, {"Set-Cookie": f"cf_clearance=strange; {YEAR}"})
     # Both tries together have to fit into the minute that a test may take.
     passed = _open(program, web, tmp_path, timeout=22.0)
-    if passed is None and "/passed" not in {item.path for item in web.requests}:
-        # The browser itself was stuck and never got to the check.
+    if passed is None:
+        # The browser itself was stuck, or got to the check too late to write down its cookie.
         passed = _open(program, web, tmp_path, timeout=22.0)
     assert passed is not None and passed.value == "good", [item.path for item in web.requests]
     seen = next(item for item in web.requests if item.path == "/passed")

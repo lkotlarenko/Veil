@@ -105,11 +105,19 @@ def test_the_button_can_be_hidden_and_the_key_stays(
 
 
 @SIZES
-def test_quick_filters_are_one_press_away(open_page: OpenPage, media: Path, size: dict[str, Any]) -> None:
+def test_quick_filters_are_one_press_away(
+    open_page: OpenPage, media: Path, filled: Application, size: dict[str, Any]
+) -> None:
+    films = 1 if filled.binaries.find("ffprobe") else 0  # Only FFmpeg knows the shape of a film.
     page = open_page("#/gallery", **size)
     quick = page.get_by_role("group", name="Quick filters")
     tiles = page.get_by_role("group", name="Files", exact=True).locator(".tile")
-    for name, count in (("Portrait", 1), ("Landscape", 2), ("With subtitles", 1), ("With a description", 0)):
+    for name, count in (
+        ("Portrait", 1),
+        ("Landscape", 1 + films),
+        ("With subtitles", 1),
+        ("With a description", 0),
+    ):
         chip = quick.get_by_role("button", name=name, exact=True)
         chip.click()
         expect(chip).to_have_attribute("aria-pressed", "true")

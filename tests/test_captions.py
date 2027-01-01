@@ -583,6 +583,7 @@ def test_too_little_memory_is_said_before_anything_starts(room: Room, monkeypatc
 
 
 @needs_eyes
+@pytest.mark.alone
 def test_a_real_model_sees_a_red_circle(room: Room) -> None:
     use_tools(room.veil)
     image = Image.new("RGB", (400, 400), "white")

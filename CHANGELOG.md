@@ -24,6 +24,7 @@
 
 ### Fixed
 - **Subtitles that Veil writes were early or late** in videos whose sound does not begin together with the picture, or that begin with silence. They fit now. In the player, you can still move them by a tenth of a second.
+- **The model “Detailed and frank” of Caption could not be set up.** Its download ended after 4 GB. Large downloads also go on by themselves now when the connection breaks, instead of starting again.
 - **Compressing some videos never ended** when their sound became AAC.
 - **Slideshow** says for videos that it goes on when the video ends.
 - **Import in Finances** stands in line with the other buttons.

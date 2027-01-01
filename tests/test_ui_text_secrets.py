@@ -85,7 +85,7 @@ def test_another_program_reads_and_writes_the_same(page: Any, cipher: str, refer
     head, sealed = parts(call(page, "cipher", "encrypt", TEXT, {"cipher": cipher, "secret": own}))
     assert head[4:25] == bytes(21) and reference(key).decrypt(head[25:], sealed, head).decode() == TEXT
     with pytest.raises(InvalidTag):
-        reference(key).decrypt(head[25:], sealed, head[:-1] + b"x")
+        reference(key).decrypt(head[25:], sealed, head[:-1] + bytes([head[-1] ^ 1]))
 
 
 @pytest.mark.parametrize("cipher", ["aes", "chacha"])

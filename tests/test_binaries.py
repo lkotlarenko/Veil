@@ -30,6 +30,7 @@ from tests.tools import FOLDER
 from tests.windows_parts import missing, needed
 from veil.app import Application
 from veil.core import binaries as binaries_module
+from veil.core import fetch
 from veil.core.binaries import Binaries
 from veil.core.binary_catalog import PACKAGES, Package, Source
 from veil.core.errors import Problem
@@ -304,6 +305,12 @@ class Shelf:
             self.packages.append(replace(whole, id=f"demo-{name}", name=name.title(), programs=(), library=False, tried_by="",
                                  part_of="demo", parts_name="", sources={"any": (file_of(name, name.encode()),)}))  # fmt: skip
             web.pages[f"{name}.example"] = Answer(body=name.encode())
+
+    def offer(self, data: bytes) -> str:
+        """One more part, and the name to install it with."""
+        whole = self.packages[1]
+        self.packages.append(replace(whole, id="demo-words", name="Words", sources={"any": (file_of("words", data),)}))  # fmt: skip
+        return "demo-words"
 
     def open(self, computer: str = "linux-x64", system: tuple[int, ...] = (99,)) -> Binaries:
         return Binaries(self.folder, self.web.client(), self.veil.jobs, self.packages, computer, system=system)  # fmt: skip
@@ -593,3 +600,57 @@ def test_a_missing_page_is_explained(veil: Application, make: Make, web: FakeWeb
     binaries = make(b"data")
     web.pages[SITE] = lambda seen: Answer(404) if isinstance(seen, Seen) else Answer()
     assert "not available" in install(veil, binaries).error
+
+
+def test_everything_in_the_catalogue_fits_into_one_task() -> None:
+    """The largest model has more than 5 GB. A limit below that ended its download in the middle."""
+    for computer in ("linux-x64", "windows-x64", "macos-arm64"):
+        size = sum(
+            source.size
+            for package in PACKAGES
+            for source in package.sources.get(computer) or package.sources.get("any") or ()
+        )
+        assert size < binaries_module.MAX_FETCHED
+
+
+@pytest.mark.parametrize("honest", [True, False])
+def test_an_interrupted_download_goes_on_where_it_stopped(shelf: Shelf, web: FakeWeb, monkeypatch: pytest.MonkeyPatch, honest: bool) -> None:  # fmt: skip
+    """``honest``: the server can send the rest. Another one only has the whole file again."""
+    monkeypatch.setattr(fetch, "PAUSES", (0.01, 0.01, 0.01))
+    data = hashlib.sha256(b"x").digest() * 30_000
+    words = shelf.offer(data)
+    asked: list[str] = []
+
+    def page(seen: Seen) -> Answer:
+        wanted = seen.headers.get("Range", "")
+        asked.append(wanted)
+        start = int(wanted.removeprefix("bytes=").removesuffix("-")) if wanted and honest else 0
+        rest = data[start:]
+        if len(asked) < 3:  # The connection ends too early.
+            head = {"Content-Length": str(len(rest))}
+            body = rest[:300_000]
+        else:
+            head, body = {}, rest
+        if wanted and honest:
+            head["Content-Range"] = f"bytes {start}-{len(data) - 1}/{len(data)}"
+        return Answer(206 if wanted and honest else 200, head, body)
+
+    web.pages["words.example"] = page
+    job = shelf.install(shelf.open(), words)
+    assert (job.state, job.error) == (SUCCEEDED, "")
+    assert len(asked) == 3 and asked[0] == "" and all(one.startswith("bytes=") for one in asked[1:])
+
+
+def test_a_server_that_sends_another_part_is_not_believed(shelf: Shelf, web: FakeWeb, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    monkeypatch.setattr(fetch, "PAUSES", (0.01,))
+    data = b"abcdefgh" * 50_000
+    words = shelf.offer(data)
+
+    def page(seen: Seen) -> Answer:
+        if "Range" not in seen.headers:
+            return Answer(200, {"Content-Length": str(len(data))}, data[:200_000])
+        return Answer(206, {"Content-Range": f"bytes 0-{len(data) - 1}/{len(data)}"}, data)
+
+    web.pages["words.example"] = page
+    job = shelf.install(shelf.open(), words)
+    assert job.state == FAILED and "interrupted" in job.error
