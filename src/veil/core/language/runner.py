@@ -37,6 +37,7 @@ LOAD_TIME = 900.0  # A large model on an old disk.
 ALIAS = "veil"
 MAX_LAYERS = 10_000
 MAX_LINE = 64 * 1024
+TOLD = 3.0  # So long Veil waits, once the model is ready, for the line that says what the card does.
 LOOK = 10.0  # Seconds between two looks whether a game needs the computer, while a model waits for the next question.
 WEAK = 600.0  # For so long, a card is not tried again in a way that has just failed.
 _LISTENS = re.compile(rb"listening on http://127\.0\.0\.1:(\d{2,5})")
@@ -219,7 +220,7 @@ class Runner:
             "LLAMA_SERVER_ROUTER_PORT": "1",
             **({"GGML_BACKEND_PATH": str(setup.extra)} if setup.extra and setup.cards else {}),
         }  # fmt: skip
-        changed, port, layers = threading.Event(), [0], [0, 0]
+        changed, told, port, layers = threading.Event(), threading.Event(), [0], [0, 0]
 
         def watcher() -> Callable[[bytes], None]:
             """One for each of the two things that the program writes to."""
@@ -235,6 +236,7 @@ class Runner:
                         changed.set()
                     elif part := _LAYERS.search(line):
                         layers[:] = int(part[1]), int(part[2])
+                        told.set()
                     elif state := _STATE.search(line):
                         hear(LOADING, _share(state[1]))
 
@@ -251,6 +253,9 @@ class Runner:
             if not port[0]:
                 log.warning("The language model did not start: %s", process.wait(0))
                 raise Problem(FAILED, code="no_start")
+            if setup.cards:
+                # The program writes to two channels, and nothing says which of the two is read first.
+                told.wait(TOLD)
             place = service_address(f"http://127.0.0.1:{port[0]}/v1", here=True)
             card = setup.cards[0] if setup.cards and layers[0] else None
             helped = Helped(kind_of(card.id), card.name, layers[0], layers[1], fell) if card else Helped(fell=fell)  # fmt: skip

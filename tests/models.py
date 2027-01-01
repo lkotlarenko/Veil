@@ -28,7 +28,8 @@ if b"does not start" in model:
 card = "none" not in options[options.index("--device") + 1]
 if card and (b"card fails" in model or (b"fills the card" in model and "-ngl" in options)):
     sys.exit(1)
-if card:
+late = b"tells late" in model  # Two channels have no common order, so this line can arrive last.
+if card and not late:
     print("load_tensors: offloaded 2/3 layers to GPU", file=sys.stderr, flush=True)
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
@@ -49,6 +50,9 @@ class Server(HTTPServer):
 server = Server(("127.0.0.1", 0), Handler)
 print('cmd_child_to_router:state:' + json.dumps({"payload": {"stages": ["a", "b"], "current": "b", "value": 0.5}}), flush=True)
 print(f"main: server is listening on http://127.0.0.1:{server.server_address[1]}", flush=True)
+if card and late:
+    time.sleep(0.4)
+    print("load_tensors: offloaded 2/3 layers to GPU", file=sys.stderr, flush=True)
 server.serve_forever()
 '''  # fmt: skip
 

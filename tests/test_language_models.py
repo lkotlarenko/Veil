@@ -342,6 +342,15 @@ def test_an_answer_tells_what_helped(talk: Talk) -> None:
     assert options[options.index("-ngl") + 1] == "all" and options[options.index("-fit") + 1] == "off"
 
 
+def test_what_the_card_does_may_be_told_last(talk: Talk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Otherwise Veil takes its own answer for a game, and unloads the model after each one."""
+    models.put(talk.veil.folders.models, 4, models.model(general__name="tells late"))
+    monkeypatch.setattr(talk.veil.governor, "look", lambda: Load("graphics"))
+    helped = answer(talk, 4, Setup(4096, (RADEON,))).helped
+    assert helped and helped.layers == 2 and helped.kind == "Vulkan"
+    assert talk.runner.loaded
+
+
 @pytest.mark.parametrize(
     ("name", "tries", "kind"), [("card fails", 3, ""), ("fills the card", 2, "Vulkan"), ("card ends", 2, "")]
 )
