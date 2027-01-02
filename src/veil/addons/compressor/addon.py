@@ -67,7 +67,9 @@ class CompressorAddon(AboutCompressor, Addon):
         self.checker = Checker(context, self.ffmpeg, self.filmer)
         self.maker = Maker(self.ffmpeg, self.encoders, self.filmer, self.pictures, self.animated)
         self.whole = Whole(context, self.maker, Runs(context.cache / "runs"), self._read)
-        self.tool = FileTool(context, "compress", N("Compressing {what}"), "Compressed", KINDS, self._make)
+        self.tool = FileTool(
+            context, "compress", N("Compressing {what}"), "Compressed", KINDS, self._make, resume=True
+        )
 
     @property
     def routes(self) -> Sequence[Route]:

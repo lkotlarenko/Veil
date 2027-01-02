@@ -222,6 +222,7 @@ def details(info: dict[str, Any]) -> dict[str, Any]:
         "artist": artist or by.removesuffix(" - Topic"), "guessed": "" if artist or by.endswith(" - Topic") else "yes",
         "album": info.get("album"), "album_artist": info.get("album_artist"), "genre": info.get("genre"),
         "track": info.get("track_number"), "disc": info.get("disc_number"), "date": info.get("release_year") or day[:4],
+        "source": info.get("webpage_url"),
     }  # fmt: skip
 
 

@@ -280,15 +280,17 @@ class JobEngine:
             self.wake(row["addon"])
         with self._lock:
             for job in self._jobs("state = ?", RUNNING):
-                shutil.rmtree(job.folder, ignore_errors=True)
                 row = self._database.read("SELECT attempts FROM jobs WHERE id = ?", job.id)[0]
-                if job.handler.resume and row["attempts"] < MAX_ATTEMPTS:
+                goes_on = job.handler.resume and row["attempts"] < MAX_ATTEMPTS
+                if not (goes_on and job.handler.keeps):
+                    shutil.rmtree(job.folder, ignore_errors=True)
+                if goes_on:
                     self._database.write("UPDATE jobs SET state = ?, size = 0 WHERE id = ?", QUEUED, job.id)
                 else:
                     self._finish(job, FAILED, _CLOSING)
             known = {
                 row["id"] for row in self._database.read("SELECT id FROM jobs WHERE state = ?", SUCCEEDED)
-            }
+            } | {job.id for job in self._jobs("state = ?", QUEUED) if job.handler.keeps}
             for folder in self.folder.iterdir():
                 if folder.name not in known and folder.is_dir() and not folder.is_symlink():
                     shutil.rmtree(folder, ignore_errors=True)
@@ -412,7 +414,8 @@ class JobEngine:
             with self._lock:
                 if state == FAILED and error == _CLOSING and job.handler.resume:
                     # Closing Veil is no failure: the next start continues, without counting this attempt.
-                    shutil.rmtree(job.folder, ignore_errors=True)
+                    if not job.handler.keeps:
+                        shutil.rmtree(job.folder, ignore_errors=True)
                     self._database.write(
                         "UPDATE jobs SET state = ?, attempts = attempts - 1 WHERE id = ?", QUEUED, job.id
                     )

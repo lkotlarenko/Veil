@@ -21,7 +21,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N
 from veil.core.job import Job, Stopped
-from veil.core.media.metadata import describe
+from veil.core.media.metadata import SOURCE, describe, web_source
 from veil.core.process import ProcessError
 
 ONLY_FILES = ("-protocol_whitelist", "file", "-format_whitelist",
@@ -51,7 +51,7 @@ _TAGS = ("title", "artist", "album")
 _SHOWN = (
     "format=duration,bit_rate,start_time:stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,bit_rate,"
     "sample_aspect_ratio,color_transfer,duration,channels,sample_rate,bits_per_sample,bits_per_raw_sample,extradata_hash"
-    ":stream_disposition=attached_pic:stream_side_data=rotation:format_tags=title,artist,album,creation_time:stream_tags=title,artist,album"
+    ":stream_disposition=attached_pic:stream_side_data=rotation:format_tags=title,artist,album,creation_time,comment,COMMENT:stream_tags=title,artist,album,comment,COMMENT"
 )
 
 
@@ -85,6 +85,7 @@ class Info:
     deep: bool = False  # More than 16 bits for each sample, without loss.
     tags: Mapping[str, str] = field(default_factory=dict)  # Title, artist and album, if the file has them.
     made: str = ""  # When a camera made it, in the words of the file.
+    source: str = ""  # The page that it was downloaded from, if the file says so.
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,13 @@ def understand(answer: dict[str, Any], size: int) -> Info:
         sound_rate=int(_number(sound.get("sample_rate"))), channels=int(_number(sound.get("channels"))),
         deep=max(_number(sound.get("bits_per_sample")), _number(sound.get("bits_per_raw_sample"))) > 16,
         tags={**_tags(sound), **_tags(whole)}, made=_tags(whole, ("creation_time",)).get("creation_time", ""),
+        source=_source(whole) or _source(sound),
     )  # fmt: skip
+
+
+def _source(part: Mapping[str, Any]) -> str:
+    tags = part.get("tags")
+    return next((found for name, value in tags.items() if str(name).lower() == SOURCE and (found := web_source(value))), "") if isinstance(tags, dict) else ""  # fmt: skip
 
 
 def _tags(part: Mapping[str, Any], names: Sequence[str] = _TAGS) -> dict[str, str]:

@@ -120,6 +120,33 @@ def test_tags_stars_and_albums(open_page: OpenPage, media: Path, size: dict[str,
 
 
 @SIZES
+@pytest.mark.parametrize("source", ["https://videos.example/watch?v=" + "x" * 80, "javascript:alert(1)"])
+def test_the_page_that_a_file_came_from(open_page: OpenPage, media: Path, size: dict[str, Any], source: str) -> None:  # fmt: skip
+    page = open_page("#/gallery", **size)
+
+    def with_source(route: Any) -> None:
+        reply = route.fetch()
+        data = reply.json()
+        data["facts"]["source"] = source
+        route.fulfill(response=reply, json=data)
+
+    page.route("**/api/addons/gallery/about/*", with_source)
+    page.get_by_role("searchbox").fill("trip one")
+    press(page, "trip one.png")
+    press(page, "Details")
+    panel = page.get_by_role("complementary", name="Details")
+    expect(panel.get_by_text("80 × 40")).to_be_visible()
+    if source.startswith("https"):
+        link = panel.get_by_role("link", name=source)
+        expect(link).to_have_attribute("href", source)
+        expect(link).to_have_attribute("rel", "noopener noreferrer")
+        expect(panel.get_by_text("Downloaded from")).to_be_visible()
+    else:
+        expect(panel.get_by_text("Downloaded from")).to_have_count(0)
+    assert page.evaluate(CHECK_DESIGN) == []
+
+
+@SIZES
 def test_the_details_of_a_file(open_page: OpenPage, media: Path, size: dict[str, Any]) -> None:
     page = open_page("#/gallery", expect="status of 400", **size)
     page.get_by_role("searchbox").fill("trip one")

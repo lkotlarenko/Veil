@@ -5,7 +5,8 @@
 
 import { button, fill, h, icon } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
-import { browserProblem, canRecord, createRecorder, earOptions, fullName, keepEars, loudness, openMicrophone, RATE, Recognition, samplesOf, usualEars, wordsOf } from './hearing.js';
+import { browserProblem, canRecord, createRecorder, earOptions, fullName, keepEars, loudness, openMicrophone, RATE, Recognition, samplesOf, unheard, usualEars, wordsOf } from './hearing.js';
+import { createNotice, SURE, TICK, WAIT } from './notice.js';
 import { setupCard } from './programs.js';
 
 export { earOptions, keepEars };
@@ -16,20 +17,17 @@ export { earOptions, keepEars };
 /** What is written down later. It may be stopped. @typedef {(signal: AbortSignal) => Promise<string>} Words */
 /**
  * ``pause`` is how long nobody says anything until a sentence counts as finished, in milliseconds. ``began`` is called when somebody speaks
- * during ``guard``, ``heard`` after each sentence.
- * @typedef {{ language: string, pause: number, began: () => void, heard: (words: Words) => void, problem: (error: unknown) => void, context: AudioContext }} Wish
+ * during ``guard``, ``heard`` after each sentence, and ``still`` with a hint as long as nothing is heard, and without one afterwards.
+ * @typedef {{ language: string, pause: number, began: () => void, heard: (words: Words) => void, problem: (error: unknown) => void, still: (hint: string) => void, context: AudioContext }} Wish
  */
 
-const TICK = 50;
-const QUIET = 0.012; // As in listening.js.
-const SURE = 200; // So many milliseconds of a voice are a word.
 const CLEAR = 300; // While Veil speaks, a little more is needed.
 const BEFORE = 0.4; // Seconds before the first loud moment that are kept, because words begin quietly.
 const FRESH = 12_000; // Without a voice, the recording begins again after this time.
 const LONGEST = 55_000;
 
 /** The computer with Veil listens. @param {Wish} wish @returns {Promise<Ears>} */
-async function here({ language, pause, began, heard, problem, context }) {
+async function here({ language, pause, began, heard, problem, still, context }) {
   const stream = await openMicrophone();
   const listener = context.createAnalyser();
   listener.fftSize = 1024;
@@ -41,10 +39,9 @@ async function here({ language, pause, began, heard, problem, context }) {
   let timer = 0;
   let level = 0;
   let muted = false;
-  let room = QUIET;
-  let spoke = 0;
-  let first = 0;
-  let latest = 0;
+  const notice = createNotice();
+  /** @type {'' | 'dead' | 'quiet'} */
+  let trouble = '';
   let closed = false;
   /** @type {{ recorder: MediaRecorder, parts: Blob[], began: number, kept: boolean } | null} */
   let taking = null;
@@ -55,7 +52,7 @@ async function here({ language, pause, began, heard, problem, context }) {
     recorder.addEventListener('dataavailable', event => { if (event.data.size) mine.parts.push(event.data); });
     recorder.start();
     taking = mine;
-    spoke = 0;
+    notice.forget();
   };
   const drop = () => { const was = taking; taking = null; if (was && was.recorder.state !== 'inactive') was.recorder.stop(); };
   /** The sentence is finished. @param {number} from when it began */
@@ -82,15 +79,13 @@ async function here({ language, pause, began, heard, problem, context }) {
     if (!taking) return;
     level = loudness(listener, buffer);
     const now = performance.now();
-    const loud = level > (mode === 'guard' ? Math.max(QUIET * 3, room * 5) : Math.max(QUIET, room * 2.5));
-    if (loud) { if (!spoke) first = now; spoke += TICK; latest = now; } else {
-      room = room * 0.95 + level * 0.05;
-      // A door that shuts is no word.
-      if (spoke && spoke < SURE && now - latest > 500) spoke = 0;
-    }
+    notice.hear(level, now, mode === 'guard' ? CLEAR : 0);
+    const { spoke, first, latest } = notice;
+    const next = mode === 'guard' || muted || context.state !== 'running' ? '' : notice.trouble(now);
+    if (next !== trouble) { trouble = next; still(trouble && unheard(trouble, stream.getAudioTracks()[0]?.label)); }
     if (mode === 'held') { if (now - taking.began > LONGEST) { give(taking.began); setMode('off'); } return; }
     if (mode === 'guard') {
-      if (spoke >= CLEAR) { const from = first; const so = spoke; began(); first = from; spoke = so; } else if (!spoke && now - taking.began > FRESH) { drop(); take(); }
+      if (spoke >= CLEAR) began(); else if (!spoke && now - taking.began > FRESH) { drop(); take(); }
       return;
     }
     if (spoke >= SURE && (now - latest > pause || now - first > LONGEST)) { give(first); setMode('off'); } else if (!spoke && now - taking.began > FRESH) { drop(); take(); }
@@ -100,6 +95,9 @@ async function here({ language, pause, began, heard, problem, context }) {
     if (closed || next === mode) return;
     const before = mode;
     mode = next;
+    if (trouble) { trouble = ''; still(''); }
+    // Whoever interrupts was heard already. Everybody else begins anew, so that nothing is left of how loud Veil was.
+    if (!(before === 'guard' && next === 'listen' && notice.spoke >= CLEAR)) notice.begin(performance.now());
     if (before === 'held' && next !== 'held' && taking) { if (performance.now() - taking.began > 300) give(taking.began); else drop(); }
     if (next === 'off') { clearInterval(timer); timer = 0; level = 0; drop(); return; }
     // Whoever interrupts Veil has begun to speak already, so that recording goes on. So does a sentence that somebody ends with a button.
@@ -120,25 +118,30 @@ async function here({ language, pause, began, heard, problem, context }) {
 }
 
 /** The browser listens. It does not tell how loud it is, and it cannot notice a voice while Veil speaks. @param {Wish} wish @returns {Ears} */
-function browser({ language, pause, heard, problem }) {
+function browser({ language, pause, heard, problem, still }) {
   /** @type {any} */
   let recognition = null;
   /** @type {Mode} */
   let mode = 'off';
   let words = '';
   let timer = 0;
+  let waiting = 0;
   let muted = false;
-  const end = () => { clearTimeout(timer); const was = recognition; recognition = null; was?.abort(); };
+  const end = () => { clearTimeout(timer); clearTimeout(waiting); still(''); const was = recognition; recognition = null; was?.abort(); };
   const give = () => { const found = words; words = ''; end(); mode = 'off'; heard(async () => found); };
   const start = () => {
     const mine = recognition = new Recognition();
     words = '';
     let fault = '';
+    clearTimeout(waiting);
+    waiting = window.setTimeout(() => still(unheard('quiet')), WAIT);
     Object.assign(mine, { lang: fullName(language), interimResults: true, continuous: true, maxAlternatives: 1 });
     mine.onresult = (/** @type {any} */ event) => {
       if (mine !== recognition) return;
       words = [...event.results].map(result => result[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       clearTimeout(timer);
+      clearTimeout(waiting);
+      still('');
       if (mode === 'listen' && words) timer = window.setTimeout(give, pause);
     };
     mine.onerror = (/** @type {any} */ event) => { fault = event.error; };

@@ -43,7 +43,7 @@ the [changelog](../CHANGELOG.md).
 | 2.6 Easy to reach | 2.6.0 | A page that never gets stuck, Veil as an app on Android, server health with a history of faults, more choices for the navigation bar and the homepage, a library of instructions, characters, the graphics card and a guide to Veil in Chat, tags made together with descriptions in the Gallery, favourites of Boards in a folder, downloads that go straight to Tunes | Done |
 | 2.7 Read and learn | 2.7.0 | Feeds, a path through Japanese from the first sign on, an Editor made for phones, a compressor for texts and a workshop for regular expressions | Done |
 | 2.8 Say it, make it | 2.8.0 | Speaking instead of typing everywhere, voices that read aloud, talking live in Chat, and an Addon Creator with more templates, formulas and the built-in addons as a beginning | Done |
-| 2.9 From anywhere, and the web | 2.9.0 | A private way to Veil from outside the home through Tailscale, and Seek, a private search of the web that asks several search engines at once, also for Chat | Done |
+| 2.9 From anywhere, and the web | 2.9.0, 2.9.1 | A private way to Veil from outside the home through Tailscale, and Seek, a private search of the web that asks several search engines at once, also for Chat | Done |
 | 3.0 In your pocket | 3.0.0 | An Android app that needs one QR code and no account, and a pass over the whole project: no open warnings, no dead code, tests that never fail by chance, documents without mistakes | Planned |
 
 ## What the principles mean for each milestone

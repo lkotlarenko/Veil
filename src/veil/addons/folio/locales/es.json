@@ -49,6 +49,10 @@
    "other": "{n} sitios no respondieron"
   },
   "The sites are asked …": "Se pregunta a los sitios …",
+  "{n} sites with content for adults were not asked.": {
+   "one": "No se preguntó a {n} sitio con contenido para adultos.",
+   "other": "No se preguntó a {n} sitios con contenido para adultos."
+  },
   "{n} sites were left out. Choose a language to ask fewer.": {
    "one": "{n} sitio quedó fuera. Elige un idioma para preguntar a menos.",
    "other": "{n} sitios quedaron fuera. Elige un idioma para preguntar a menos."
@@ -66,6 +70,7 @@
   "Stopped. {0}": "Detenido. {0}",
   "This waits until the computer has time.": "Esto espera hasta que el ordenador tenga tiempo.",
   "{0} of {1} answered.": "Respondieron {0} de {1}.",
+  "Ask all my sites": "Preguntar a todos mis sitios",
   "Some of it is for adults": "Una parte es para adultos",
   "For adults": "Para adultos",
   "All ages": "Para todas las edades",
@@ -456,7 +461,8 @@
   "This extension was made for another version of Aidoku and does not work here.": "Esta extensión se hizo para otra versión de Aidoku y no funciona aquí.",
   "The extension says: “{text}”": "La extensión dice: “{text}”",
   "Enter what you are looking for.": "Escribe lo que buscas.",
-  "None of your extensions fits. Choose another language or level.": "Ninguna de tus extensiones encaja. Elige otro idioma o nivel.",
+  "None of your sites can be searched. Add an extension that can.": "No se puede buscar en ninguno de tus sitios. Añade una extensión que lo permita.",
+  "None of your sites fits this choice.": "Ninguno de tus sitios encaja con esta elección.",
   "Searching for “{words}”": "Buscando «{words}»",
   "This search is over. Please search again.": "Esta búsqueda ha terminado. Vuelve a buscar.",
   "Extensions are switched off. Switch them on under Discover.": "Las extensiones están desactivadas. Actívalas en Descubrir.",

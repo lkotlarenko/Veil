@@ -386,8 +386,8 @@ class FolioAddon(AboutFolio, Addon):
         return {}
 
     def _everywhere(self, call: Call) -> Reply:
-        language, level = call.text("language", 40), call.number("level", 0)
-        return self.desk.everywhere.start(call.text("words", 1000), language, level)
+        language, level = call.text("language", 40), call.number("level", -1)
+        return self.desk.everywhere.start(call.text("words", 1000), language, None if level < 0 else level)
 
     def _options(self, call: Call) -> Reply:
         extensions, name = self.desk.extensions, call.text("id")

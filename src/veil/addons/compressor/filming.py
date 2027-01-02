@@ -25,6 +25,7 @@ from veil.core.i18n import N
 from veil.core.job import Job
 from veil.core.media.encoding import AAC
 from veil.core.media.ffmpeg import Cut, FFmpeg, Info, Picture, TooLarge
+from veil.core.media.metadata import source_options
 
 ATTEMPTS = 3
 STEPPED_IN = N("The graphics card could not write this video, so the processor did it.")
@@ -112,7 +113,7 @@ class Filmer:
         ]
 
     @staticmethod
-    def _common(wishes: Wishes, threads: str, ending: str) -> list[str]:
+    def _common(wishes: Wishes, threads: str, ending: str, info: Info) -> list[str]:
         quick = ["-movflags", "+faststart"] if ending in {".mp4", ".m4a"} else []
         return [
             "-map_metadata",
@@ -121,6 +122,8 @@ class Filmer:
             "-1",
             "-threads",
             threads,
+            # Not every kind of file keeps it in the same place, so it is written anew.
+            *(source_options(info.source, ending[1:]) if wishes.details else []),
             *quick,
         ]
 
@@ -145,7 +148,7 @@ class Filmer:
             "-ac",
             "2",
         ]
-        self._ffmpeg.write(job, source, path, [*sound, *self._common(wishes, job.threads(), ending)],
+        self._ffmpeg.write(job, source, path, [*sound, *self._common(wishes, job.threads(), ending, info)],
                            duration=info.duration, tell=tell, limit=limit)  # fmt: skip
         return Film(path, None, None)
 
@@ -157,7 +160,7 @@ class Filmer:
         sound = self._sound(
             info, wishes, path.suffix, plan.sound_bits if plan else sound_bits_of(info, wishes)
         )
-        rest = [*sound, *self._common(wishes, threads, path.suffix)]
+        rest = [*sound, *self._common(wishes, threads, path.suffix, info)]
         if plan is None:
             self._ffmpeg.write(job, source, path, [*picture, *encoder.with_quality(wishes.quality, threads), *rest],
                                duration=duration, tell=tell, limit=limit)  # fmt: skip

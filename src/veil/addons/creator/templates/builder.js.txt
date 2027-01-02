@@ -408,9 +408,19 @@ export function build(host, design, own = {}) {
 
   // --- The parts of a page ---
 
+  /** One after another, and always once more after the last wish. An older answer never covers a newer one. */
+  const inTurn = work => {
+    let again = false, run = null;
+    return () => {
+      again = true;
+      run ||= (async () => { try { while (again) { again = false; await work(); } } finally { run = null; } })();
+      return run;
+    };
+  };
   /** Something that is loaded, and drawn again after each change. */
   function loaded(element, work, rule = false) {
-    const draw = async () => { try { await work(); } catch (error) { fill(element, h('p', { class: 'problem', role: 'alert' }, host.explain(error))); } };
+    const turn = inTurn(work);
+    const draw = async () => { try { await turn(); } catch (error) { fill(element, h('p', { class: 'problem', role: 'alert' }, host.explain(error))); } };
     draw.rule = rule; // It says whether something is shown, so it is asked each time that a field changes.
     lists.push(draw);
     void draw();
@@ -481,13 +491,13 @@ export function build(host, design, own = {}) {
         wanted.length > 0 && h('p', { class: 'soft small any-name' }, wanted.map(field => shown(field, row[field.id])).join(' · '))), tools(table, part, row)];
       const card = row => [h('strong', { class: 'made-name' }, title(table, row, part.title)), ...wanted.filter(field => field.kind === 'long' && row[field.id]).map(field => (host.markdown ? host.markdown(String(row[field.id])) : h('p', {}, row[field.id]))),
         wanted.some(field => field.kind !== 'long') && h('dl', { class: 'made-facts' }, wanted.filter(field => field.kind !== 'long').flatMap(field => [h('dt', {}, t(field.label)), h('dd', {}, shown(field, row[field.id]))])), h('div', { class: 'made-tools' }, box(row), tools(table, part, row))];
-      const draw = async () => {
+      const draw = inTurn(async () => {
         const found = await rows(part, above.word(), above.chosen());
         const at = [...list.querySelectorAll('button, input')].indexOf(document.activeElement);
         fill(list, found.map(row => h('li', { class: `${look === 'rows' ? '' : 'card'} ${tick && row[tick.id] ? 'made-done' : ''}` }, ...(look === 'rows' ? line(row) : card(row)))));
         fill(below, found.length ? list : nothing(part));
         if (at >= 0) { const now = [...list.querySelectorAll('button, input')]; now[Math.min(at, now.length - 1)]?.focus(); } // Whoever uses the keyboard keeps the place.
-      };
+      });
       const above = filters(part, table, () => draw()), below = h('div', {});
       fill(element, above.element, below);
       return loaded(element, draw);
@@ -498,11 +508,11 @@ export function build(host, design, own = {}) {
       const wanted = part.details?.length ? part.details.map(id => table.fields.find(field => field.id === id)).filter(Boolean) : table.fields;
       const box = h('div', { class: 'made-table', tabIndex: 0, role: 'region', 'aria-label': t(table.label) });
       const above = filters(part, table, () => draw());
-      const draw = async () => {
+      const draw = inTurn(async () => {
         const found = await rows(part, above.word(), above.chosen());
         fill(box, found.length ? h('table', {}, h('thead', {}, h('tr', {}, wanted.map(field => h('th', { scope: 'col' }, t(field.label))), h('th', { scope: 'col' }, h('span', { class: 'hidden-label' }, t('Actions'))))),
           h('tbody', {}, found.map(row => h('tr', {}, wanted.map(field => h('td', { class: ['number', 'formula'].includes(field.kind) ? 'made-number' : '' }, shown(field, row[field.id]))), h('td', {}, h('div', { class: 'made-tools' }, tools(table, part, row))))))) : nothing(part));
-      };
+      });
       return loaded(h('div', { class: 'stack fill' }, above.element, box), draw);
     },
     number: part => {
@@ -554,7 +564,7 @@ export function build(host, design, own = {}) {
       const step = by_ => { const [year, number_] = month.split('-').map(Number); month = new Date(Date.UTC(year, number_ - 1 + by_, 1)).toISOString().slice(0, 7); void draw(); };
       const spoken = (day, options) => new Date(`${day}T12:00:00Z`).toLocaleDateString(host.language, { timeZone: 'UTC', ...options });
       const locale = new Intl.Locale(host.language), first = (locale.getWeekInfo?.() || locale.weekInfo)?.firstDay ?? 1;
-      const draw = async () => {
+      const draw = inTurn(async () => {
         const [year, number_] = month.split('-').map(Number), many = new Date(Date.UTC(year, number_, 0)).getUTCDate();
         const days = Array.from({ length: many }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`);
         const counts = new Map((await host.db.all(`SELECT ${name(by.id)} AS day, COUNT(*) AS many FROM ${source(table)} WHERE ${name(by.id)} >= ? AND ${name(by.id)} <= ? GROUP BY 1`, [days[0], days.at(-1)])).map(row => [row.day, row.many]));
@@ -570,7 +580,7 @@ export function build(host, design, own = {}) {
         fill(list, h('h3', {}, spoken(chosen, { dateStyle: 'full' })), found.length ? h('ul', { class: 'list', 'aria-label': t(table.label) }, found.map(row => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, title(table, row, part.title)),
           wanted.length > 0 && h('p', { class: 'soft small any-name' }, wanted.map(field => shown(field, row[field.id])).join(' · '))), tools(table, part, row)))) : nothing(part),
         h('div', {}, button({ label: t('Add'), icon: 'plus', onClick: () => { const opened = host.openDialog({ title: t(table.label), content: [form(table, { first: true, start: { [by.id]: chosen }, done: () => opened.close() })] }); } })));
-      };
+      });
       return loaded(h('div', { class: 'stack fill' }, h('div', { class: 'row' }, heading, button({ label: t('Earlier'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => step(-1) }), button({ label: t('Later'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => step(1) })), grid, list), draw);
     },
     quiz: part => {
@@ -624,13 +634,13 @@ export function build(host, design, own = {}) {
         if (file.kind === 'image' && file.size < MOST_SHOWN) seen.observe(place);
         return h('li', {}, place, h('p', { class: 'small cut' }, file.name), h('div', { class: 'made-tools' }, buttons(file)));
       };
-      const draw = async () => {
+      const draw = inTurn(async () => {
         const { files } = await host.library.list({ limit: 200 });
         seen.disconnect();
         list.className = tiles && files.length ? 'made-tiles' : 'list';
         fill(list, files.length ? files.map(file => (tiles ? tile(file, files) : h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, file.name), h('p', { class: 'soft small' }, host.sizeText(file.size))), buttons(file))))
           : h('li', { class: 'soft' }, t(part.empty || 'Nothing here yet.')));
-      };
+      });
       const list = h('ul', { class: 'list', 'aria-label': t(part.label || 'Files') });
       fill(box, h('div', {}, button({ label: t(part.label || 'Add files'), icon: 'plus', onClick: () => host.attempt(async () => keep(await host.chooseFiles({ kinds: part.kinds || ['image', 'text'], most: 20 }))) })), list);
       return loaded(box, draw);

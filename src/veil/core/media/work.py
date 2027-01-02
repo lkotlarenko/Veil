@@ -9,9 +9,10 @@ user under a free name, or waits as a download. The chosen files are only read.
 from __future__ import annotations
 
 import errno
+import json
 import shutil
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,12 +27,13 @@ from veil.core.job import Job, JobHandler
 from veil.core.routes import Call
 from veil.core.shared import SharedFolder
 from veil.core.zipping import safe_name, unique
-from veil.security.files import private_folder
+from veil.security.files import private_folder, write_private
 from veil.security.paths import folder_inside
 
 CHUNK = 1024 * 1024
 TIMEOUT = 12 * 3600.0
 MAX_BYTES = 64 * 1024**3
+FINISHED = "finished.json"  # What a job has done already, for the time after Veil was closed.
 
 
 @dataclass(frozen=True)
@@ -112,12 +114,12 @@ class Delivery:
 
     @classmethod
     def open(
-        cls, context: AddonContext, job: Job, folder_id: str, inside: str, download: str = ""
+        cls, context: AddonContext, job: Job, folder_id: str, inside: str, download: str = "", place: str = ""
     ) -> Delivery:
-        """``inside`` is the folder that Veil makes in the chosen one."""
+        """``inside`` is the folder that Veil makes in the chosen one. For ``place``, see ``SharedFolders.find``."""
         if not folder_id:
             return cls(context, job, None, private_folder(job.folder / "ready"), download)
-        folder = context.shared.find(folder_id)
+        folder = context.shared.find(folder_id, place)
         try:
             target = folder_inside(folder.path, inside)
         except OSError:
@@ -152,6 +154,20 @@ class Delivery:
             self.context.shared.added(self.folder, [self.target / name])
         self.names.append(name)
         return name
+
+    def take_back(self, row: dict[str, Any]) -> bool:
+        """Count a result of an earlier start again. Returns whether it is still there."""
+        if self.folder is None or self.download:
+            place, kept = self._ready / row["name"], self.target / row["name"]
+            if not place.is_file() and kept.is_file():  # It was already packed when Veil was closed.
+                shutil.copyfile(kept, place)
+            if not place.is_file() or place.stat().st_size != row["after"]:
+                return False
+            self.job.check(row["after"])
+        if self.folder is None:
+            self._used.add(row["name"].casefold())
+        self.names.append(row["name"])
+        return True
 
     def add_copy(self, made: Path, name: str) -> str:
         """Put a copy of a file into the folder of the user, and return the name it got. ``made`` stays."""
@@ -258,9 +274,12 @@ class FileTool:
     inside: str  # Such as "Compressed".
     kinds: tuple[str, ...]
     make: Make
+    resume: bool = False  # Go on after Veil was closed, without doing the finished files again.
 
     def handler(self) -> JobHandler:
-        return JobHandler(run=self.run, timeout=TIMEOUT, max_bytes=MAX_BYTES)
+        return JobHandler(
+            run=self.run, timeout=TIMEOUT, max_bytes=MAX_BYTES, resume=self.resume, keeps=self.resume
+        )
 
     def submit(self, call: Call, options: dict[str, Any], needed: int = 0) -> Job:
         """Check what the page sent and start. ``needed`` is a guess of the bytes that are written."""
@@ -271,23 +290,48 @@ class FileTool:
         params = {
             "files": [file.ref for file in files],
             "folder": folder_id,
+            "place": str(self.context.shared.find(folder_id).path) if folder_id else "",
             "download": wanted_download(call),
             "options": options,
         }
         return self.context.submit(self.kind, params, title=t(self.verb, what=what), total=len(files))
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        delivery = Delivery.open(self.context, job, params["folder"], self.inside, params.get("download", ""))
-        rows: list[dict[str, Any]] = []
-        guard = Guard()
-        for number, ref in enumerate(params["files"][:MAX_FILES]):
+        delivery = Delivery.open(self.context, job, params["folder"], self.inside, params.get("download", ""), params.get("place", ""))  # fmt: skip
+        rows = self._finished(delivery, params["files"]) if self.resume else []
+        guard = Guard(worked=any(row["state"] == "done" for row in rows))
+        for number, ref in list(enumerate(params["files"][:MAX_FILES]))[len(rows) :]:
             job.check()
             row, problem = self._one(job, delivery, number, ref, params["options"])
+            if row["state"] != "done":
+                job.check()  # Closing Veil ends other programs, too. That says nothing about the file.
             rows.append(row)
+            if self.resume:
+                write_private(job.folder / FINISHED, json.dumps(rows).encode())
             if guard.is_broken(row["state"], problem):
                 rows += [self._left(rest) for rest in params["files"][number + 1 : MAX_FILES]]
                 break
-        return conclude(delivery, rows, self.inside)
+        result = conclude(delivery, rows, self.inside)
+        (job.folder / FINISHED).unlink(missing_ok=True)
+        return result
+
+    @staticmethod
+    def _finished(delivery: Delivery, files: Sequence[str]) -> list[dict[str, Any]]:
+        """What was done before Veil was closed, up to the first file whose result is not there any more."""
+        folder = delivery.job.folder
+        shutil.rmtree(folder / "work", ignore_errors=True)
+        for path in folder.glob("*.zip"):
+            path.unlink()  # It was not complete.
+        try:
+            before = json.loads((folder / FINISHED).read_text("utf-8"))
+        except (OSError, ValueError):
+            return []
+        found: list[dict[str, Any]] = []
+        for row, ref in zip(before, files, strict=False):
+            if row.get("ref") != ref or (row["state"] == "done" and not delivery.take_back(row)):
+                break
+            found.append(row)
+        return found
 
     def _one(
         self, job: Job, delivery: Delivery, number: int, ref: str, options: dict[str, Any]

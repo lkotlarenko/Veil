@@ -16,6 +16,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.job import Job, Stopped
+from veil.core.media.metadata import web_source
 from veil.core.process import ProcessError
 from veil.security.outbound import OutboundError, page_address
 from veil.security.proxy import PublicProxy
@@ -114,6 +115,7 @@ class Loaded:
     chapters: Sequence[tuple[float, float, str]] = ()
     cover: Path | None = None
     words: Sequence[tuple[Path, str, str]] = ()  # File, language and ending.
+    source: str = ""  # The page of the video.
 
 
 def _chapters(value: object) -> list[tuple[float, float, str]]:
@@ -247,4 +249,5 @@ class Fetcher:
         return Loaded(
             facts["title"] or t("Video"), good, {name: line for name, value in about.items() if (line := text(value))},
             _chapters(last.get("chapters")), there("cover") if last.get("cover") is True else None, words,
+            web_source((told or {}).get("source")) or web_source(wish.url),
         )  # fmt: skip

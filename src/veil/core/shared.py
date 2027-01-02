@@ -103,9 +103,10 @@ class SharedFolders:
         )
         return list(kinds) if len(kinds) == 1 else []
 
-    def find(self, folder_id: str) -> SharedFolder:
+    def find(self, folder_id: str, place: str = "") -> SharedFolder:
+        """Folders get new ids with every start of Veil. A job that goes on after one also knows the ``place``."""
         for folder in self.all():
-            if folder.id == folder_id:
+            if folder.id == folder_id or (place and str(folder.path) == place):
                 return folder
         raise Problem("This folder is not available any more. Please choose it again.")
 

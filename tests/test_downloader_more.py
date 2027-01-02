@@ -16,7 +16,7 @@ import pytest
 from PIL import Image
 
 from tests.captions import pretend_translator
-from tests.helpers import Answer, Browser
+from tests.helpers import Answer, Browser, finish
 from tests.test_downloader import MP4, SITE, Loader, clip, loader, page  # noqa: F401
 from tests.test_http import gallery_items
 from tests.tools import film, needs_tools, pretend_speech, program
@@ -29,6 +29,7 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.errors import Problem
 from veil.core.job import FAILED, SUCCEEDED
+from veil.core.media.metadata import web_source
 from veil.core.transcription import Transcriber
 
 WORDS = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello <b>there</b>\n\n00:01.000 --> 00:01.900\nGoodbye\n"
@@ -135,6 +136,49 @@ def test_without_the_wish_a_file_says_nothing_about_itself(loader: Loader, clip:
     assert loader.save(rich(loader, clip)).state == SUCCEEDED
     found = about(loader.files()[0])
     assert "title" not in found["format"]["tags"] and found["chapters"] == [] and len(found["streams"]) == 2
+
+
+@needs_tools
+@pytest.mark.parametrize(("choice", "ending"), [({}, "mp4"), ({"container": "mkv"}, "mkv"), ({"sound": "m4a"}, "m4a"), ({"sound": "mp3"}, "mp3"), ({"sound": "opus"}, "opus")])  # fmt: skip
+def test_a_file_says_which_page_it_came_from(loader: Loader, browser: Browser, clip: bytes, choice: dict[str, Any], ending: str) -> None:  # noqa: F811  # fmt: skip
+    """Also after it was made smaller, and after it was converted."""
+    url = rich(loader, clip)
+    assert loader.save(url, **choice).state == SUCCEEDED
+    (path,) = loader.files()
+    gallery = loader.veil.addons.addons["gallery"]
+    assert isinstance(gallery, GalleryAddon)
+
+    def refs() -> dict[str, str]:
+        gallery.index.scan(lambda: None, lambda seen: None)
+        return {item["name"]: item["ref"] for item in browser.get("/api/files?source=gallery&limit=60").json["items"]}  # fmt: skip
+
+    def source(name: str) -> str:
+        number = refs()[name].rpartition(":")[2]
+        return str(browser.get(f"/api/addons/gallery/about/{number}").json["facts"]["source"])
+
+    assert source(path.name) == url
+    folder = browser.get("/api/shared-folders").json["folders"][0]["id"]
+    for tool, options in (
+        ("compressor", {"preset": "small"}),
+        ("converter", {"formats": {"video": "webm", "audio": "opus"}}),
+    ):
+        data = {"files": [refs()[path.name]], "folder": folder, **options}
+        reply = browser.post(f"/api/addons/{tool}/start", data)
+        assert reply.status == 200, reply.json
+        row = finish(loader.veil.jobs, reply.json["job"]["id"]).result["files"][0]
+        if row["state"] == "kept" and choice.get("sound"):  # A song this small cannot get smaller.
+            continue
+        assert row["state"] == "done", row
+        assert source(row["name"]) == url, (tool, row)
+
+
+@pytest.mark.parametrize(("text", "kept"), [
+    ("https://videos.example/watch?v=1&t=2#x", True), ("http://videos.example", True), (" https://videos.example/a ", True),
+    ("javascript:alert(1)", False), ("https://name:secret@videos.example/", False), ("My holiday, see https://videos.example", False),
+    ("https://videos.example/\n-y", False), ("https://videos.example/" + "x" * 3000, False), ('https://videos.example/"onclick=', False), (None, False), (5, False),
+])  # fmt: skip
+def test_only_plain_web_addresses_count_as_a_source(text: object, kept: bool) -> None:
+    assert web_source(text) == (str(text).strip() if kept else "")
 
 
 @needs_tools

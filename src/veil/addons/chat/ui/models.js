@@ -87,7 +87,7 @@ export function createModels(host, { about, refresh }) {
     const row = one => {
       const area = h('div', { class: 'fill' });
       if (one.job) { const known = cards.get(one.job); if (known) fill(area, known); }
-      const parts = [...(state.program ? [] : ['llama-server']), ...(extra && extra !== one && extra.offered && extra.state === 'missing' ? [extra.id] : []), one.id];
+      const parts = [...(extra && extra !== one && extra.offered && extra.state === 'missing' ? [extra.id] : []), one.id];
       return h('li', { class: 'chat-offer' }, h('div', { class: 'row row-apart' }, h('h3', {}, one.name), one === best && h('b', { class: 'badge' }, t('Suggested'))),
         h('p', { class: 'soft small' }, one.purpose), fits(one.fits), one.unavailable && h('p', { class: 'small' }, one.unavailable),
         h('p', { class: 'soft small' }, one.licence, ' · ', h('a', { href: one.homepage, target: '_blank', rel: 'noopener noreferrer' }, t('Website'))), area,

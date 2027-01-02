@@ -25,8 +25,10 @@ export function searchForm(host) {
 /** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
 export function createEverywhere(host) {
   const { h, fill, icon, button } = host;
-  const choice = { language: '', level: '0' };
-  try { const saved = JSON.parse(host.memory.getItem(KEY) || '{}'); choice.language = String(saved.language || ''); if (LEVELS.some(([key]) => key === saved.level)) choice.level = saved.level; } catch { /* Then the usual choice stays. */ }
+  /** Without a level, Veil asks the mildest sites that somebody has. */
+  const choice = { language: '', level: '' };
+  // Up to Veil 2.9.0, ‘level’ was kept there without anybody having chosen it.
+  try { const saved = JSON.parse(host.memory.getItem(KEY) || '{}'); choice.language = String(saved.language || ''); if (LEVELS.some(([key]) => key === saved.sites)) choice.level = saved.sites; } catch { /* Then the usual choice stays. */ }
   /** @type {import('./extensions.js').Extension[]} */
   let sites = [];
   let shown = '';
@@ -46,7 +48,7 @@ export function createEverywhere(host) {
   const quiet = h('div', { class: 'stack fill' });
 
   const again = () => {
-    try { host.memory.setItem(KEY, JSON.stringify(choice)); } catch { /* A private window may refuse. */ }
+    try { host.memory.setItem(KEY, JSON.stringify({ language: choice.language, sites: choice.level })); } catch { /* A private window may refuse. */ }
     void search();
   };
   const language = button({ label: t('All languages'), icon: 'funnel', onClick: async () => {
@@ -58,7 +60,13 @@ export function createEverywhere(host) {
     again();
   } });
   const drawLanguage = () => fill(language, icon('funnel'), choice.language ? languageName(choice.language) : t('All languages'));
-  const level = host.choiceField({ label: t('Sites to ask'), options: LEVELS, value: choice.level, onChange: value => { choice.level = value; again(); } });
+  const level = h('div', { class: 'fill' });
+  let drawn = '-';
+  const drawLevel = (/** @type {string} */ value) => {
+    if (value === drawn) return; // Otherwise a button that somebody has just pressed would lose the focus.
+    drawn = value;
+    fill(level, host.choiceField({ label: t('Sites to ask'), options: LEVELS, value, onChange: next => { drawn = choice.level = next; again(); } }));
+  };
   const element = h('div', { class: 'stack fill' }, h('h1', { tabIndex: -1 }, t('Search all sites')), h('div', { class: 'fo-tools' }, form, language), level, working, found, quiet);
   working.hidden = true;
 
@@ -92,13 +100,16 @@ export function createEverywhere(host) {
     stop.hidden = false;
     bar.hidden = false;
     bar.value = 0;
+    if (choice.level) drawLevel(choice.level);
     fill(status, t('The sites are asked …'));
     try {
       if (!sites.length) sites = (await host.api('extensions')).items;
-      const started = await host.api('everywhere', { words, language: choice.language, level: Number(choice.level) });
+      const started = await host.api('everywhere', { words, language: choice.language, ...(choice.level ? { level: Number(choice.level) } : {}) });
       if (mine !== run) { void host.stopJob(started.job); return; }
       job = started.job;
-      const note = started.left_out ? ` ${many(started.left_out, '{n} site was left out. Choose a language to ask fewer.', '{n} sites were left out. Choose a language to ask fewer.')}` : '';
+      if (!choice.level) drawLevel(String(started.level));
+      const more = started.stricter ? ` ${many(started.stricter, '{n} site with content for adults was not asked.', '{n} sites with content for adults were not asked.')}` : '';
+      const note = more + (started.left_out ? ` ${many(started.left_out, '{n} site was left out. Choose a language to ask fewer.', '{n} sites were left out. Choose a language to ask fewer.')}` : '');
       let loading = Promise.resolve();
       const load = async () => {
         const { items } = await host.api(`everywhere/${started.job.id}?from=${answers.length}`);
@@ -129,12 +140,14 @@ export function createEverywhere(host) {
       });
     } catch (error) {
       if (mine !== run) return;
-      fill(status, host.explain(error));
       stop.hidden = bar.hidden = true;
+      fill(status, host.explain(error));
+      if (/** @type {{ code?: string }} */ (error).code === 'none_fits') fill(found, h('div', {}, button({ label: t('Ask all my sites'), icon: 'globe', kind: 'primary', onClick: () => { choice.language = ''; choice.level = '2'; drawLanguage(); again(); } })));
     }
   };
 
   drawLanguage();
+  drawLevel(choice.level);
   return { element, show: async (_number, path) => {
     if (path === shown) return; // Somebody comes back from a work.
     shown = path;

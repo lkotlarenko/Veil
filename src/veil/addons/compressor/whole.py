@@ -72,7 +72,8 @@ class Whole:
 
     def handlers(self) -> Mapping[str, JobHandler]:
         return {
-            "folder": JobHandler(run=self._compress, timeout=TIMEOUT, max_bytes=MAX_BYTES),
+            # A large folder takes hours. Veil may be closed or updated meanwhile, and then goes on with the next file.
+            "folder": JobHandler(run=self._compress, timeout=TIMEOUT, max_bytes=MAX_BYTES, resume=True),
             "replace": JobHandler(run=self._replace, timeout=TIMEOUT, max_bytes=MAX_BYTES),
             "copies": JobHandler(run=self._save, timeout=TIMEOUT, max_bytes=MAX_BYTES),
         }
@@ -223,6 +224,8 @@ class Whole:
         for place, number in enumerate(numbers):
             job.check()
             row = run.rows[number]
+            if row.state != WAITING:  # It was finished before Veil was closed.
+                continue
             job.progress(done=place, current=row.name)
             problem = self._one(job, run, number, with_fix(wishes, row.using), lambda part, at=place: job.progress(done=at, part=part))  # type: ignore[misc]  # fmt: skip
             row = run.rows[number]
@@ -254,6 +257,8 @@ class Whole:
                 raise Problem("The file changed while Veil worked with it. Try it again.")
             move(made.path, run.made / f"{number}{made.ending}")
             result |= {"state": DONE, "after": size, "note": made.note, "ending": made.ending}
+        if result["state"] != DONE:
+            job.check()  # Closing Veil ends other programs, too. That says nothing about the file.
         run.set(number, state=result["state"], note=result["note"], fix=result["fix"], ending=result.get("ending", ""),
                 after=result["after"] if result["state"] == DONE else 0)  # fmt: skip
         return problem

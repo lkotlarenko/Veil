@@ -34,6 +34,7 @@ from veil.core.job import Job, JobHandler
 from veil.core.media.animated import DITHERS, FILM_LENGTH, OUTPUTS, AnimatedPictures, Options
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media.frame_plan import Shape, limit_rate
+from veil.core.media.metadata import source_options
 from veil.core.media.pictures import PICTURE_FORMATS, PictureOptions, picture_workers, write_picture
 from veil.core.media.work import FileTool, Made
 from veil.core.routes import Call, Reply, Route
@@ -49,7 +50,9 @@ class ConverterAddon(AboutConverter, Addon):
         self.ffmpeg = FFmpeg(context)
         self.pictures = picture_workers(2)
         self.animated = AnimatedPictures(self.ffmpeg)
-        self.tool = FileTool(context, "convert", N("Converting {what}"), "Converted", KINDS, self._make)
+        self.tool = FileTool(
+            context, "convert", N("Converting {what}"), "Converted", KINDS, self._make, resume=True
+        )
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -151,6 +154,8 @@ class ConverterAddon(AboutConverter, Addon):
         info = self.ffmpeg.look_at(file.path, job)
         command, note = film_options(job, self.ffmpeg, info, name)
         details = ["-map_metadata", "0" if options["details"] else "-1"]
+        if options["details"]:
+            details += source_options(info.source, name)
         self.ffmpeg.write(job, file.path, path, [*command, *details], duration=info.duration, tell=tell)
         self.ffmpeg.check_result(job, path, info.duration)
         return Made(path, path.suffix, note)

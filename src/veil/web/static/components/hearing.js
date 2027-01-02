@@ -36,6 +36,10 @@ export function refusal(error) {
 /** A language as browsers write it, with the country of this browser if that is known. @param {string} language */
 export const fullName = language => navigator.languages.find(name => name.toLowerCase().split('-')[0] === language) || { en: 'en-US', es: 'es-ES', pt: 'pt-BR' }[language] || language;
 
+/** What to say while nobody is heard. ``dead`` is a microphone without any sound. @param {'dead' | 'quiet'} why @param {string} [name] of the microphone */
+export const unheard = (why, name = '') => (why === 'quiet' ? t('I cannot hear you. Speak a little louder or closer to the microphone.')
+  : name ? t`No sound comes from “${name}”. It may be switched off, or your browser uses the wrong microphone.` : t('No sound comes from the microphone. It may be switched off, or your browser uses the wrong one.'));
+
 /** One channel of whole numbers, which is all that is sent. @param {Blob} recording */
 export async function samplesOf(recording) {
   const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recording.arrayBuffer());

@@ -225,6 +225,23 @@ def test_after_a_crash_jobs_start_again_or_are_explained(setup: Setup) -> None:
         setup.engines.clear()
 
 
+@pytest.mark.parametrize("crash", [True, False], ids=["crash", "closed"])
+def test_a_job_can_go_on_with_what_it_has_made(setup: Setup, crash: bool) -> None:
+    def go_on(job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        return {"found": (job.folder / "half").read_text()}
+
+    job = submit(setup.start(wait_until_stopped, resume=True, keeps=True))
+    wait_for(job.folder.exists)
+    (job.folder / "half").write_text("made before")
+    if crash:
+        setup.crash()
+    else:
+        setup.close()
+        setup.engines.clear()
+    ended = finish(setup.start(go_on, resume=True, keeps=True), job.id)
+    assert ended.state == SUCCEEDED and ended.result == {"found": "made before"}
+
+
 def test_a_job_that_crashes_veil_is_not_tried_forever(setup: Setup) -> None:
     engine = setup.start(wait_until_stopped, resume=True)
     job = submit(engine)

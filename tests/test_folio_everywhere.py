@@ -66,6 +66,41 @@ def test_every_site_that_fits_is_asked(veil: Application, browser: Browser, site
         assert ask(browser, **choice)["sites"] == count
     for wrong in ({"words": "  "}, {"language": "fr"}):
         assert browser.post(f"{API}everywhere", {"words": "x", **wrong}).status == 400
+    usual = browser.post(f"{API}everywhere", {"words": "x"}).json
+    assert (usual["sites"], usual["level"], usual["stricter"]) == (2, 0, 1)
+
+
+@needs_tools
+def test_somebody_with_sites_for_adults_only_can_search_too(
+    veil: Application, browser: Browser, sites: ComicSite, open_page: OpenPage
+) -> None:
+    """Without a choice, the mildest sites are asked that are there. It must never be none of them."""
+    for name in ("en.shelf", "de.other"):
+        assert browser.post(f"{API}uninstall", {"id": name}).status == 200
+    started = browser.post(f"{API}everywhere", {"words": "garden 2"}).json
+    assert (started["sites"], started["level"], started["stricter"]) == (1, 2, 0)
+    assert finish(veil.jobs, started["job"]["id"]).result == {"sites": 1, "works": 1}
+    refused = browser.post(f"{API}everywhere", {"words": "garden 2", "level": 0})
+    assert refused.status == 400 and refused.json["code"] == "none_fits"
+
+    page = open_page("#/folio/everywhere/garden%202", expect="400")
+    expect(page.get_by_role("region", name="Late Shelf")).to_be_visible()
+    page.get_by_role("button", name="Everything").click()
+    # What Veil 2.9.0 kept in the browser was nobody's choice.
+    changed = page.evaluate("""() => {
+      const keys = Object.keys(localStorage).filter(key => key.includes('veil-folio-everywhere'));
+      for (const key of keys) localStorage.setItem(key, JSON.stringify({ language: '', level: '0' }));
+      return keys.length;
+    }""")
+    assert changed == 1
+    page.reload()
+    expect(page.get_by_role("region", name="Late Shelf")).to_be_visible()
+    expect(page.get_by_role("button", name="Everything")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="All ages").click()
+    expect(page.get_by_text("None of your sites fits this choice.")).to_be_visible()
+    expect(page.get_by_role("button", name="All ages")).to_be_focused()
+    page.get_by_role("button", name="Ask all my sites").click()
+    expect(page.get_by_role("region", name="Late Shelf")).to_be_visible()
 
 
 @needs_tools

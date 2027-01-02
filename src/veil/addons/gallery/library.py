@@ -134,6 +134,7 @@ class Library:
                 facts = {
                     "seconds": info.duration,
                     "sound": info.sound,
+                    "source": info.source,
                     "bitrate": round(item["size"] * 8 / info.duration) if info.duration else 0,
                 }
                 if info.picture is not None:

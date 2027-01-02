@@ -38,6 +38,8 @@ PAGE_POLICY = (
 )
 # The helper of the browser may only ask Veil itself. It has no page, so it needs nothing else.
 HELPER_POLICY = "default-src 'none'; connect-src 'self'"
+# What works next to the page of an addon only loads its own parts and words. Firefox refuses them without this.
+WORKER_POLICY = "default-src 'none'; script-src 'self'; frame-ancestors 'none'"
 NOTHING_ALLOWED = "camera=(), microphone=(), geolocation=(), usb=(), fullscreen=(self)"
 # Only Veil's own page may ask for the microphone, for recordings in Notes. Pages of addons by others are frames without
 # this right: they come from an origin of their own, nobody passes it on to them, and their own answer forbids it.
@@ -156,8 +158,8 @@ def page_response(path: str, query: str, addons: Mapping[str, Path]) -> Response
     headers = {"cache-control": "no-cache" if is_page or relative == "manifest.webmanifest" else _keep(query)}
     if is_page:
         headers["content-security-policy"] = PAGE_POLICY
-    elif folder is STATIC and relative == "worker.js":
-        headers["content-security-policy"] = HELPER_POLICY
+    elif relative == "worker.js":
+        headers["content-security-policy"] = HELPER_POLICY if folder is STATIC else WORKER_POLICY
     if folder is STATIC and relative == "index.html":
         headers["permissions-policy"] = PAGE_ALLOWED
     return Response(body, headers=headers, media_type=content_type)

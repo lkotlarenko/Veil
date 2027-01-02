@@ -67,6 +67,16 @@ def test_the_helper_of_the_browser_only_keeps_public_files(browser: Browser) -> 
     assert __version__ in stranger.get("/").body.decode()
 
 
+def test_what_works_next_to_a_page_may_load_its_own_parts(browser: Browser) -> None:
+    """A browser applies the policy of such a file to everything it loads. Firefox also does that for its first imports."""
+    workers = sorted((STATIC.parents[1] / "addons").glob("*/ui/worker.js"))
+    assert len(workers) >= 2
+    for file in workers:
+        policy = browser.get(f"/addons/{file.parts[-3]}/worker.js").headers["Content-Security-Policy"]
+        assert policy == "default-src 'none'; script-src 'self'; frame-ancestors 'none'"
+    assert "script-src" not in browser.get("/addons/text/run.js").headers["Content-Security-Policy"]
+
+
 def test_the_page_asks_for_its_picture_on_apple_devices(browser: Browser) -> None:
     page = browser.get("/").body.decode()
     assert "apple-touch-icon" in page and "__VEIL_ABOUT__" not in page

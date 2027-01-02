@@ -91,9 +91,9 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
   // --- What is in the file ---
 
   const facts = h('dl', { class: 'gallery-facts' });
-  /** @param {[string, string][]} more */
+  /** @param {[string, string | HTMLElement][]} more */
   const drawFacts = more => {
-    /** @type {[string, string][]} */
+    /** @type {[string, string | HTMLElement][]} */
     const rows = [...(item.size ? /** @type {[string, string][]} */ ([[t('Space'), host.sizeText(item.size)]]) : []), [item.web ? t('Added') : t('Changed'), new Date(item.modified * 1000).toLocaleString(LOCALE)], ...more];
     fill(facts, rows.map(([name, value]) => [h('dt', { class: 'soft small' }, name), h('dd', { class: 'any-name' }, value)]).flat());
   };
@@ -104,7 +104,9 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
     tags.show(reply);
     inside = reply.albums;
     drawAlbums(inside);
-    drawFacts(describeFacts(reply.facts));
+    // The file says that, so it may be anything. Only a usual web address becomes a link, and it is shown as it is.
+    const source = host.webAddress(reply.facts.source || '');
+    drawFacts([...describeFacts(reply.facts), ...(source ? [/** @type {[string, HTMLElement]} */ ([t('Downloaded from'), h('a', { href: source, target: '_blank', rel: 'noopener noreferrer' }, source)])] : [])]);
     note.hidden = !(reply.facts.place || reply.address);
     note.textContent = reply.address ? t`Address: ${reply.address}` : t('The place where it was taken is written in this file. Anyone who gets the file can read it.');
   }, error => { note.hidden = false; note.textContent = host.explain(error); });

@@ -61,6 +61,23 @@ _DATE = re.compile(r"(\d{4})(?:-(\d\d)(?:-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?
 _TURNS_TEXT = {*range(0x202A, 0x202F), *range(0x2066, 0x206A)}  # Signs that show a text in another order.
 
 
+MAX_SOURCE = 2000
+_SOURCE = re.compile(r"https?://[^\s\\<>\"'/@]+(?:[/?#][^\s\\<>\"]*)?")
+SOURCE = "comment"  # Every kind of video and sound has a place for this one, and other programs show it.
+
+
+def web_source(value: object) -> str:
+    """Return the address of the page that a file came from, or nothing if this is another text. A name and a password are never kept."""
+    text = value.strip() if isinstance(value, str) else ""
+    return text if len(text) <= MAX_SOURCE and text.isprintable() and _SOURCE.fullmatch(text) else ""
+
+
+def source_options(address: str, form: str) -> list[str]:
+    """Return the options of FFmpeg that write this address into a new file."""
+    value = f"{SOURCE}={address}"
+    return ["-metadata", value, *(["-metadata:s:a:0", value] if form in _AT_THE_SOUND else [])] if address else []  # fmt: skip
+
+
 @dataclass(frozen=True)
 class Details:
     """What a new file says about itself: all of the old one or nothing, and then these fields."""

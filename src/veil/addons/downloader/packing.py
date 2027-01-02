@@ -17,6 +17,7 @@ from veil.core.errors import Problem
 from veil.core.job import Job
 from veil.core.media.encoding import AAC
 from veil.core.media.ffmpeg import Info
+from veil.core.media.metadata import SOURCE
 from veil.core.media.pictures import PictureOptions, write_picture
 from veil.core.subtitles import parse, write
 from veil.core.workers import WorkerPool
@@ -105,6 +106,8 @@ def prepare(job: Job, pool: WorkerPool, folder: Path, loaded: Loaded, choice: Ch
             elif jpeg:
                 extras.cover = folder / "cover.jpg"
                 extras.cover.write_bytes(jpeg)
+    if loaded.source:  # So that somebody finds the page again, even after the file was moved or made smaller.
+        tags[SOURCE] = loaded.source
     chapters = loaded.chapters if choice.chapters else ()
     if tags or chapters:
         extras.details = write_details(folder / "details.txt", tags, chapters)

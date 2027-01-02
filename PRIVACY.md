@@ -48,7 +48,7 @@ from it. The owner password is only used by your own copy of Veil.
   Other people in your Veil do not see any of this.
 - **Subtitles** are written and translated on your computer. The sound for that is deleted right afterwards. The texts stay in your own database, as with descriptions.
 - **Chat** keeps your chats, the words of attached files and small copies of attached pictures in your own database and data folder. With a model on this computer, nothing of it leaves it. What an agent did, and what it read for that, is kept with the chat and goes with it. Nobody else in your Veil sees your chats, not even the owner.
-- **Media Downloader** remembers the newest 1,000 downloads with their addresses and names, for you alone. Clear the list, or switch the history off in the settings of the tool.
+- **Media Downloader** remembers the newest 1,000 downloads with their addresses and names, for you alone. Clear the list, or switch the history off in the settings of the tool. Each saved file also holds the address of its page, so that you find it again. Whoever gets the file can read it. The Editor takes it out.
 - **Addon Creator** keeps your projects in your own database, and nobody else in your Veil sees them. Nothing of them leaves your computer. A file that you save has the name that you wrote as its author, so choose one that others may see.
 - **Compressor** compresses short parts of a video to check their quality, and deletes them right away. Up to four pictures of it are kept in a private folder for an hour.
 - The Editor removes the details inside of pictures and videos unless you switch that off. It cannot remove what is part of the picture or sound itself: the name of the program that made it inside of MP3 and

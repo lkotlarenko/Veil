@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.9.0.*
+*This describes Veil 2.9.1.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -522,7 +522,7 @@ tool **PDF**.
 Open **Folio** and choose the folders with your CBZ and PDF files or pictures, or add single files. Choose a work, then
 a chapter. Under **Display** you choose the direction, the size and the background, and Veil remembers it for each work.
 
-**Search all sites** asks all your extensions at once. The answers appear as they arrive, and you can leave out sites or languages, or stop.
+**Search all sites** asks all your extensions at once. The answers appear as they arrive, and you can leave out sites or languages, or stop. Until you choose, Veil leaves out sites with more content for adults than your other ones, and says how many.
 
 Under **Discover** you can add a catalogue by its address. If you want to read from sites, choose **Allow
 extensions** there. They are small programs by other people, made for the apps Aidoku and Rakuyomi. Veil contains none and recommends none, so
@@ -557,6 +557,8 @@ The tools for videos and sound need the free program FFmpeg. Veil offers to set 
 
 The results are downloaded, saved in a folder, or both. If there are several, take one ZIP file or one after the other.
 
+If Veil is closed while Compressor or Converter work, they go on with the next start, and what was finished is not done again. Files that you chose from this device wait for one day.
+
 ### Compressor: check the quality first
 
 For videos, press **Check quality** before you start. With several videos, Veil takes the first one, and you can choose another. It compresses three short parts with your settings, compares every picture with the
@@ -586,7 +588,7 @@ original, and deletes the parts again. **Check the whole video** is more exact a
 The originals wait in the Gallery for 30 days under **Sort and filter**, **Recently deleted**, and you can bring each one back. The space becomes free when they are gone from there. A file that changed
 in the meantime is never replaced. In folders that you may only look at, you can save copies.
 
-The results wait for seven days. Veil takes 5,000 files at once and keeps the results of the last three folders.
+If you stopped the work yourself, **Go on** does the rest later, also after a restart of Veil. The results wait for seven days. Veil takes 5,000 files at once and keeps the results of the last three folders.
 
 If something fails, Veil says why and offers what can help, such as **Convert the sound to AAC** or **Compress more strongly**. If the first files all fail in the same way, Veil stops early instead of trying the rest in vain.
 
@@ -661,7 +663,7 @@ once: names, numbers and quiet voices are often misheard.
 
 ## Speak instead of typing
 
-Where you see a microphone, you can speak: in the search fields of Veil, below a chat, and on the keyboard on the screen. Press it, say what you want, and press **Done**, or just stop speaking. **Cancel** throws everything away.
+Where you see a microphone, you can speak: in the search fields of Veil, below a chat, and on the keyboard on the screen. Press it, say what you want, and press **Done**, or just stop speaking. If no sound arrives, or it is too quiet, Veil says so after a few seconds. **Cancel** throws everything away.
 
 The first time, you choose who listens:
 
@@ -796,6 +798,7 @@ protection. Only save what you are allowed to.
 - **Write subtitles after the download** lets Veil listen to the video afterwards. You find them in the player.
 - **Library of Tunes:** if you only save the sound, it can go straight into the library of Tunes, with its cover and names, and into a playlist.
 - When it is done, one click opens the file in another tool, such as Tunes or the Editor.
+- **Where it came from:** every file remembers the address of its page. You find it in the Gallery under **Details**, also after the file was compressed or converted with its details. To take the address out before you pass a file on, use [the Editor](#details-inside-of-files).
 - **History** shows what you saved, with a search. Load something again, choose another quality, or send the file to another tool. **Clear history** empties the list, and your files stay. You can switch the history off in the settings of the tool.
 
 ## Make the homepage yours

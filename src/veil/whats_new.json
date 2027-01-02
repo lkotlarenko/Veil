@@ -1,17 +1,29 @@
 {
-  "version": "2.9.0",
+  "version": "2.9.1",
   "notes": {
     "en": [
+      "Chat downloads models again, Folio searches all your sites, and the microphone hears soft voices and says when it hears nothing.",
+      "Downloaded videos and songs remember the page they came from. You find it under Details in the Gallery.",
+      "Compressor and Converter go on after a restart of Veil.",
+      "Text and Scan now work in Firefox, too.",
       "Use Veil away from home: the settings have a new page, Phone & Remote Access, with three steps for your phone.",
       "Seek, a new tool: search the web in private, with the search engines that you choose.",
       "Chat can search the web before it answers, and shows its sources."
     ],
     "es": [
+      "Chat vuelve a descargar modelos, Folio busca en todos tus sitios, y el micrófono oye las voces suaves y avisa cuando no oye nada.",
+      "Los vídeos y las canciones descargados recuerdan la página de la que vienen. La encuentras en Detalles, en la Galería.",
+      "Compresor y Conversor continúan después de reiniciar Veil.",
+      "Texto y Escáner ahora también funcionan en Firefox.",
       "Usa Veil fuera de casa: los ajustes tienen una página nueva, Teléfono y acceso remoto, con tres pasos para tu teléfono.",
       "Seek, una herramienta nueva: busca en la web en privado, con los buscadores que tú eliges.",
       "Chat puede buscar en la web antes de responder, y muestra sus fuentes."
     ],
     "pt-BR": [
+      "O Chat volta a baixar modelos, o Folio pesquisa em todos os seus sites, e o microfone ouve vozes baixas e avisa quando não ouve nada.",
+      "Vídeos e músicas baixados lembram a página de onde vieram. Você a encontra em Detalhes, na Galeria.",
+      "Compressor e Conversor continuam depois que o Veil reinicia.",
+      "Texto e Scanner agora também funcionam no Firefox.",
       "Use o Veil fora de casa: as configurações têm uma página nova, Celular e acesso remoto, com três passos para o seu celular.",
       "Seek, uma ferramenta nova: pesquise na web com privacidade, com os buscadores que você escolhe.",
       "O Chat pode pesquisar na web antes de responder, e mostra as fontes."

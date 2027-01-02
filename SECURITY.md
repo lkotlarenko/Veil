@@ -1,6 +1,6 @@
 # Security policy
 
-*This describes Veil 2.9.0.*
+*This describes Veil 2.9.1.*
 
 ## Report a vulnerability
 

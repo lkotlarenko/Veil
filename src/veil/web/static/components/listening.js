@@ -3,28 +3,29 @@
 // Listens to somebody and gives back the words. Either the computer with Veil writes them down, which stays at home, or the browser does,
 // which is quicker to begin with but usually asks its maker. Nobody is sent there without having chosen it.
 
+import { VeilError } from '../kit/api.js';
 import { choose } from '../kit/choose.js';
 import { openDialog } from '../kit/dialog.js';
 import { button, explain, fill, h } from '../kit/dom.js';
 import { LANGUAGE, t } from '../kit/i18n.js';
 import { earChoice } from './ears.js';
-import { browserProblem, canRecord, createRecorder, earOptions, fullName, keepEars, loudness, NOTHING, openMicrophone, RATE, Recognition, samplesOf, usualEars, wordsOf } from './hearing.js';
+import { browserProblem, canRecord, createRecorder, earOptions, fullName, keepEars, loudness, NOTHING, openMicrophone, RATE, Recognition, samplesOf, unheard, usualEars, wordsOf } from './hearing.js';
+import { createNotice, SURE, TICK, WAIT } from './notice.js';
 import { setupCard } from './programs.js';
 
 /** @typedef {import('./hearing.js').Way} Way */
 /** What both ways are told. @typedef {{ language: string, seconds: number, signal: AbortSignal, heard: (words: string) => void, loud: (level: number) => void, say: (state: string) => void, done: Promise<void> }} Task */
 
-const TICK = 50; // Milliseconds between two looks at how loud it is, only while somebody speaks.
 const BARS = 24;
 const PAUSE = 1500; // So long after the last word, somebody is finished.
 const NOBODY = 9000; // So long without any word, nobody is there.
-const QUIET = 0.012; // Of 1. Louder than this, and much louder than the room, is a voice.
 
 /** Record until somebody is finished, and let the computer with Veil write it down. @param {Task} task @returns {Promise<string>} */
 async function here(task) {
   const { signal, seconds, loud, say, done, language } = task;
   const stream = await openMicrophone();
   const sound = new AudioContext();
+  void sound.resume().catch(() => {}); // Some browsers let it sleep, because somebody had to allow the microphone first.
   let timer = 0;
   /** @type {Blob[]} */
   const parts = [];
@@ -39,16 +40,21 @@ async function here(task) {
     const samples = new Float32Array(listener.fftSize);
     const stop = () => { if (recorder.state !== 'inactive') recorder.stop(); };
     const began = performance.now();
-    let room = QUIET;
-    let spoke = 0;
-    let latest = began;
+    const notice = createNotice();
+    notice.begin(began);
+    /** @type {'' | 'dead' | 'quiet'} */
+    let trouble = '';
+    let said = false;
     timer = window.setInterval(() => {
       const level = loudness(listener, samples);
       const now = performance.now();
       loud(level);
-      if (level > Math.max(QUIET, room * 2.5)) { spoke += TICK; latest = now; } else room = room * 0.95 + level * 0.05;
-      // A door that shuts is no word.
-      if ((spoke >= 200 && now - latest > PAUSE) || (spoke < 200 && now - began > NOBODY) || now - began > seconds * 1000) stop();
+      // Some browsers do not let a page measure. Then somebody says by hand that they are finished.
+      const deaf = sound.state !== 'running';
+      if (!deaf) notice.hear(level, now); else if (!said && now - began > WAIT) { said = true; say(t('Listening … Press “Done” when you have finished.')); }
+      const next = deaf ? '' : notice.trouble(now);
+      if (next !== trouble) { trouble = next; say(trouble ? unheard(trouble, stream.getAudioTracks()[0]?.label) : t('Listening …')); }
+      if ((notice.spoke >= SURE && now - notice.latest > PAUSE) || (!deaf && notice.spoke < SURE && now - began > NOBODY) || now - began > seconds * 1000) stop();
     }, TICK);
     // A headset can be unplugged, and a phone call can take the microphone away.
     for (const track of stream.getTracks()) track.addEventListener('ended', stop);
@@ -58,7 +64,7 @@ async function here(task) {
     say(t('Listening …'));
     await ended;
     signal.throwIfAborted();
-    if (spoke < 200 && performance.now() - began >= NOBODY) throw NOTHING();
+    if (trouble && performance.now() - began >= NOBODY) throw trouble === 'dead' ? new VeilError(unheard('dead', stream.getAudioTracks()[0]?.label), '') : NOTHING();
   } finally {
     clearInterval(timer);
     for (const track of stream.getTracks()) track.stop();
@@ -77,11 +83,13 @@ function browser({ signal, language, heard, say, done }) {
     const recognition = new Recognition();
     let words = '';
     let problem = '';
+    const hint = window.setTimeout(() => { if (!words) say(unheard('quiet')); }, WAIT);
     Object.assign(recognition, { lang: fullName(language), interimResults: true, continuous: false, maxAlternatives: 1 });
-    recognition.onresult = (/** @type {any} */ event) => { words = [...event.results].map(result => result[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); heard(words); };
+    recognition.onresult = (/** @type {any} */ event) => { words = [...event.results].map(result => result[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); clearTimeout(hint); say(t('Listening …')); heard(words); };
     recognition.onerror = (/** @type {any} */ event) => { problem = event.error; };
     recognition.onstart = () => say(t('Listening …'));
     recognition.onend = () => {
+      clearTimeout(hint);
       if (signal.aborted) reject(new DOMException('', 'AbortError'));
       else if (words) resolve(words); else reject(browserProblem(problem || 'no-speech'));
     };

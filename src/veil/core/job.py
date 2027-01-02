@@ -54,6 +54,9 @@ class JobHandler:
     needs_space: int = 0
     max_bytes: int = 8 * 1024**3
     resume: bool = False
+    keeps: bool = (
+        False  # With ``resume``: the folder of the job stays, and the handler goes on with what is in it.
+    )
     aside: bool = False  # Somebody looks at the answer as it comes. It takes no lane from others, and is not in the list of tasks.
 
 

@@ -38,27 +38,37 @@ class Everywhere:
 
     def chosen(self, language: str, level: int) -> list[dict[str, Any]]:
         """The installed sites that can be searched and fit. ``level`` is the highest rating somebody wants to see."""
+        return [{"id": item["id"], "name": item["name"]} for item in self._fitting(language) if item["rating"] <= level]  # fmt: skip
+
+    def _fitting(self, language: str) -> list[dict[str, Any]]:
         return [
-            {"id": item["id"], "name": item["name"]} for item in self._sites.extensions.all()
-            if item["search"] and item["rating"] <= level and (not language or {language, *ANY} & set(item["languages"]))
+            item for item in self._sites.extensions.all()
+            if item["search"] and (not language or {language, *ANY} & set(item["languages"]))
         ]  # fmt: skip
 
-    def start(self, words: str, language: str, level: int) -> dict[str, Any]:
+    def start(self, words: str, language: str, level: int | None) -> dict[str, Any]:
+        """Without a ``level``, only the mildest sites are asked that somebody has. So there always is one to ask."""
         words = " ".join(words.split())[:MAX_WORDS]
         if not words:
             raise Problem("Enter what you are looking for.")
         if not self._sites.extensions.engine.ready:
             raise Problem(NO_DENO, status=409, code="setup")
+        if not self._fitting(""):
+            raise Problem("None of your sites can be searched. Add an extension that can.")
+        fitting = self._fitting(language)
+        if level is None:
+            level = min((item["rating"] for item in fitting), default=0)
         sites = self.chosen(language, level)
         if not sites:
-            raise Problem("None of your extensions fits. Choose another language or level.")
+            raise Problem("None of your sites fits this choice.", code="none_fits")
         params = {"words": words, "sites": sites[:MAX_SITES]}
         job = self._context.submit("everywhere", params, title=t("Searching for “{words}”", words=words[:100]), total=len(params["sites"]))  # fmt: skip
         with (
             self._lock
         ):  # Whoever asks before the search has begun gets no answers yet, and not that it does not exist.
             self._answers.setdefault(job.id, [])
-        return {"job": job.snapshot(), "sites": len(params["sites"]), "left_out": len(sites) - len(params["sites"])}  # fmt: skip
+        return {"job": job.snapshot(), "sites": len(params["sites"]), "left_out": len(sites) - len(params["sites"]),
+                "level": level, "stricter": len(fitting) - len(sites)}  # fmt: skip
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         with self._lock:

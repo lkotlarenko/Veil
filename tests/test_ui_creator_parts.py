@@ -139,6 +139,40 @@ def test_rules_formulas_filters_and_ticks(
     look(page, "creator-events")
 
 
+def test_an_older_answer_never_covers_a_newer_list(open_page: OpenPage, allowed: Application, browser: Browser) -> None:  # fmt: skip
+    """Somebody ticks a box and chooses a filter at once. The list from before the filter may arrive late."""
+    page = open_page(f"{seed(browser, PARTS)}/pages")
+    frame = frame_of(page)
+    for title in ("River", "Shops"):
+        frame.get_by_label("Title").fill(title)
+        frame.get_by_role("button", name="Save").click()
+        expect(frame.get_by_role("listitem").filter(has_text=title)).to_be_visible()
+    late: list[Any] = []
+    early = True
+
+    def hold(route: Any) -> None:
+        if early and "SELECT" in (route.request.post_data or ""):
+            late.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/ask", hold)
+    frame.get_by_role("checkbox", name="Liked: Shops").check()
+    for _ in range(100):
+        if late:
+            break
+        page.wait_for_timeout(50)
+    page.wait_for_timeout(200)
+    assert late, "nothing was asked for"
+    early = False
+    frame.locator(".made-chips").get_by_label("Liked").select_option(label="No")
+    page.wait_for_timeout(300)
+    for route in late:
+        route.continue_()
+    page.wait_for_timeout(500)
+    assert frame.get_by_role("listitem").count() == 1
+
+
 def test_questions_come_back_later_when_somebody_knows_them(
     open_page: OpenPage,
     allowed: Application,

@@ -64,6 +64,10 @@ export async function openLive(host, talk) {
 
   const say = (/** @type {string} */ text, /** @type {HTMLElement | null} */ more = null) => { fill(note, text && h('p', { class: 'problem', role: 'alert' }, text), more); };
 
+  let quiet = false;
+  /** Something that is no problem, such as that nobody is heard. It goes away again. @param {string} text */
+  const tellQuietly = text => { quiet = !!text; fill(note, text && h('p', { class: 'soft', role: 'status' }, text)); };
+
   // --- Turns ---
 
   const silence = () => {
@@ -99,7 +103,7 @@ export async function openLive(host, talk) {
     try {
       const text = (await later(task.signal)).trim();
       if (round !== mineRound) return;
-      if (!text) { say(''); turns.tell('nothing'); return; }
+      if (!text) { turns.tell('nothing'); tellQuietly(t('I did not understand that. Please say it again.')); return; }
       say('');
       fill(mine, text);
       fill(theirs);
@@ -160,6 +164,7 @@ export async function openLive(host, talk) {
         began: () => { turns.tell('interrupt'); },
         heard: later => { void heard(later); },
         problem: error => { say(host.explain(error)); turns.tell('hold'); },
+        still: hint => { if (hint || quiet) tellQuietly(hint); },
       });
       if (life.signal.aborted || document.hidden) { opened.close(); if (!life.signal.aborted) hide(); return; }
       ears = opened;

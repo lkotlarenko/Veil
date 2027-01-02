@@ -282,3 +282,19 @@ def test_a_character_speaks_with_its_voice_and_the_model_is_told(open_page: Open
     sentence(page)
     wait_for(lambda: voices.said)
     assert voices.said[0][::2] == ("kokoro-bm_george", 1.2)
+
+
+def test_it_says_that_nobody_is_heard(open_page: OpenPage, mouth: Mouth, ears: SimpleNamespace, voices: SimpleNamespace) -> None:  # fmt: skip
+    mouth.answers = lambda question: says("I am fine.")
+    page = enter(open_page)
+    state(page, "listening")
+    hint = page.locator(".live-note").get_by_role("status")
+    expect(hint).to_contain_text("No sound comes from", timeout=8000)
+    sentence(page)
+    expect(hint).to_have_count(0)
+    state(page, "listening")
+    ears.text = ""
+    sentence(page)
+    expect(hint).to_contain_text("I did not understand that", timeout=8000)
+    page.keyboard.press("Escape")
+    everything_is_closed(page)

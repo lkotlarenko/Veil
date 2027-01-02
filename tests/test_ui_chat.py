@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import threading
 from collections.abc import Iterator
@@ -23,6 +24,8 @@ from tests.speaking import Mouth, open_mouth, says, uses
 from veil.addons.chat.addon import ChatAddon
 from veil.addons.chat.characters import Characters
 from veil.app import Application
+from veil.core import binaries
+from veil.core.job import JobHandler
 from veil.core.language.center import LocalModels
 from veil.core.language.graphics import Card, Graphics
 from veil.core.language.runner import Runner
@@ -362,6 +365,20 @@ def test_the_models(open_page: OpenPage, mouth: Mouth) -> None:
     expect(page.get_by_role("heading", name="Ready to download")).to_be_visible()
     expect(page.get_by_text("My program")).to_be_visible()
     check(page, "models")
+
+
+@pytest.mark.parametrize("before", ["nothing", "an older program"])
+def test_a_model_is_downloaded_with_its_program(open_page: OpenPage, veil: Application, monkeypatch: pytest.MonkeyPatch, before: str) -> None:  # fmt: skip
+    """Older versions of Veil set up llama.cpp without the program that Chat needs."""
+    asked: list[dict[str, Any]] = []
+    monkeypatch.setitem(veil.jobs._handlers, (binaries.OWNER, binaries.KIND), JobHandler(run=lambda job, params: asked.append(params) or {}))  # type: ignore[func-returns-value]  # fmt: skip
+    if before == "an older program":
+        (veil.binaries._folder / "llama").mkdir(parents=True)
+        (veil.binaries._folder / "llama" / "llama-mtmd-cli").write_bytes(b"old")
+    page = open_page("#/chat/models")
+    page.get_by_role("button", name=re.compile("^Download")).first.click()
+    wait_for(lambda: asked)
+    assert asked[0]["programs"][0] == "llama" and len(asked[0]["programs"]) >= 2
 
 
 # --- An agent ---

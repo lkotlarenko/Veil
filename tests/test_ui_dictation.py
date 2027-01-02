@@ -132,11 +132,26 @@ def test_a_microphone_that_is_refused_is_no_drama(open_page: OpenPage, ears: Sim
     expect(page.get_by_role("searchbox")).to_have_value("Hello there")
 
 
-def test_without_a_voice_it_asks_to_speak_louder(open_page: OpenPage, ears: SimpleNamespace) -> None:
+def test_it_says_that_it_hears_nothing(open_page: OpenPage, ears: SimpleNamespace) -> None:
     page = enter(open_page, "window.talks = 0.001;", MICROPHONE, NO_BROWSER)
     page.get_by_role("main").get_by_role("button", name=SPEAK).click()
-    expect(page.get_by_role("alert").get_by_text("Veil heard no words")).to_be_visible(timeout=15_000)
+    state = page.get_by_role("dialog", name="Speak").locator(".listen-state")
+    expect(state).to_have_text("Listening …")
+    # Somebody who talks into a wrong microphone learns that while they still talk.
+    expect(state).to_contain_text("No sound comes from", timeout=7000)
+    assert page.evaluate("microphone.readyState") == "live"
+    expect(page.get_by_role("alert").get_by_text("No sound comes from")).to_be_visible(timeout=10_000)
     assert not ears.heard
+
+
+def test_it_listens_again_and_again(open_page: OpenPage, ears: SimpleNamespace) -> None:
+    page = enter(open_page, MICROPHONE, NO_BROWSER)
+    field = page.get_by_role("searchbox")
+    for turn in range(1, 4):
+        field.fill("")
+        page.get_by_role("main").get_by_role("button", name=SPEAK).click()
+        expect(field).to_have_value("Hello there", timeout=14_000)
+        assert len(ears.heard) == turn and page.evaluate("microphone.readyState") == "ended"
 
 
 def test_a_question_is_spoken_to_the_on_screen_keyboard(open_page: OpenPage, ears: SimpleNamespace) -> None:

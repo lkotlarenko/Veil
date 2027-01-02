@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.9.1 — Small things put right
+
+### Added
+- **Media Downloader:** a saved video or song now says which page it came from. Look at the **Details** of the file in the Gallery. Compressor and Converter keep this address as long as **Keep details** is on.
+
+### Better
+- **Compressor and Converter** go on after a restart of Veil, and do not do finished files again.
+- **Folio: Search all sites** also says how many sites it did not ask, and one press asks all of them.
+
+### Fixed
+- **Chat** could not download a model if llama.cpp was missing or came from an older version of Veil. It only said “Unknown program.”
+- **Folio: Search all sites** found no site to ask if all your extensions have content for adults.
+- **Speaking instead of typing** stopped hearing soft voices after the first time. Live Mode in Chat had the same problem after an answer.
+- **The microphone** now says within a few seconds that it hears nothing, and why that may be.
+- **Addon Creator:** a list could show the entries from before a filter if somebody ticked a box and filtered at once.
+- **Text** did nothing in Firefox and browsers made from it, and only said “This did not work. Please load the page again.”
+- **Scan** did not find the edges of a page in these browsers.
+- **Text** showed some words in English, although Veil spoke another language.
+
+### Good to know
+- Everybody who gets a downloaded file can also read the address in it. To take it out, open the file in the Editor and remove its details.
+
 ## 2.9.0 — From anywhere
 
 ### Added
