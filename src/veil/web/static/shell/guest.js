@@ -41,6 +41,8 @@ const SHARED = ['image', 'video', 'audio', 'text', 'book', 'deck', 'subtitle'];
 const words = value => (Array.isArray(value) ? value : []).map(String).slice(0, 20);
 /** Settings that lead out of the addon. Its page only learns whether there is something. */
 const OUTSIDE = ['service', 'folders'];
+/** What only asks the server, and never a person. */
+const ASKS_SERVER = ['service', 'run', 'task', 'library.add', 'library.open', 'models.ask', 'models.forget'];
 const DIRECTIONS = /** @type {const} */ (['up', 'down', 'left', 'right']);
 
 const opening = {
@@ -261,7 +263,8 @@ export function guestPage(addon, root, shell, trial = null) {
     try {
       if (busy > MAX_WAITING) throw new VeilError(t('Too many questions at once.'), 'busy');
       if (!Object.hasOwn(allowed, data.ask)) throw new VeilError(t('Veil does not know this question.'), '');
-      answer = { answer: data.id, value: await allowed[data.ask](data.given && typeof data.given === 'object' ? data.given : {}) };
+      const work = async () => allowed[data.ask](data.given && typeof data.given === 'object' ? data.given : {});
+      answer = { answer: data.id, value: await (trial?.ask && ASKS_SERVER.includes(data.ask) ? trial.ask(work) : work()) };
     } catch (error) { answer = { answer: data.id, problem: explain(error), code: error instanceof VeilError ? error.code : '' }; } finally { busy -= 1; }
     trial?.heard?.({ ask: String(data.ask), given: data.given, problem: answer.problem === undefined ? '' : String(answer.problem), took: performance.now() - since });
     if (live?.port === port) port.postMessage(answer);

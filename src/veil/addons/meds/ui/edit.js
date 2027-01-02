@@ -147,7 +147,8 @@ export function createEdit(host, leave, given) {
       fill(problem, pictures.busy() ? t('The photo is still on its way. Please wait a moment.') : '');
       if (pictures.busy()) return;
       save.disabled = true;
-      try { const { medicine: made } = await host.api('save', read()); kept = { id: made.id, version: made.version }; await sendPhoto(made.id); host.toast(t('Saved.')); leave(); } catch (error) { fill(problem, host.explain(error)); } finally { save.disabled = false; }
+      const here = location.hash; // Whoever went somewhere else in the meantime stays there.
+      try { const { medicine: made } = await host.api('save', read()); kept = { id: made.id, version: made.version }; await sendPhoto(made.id); host.toast(t('Saved.')); if (location.hash === here) leave(); } catch (error) { fill(problem, host.explain(error)); } finally { save.disabled = false; }
     } } },
     part(t('The medicine'), name.element, h('div', { class: 'md-pair' }, strength.element, ownUnit.element), units, forms, colour.element, note.element),
     part(t('Photo'), h('p', { class: 'soft' }, t('Such as the box or the tablet, so that you recognise it. You can also paste or drop a picture here. Veil keeps a small copy.')), present, pictures.element),

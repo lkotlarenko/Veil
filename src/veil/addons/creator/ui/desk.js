@@ -22,7 +22,7 @@ const PAUSE = 450; // Milliseconds without typing, until something is saved.
 
 /**
  * @param {Host} host @param {any} kit what ``host.workshop`` gives @param {State} state
- * @param {{ saved: () => void, state: (text: string) => void, redraw: () => void, page: (page: string) => void }} tell
+ * @param {{ saved: () => void, state: (text: string, saving: boolean) => void, redraw: () => void, page: (page: string) => void }} tell
  */
 export function createDesk(host, kit, state, tell) {
   /** @type {Project | null} */
@@ -44,18 +44,18 @@ export function createDesk(host, kit, state, tell) {
   /** Changes go one after another, so that none of them meets an old state. @param {string} path @param {Item} data @returns {Promise<boolean>} */
   function send(path, data) {
     waiting += 1;
-    tell.state(t('Saving…'));
+    tell.state(t('Saving…'), true);
     const mine = work.then(async () => {
       if (!project) return false;
       try {
         const next = await host.api(path, { id: project.project.id, revision: project.project.revision, ...data });
         waiting -= 1;
         take(next, path === 'file' || path === 'move');
-        if (!waiting) { tell.state(t('Saved')); tell.saved(); }
+        if (!waiting) { tell.state(t('Saved'), false); tell.saved(); }
         return true;
       } catch (error) {
         waiting -= 1;
-        tell.state(t('Not saved'));
+        tell.state(t('Not saved'), false);
         if (/** @type {any} */ (error).code === 'changed') { await open(project.project.id); tell.redraw(); }
         host.toast(host.explain(error), { problem: true });
         return false;
@@ -83,7 +83,7 @@ export function createDesk(host, kit, state, tell) {
     last = now;
     clearTimeout(timer);
     timer = setTimeout(flush, PAUSE);
-    tell.state(t('Saving…'));
+    tell.state(t('Saving…'), true);
   }
   /** @param {string[]} from @param {string[]} to */
   const step = (from, to) => {

@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 import pytest
 
 from tests.browser import FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.community import allow
-from tests.helpers import Browser
+from tests.helpers import Browser, wait_for
 from tests.test_ui_community import frame_of, look
 from tests.test_ui_folio import PHONE
 from veil.app import Application
@@ -273,6 +274,39 @@ def test_the_preview_changes_its_colours_and_its_size(
     page.get_by_role("button", name="Gamepad", exact=True).click()
     expect(body).to_have_attribute("data-input", "gamepad")
     look(page, "creator-dark")
+
+
+def test_questions_never_meet_a_draft_that_is_being_exchanged(
+    open_page: OpenPage, allowed: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page of a draft may ask at any moment, also right when the next one starts or when somebody leaves."""
+    from veil.core.registry import AddonRegistry
+
+    end = AddonRegistry.end_draft
+
+    def slowly(self: AddonRegistry, addon_id: str) -> None:
+        end(self, addon_id)
+        time.sleep(0.15)
+
+    monkeypatch.setattr(AddonRegistry, "end_draft", slowly)
+    place = seed(browser)
+    page = open_page(f"{place}/code")  # It fails if the browser notes any refused question.
+    page.get_by_role("combobox", name="File").select_option("ui/index.js")
+    code = page.get_by_role("textbox", name="The content of ui/index.js")
+    code.fill(
+        "export default host => { const p = host.h('p', {}, 'Busy'); host.root.append(p);"
+        " setInterval(() => { void host.db.all('SELECT 1 AS one').then(() => { p.textContent = 'Asked'; }, () => {}); }, 20); return { show: () => {} }; };\n"
+    )
+    expect(page.get_by_text("Nothing is wrong.")).to_be_visible()
+    page.get_by_role("link", name="Pages", exact=True).click()
+    frame = frame_of(page)
+    for _ in range(4):
+        expect(frame.get_by_text("Asked")).to_be_visible()
+        page.get_by_role("button", name="Start again").click()
+    expect(frame.get_by_text("Asked")).to_be_visible()
+    page.evaluate("location.hash = '#/creator'; 0")  # The list of projects. Nobody needs the draft there.
+    expect(page.get_by_role("heading", name="Addon Creator", level=1)).to_be_visible()
+    wait_for(lambda: not allowed.addons.drafts)
 
 
 def test_the_creator_works_with_a_gamepad(

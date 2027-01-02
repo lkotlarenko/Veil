@@ -16,15 +16,59 @@ import { confirmInstall, factsOf } from './stranger.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {import('./stranger.js').Offer & { trust: string }} Draft */
-/** @typedef {{ theme?: 'light' | 'dark', kind?: import('../input/actions.js').InputKind, path?: string, moved?: (path: string) => void, heard?: (event: Heard) => void }} Trial */
+/** @typedef {{ theme?: 'light' | 'dark', kind?: import('../input/actions.js').InputKind, path?: string, moved?: (path: string) => void, heard?: (event: Heard) => void, ask?: <T>(work: () => Promise<T>) => Promise<T> }} Trial */
 /** @typedef {{ ask: string, given: any, problem: string, took: number }} Heard what a page asked for, and how that went */
 /** @typedef {{ tables: { name: string, count: number, columns: string[], rows: any[][] }[], values: [string, string][], files: { name: string, size: number }[] }} Kept */
 
 const ROWS = 50; // The newest ones of each table.
+const PATIENCE = 5000; // So long a new draft waits for the questions of the one before.
 
 /** @param {any} shell */
 export function createWorkshop(shell) {
+  /** Questions of a draft that are on their way. @type {Set<Promise<unknown>>} */
+  const underway = new Set();
+  /** Frames that still load their files. @type {Set<Promise<unknown>>} */
+  const opening = new Set();
+  let held = false;
+  /** @type {Promise<unknown>} */
+  let last = Promise.resolve();
+
+  /** @param {Set<Promise<unknown>>} those */
+  async function settled(those) {
+    if (!those.size) return;
+    let timer = 0;
+    await Promise.race([Promise.allSettled([...those]), new Promise(resolve => { timer = setTimeout(resolve, PATIENCE); })]);
+    clearTimeout(timer);
+  }
+  /** @template T @param {Set<Promise<unknown>>} those @param {Promise<T>} run @returns {Promise<T>} */
+  async function noted(those, run) {
+    those.add(run);
+    try { return await run; } finally { those.delete(run); }
+  }
+
+  /** Ask the server something in the name of a draft, but never while the draft is exchanged. @template T @param {() => Promise<T>} work @returns {Promise<T>} */
+  async function askDraft(work) {
+    while (held) await last;
+    return noted(underway, work());
+  }
+
+  /**
+   * Exchange or end a draft. The server ends the old one first, so its page has to be open and its questions answered before. New ones wait.
+   * @template T @param {() => Promise<T>} work @returns {Promise<T>}
+   */
+  function change(work) {
+    const mine = last.then(async () => {
+      await settled(opening);
+      held = true;
+      await settled(underway);
+      return work();
+    }).finally(() => { held = false; });
+    last = mine.catch(() => {});
+    return mine;
+  }
+
   return {
+    change,
     icons: Object.keys(ICONS),
     iconList,
     /** What people read about an addon before they install it, with the risk of each permission. @param {Draft} draft */
@@ -46,8 +90,11 @@ export function createWorkshop(shell) {
      * @param {HTMLElement} root @param {AddonInfo} addon @param {Trial} trial
      */
     preview: (root, addon, trial) => {
-      const page = guestPage(addon, root, { ...shell, switchTab: () => {}, back: () => {}, search: () => {} }, trial);
-      return { show: (/** @type {string} */ path) => page.show(path), end: page.end };
+      const page = guestPage(addon, root, { ...shell, switchTab: () => {}, back: () => {}, search: () => {} }, { ...trial, ask: askDraft });
+      let over = () => {};
+      /** @type {Promise<void>} */
+      const ended = new Promise(resolve => { over = resolve; });
+      return { show: (/** @type {string} */ path) => noted(opening, Promise.race([page.show(path), ended])), end: () => { over(); page.end(); } };
     },
 
     /**
@@ -55,7 +102,7 @@ export function createWorkshop(shell) {
      * @param {AddonInfo} addon @param {{ database?: boolean, storage?: boolean, library?: boolean }} rights @returns {Promise<Kept>}
      */
     kept: async (addon, rights) => {
-      const ask = async (/** @type {string} */ service, /** @type {Record<string, unknown>} */ given = {}) => (await api(`/api/addons/${addon.id}/ask`, { service, given })).answer;
+      const ask = async (/** @type {string} */ service, /** @type {Record<string, unknown>} */ given = {}) => (await askDraft(() => api(`/api/addons/${addon.id}/ask`, { service, given }))).answer;
       const quoted = (/** @type {string} */ name) => `"${name.replaceAll('"', '""')}"`;
       /** @type {Kept} */
       const found = { tables: [], values: [], files: [] };

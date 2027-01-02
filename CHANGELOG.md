@@ -15,6 +15,9 @@
 - **Speaking instead of typing** stopped hearing soft voices after the first time. Live Mode in Chat had the same problem after an answer.
 - **The microphone** now says within a few seconds that it hears nothing, and why that may be.
 - **Addon Creator:** a list could show the entries from before a filter if somebody ticked a box and filtered at once.
+- **Addon Creator:** the next draft could start while the preview was still loading or asking, and its page got an error for it.
+- **Cards:** the button for the deck had no name until the deck was there.
+- **Meds:** whoever went to another page while a medicine was saved was taken back to the start of Meds.
 - **Text** did nothing in Firefox and browsers made from it, and only said “This did not work. Please load the page again.”
 - **Scan** did not find the edges of a page in these browsers.
 - **Text** showed some words in English, although Veil spoke another language.

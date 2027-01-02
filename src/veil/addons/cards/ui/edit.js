@@ -32,7 +32,7 @@ export function createEditor(host, isNew, leave) {
   let last = null;
 
   const choice = h('div');
-  const deckName = h('span', { class: 'cd-name' });
+  const deckName = h('span', { class: 'cd-name' }, t('Deck'));
   const deckButton = h('button', { type: 'button', class: 'button', on: { click: async () => {
     const chosen = await chooseDeck(host, t('Which deck?'), { current: deck.id }).catch(() => undefined);
     if (chosen) { deck = chosen; drawDeck(); }

@@ -30,6 +30,8 @@ export default function start(host) {
   let views = {};
   /** @type {ReturnType<typeof createPreview> | null} */
   let preview = null;
+  /** One for all projects, so that their drafts never get into each other's way. @type {Awaited<ReturnType<import('./desk.js').Host['workshop']>> | null} */
+  let kit = null;
   let open = '';
   let tab = '';
   let wide = false;
@@ -76,9 +78,9 @@ export default function start(host) {
   async function openProject(id) {
     if (open === id && desk) return;
     close();
-    const kit = await host.workshop();
+    kit ||= await host.workshop();
     const own = createDesk(host, kit, /** @type {import('./desk.js').State} */ (state), {
-      state: text => { fill(saved, text); showState(); },
+      state: (text, saving) => { fill(saved, text); showState(); preview?.waits(saving); },
       saved: () => { title.textContent = own.project().project.name; views[tab]?.changed?.(); preview?.later(); },
       redraw: () => { views[tab]?.show?.(''); showState(); },
       page: name => preview?.page(name === own.design().pages[0]?.id ? '' : name),
@@ -96,7 +98,7 @@ export default function start(host) {
     desk?.flush();
     if (tab) views[tab]?.hide?.();
     preview?.hide?.();
-    if (preview) void host.api('stop', {}).catch(() => {});
+    if (preview) void kit?.change(() => host.api('stop', {})).catch(() => {});
     desk = null; preview = null; views = {}; open = ''; tab = '';
     fill(beside);
   }

@@ -51,6 +51,8 @@ def look(page: Any, name: str) -> None:
 
 
 def frame_of(page: Any) -> Any:
+    """The frame of an addon. In the Creator, only after the newest draft has taken the place of the one before."""
+    expect(page.locator(".mk-preview[aria-busy]")).to_have_count(0)
     return page.frame_locator("iframe")
 
 

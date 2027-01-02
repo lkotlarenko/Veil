@@ -25,7 +25,7 @@ const percent = value => (value === null ? '–' : `${value.toLocaleString(LOCAL
 export function createStats(host) {
   const { h, fill, icon } = host;
   let deck = { id: 0, name: '' };
-  const deckName = h('span', { class: 'cd-name' });
+  const deckName = h('span', { class: 'cd-name' }, t('Deck'));
   const pill = h('button', { type: 'button', class: 'pill', data: { first: '' }, on: { click: async () => {
     const found = await chooseDeck(host, t('Deck'), { all: t('All decks'), current: deck.id }).catch(() => undefined);
     if (found) { deck = found; await load(); }

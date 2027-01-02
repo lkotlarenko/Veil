@@ -245,6 +245,24 @@ def test_something_that_is_taken_every_ten_days(open_page: OpenPage, meds: MedsA
     expect(page.get_by_text("Next: Thursday, March 19, 8:00 AM")).to_be_visible()
 
 
+def test_whoever_leaves_while_it_saves_stays_where_they_went(open_page: OpenPage, meds: MedsAddon) -> None:  # fmt: skip
+    page = open_page("#/meds/edit/new", **DESKTOP)
+    page.get_by_label("Name", exact=True).fill("Vitamin D")
+    late: list[Any] = []
+    page.route("**/api/addons/meds/save", late.append)
+    page.get_by_role("button", name="Save").click()
+    for _ in range(100):
+        if late:
+            break
+        page.wait_for_timeout(50)
+    page.evaluate("location.hash = '#/meds/medicines'; 0")
+    expect(page.get_by_role("button", name="Save")).to_be_hidden()
+    late[0].continue_()
+    expect(page.get_by_text("Saved.")).to_be_visible()
+    expect(page.get_by_text("Vitamin D")).to_be_visible()
+    assert page.evaluate("location.hash") == "#/meds/medicines"
+
+
 def test_a_refill_with_two_presses(open_page: OpenPage, meds: MedsAddon) -> None:
     medicine = add(meds, stock=3, low=5)
     meds.cabinet.refill(medicine, 0.5)
